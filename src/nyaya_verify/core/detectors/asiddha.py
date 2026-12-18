@@ -1,0 +1,76 @@
+"""Asiddha (unestablished reason): ashraya, svarupa, vyapyatva."""
+from __future__ import annotations
+
+import math
+
+from ..context import VerificationContext
+from ..findings import Finding
+from .base import register
+
+
+def same(a, b) -> bool:
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a is b or a == b and type(a) is type(b)
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)
+    return a == b
+
+
+@register
+class AshrayaAsiddha:
+    """D1: the subject of the thesis or of a reason does not exist in the case."""
+    name = "ashraya_asiddha"
+
+    def detect(self, ctx: VerificationContext):
+        ids = ctx.case.entity_ids()
+        p = ctx.argument.pratijna
+        if p.subject not in ids:
+            yield Finding(self.name, "unknown_thesis_subject", "pratijna",
+                          f"thesis subject {p.subject!r} is not an entity of case {ctx.case.id}",
+                          (p.subject,))
+        for h in ctx.argument.hetu:
+            if h.subject not in ids:
+                yield Finding(self.name, "unknown_hetu_subject", "hetu",
+                              f"hetu {h.id} is about unknown subject {h.subject!r}", (h.id,))
+
+
+@register
+class SvarupaAsiddha:
+    """D2: the stated reason is not present in the cited record (fabricated or unbound)."""
+    name = "svarupa_asiddha"
+
+    def detect(self, ctx: VerificationContext):
+        ids = ctx.case.entity_ids()
+        for h in ctx.argument.hetu:
+            if h.subject not in ids:
+                continue  # ashraya covers it
+            if not h.evidence_refs:
+                yield Finding(self.name, "unbound_hetu", "upanaya",
+                              f"hetu {h.id} ({h.attr}) cites no evidence", (h.id,))
+                continue
+            for ref in h.evidence_refs:
+                ev = ctx.case.evidence_by_id(ref)
+                if ev is None:
+                    yield Finding(self.name, "foreign_evidence", "upanaya",
+                                  f"hetu {h.id} cites evidence {ref} not in the case", (h.id, ref))
+                elif ev.subject != h.subject or h.attr not in ev.facts:
+                    yield Finding(self.name, "not_in_evidence", "upanaya",
+                                  f"evidence {ref} says nothing about {h.subject}.{h.attr}",
+                                  (h.id, ref))
+                elif not same(ev.facts[h.attr], h.value):
+                    yield Finding(self.name, "fabricated_value", "upanaya",
+                                  f"hetu {h.id} states {h.attr}={h.value!r} but evidence {ref} "
+                                  f"records {ev.facts[h.attr]!r}", (h.id, ref))
+
+
+@register
+class VyapyatvaAsiddha:
+    """D3: the cited universal rule is not in the policy store."""
+    name = "vyapyatva_asiddha"
+
+    def detect(self, ctx: VerificationContext):
+        for ref in ctx.argument.udaharana:
+            if ctx.store.get(ref.rule_id, ref.version) is None:
+                yield Finding(self.name, "unknown_rule", "udaharana",
+                              f"rule {ref.rule_id} v{ref.version} is not in the vyapti store",
+                              (ref.rule_id,))

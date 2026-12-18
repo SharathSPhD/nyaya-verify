@@ -1,0 +1,101 @@
+"""Verifier: runs tiered detectors, routes the verdict, emits an audit trace (SPEC §6)."""
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+from dataclasses import dataclass, field
+
+from pydantic import BaseModel, Field
+
+from .context import VerificationContext
+from .detectors import get_detector
+from .findings import HETVABHASA, Finding
+from .model import Argument, Case
+from .pack import DomainPack
+
+SEVERITY = {"accept": 0, "repair": 1, "escalate": 2, "reject": 3}
+DEFAULT_ROUTING = {
+    "ashraya_asiddha": "reject", "svarupa_asiddha": "repair", "vyapyatva_asiddha": "repair",
+    "kalatita": "repair", "badhita": "escalate", "viruddha": "reject",
+    "savyabhichara": "repair", "satpratipaksha": "escalate", "anupalabdhi": "repair",
+}
+
+
+class VerifierConfig(BaseModel):
+    tier1: list[str] = Field(default_factory=lambda: list(HETVABHASA))
+    tier2: list[str] = Field(default_factory=lambda: ["tarka"])
+    tier2_risk_tiers: list[str] = Field(default_factory=lambda: ["high"])
+    tier2_always: bool = False
+    routing: dict[str, str] = Field(default_factory=dict)
+
+    def route(self, hetvabhasa: str) -> str:
+        return {**DEFAULT_ROUTING, **self.routing}.get(hetvabhasa, "escalate")
+
+    def digest(self) -> str:
+        return hashlib.sha256(self.model_dump_json().encode()).hexdigest()[:12]
+
+
+@dataclass
+class Trace:
+    case_id: str
+    domain: str
+    verdict: str
+    findings: list[Finding]
+    detectors_run: list[str]
+    timings_ms: dict[str, float]
+    config_hash: str
+    sublations: list[dict] = field(default_factory=list)
+    mistimed: list[dict] = field(default_factory=list)
+
+    @property
+    def fault_classes(self) -> set[str]:
+        return {f.hetvabhasa for f in self.findings if f.severity == "fault"}
+
+    def to_dict(self) -> dict:
+        return {"case_id": self.case_id, "domain": self.domain, "verdict": self.verdict,
+                "findings": [f.to_dict() for f in self.findings],
+                "detectors_run": self.detectors_run, "timings_ms": self.timings_ms,
+                "config_hash": self.config_hash, "sublations": self.sublations,
+                "mistimed": self.mistimed}
+
+    def to_json(self) -> str:
+        return json.dumps(self.to_dict(), default=str, indent=2)
+
+
+class Verifier:
+    def __init__(self, pack: DomainPack, config: VerifierConfig | None = None):
+        self.pack = pack
+        self.config = config or VerifierConfig()
+        self._hash = hashlib.sha256(
+            (self.config.digest() + pack.model_dump_json()).encode()).hexdigest()[:12]
+
+    def _run(self, names, ctx, findings, ran, timings):
+        for name in names:
+            t0 = time.perf_counter()
+            findings.extend(get_detector(name).detect(ctx))
+            timings[name] = round((time.perf_counter() - t0) * 1000, 4)
+            ran.append(name)
+
+    def verify(self, case: Case, argument: Argument) -> Trace:
+        ctx = VerificationContext(case, argument, self.pack)
+        findings: list[Finding] = []
+        ran: list[str] = []
+        timings: dict[str, float] = {}
+        self._run(self.config.tier1, ctx, findings, ran, timings)
+        tier1_clean = not any(f.severity == "fault" for f in findings)
+        gate = self.config.tier2_always or (
+            tier1_clean and case.risk_tier in self.config.tier2_risk_tiers)
+        if gate:
+            self._run(self.config.tier2, ctx, findings, ran, timings)
+        verdict = "accept"
+        for f in findings:
+            if f.severity == "fault":
+                action = self.config.route(f.hetvabhasa)
+                if SEVERITY[action] > SEVERITY[verdict]:
+                    verdict = action
+        subl = [{"subject": s.subject, "attr": s.attr, "value": s.value,
+                 "evidence": s.evidence_id, "sublated_by": s.sublated_by}
+                for lst in ctx.record.sublations.values() for s in lst]
+        mist = [{"evidence": m.evidence_id, "reason": m.reason} for m in ctx.record.mistimed]
+        return Trace(case.id, case.domain, verdict, findings, ran, timings, self._hash, subl, mist)
