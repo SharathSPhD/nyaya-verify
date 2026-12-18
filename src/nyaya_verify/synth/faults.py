@@ -269,7 +269,16 @@ def contradicted_absence(case, arg, pack, rng):
         return None
     case, arg = _copy(case, arg)
     a = rng.choice(arg.absence_claims)
-    _new_evidence(case, a.subject, {a.pratiyogin: True}, "shabda", "late_hit")
+    subj = a.subject or arg.pratijna.subject
+    # The late hit must win sublation: same-or-stronger pramana than the current record entry,
+    # observed later. A weaker hit would (correctly) be sublated and the "fault" would not exist.
+    entry = resolve_record(case, pack).entry(subj, a.pratiyogin)
+    prev = case.evidence_by_id(entry.evidence_id) if entry is not None else None
+    pramana = prev.pramana if prev else pack.pramana_precedence[0]
+    at = case.decision_time - timedelta(seconds=1)
+    if prev and prev.observed_at >= at:  # strictly later than the entry it must sublate
+        pramana = pack.pramana_precedence[0]
+    _new_evidence(case, subj, {a.pratiyogin: True}, pramana, "late_hit", observed_at=at)
     return case, arg, FaultLabel("badhita", "contradicted_absence", "subtle")
 
 
@@ -384,7 +393,8 @@ def narrow_search(case, arg, pack, rng):
         choices.append("window")
     how = rng.choice(choices)
     if how == "source":
-        s.sources = [x for x in s.sources if x != rng.choice(req.sources)]
+        drop = rng.choice(req.sources)  # pick once; never inside the comprehension
+        s.sources = [x for x in s.sources if x != drop]
     elif how == "variants":
         s.variants_checked = rng.randint(0, req.min_variants - 1)
     else:
