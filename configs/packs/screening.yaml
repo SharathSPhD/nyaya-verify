@@ -1,0 +1,34 @@
+name: screening
+description: Sanctions / name-screening alert disposition. Thesis is about identity of customer vs list entry.
+predicates: {identity: [match, non_match]}
+decisions: {identity: {match: block_and_report, non_match: clear}}
+escalate_decision: escalate_l2
+pramana_precedence: [pratyaksha, shabda, anumana, upamana]
+absence_requirements:
+  other_list_hits: {sources: [UN, OFAC, UK_HMT, EU], min_variants: 3, window_days: 0}
+  adverse_media: {sources: [news_api, gov_db], min_variants: 2, window_days: 365}
+rules:
+  - {id: SCR-ID-MATCH, version: 1, kind: vyapti, priority: 3, effective_from: 2020-01-01,
+     conclusion: {predicate: identity, value: match},
+     when: {all: [{attr: id_number_match, op: eq, value: true}]}}
+  - {id: SCR-ID-MISMATCH, version: 1, kind: vyapti, priority: 3, effective_from: 2020-01-01,
+     conclusion: {predicate: identity, value: non_match},
+     when: {all: [{attr: id_number_match, op: eq, value: false}, {attr: alias_evidence, op: eq, value: false}]}}
+  - {id: SCR-NAME-DOB-MATCH, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     conclusion: {predicate: identity, value: match},
+     when: {all: [{attr: name_similarity, op: ge, value: 0.92}, {attr: dob_gap_years, op: le, value: 1}]}}
+  - {id: SCR-ALIAS-MATCH, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     conclusion: {predicate: identity, value: match},
+     when: {all: [{attr: alias_evidence, op: eq, value: true}, {attr: dob_gap_years, op: le, value: 1}]}}
+  - {id: SCR-DOB-NONMATCH, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     effective_to: 2025-06-30, conclusion: {predicate: identity, value: non_match},
+     when: {all: [{attr: dob_gap_years, op: gt, value: 1}]}}
+  - {id: SCR-DOB-NONMATCH, version: 2, kind: vyapti, priority: 2, effective_from: 2025-07-01,
+     conclusion: {predicate: identity, value: non_match},
+     when: {all: [{attr: dob_gap_years, op: gt, value: 2}, {attr: alias_evidence, op: eq, value: false}]}}
+  - {id: SCR-NAME-WEAK, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     conclusion: {predicate: identity, value: non_match},
+     when: {all: [{attr: name_similarity, op: lt, value: 0.80}]}}
+  - {id: SCR-NAT-MISMATCH, version: 1, kind: indicator, priority: 1, effective_from: 2020-01-01,
+     conclusion: {predicate: identity, value: non_match},
+     when: {all: [{attr: nationality_match, op: eq, value: false}]}}

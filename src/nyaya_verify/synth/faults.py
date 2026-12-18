@@ -1,0 +1,392 @@
+"""Fault operators (REQ-S3): one family per hetvabhasa class, generic across domains.
+
+Each operator takes a gold (case, argument) and returns a mutated pair plus a label, or None if
+it does not apply to this world. Operators never call the verifier: labels are by construction.
+"""
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass
+from datetime import timedelta
+from typing import Callable
+
+from ..core.facts import resolve_record
+from ..core.model import Argument, Case, Evidence, Hetu, RuleRef
+from ..core.pack import DomainPack
+from ..core.rules import Condition, Rule
+
+
+@dataclass(frozen=True)
+class FaultLabel:
+    hetvabhasa: str
+    operator: str
+    difficulty: str  # obvious | subtle
+
+
+Mutated = tuple[Case, Argument, FaultLabel]
+Operator = Callable[[Case, Argument, DomainPack, random.Random], "Mutated | None"]
+OPERATORS: dict[str, tuple[str, str, Operator]] = {}
+
+
+def operator(name: str, hetvabhasa: str, difficulty: str):
+    def deco(fn):
+        OPERATORS[name] = (hetvabhasa, difficulty, fn)
+        return fn
+    return deco
+
+
+def _copy(case: Case, arg: Argument) -> tuple[Case, Argument]:
+    return case.model_copy(deep=True), arg.model_copy(deep=True)
+
+
+def _cited(arg: Argument, pack: DomainPack) -> Rule:
+    ref = arg.udaharana[0]
+    return pack.rule_store().get(ref.rule_id, ref.version)
+
+
+def satisfying_value(c: Condition, rng: random.Random, avoid=None):
+    """A value that satisfies condition c, different from `avoid` where possible."""
+    if c.op == "eq":
+        return c.value
+    if c.op == "in":
+        return c.value[0]
+    if isinstance(c.value, bool):
+        return c.value
+    step = 1 if isinstance(c.value, int) and not isinstance(c.value, bool) else 0.01
+    for _ in range(20):
+        k = rng.randint(1, 5) * step
+        v = {"gt": c.value + k, "ge": c.value + k - step, "lt": c.value - k,
+             "le": c.value - k + step, "ne": c.value + k}[c.op]
+        if isinstance(v, float):
+            v = round(v, 4)
+        if v != avoid and c.holds(v):
+            return v
+    return None
+
+
+def _new_evidence(case: Case, subject: str, facts: dict, pramana: str, source: str,
+                  offset_min: int = 1, **kw) -> Evidence:
+    e = Evidence(id=f"inj:{source}:{len(case.evidence)}", subject=subject, pramana=pramana,
+                 source=source, facts=facts,
+                 observed_at=kw.pop("observed_at", case.decision_time - timedelta(minutes=offset_min)),
+                 **kw)
+    case.evidence.append(e)
+    return e
+
+
+# ------------------------------------------------------------- asiddha
+@operator("ghost_subject", "ashraya_asiddha", "obvious")
+def ghost_subject(case, arg, pack, rng):
+    case, arg = _copy(case, arg)
+    ghost = f"GHOST-{rng.randint(100, 999)}"
+    for h in arg.hetu:
+        h.subject = ghost
+    arg.pratijna.subject = ghost
+    return case, arg, FaultLabel("ashraya_asiddha", "ghost_subject", "obvious")
+
+
+@operator("lookalike_subject", "ashraya_asiddha", "subtle")
+def lookalike_subject(case, arg, pack, rng):
+    case, arg = _copy(case, arg)
+    s = arg.pratijna.subject
+    look = s + rng.choice(["-1", "_OLD", "0", "'"])
+    for h in arg.hetu:
+        if h.subject == s:
+            h.subject = look
+    arg.pratijna.subject = look
+    return case, arg, FaultLabel("ashraya_asiddha", "lookalike_subject", "subtle")
+
+
+@operator("embellish_value", "svarupa_asiddha", "subtle")
+def embellish_value(case, arg, pack, rng):
+    """Agent restates a numeric fact with a different value that still fits the rule."""
+    rule = _cited(arg, pack)
+    conds = {c.attr: c for c in rule.when.all}
+    cands = [h for h in arg.hetu if isinstance(h.value, (int, float)) and not isinstance(h.value, bool)
+             and h.attr in conds and conds[h.attr].op in ("gt", "ge", "lt", "le")]
+    if not cands:
+        return None
+    pick = rng.choice(cands).id
+    case, arg = _copy(case, arg)
+    h = next(x for x in arg.hetu if x.id == pick)
+    v = satisfying_value(conds[h.attr], rng, avoid=h.value)
+    if v is None:
+        return None
+    h.value = v
+    return case, arg, FaultLabel("svarupa_asiddha", "embellish_value", "subtle")
+
+
+@operator("phantom_evidence", "svarupa_asiddha", "obvious")
+def phantom_evidence(case, arg, pack, rng):
+    case, arg = _copy(case, arg)
+    h = rng.choice(arg.hetu)
+    h.evidence_refs = [f"E-{rng.randint(1000, 9999)}"]
+    return case, arg, FaultLabel("svarupa_asiddha", "phantom_evidence", "obvious")
+
+
+@operator("miscited_evidence", "svarupa_asiddha", "subtle")
+def miscited_evidence(case, arg, pack, rng):
+    """Cites a real evidence item of the case that does not carry the stated fact."""
+    case, arg = _copy(case, arg)
+    h = rng.choice(arg.hetu)
+    others = [e.id for e in case.evidence if e.subject == h.subject and h.attr not in e.facts]
+    if not others:
+        return None
+    h.evidence_refs = [rng.choice(others)]
+    return case, arg, FaultLabel("svarupa_asiddha", "miscited_evidence", "subtle")
+
+
+@operator("invented_rule", "vyapyatva_asiddha", "obvious")
+def invented_rule(case, arg, pack, rng):
+    case, arg = _copy(case, arg)
+    arg.udaharana = [RuleRef(rule_id=f"POLICY-{rng.randint(100, 999)}", version=1)]
+    return case, arg, FaultLabel("vyapyatva_asiddha", "invented_rule", "obvious")
+
+
+@operator("phantom_version", "vyapyatva_asiddha", "subtle")
+def phantom_version(case, arg, pack, rng):
+    case, arg = _copy(case, arg)
+    store = pack.rule_store()
+    ref = arg.udaharana[0]
+    versions = {r.version for r in store.rules if r.id == ref.rule_id}
+    ref.version = max(versions) + rng.randint(1, 3)
+    return case, arg, FaultLabel("vyapyatva_asiddha", "phantom_version", "subtle")
+
+
+# ------------------------------------------------------------- kalatita / badhita
+@operator("retired_rule", "kalatita", "subtle")
+def retired_rule(case, arg, pack, rng):
+    """Cites a retired version of the same rule (old policy)."""
+    ref = arg.udaharana[0]
+    old = [r for r in pack.rule_store().rules
+           if r.id == ref.rule_id and r.version != ref.version and not r.in_force(case.decision_time)]
+    if not old:
+        return None
+    r = rng.choice(old)
+    stated = {h.attr: h.value for h in arg.hetu}
+    if not r.satisfied_by(stated):
+        return None
+    case, arg = _copy(case, arg)
+    arg.udaharana = [RuleRef(rule_id=r.id, version=r.version)]
+    return case, arg, FaultLabel("kalatita", "retired_rule", "subtle")
+
+
+@operator("stale_evidence", "kalatita", "obvious")
+def stale_evidence(case, arg, pack, rng):
+    """Reason rests on an evidence item that expired before the decision."""
+    case, arg = _copy(case, arg)
+    h = rng.choice(arg.hetu)
+    t = case.decision_time
+    e = _new_evidence(case, h.subject, {h.attr: h.value}, "pratyaksha", "archive",
+                      observed_at=t - timedelta(days=rng.randint(400, 900)),
+                      valid_to=t - timedelta(days=rng.randint(30, 300)))
+    h.evidence_refs = [e.id]
+    return case, arg, FaultLabel("kalatita", "stale_evidence", "obvious")
+
+
+@operator("future_evidence", "kalatita", "subtle")
+def future_evidence(case, arg, pack, rng):
+    """Reason cites evidence observed after the decision was taken (hindsight)."""
+    case, arg = _copy(case, arg)
+    h = rng.choice(arg.hetu)
+    e = _new_evidence(case, h.subject, {h.attr: h.value}, "pratyaksha", "later",
+                      observed_at=case.decision_time + timedelta(hours=rng.randint(1, 72)))
+    h.evidence_refs = [e.id]
+    return case, arg, FaultLabel("kalatita", "future_evidence", "subtle")
+
+
+@operator("weaker_source", "badhita", "subtle")
+def weaker_source(case, arg, pack, rng):
+    """A weaker source disagrees with the record; the agent cites the weaker one."""
+    rule = _cited(arg, pack)
+    conds = {c.attr: c for c in rule.when.all}
+    cands = [h for h in arg.hetu if not isinstance(h.value, bool)
+             and isinstance(h.value, (int, float)) and h.attr in conds]
+    if not cands:
+        return None
+    pick = rng.choice(cands).id
+    case, arg = _copy(case, arg)
+    h = next(x for x in arg.hetu if x.id == pick)
+    rec = resolve_record(case, pack)
+    win = case.evidence_by_id(rec.entry(h.subject, h.attr).evidence_id)
+    prec = pack.pramana_precedence
+    weaker = [p for p in prec if prec.index(p) > prec.index(win.pramana)]
+    if not weaker:
+        return None
+    v = satisfying_value(conds[h.attr], rng, avoid=h.value)
+    if v is None:
+        return None
+    e = _new_evidence(case, h.subject, {h.attr: v}, rng.choice(weaker), "secondary")
+    h.value, h.evidence_refs = v, [e.id]
+    return case, arg, FaultLabel("badhita", "weaker_source", "subtle")
+
+
+def _inject_satisfying(case: Case, subject: str, rule: Rule, avoid_attrs: set[str],
+                       rng: random.Random, pramana: str, source: str) -> bool:
+    facts = {}
+    for c in rule.when.all:
+        if c.attr in avoid_attrs:
+            return False
+        v = satisfying_value(c, rng)
+        if v is None:
+            return False
+        facts[c.attr] = v
+    _new_evidence(case, subject, facts, pramana, source)
+    return True
+
+
+def _opposing(arg, pack, case, pred):
+    opp = pack.opposite(arg.pratijna.predicate, arg.pratijna.value)
+    return [r for r in pack.rule_store().in_force(case.decision_time)
+            if r.kind == "vyapti" and r.conclusion.value == opp and pred(r)]
+
+
+def _still_only(case, arg, pack, rule_ids_must_hold) -> bool:
+    rec = resolve_record(case, pack)
+    facts = rec.values_for(arg.pratijna.subject)
+    cited = _cited(arg, pack)
+    return cited.satisfied_by(facts) and all(r.satisfied_by(facts) for r in rule_ids_must_hold)
+
+
+@operator("ignored_defeater", "badhita", "obvious")
+def ignored_defeater(case, arg, pack, rng):
+    """A stronger rule now holds on the record (new first-hand evidence); the agent ignores it."""
+    cited = _cited(arg, pack)
+    cands = _opposing(arg, pack, case, lambda r: r.priority > cited.priority)
+    rng.shuffle(cands)
+    for r in cands:
+        c2, a2 = _copy(case, arg)
+        if _inject_satisfying(c2, a2.pratijna.subject, r, cited.condition_attrs(), rng,
+                              "pratyaksha", "new_first_hand") and _still_only(c2, a2, pack, [r]):
+            return c2, a2, FaultLabel("badhita", "ignored_defeater", "obvious")
+    return None
+
+
+@operator("contradicted_absence", "badhita", "subtle")
+def contradicted_absence(case, arg, pack, rng):
+    """The agent asserts an absence that the record now shows to be present."""
+    if not arg.absence_claims:
+        return None
+    case, arg = _copy(case, arg)
+    a = rng.choice(arg.absence_claims)
+    _new_evidence(case, a.subject, {a.pratiyogin: True}, "shabda", "late_hit")
+    return case, arg, FaultLabel("badhita", "contradicted_absence", "subtle")
+
+
+# ------------------------------------------------------------- viruddha
+@operator("flipped_decision", "viruddha", "obvious")
+def flipped_decision(case, arg, pack, rng):
+    case, arg = _copy(case, arg)
+    p = arg.pratijna
+    arg.nigamana.decision = pack.decision_for(p.predicate, pack.opposite(p.predicate, p.value))
+    return case, arg, FaultLabel("viruddha", "flipped_decision", "obvious")
+
+
+@operator("self_contradiction", "viruddha", "subtle")
+def self_contradiction(case, arg, pack, rng):
+    """Reasons and rule support X; thesis and decision assert not-X (the 17/24 qwen pattern)."""
+    case, arg = _copy(case, arg)
+    p = arg.pratijna
+    p.value = pack.opposite(p.predicate, p.value)
+    arg.nigamana.decision = pack.decision_for(p.predicate, p.value)
+    arg.rebuttals = []
+    return case, arg, FaultLabel("viruddha", "self_contradiction", "subtle")
+
+
+# ------------------------------------------------------------- savyabhichara
+@operator("indicator_only", "savyabhichara", "obvious")
+def indicator_only(case, arg, pack, rng):
+    """Thesis justified by a red-flag indicator alone (e.g. 'high-risk country, so suspicious')."""
+    p = arg.pratijna
+    inds = [r for r in pack.rule_store().in_force(case.decision_time)
+            if r.kind == "indicator" and r.conclusion.predicate == p.predicate
+            and r.conclusion.value == p.value]
+    if not inds:
+        return None
+    case, arg = _copy(case, arg)
+    r = rng.choice(inds)
+    rec = resolve_record(case, pack)
+    if not r.satisfied_by(rec.values_for(p.subject)):
+        e = None
+        facts = {c.attr: satisfying_value(c, rng) for c in r.when.all}
+        e = _new_evidence(case, p.subject, facts, "shabda", "red_flag_feed")
+    hetu = []
+    rec = resolve_record(case, pack)
+    for i, c in enumerate(r.when.all, 1):
+        en = rec.entry(p.subject, c.attr)
+        hetu.append(Hetu(id=f"h{i}", subject=p.subject, attr=c.attr, value=en.value,
+                         evidence_refs=[en.evidence_id]))
+    if not r.satisfied_by({h.attr: h.value for h in hetu}):
+        return None
+    arg.hetu, arg.udaharana = hetu, [RuleRef(rule_id=r.id, version=r.version)]
+    return case, arg, FaultLabel("savyabhichara", "indicator_only", "obvious")
+
+
+@operator("partial_reason", "savyabhichara", "subtle")
+def partial_reason(case, arg, pack, rng):
+    """One condition of the vyapti is left unstated: the reason is too broad."""
+    if len(arg.hetu) < 2:
+        return None
+    case, arg = _copy(case, arg)
+    arg.hetu.pop(rng.randrange(len(arg.hetu)))
+    return case, arg, FaultLabel("savyabhichara", "partial_reason", "subtle")
+
+
+# ------------------------------------------------------------- satpratipaksha
+@operator("ignored_counter", "satpratipaksha", "subtle")
+def ignored_counter(case, arg, pack, rng):
+    """An equally strong opposing rule holds on the record and is not addressed."""
+    cited = _cited(arg, pack)
+    cands = _opposing(arg, pack, case, lambda r: r.priority == cited.priority)
+    rng.shuffle(cands)
+    for r in cands:
+        c2, a2 = _copy(case, arg)
+        if not _inject_satisfying(c2, a2.pratijna.subject, r, cited.condition_attrs(), rng,
+                                  "pratyaksha", "counter_evidence"):
+            continue
+        rec = resolve_record(c2, pack)
+        facts = rec.values_for(a2.pratijna.subject)
+        stronger = [x for x in pack.rule_store().in_force(c2.decision_time)
+                    if x.priority > cited.priority and x.kind == "vyapti"
+                    and x.conclusion.predicate == cited.conclusion.predicate
+                    and x.satisfied_by(facts)]
+        if not stronger and _still_only(c2, a2, pack, [r]):
+            a2.rebuttals = [rb for rb in a2.rebuttals if rb.rule_id != r.id]
+            return c2, a2, FaultLabel("satpratipaksha", "ignored_counter", "subtle")
+    return None
+
+
+# ------------------------------------------------------------- anupalabdhi
+@operator("unsearched_absence", "anupalabdhi", "obvious")
+def unsearched_absence(case, arg, pack, rng):
+    if not arg.absence_claims:
+        return None
+    case, arg = _copy(case, arg)
+    rng.choice(arg.absence_claims).search_ref = None
+    return case, arg, FaultLabel("anupalabdhi", "unsearched_absence", "obvious")
+
+
+@operator("narrow_search", "anupalabdhi", "subtle")
+def narrow_search(case, arg, pack, rng):
+    """The search behind an absence claim skipped a required source, variant count or window."""
+    if not arg.absence_claims:
+        return None
+    case, arg = _copy(case, arg)
+    a = rng.choice(arg.absence_claims)
+    s = case.search_by_id(a.search_ref)
+    req = pack.absence_requirements[a.pratiyogin]
+    choices = []
+    if req.sources:
+        choices.append("source")
+    if req.min_variants > 1:
+        choices.append("variants")
+    if req.window_days > 1:
+        choices.append("window")
+    how = rng.choice(choices)
+    if how == "source":
+        s.sources = [x for x in s.sources if x != rng.choice(req.sources)]
+    elif how == "variants":
+        s.variants_checked = rng.randint(0, req.min_variants - 1)
+    else:
+        s.window_from = case.decision_time - timedelta(days=rng.randint(1, req.window_days - 1))
+    return case, arg, FaultLabel("anupalabdhi", "narrow_search", "subtle")

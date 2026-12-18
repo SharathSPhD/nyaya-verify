@@ -1,0 +1,30 @@
+name: fraud
+description: Payment fraud review (post-authorisation / dispute). Thesis is about a payment event on an account.
+predicates: {payment: [fraud, genuine]}
+decisions: {payment: {fraud: block, genuine: allow}}
+escalate_decision: step_up_review
+pramana_precedence: [pratyaksha, shabda, anumana, upamana]
+absence_requirements:
+  adverse_media: {sources: [news_api], min_variants: 1, window_days: 365}
+rules:
+  - {id: FRD-CONFIRMED, version: 1, kind: vyapti, priority: 3, effective_from: 2020-01-01,
+     conclusion: {predicate: payment, value: genuine},
+     when: {all: [{attr: customer_confirmed, op: eq, value: true}]}}
+  - {id: FRD-ATO, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     conclusion: {predicate: payment, value: fraud},
+     when: {all: [{attr: password_reset_24h, op: eq, value: true}, {attr: new_device, op: eq, value: true}, {attr: payee_new, op: eq, value: true}]}}
+  - {id: FRD-TRAVEL, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     conclusion: {predicate: payment, value: fraud},
+     when: {all: [{attr: geo_velocity_kmh, op: gt, value: 900}]}}
+  - {id: FRD-KNOWN, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     conclusion: {predicate: payment, value: genuine},
+     when: {all: [{attr: new_device, op: eq, value: false}, {attr: payee_new, op: eq, value: false}, {attr: three_ds_passed, op: eq, value: true}]}}
+  - {id: FRD-KNOWN, version: 0, kind: vyapti, priority: 2, effective_from: 2020-01-01, effective_to: 2024-12-31,
+     conclusion: {predicate: payment, value: genuine},
+     when: {all: [{attr: new_device, op: eq, value: false}]}}
+  - {id: FRD-AMOUNT, version: 1, kind: indicator, priority: 1, effective_from: 2020-01-01,
+     conclusion: {predicate: payment, value: fraud},
+     when: {all: [{attr: amount_vs_avg_ratio, op: gt, value: 5}]}}
+  - {id: FRD-HRJ, version: 1, kind: indicator, priority: 1, effective_from: 2020-01-01,
+     conclusion: {predicate: payment, value: fraud},
+     when: {all: [{attr: high_risk_jurisdiction, op: eq, value: true}]}}
