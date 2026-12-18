@@ -174,3 +174,10 @@ verifier, so agents plug in and out without core changes.
 ## 11. Open items
 
 False-alarm ceiling (assumed 5%); API key availability for live Claude runs.
+
+## 12. Pivot log
+
+| Date | Signal | Diagnosis | Change |
+| --- | --- | --- | --- |
+| 2026-12-18 | Smoke run: badhita 87.5%, anupalabdhi 97.5% | Operators seeded non-faults: `contradicted_absence` injected a hit that correctly lost sublation; `narrow_search` re-drew its dropped source per element | Fixed operators; added verifier-independent validity tests (`tests/test_operators.py`) |
+| 2026-12-18 | Full run: 100% on all 27 domain×class cells, 0% false alarms, diagonal ablation | Benchmark saturated; it is co-designed with the detectors | Next: real Claude copilot faults (natural error distribution) and harder operators (paraphrased narratives through the extractor, multi-fault items, near-miss decoys) |
