@@ -60,7 +60,7 @@ Sonnet hardened 150 fresh worlds (50 per domain) and Haiku 5.5 (effort low) deci
 
 ## Reading
 
-1. No verified miss anywhere: 0 of 539 confirmed case-record faults in the first scaled pass (0 of 605 with the satpratipaksha top-up), 0 of 10 natural Haiku faults in the oracle's classes, 0 false alarms in 176 clean items and 0 wrong decisions accepted.
+1. No verified miss anywhere: 0 of 539 confirmed case-record faults in the first scaled pass (0 of 607 with the satpratipaksha top-up), 0 of 10 natural Haiku faults in the oracle's classes, 0 false alarms in 176 clean items and 0 wrong decisions accepted.
 2. The 98% per-class target is not contradicted, and at n of about 150 per class the 95% lower bound is 97.5%, so it is not yet certified. It is the next precision step.
 3. The oracle's classes are four of nine. `viruddha`, `svarupa_asiddha`, `savyabhichara`, `ashraya_asiddha`, `vyapyatva_asiddha` rely on the argument-level checks from v1 (100% on Claude-authored faults, no independent oracle yet).
 4. The remaining weak spot is world coverage, not detection: rival-rule worlds are rare, so `satpratipaksha` needs a world generator that produces them.
