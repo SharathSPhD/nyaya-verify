@@ -37,6 +37,75 @@ class Store:
             self.bank_accounts[a["bank_id"]].append(a["account_id"])
         self.manifest = json.loads((r / "MANIFEST.json").read_text())
 
+    TRUTH = ("label", "scheme_id", "typology", "decoy_type")
+
+    def _pub(self, t):
+        return {k: v for k, v in t.items() if k not in self.TRUTH}
+
+    def lane(self, aid):
+        """Account view for play: KYC + transactions with ground-truth fields removed (the game reveals them only after a verdict)."""
+        a = self.account(aid)
+        if not a:
+            return None
+        a["transactions"] = [self._pub(t) for t in a["transactions"]]
+        return a
+
+    def packet(self, tid):
+        """One transaction for play: rail + messages, no label/scheme."""
+        d = self.txn(tid)
+        if not d:
+            return None
+        return {"txn": self._pub(d["txn"]), "rail": d["rail"], "messages": d["messages"]}
+
+    def reveal(self, tid):
+        """Ground truth for a transaction (called by the game only after the player's verdict)."""
+        d = self.txn(tid)
+        if not d:
+            return None
+        t = d["txn"]
+        return {"txn_id": tid, "label": t["label"], "typology": t["typology"], "decoy_type": t["decoy_type"], "scheme": d["scheme"]}
+
+    def cases(self, n=12):
+        """Mission list: accounts with 4-80 transactions, mixing accounts that touch laundering, accounts that only touch
+        benign look-alikes, and clean ones, shuffled deterministically. Nothing says which is which, so picking a case
+        reveals no ground truth."""
+        import random
+        rng = random.Random(7)
+        bad, decoy, cold = [], [], []
+        for aid, tids in self.by_account.items():
+            if aid not in self.accounts or len(tids) < 4 or len(tids) > 80:
+                continue
+            if any(self.txns[t]["label"] == "1" for t in tids):
+                bad.append(aid)
+            elif any(self.txns[t]["scheme_id"] for t in tids):
+                decoy.append(aid)
+            else:
+                cold.append(aid)
+        for g in (bad, decoy, cold):
+            g.sort(); rng.shuffle(g)
+        pick = bad[: n // 2 - 1] + decoy[: n // 4] + cold[: n - (n // 2 - 1) - n // 4]
+        rng.shuffle(pick)
+        out = []
+        for aid in pick:
+            a = self.accounts[aid]; b = self.banks.get(a["bank_id"], {})
+            out.append({"account_id": aid, "bank_id": a["bank_id"], "country": b.get("country", ""), "n": len(self.by_account[aid])})
+        return {"cases": out}
+
+    def flows(self, limit=120):
+        """Busiest cross-border country pairs from the twin's own transactions (counts only; no labels)."""
+        from collections import Counter
+        c = Counter((t["src_country"], t["dst_country"]) for t in self.txns.values() if t["src_country"] != t["dst_country"])
+        return {"flows": [{"src": a, "dst": b, "n": n} for (a, b), n in c.most_common(limit)]}
+
+    def packets(self, iso, limit=40):
+        """A country's transactions in time order (id, ts, amount, rail, counterpart country), for the game's lanes."""
+        out = []
+        for t in self.txns.values():
+            if t["src_country"] == iso or t["dst_country"] == iso:
+                out.append(t)
+        out.sort(key=lambda t: t["ts"])
+        return {"iso2": iso, "n": len(out), "txns": out[:limit]}
+
     # ---- drill-down layers: world -> country -> bank -> account -> transaction -> message
     def world(self):
         out = []
@@ -73,4 +142,4 @@ class Store:
             return None
         s = self.schemes.get(t["scheme_id"]) if t["scheme_id"] else None
         return {"txn": t, "rail": self.rails.get(tid), "messages": self.messages.get(tid, []),
-                "scheme": None if not s else {k: s[k] for k in ("scheme_id", "kind", "red_flags", "n_txns", "total_amount", "start", "end")}}
+                "scheme": None if not s else {k: s[k] for k in ("scheme_id", "kind", "typology", "red_flags", "n_txns", "total_amount", "start", "end") if k in s}}
