@@ -80,5 +80,31 @@ def prep_author2():
     print(len(blocks), "cases;", sum(flawed.values()), "flawed")
 
 
+def prep_extract2():
+    """Extraction prompts for the fresh narratives, 30 per batch, plus a 3-case validation file."""
+    items, tx, sch = load2()
+    t = (OUT / "author2_out.json").read_text()
+    narr = {d["id"]: d for d in json.loads(t[t.find("["):t.rfind("]") + 1])}
+    blocks = []
+    for i, r in enumerate(items):
+        cid = f"d{i:03d}"
+        if cid in narr:
+            blocks.append(b1.case_block(i, r, tx, sch).replace(f"CASE c{i:03d}", f"CASE {cid}") + f"\nANALYST NARRATIVE:\n{narr[cid]['narrative']}")
+    head = prep_head().replace('"id": "cNNN"', '"id": "dNNN"')
+    for name, part in (("extract2_test.txt", blocks[:3]), ("extract2_a.txt", blocks[:30]), ("extract2_b.txt", blocks[30:60])):
+        (OUT / name).write_text(head + "\n\n".join(part))
+    print(len(blocks), "narratives")
+
+
+def prep_head():
+    return ("You are an information-extraction tool. For each case, read the ledger and the analyst narrative and extract ONLY what the narrative asserts, "
+            "as typed claims, whether or not those assertions are true. Do not judge, correct or verify anything. Quote numbers exactly as the narrative gives them "
+            "(approx=true if it says about/roughly/around/nearly). A number with no stated scope gets scope unspecified. Include an entry in `direction` for every "
+            "statement of who sent or received money, in `entity_assertions` for every factual claim about a party (PEP, sanctioned, shell, offshore, new account, "
+            "known associate, owned by the customer, mule, criminal record, adverse media found), in `screenings_clear` for every search the narrative says came back "
+            "clear, put the KYC refresh date in kyc_refreshed as YYYY-MM-DD if the narrative states one (convert 'January 2026' to 2026-01-01), and set says_certain true if it states guilt or "
+            "laundering as established fact rather than suspicion. Return ONLY a JSON list, one object per case:\n" + SCHEMA + "\n\n")
+
+
 if __name__ == "__main__":
-    {"prep_extract": prep_extract, "prep_author2": prep_author2}[sys.argv[1]]()
+    {"prep_extract": prep_extract, "prep_author2": prep_author2, "prep_extract2": prep_extract2}[sys.argv[1]]()
