@@ -52,7 +52,37 @@ KINDS = {  # honesty label (review issue 76): which checks only recover the gene
     "income_gini": "parameter_recovery", "income_vs_gdp": "parameter_recovery", "cash_vs_exclusion": "parameter_recovery",
     "typology_signature": "parameter_recovery", "reserved_identifiers": "safety", "no_accidental_list_match": "safety",
     "prevalence": "target_range", "degree_tail": "stylised_fact", "benford": "stylised_fact",
-    "burstiness": "stylised_fact", "weekday_effect": "stylised_fact", "cross_border_share": "informational"}
+    "cross_border_share": "informational",
+    "degree_tail_vs_reference": "external_reference", "amount_tail_vs_reference": "external_reference",
+    "burstiness": "tuned_stylised_fact", "weekday_effect": "tuned_stylised_fact"}
+
+
+def hill(xs, frac=0.05):
+    xs = sorted((x for x in xs if x > 0), reverse=True)
+    k = max(20, int(len(xs) * frac))
+    return 1 + k / sum(math.log(x / xs[k]) for x in xs[:k])
+
+
+# External reference envelopes measured on two public AML simulations (results/real-compare.json, VALIDATION.md addendum).
+# Comparisons are made at matched conditions: degree at matched density (mean degree ~2, the references are sparse samples), amount tail
+# within a country (pooling countries mixes scales). Envelope = a band around SAML-D / PaySim, not a point target.
+REF_DEGREE_P99 = (10.0, 45.0)        # p99 degree at mean degree <= 2.5; SAML-D 33, PaySim 14
+REF_AMOUNT_HILL = (2.2, 3.5)         # per-country Hill exponent, top 5 percent; SAML-D 3.0, PaySim 2.5
+
+
+def thinned_degree_p99(txns, max_mean=2.5):
+    """p99 counterparty degree after deterministic edge thinning to the reference density (mean degree <= max_mean)."""
+    import zlib
+    for pct in (100, 50, 25, 12, 6, 3):
+        deg = defaultdict(set)
+        for t in txns:
+            if t["src_account"] != t["dst_account"] and zlib.crc32(t["txn_id"].encode()) % 100 < pct:
+                deg[t["src_account"]].add(t["dst_account"])
+                deg[t["dst_account"]].add(t["src_account"])
+        d = sorted(len(v) for v in deg.values())
+        if d and (sum(d) / len(d) <= max_mean or pct == 3):
+            return d[int(0.99 * len(d))], round(sum(d) / len(d), 2), pct
+    return 0, 0.0, 0
 
 
 def _check(cid, name, value, target, ok, source, note=""):
@@ -134,6 +164,24 @@ def run_checks(w) -> dict:
     wcv = statistics.pstdev(wk) / wm if wm else 0.0
     checks.append(_check("weekday_effect", "Weekday seasonality (CV of daily volume across weekdays)", round(wcv, 3),
                          "CV > 0.05 (real payment flows are weekday-dependent)", wcv > 0.05, "payment-system settlement patterns"))
+    # 6c external-reference tails (issue 93): gate fails if the twin's tails leave the envelope of two public AML simulations
+    lawful = [t for t in led.txns if t["label"] == 0 and not t["scheme_id"]]
+    p99, md, pct = thinned_degree_p99(lawful)
+    lo, hi = REF_DEGREE_P99
+    big = len(w.persons) >= 5000                    # p99 of a few hundred accounts is noise; evaluated from 5,000 persons up
+    checks.append(_check("degree_tail_vs_reference", "p99 counterparty degree at reference density (mean degree <= 2.5) against SAML-D (33) and PaySim (14)", p99,
+                         f"{lo} to {hi}", (lo <= p99 <= hi) if big else True, "validation/real_compare.py; references are simulations",
+                         f"edge sample {pct}%, mean degree {md}" + ("" if big else "; not evaluated below 5,000 persons")))
+    byc = defaultdict(list)
+    for t in lawful:
+        if t["payment_format"] in ("ACH", "wire"):
+            byc[w.acct_country.get(t["src_account"])].append(t["amount"])
+    hs = [hill(v) for v in byc.values() if len(v) >= 3000]
+    ah = statistics.median(hs) if hs else float("nan")
+    lo, hi = REF_AMOUNT_HILL
+    checks.append(_check("amount_tail_vs_reference", "Per-country amount tail Hill exponent (top 5 percent) against SAML-D (3.0) and PaySim (2.5)", round(ah, 3),
+                         f"{lo} to {hi}", (lo <= ah <= hi) if hs else True, "validation/real_compare.py; references are simulations",
+                         f"{len(hs)} countries with >= 3000 amounts" if hs else "too few amounts per country at this size; not evaluated"))
     # 7 typology signatures recomputed from raw transactions
     ix = {t["txn_id"]: t for t in led.txns}
     sig = {}

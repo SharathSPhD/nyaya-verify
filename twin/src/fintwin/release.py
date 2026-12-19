@@ -11,6 +11,7 @@ from pathlib import Path
 
 from . import __version__
 from .calibrate import run_checks
+from . import ecosystem
 from .fraud import build_fraud
 from .screening import build_screening, build_watchlist
 from .typologies import DECOYS, FINSYNTH_TYPOLOGIES, run_crime
@@ -35,6 +36,7 @@ def build(cfg: Config) -> World:
     w.led.txns.sort(key=lambda t: t["ts"])
     w.screening = build_screening(w)
     w.fraud = build_fraud(w)
+    ecosystem.build_ecosystem(w)
     for t in w.led.txns:                                   # geography columns for analytics (not labels)
         t["src_country"] = w.acct_country[t["src_account"]]
         t["dst_country"] = w.acct_country[t["dst_account"]]
@@ -47,6 +49,9 @@ def config_for(size: str, seed: int = 7, **over) -> Config:
 
 def _csv(path: Path, rows: list[dict], source: bool = True) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    if not rows:
+        path.write_text("")
+        return
     if source:
         rows = [{**r, "source": SOURCE} for r in rows]
     with path.open("w", newline="") as f:
@@ -89,6 +94,12 @@ def write_release(w: World, out: Path, per_class: int = 20, require_gate: bool =
     _csv(out / "geo/jurisdictions.csv", [j.public() for j in sorted(w.js.values(), key=lambda j: j.iso2)], source=False)
     if w.ownership:
         _csv(out / "graph/ownership.csv", w.ownership, source=False)
+    for rel, rows in (("banks/banks.csv", w.eco_banks), ("banks/correspondent_relationships.csv", w.eco_corr), ("kyc/customers_kyc.csv", w.eco_kyc),
+                      ("kyc/addresses.csv", w.eco_addr), ("corporate/legal_entities.csv", w.eco_entities), ("corporate/ownership_edges.csv", w.eco_edges),
+                      ("corporate/ubo.csv", w.eco_ubo), ("payments/rails.csv", w.eco_rails), ("trade/invoices.csv", w.eco_invoices), ("trade/documents.csv", w.eco_trade_docs)):
+        _csv(out / rel, rows)
+    _jsonl(out / "messaging/messages.jsonl", w.eco_messages)
+    _jsonl(out / "trade/letters_of_credit.jsonl", w.eco_lcs)
     # agent outputs for typologies finsynth's generator supports; twin-only typologies are cases without seeded faults
     known = set(FINSYNTH_TYPOLOGIES) | set(DECOYS)
     view = types.SimpleNamespace(txns=led.txns, accounts=led.accounts, customers=led.customers,
@@ -111,7 +122,9 @@ def write_release(w: World, out: Path, per_class: int = 20, require_gate: bool =
         by_ev[lv] = {k: v.get("recall") for k, v in quality.rule_baseline(sub).items() if isinstance(v, dict)
                      and v.get("recall") is not None}
     cal = run_checks(w)
-    accepted = violations == 0 and mism == 0
+    eco = ecosystem.checks(w)
+    tails_ok = all(c["pass"] for c in cal["checks"] if c.get("kind") == "external_reference")      # issue 93: tails must sit inside the public-reference envelope
+    accepted = violations == 0 and mism == 0 and eco["total_violations"] == 0 and tails_ok
     report = {"generator": f"fintwin {__version__}", "source": SOURCE, "seed": seed, "config": w.cfg.__dict__ | {},
               "accepted": accepted,
               "counts": {"persons": len(w.persons), "businesses": len(w.businesses), "banks": len(w.banks),
@@ -124,11 +137,11 @@ def write_release(w: World, out: Path, per_class: int = 20, require_gate: bool =
               "integrity": integ, "synthetic_identifier_scan": quality.synthetic_id_scan(led),
               "amounts": quality.amount_summary(led), "rule_baseline_utility": quality.rule_baseline(led), "rule_baseline_by_evasion": by_ev,
               "oracle_agreement": {"outputs_checked": len(ao) + len(so), "oracle_disagrees_with_label": mism},
-              "calibration": cal, "open_data": w.provenance}
+              "calibration": cal, "ecosystem": eco, "open_data": w.provenance}
     (out / "quality_report.json").write_text(json.dumps(report, indent=2, sort_keys=True, default=str))
     files = sorted(p for p in out.rglob("*") if p.is_file() and p.name != "MANIFEST.json")
     (out / "MANIFEST.json").write_text(json.dumps({"files": {str(p.relative_to(out)): {"sha256": _sha(p), "bytes": p.stat().st_size} for p in files},
                                                    "model": f"fintwin {__version__}", "seed": seed, "source": SOURCE}, indent=2, sort_keys=True))
     if require_gate and not accepted:
-        raise ReleaseRejected(f"gate failed: integrity violations={violations}, oracle disagreements={mism}")
+        raise ReleaseRejected(f"gate failed: integrity violations={violations}, oracle disagreements={mism}, ecosystem violations={eco['total_violations']}, external-reference tails ok={tails_ok}")
     return report
