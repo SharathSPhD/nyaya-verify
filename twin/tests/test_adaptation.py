@@ -34,3 +34,27 @@ def test_adaptive_run_is_deterministic_and_static_default_is_unchanged():
     assert a.adaptation["log"] == b.adaptation["log"]
     s = build(config_for("tiny", seed=7))
     assert not hasattr(s, "adaptation")
+
+
+def test_per_bank_visibility_hides_cross_bank_patterns():
+    from datetime import datetime
+
+    from fintwin.adaptation import per_bank
+    from nyaya_verify.regtech.aml import Txn
+
+    t = datetime(2026, 1, 1)
+    txns = [Txn("t1", t, "A1", "B1", 10.0, "wire"), Txn("t2", t, "A1", "A2", 10.0, "wire"), Txn("t3", t, "B1", "B2", 10.0, "wire")]
+    seen = {}
+
+    def base(view, inc):
+        seen.setdefault("calls", []).append(sorted(x.id for x in view))
+        return {x.id: {"s"} for x in view if x.amount > 5}
+    out = per_bank(base, {"A1": "bankA", "A2": "bankA", "B1": "bankB", "B2": "bankB"})(txns, {"A1": 1.0, "B1": 2.0})
+    assert sorted(seen["calls"]) == [["t1", "t2"], ["t1", "t3"]]       # t1 crosses banks and is seen by both; t2 only by A, t3 only by B
+    assert set(out) == {"t1", "t2", "t3"}
+
+
+def test_live_monitor_runs_through_the_adaptive_loop():
+    pytest.importorskip("nyaya_verify.live.monitor")
+    w = build(config_for("tiny", seed=7, adaptive=True, monitor="live", per_bank=True))
+    assert w.adaptation["log"] and ecosystem.checks(w)["total_violations"] == 0
