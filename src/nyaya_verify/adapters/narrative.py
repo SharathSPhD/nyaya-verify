@@ -51,6 +51,10 @@ def render_narrative(arg: Argument) -> str:
     return "\n".join(lines)
 
 
+class UnextractableClaim(ValueError):
+    """The text carries no machine-checkable claim. No certificate is possible, so it escalates."""
+
+
 @register_adapter
 class NarrativeAdapter:
     name = "narrative"
@@ -76,7 +80,7 @@ class NarrativeAdapter:
             elif m := _RE["decision"].match(line):
                 decision = m[1]
         if thesis is None or decision is None:
-            raise ValueError("narrative has no THESIS or DECISION line; use the LLM extractor")
+            raise UnextractableClaim("narrative has no THESIS or DECISION line; use the LLM extractor")
         return Argument(case_id=case.id, pratijna=thesis, hetu=hetu, udaharana=rules,
                         nigamana=Nigamana(decision=decision), rebuttals=rebuts,
                         absence_claims=absent, narrative=text)
