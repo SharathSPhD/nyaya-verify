@@ -43,3 +43,10 @@ So on a new case family the checker's false-alarm rate on truly clean narratives
 
 One generic fix was kept (a round "under N" max claim is treated as a bound): 20/31 faulty, 17/29 flagged. Not enough, and not tuned further on this set.
 Needed before any claim: (1) extraction schema with separate bound, percent-of-flow, typology-label and multi-party scope fields, then a re-extraction in two small batches; (2) a third fresh set, untouched by tuning; (3) second-annotator labels (author labels were wrong in 5 of 29 "clean" cases here). The Spark's Qwen server was not running, so no second-family annotator was available.
+
+## Second annotator on the fresh set: Qwen3-14B (different family, local vLLM, no subscription calls)
+
+experiments/qwen_annotate.py, temperature 0, sees ledger and narrative only. Verdicts in results/blind2/qwen_valid.json (24 invalid, 36 valid, 0 unparsed).
+Agreement with the author labels 62% (37/60). Against author labels: Qwen flags 16/31 faulty and 8/29 clean; checker v2 flags 20/31 and 17/29.
+Against author labels corrected by my own read of the six "clean" narratives that were really faulty (five stated guilt as fact, one invented "14 new payees"): Qwen 19/37 faulty and 5/23 clean; checker 26/37 and 11/23.
+Qwen is a weak annotator here: it misses stated-as-fact guilt in two of the six cases (d014, d026) and quotes ordinary wording as problems. So it cannot serve as ground truth, only as a rough third opinion; independent labels still need a stronger annotator or deterministic ledger truth for each case. The Sonnet judge on this set is still outstanding.
