@@ -30,7 +30,7 @@
 \maketitle
 
 \begin{abstract}
-LLM copilots increasingly draft sanctions-screening dispositions, AML alert investigations and fraud decisions. The decision matters, but so does the \emph{argument} behind it: an institution that cannot show why it acted has a control failure even when the outcome was right. We present Nyaya-Verify, a deterministic verifier that checks the argument behind an agent's decision rather than only its outcome. The agent commits to a Navya-Nyaya five-member argument (thesis, reason, rule, application, conclusion) as a claim graph. The verifier checks it against the case record and a versioned policy store and returns typed findings from the \textit{hetvabh\=asa} (fallacy) taxonomy: nine classes, one detector each, routed to repair, escalation or rejection. One domain-agnostic core serves screening, AML and fraud through YAML policy packs and a shared feature store. On a synthetic benchmark \emph{co-designed with the detectors} (10,800 faulty and 12,000 clean items), every class is detected and no clean item is flagged. We argue this is a regression result, not validation: it is guaranteed in part by construction, and an independent adversarial review of this work produced five concrete counterexamples the benchmark could not see, including a wrong decision accepted when the argument cites no rule at all. Beyond the benchmark, live Claude agents made no natural faults at strong settings (0/239) and few at weak settings; Claude-edited case records produced 607 oracle-confirmed faults in four classes, all flagged, with no false alarm in 176 clean edits. Because the instances are mutations of a few templates, our confidence intervals are conditional on the generator, and a 98\% per-class recall target is \emph{not certified}. Verification applies only to agents that emit the claim graph; extraction from free text is untested. We report what holds, what does not, and the measurements still needed.
+LLM copilots increasingly draft sanctions-screening dispositions, AML alert investigations and fraud decisions. The decision matters, but so does the \emph{argument} behind it: an institution that cannot show why it acted has a control failure even when the outcome was right. We present Nyaya-Verify, a deterministic verifier that checks the argument behind an agent's decision rather than only its outcome. The agent commits to a Navya-Nyaya five-member argument (thesis, reason, rule, application, conclusion) as a claim graph. The verifier checks it against the case record and a versioned policy store and returns typed findings from the \textit{hetvabh\=asa} (fallacy) taxonomy: nine classes, one detector each, routed to repair, escalation or rejection. One domain-agnostic core serves screening, AML and fraud through YAML policy packs and a shared feature store. On a synthetic benchmark \emph{co-designed with the detectors} (10,800 faulty and 12,000 clean items) every class is detected and no clean item is flagged, but we treat this as a regression result: an independent adversarial review produced concrete counterexamples the benchmark could not see, including a wrong decision accepted when the argument cites no rule at all. We fixed the verifier against those attacks and re-ran. With the template, not the item, as the unit of independence, the best-case lower bound on recall is 78\%, so a 98\% per-class target cannot be certified from this generator at any item count. Against comparators on the same faults, a generic rule-trace audit with no Nyaya vocabulary matches detection (100\%) and a strong LLM judge nearly does (99.6\%), so the verifier's measured advantage is determinism, cost, machine-readable classes and an audit trace, not detection. Typed Nyaya feedback gave no repair gain over a generic message (94/100 vs 95/100). Extracting the claim graph from free prose was 72\% exact without a controlled vocabulary and 99\% with one. Live Claude agents made few natural faults (5 in 270 unprompted-or-guided Haiku and Opus runs), and Claude-edited case records gave 607 oracle-confirmed faults in four classes, all flagged (judged on the pre-fix verifier). We report what holds, what does not, and the measurements still needed.
 \end{abstract}
 \begin{IEEEkeywords}
 LLM agents, verification, financial crime, anti-money laundering, sanctions screening, fraud, Navya-Nyaya, argument checking, model risk
@@ -53,10 +53,10 @@ Two controls exist today. A \emph{shadow rules engine} recomputes the decision a
 \item An architecture with one domain-agnostic verifier core and per-domain policy packs serving screening, AML and fraud, with five design contradictions resolved explicitly with TRIZ (\cref{sec:system}).
 \item Nine deterministic detectors, a sublation-based fact resolver, and a bounded repair loop (\cref{sec:system}).
 \item An evaluation design with four tiers of evidence of increasing independence, and an honest account of what each tier can and cannot show (\cref{sec:design,sec:results}).
-\item The findings of an independent adversarial review that falsified our own first reading of the results (\cref{sec:adversarial}), and a statement of which claims survive (\cref{sec:discussion}).
+\item The findings of an independent adversarial review that falsified our own first reading of the results, the verifier fixes it prompted, and re-measurement against a rule-trace baseline, an LLM judge, a typed-versus-generic repair ablation, an extraction study and an unprompted-agent arm (\cref{sec:adversarial,sec:fix}), including two negative results, and a statement of which claims survive (\cref{sec:discussion}).
 \end{enumerate}
 
-\textbf{Claim scope.} We verify arguments that agents emit as a claim graph, against a policy as encoded in our packs. We do \emph{not} show that the verifier works on real institutional data or policy, that extraction from free-text narratives is faithful, that the verifier resists an adaptive adversary, or that it reaches 98\% recall on real faults.
+\textbf{Claim scope.} We verify arguments that agents emit as a claim graph, against a policy as encoded in our packs. We do \emph{not} show that the verifier works on real institutional data or policy, that extraction from real analyst prose is faithful (we test model-written prose only), that the verifier resists an adaptive adversary, or that it reaches 98\% recall on real faults.
 
 %--------------------------------------------------------------------
 \section{Background}
@@ -84,11 +84,11 @@ We organise related work by what each family checks and what it needs. This is a
 
 \textbf{Neuro-symbolic reasoning.} Program-aided models offload computation to an interpreter~\cite{gao2023} and Logic-LM delegates inference to symbolic solvers with self-refinement from solver errors~\cite{pan2023}. These use symbolic execution to \emph{answer}. We use it to \emph{audit} an answer and argument produced elsewhere, over a domain whose rules are a policy store.
 
-\textbf{LLM-as-judge.} Zheng et al.~\cite{zheng2023} document strong agreement between LLM judges and humans on open-ended chat quality, along with position, verbosity and self-preference biases. A judge is the natural baseline for our task. We have not run one (\cref{sec:limits}).
+\textbf{LLM-as-judge.} Zheng et al.~\cite{zheng2023} document strong agreement between LLM judges and humans on open-ended chat quality, along with position, verbosity and self-preference biases.  A judge is the natural baseline for our task. We run one in \cref{sec:fix}.
 
 \textbf{LLMs in AML and fincrime.} Recent work applies LLMs to AML triage and detection. Torres et al.~\cite{torres2026} constrain triage with retrieved evidence bundles, require citations, and add counterfactual checks that test whether the rationale changes consistently with input changes, reporting citation validity 0.98 on public synthetic AML benchmarks. Pirmorad~\cite{pirmorad2025} studies in-context learning for laundering detection on financial graphs. These focus on classification and generation quality. We are not aware of work that checks an LLM's stated argument for AML, screening and fraud against a versioned policy with a typed fallacy taxonomy, but we did not conduct a systematic search of regtech literature, and absence of evidence here is weak.
 
-\textbf{Structured arguments and assurance.} Toulmin's model of argument (claim, grounds, warrant, rebuttal)~\cite{toulmin1958} and Dung's abstract argumentation~\cite{dung1995} formalise attack between arguments. Safety assurance cases structure claims, evidence and context~\cite{kelly1998}, and proof-carrying code ships a checkable proof with a program~\cite{necula1997}. Our five-member claim graph is closest to a Toulmin argument with explicit rebuttals; our contribution relative to these is a particular, executable set of checks for fincrime decisions, not a new argument theory. An honest consequence: many of our detectors are rule-trace audits (entity exists, evidence exists, rule in force, priority, search adequacy). What Nyaya adds beyond a plain rule-trace checker, namely typing and routing, is a hypothesis we have not yet tested with an ablation (\cref{sec:discussion}).
+\textbf{Structured arguments and assurance.} Toulmin's model of argument (claim, grounds, warrant, rebuttal)~\cite{toulmin1958} and Dung's abstract argumentation~\cite{dung1995} formalise attack between arguments. Safety assurance cases structure claims, evidence and context~\cite{kelly1998}, and proof-carrying code ships a checkable proof with a program~\cite{necula1997}. Our five-member claim graph is closest to a Toulmin argument with explicit rebuttals; our contribution relative to these is a particular, executable set of checks for fincrime decisions, not a new argument theory. An honest consequence: many of our detectors are rule-trace audits (entity exists, evidence exists, rule in force, priority, search adequacy). What Nyaya adds beyond a plain rule-trace checker, namely typing and routing, we test with a baseline and a repair ablation (\cref{sec:fix}); the result is that it adds no detection and no repair gain on our data.
 
 \textbf{Evaluation by seeded faults.} Mutation testing seeds faults to measure a test suite~\cite{jia2011}. Our generator is the same idea applied to arguments, with the known weakness that a detector written alongside its mutation operators is guaranteed to catch them.
 
@@ -148,13 +148,13 @@ AML triage + counterfactuals~\cite{torres2026} & partly & no & no & partly\\
 A \emph{case} holds entities, evidence items, search records and a decision time. Each evidence item has a source, a pramana type, attribute-value facts, an observation time and an optional validity window. A \emph{rule} has an id, a version, a priority, an effective window, a conclusion and a conjunction of conditions, and is either an invariable \emph{vyapti} or a statistical \emph{indicator} that may not decide alone. An \emph{argument} (\cref{fig:five}) has a thesis, reasons each citing evidence ids, cited rules with versions, a conclusion decision, rebuttals of opposing rules, and absence claims each pointing to a search record. Free-text narrative is carried but not verified. A \emph{domain pack} supplies predicate oppositions, the decision map, pramana precedence, absence-search adequacy standards and the rules. Our three packs have 8 (screening), 8 (AML) and 7 (fraud) rules, written for this study; they are illustrative and not from any institution.
 
 \subsection{Fact resolution with sublation}
-The verifier first resolves the \emph{record} value of every subject-attribute pair: the highest pramana precedence wins, ties broken by latest observation. Lower-ranked conflicting values are kept as \emph{sublated} facts with a pointer to the evidence that overrode them (\textit{b\=adha}), and evidence not valid at decision time is kept as \emph{mistimed}. Nothing is deleted, so the trace records what was set aside and why. \Cref{sec:adversarial} reports that exact ties are broken by list order, a defect.
+The verifier first resolves the \emph{record} value of every subject-attribute pair: the highest pramana precedence wins, ties broken by latest observation. Lower-ranked conflicting values are kept as \emph{sublated} facts with a pointer to the evidence that overrode them (\textit{b\=adha}), and evidence not valid at decision time is kept as \emph{mistimed}. Nothing is deleted, so the trace records what was set aside and why. \Cref{sec:adversarial} reports that exact ties were broken by list order, a defect fixed in \cref{sec:fix} (total order by pramana, recency and evidence id; an equal-strength disagreement is reported as a contested fact).
 
 \subsection{Detectors}
 \Cref{tab:detectors} defines nine tier-1 detectors. A tenth, \textit{tarka} (a counterfactual that tests whether each reason is load-bearing), is a tier-2 warning and is excluded from all recall results.
 
 \begin{table}[t]
-\caption{Detector classes as implemented in the benchmarked version. Preconditions that the code lacks are discussed in \cref{sec:adversarial}.}
+\caption{Detector classes as implemented in the benchmarked (pre-fix) version. Preconditions that the code lacked, and the fixes, are in \cref{sec:adversarial,sec:fix}.}
 \label{tab:detectors}
 \centering\footnotesize
 \begin{tabular}{@{}p{1.5cm}p{6.5cm}@{}}
@@ -241,7 +241,9 @@ T3 & Fault made by a live agent; oracle where it exists & Natural behaviour; tin
 
 \textbf{T3, live agents.} Opus 5.5 (medium effort) and Haiku 5.5 (low effort) decide fresh worlds through the platform with the native adapter and a repair cap of two rounds. A second model hardens worlds with later corrections, lower-precedence disagreeing sources, expired records, near-threshold values and uneven searches. \emph{The agents' prompts contain the checker's contract}, including ``state every condition of each cited rule'' and ``rebut an equal-priority rival or escalate''. This coaches agents toward passing and lowers natural fault rates.
 
-\textbf{Statistics.} Intervals are Wilson 95\%~\cite{wilson1927}; paired comparisons use the exact McNemar test~\cite{mcnemar1947}. \emph{Both assume independent items.} Our items are mutations of a few thousand worlds from about 15 scenario templates, so effective sample sizes are smaller than counts and all intervals are conditional on the generator (design-effect reasoning~\cite{kish1965}). We did not compute cluster-bootstrap intervals~\cite{efron1979}. For zero misses in $n$ trials the 95\% Wilson lower bound is $n/(n+z^2)$ with $z^2\approx3.84$, so $n=150$ gives 97.5\% and $n=189$ gives 98.0\% under independence (\cref{fig:bound}); the ``rule of three''~\cite{hanley1983} gives the same order of magnitude. Costs are estimated at assumed list prices.
+\textbf{T4, fix-round experiments} (\cref{sec:fix}). Five operators encoding the review's attacks; two comparators (a generic \emph{rule-trace} audit written as independent code without Nyaya terms, and an Opus 5.5 judge given plain-language criteria on 225 faults and 120 clean items); a paired typed-versus-generic repair ablation (Haiku 5.5, 100 items, five repairable classes); an extraction study (Haiku writes each argument as prose, Opus extracts the graph, 45 faulty and 45 clean items); and guided-versus-bare copilot arms (270 runs). Model strings \code{claude-opus-5-5} and \code{claude-haiku-5-5}, run 2026-12-19. The attack operators were written after the attacks were known, so they show the holes are closed, not that no others exist.
+
+\textbf{Statistics.} Intervals are Wilson 95\%~\cite{wilson1927}; paired comparisons use the exact McNemar test~\cite{mcnemar1947}. \emph{Both assume independent items.} Our items are mutations of a few thousand worlds from about 15 scenario templates, so effective sample sizes are smaller than counts and all intervals are conditional on the generator (design-effect reasoning~\cite{kish1965}). Every fault has its own world, so a world-level bootstrap~\cite{efron1979} is trivially tight; the honest unit is the scenario template (14 domain-by-scenario combinations, 8 for \cls{satpratipaksha}). For zero misses in $n$ trials the 95\% Wilson lower bound is $n/(n+z^2)$ with $z^2\approx3.84$, so $n=150$ gives 97.5\% and $n=189$ gives 98.0\% under independence of items (\cref{fig:bound}), but $n=14$ templates gives 78\%; the ``rule of three''~\cite{hanley1983} gives the same order of magnitude. Costs are estimated at assumed list prices. Judge-arm tokens in the fix round were 660k in and 187k out; other arms did not log usage.
 
 \begin{figure}[t]
 \centering\includegraphics[width=.95\columnwidth]{figs/fig_bound.pdf}
@@ -253,7 +255,7 @@ T3 & Fault made by a live agent; oracle where it exists & Natural behaviour; tin
 \section{Results}
 \label{sec:results}
 \subsection{T0: synthetic benchmark (regression suite)}
-All nine classes have 100\% detection (n=1,200 each; Wilson 99.7--100\%, conditional on independence), all 27 domain-by-class cells are at 100\% (n=400, 99.1--100\%), and no clean item is flagged (0/10,800 controls, 0/1,200 decoys). \textbf{The zero false alarms on controls are partly guaranteed by construction:} the gold builder uses the same record resolution and condition semantics as the detectors, so a gold argument yields no findings (requirement D12). A shadow rules engine that rechecks only the outcome detects 25.1\% (24.3--25.9\%) with 0.8\% false alarms, and a format-only checker 0\% (\cref{fig:baseline}). The outcome check detects all \cls{viruddha} and \cls{satpratipaksha} items and 25.7\% of \cls{badhita}. This gap is partly built in: operators were chosen to keep the final decision right while breaking the reasoning, which is the set outcome checks cannot see. It shows argument-level checks add information, not how much a deployment would gain.
+All nine classes have 100\% detection (n=1,200 each; Wilson 99.7--100\%, conditional on independence), all 27 domain-by-class cells are at 100\% (n=400, 99.1--100\%), and no clean item is flagged (0/10,800 controls, 0/1,200 decoys). \textbf{The zero false alarms on controls are partly guaranteed by construction:} the gold builder uses the same record resolution and condition semantics as the detectors, so a gold argument yields no findings (requirement D12). A shadow rules engine that rechecks only the outcome detects 25.1\% (24.3--25.9\%) with 0.8\% false alarms, and a format-only checker 0\% on the original operators (7.2\% once the fix-round operators that delete members are added; \cref{tab:comp}; \cref{fig:baseline}). The outcome check detects all \cls{viruddha} and \cls{satpratipaksha} items and 25.7\% of \cls{badhita}. This gap is partly built in: operators were chosen to keep the final decision right while breaking the reasoning, which is the set outcome checks cannot see. It shows argument-level checks add information, not how much a deployment would gain.
 
 Removing any single detector drops detection of its own class to 0\% and leaves the rest at 100\%, a diagonal ablation. This shows each detector is \emph{needed for the operators written to trigger it}, and that classes are separable on this data; it is regression evidence, not proof of necessity in practice. Exact attribution (only the injected class raised) is 94.4--100\%, lowest for \cls{savyabhichara} (94.4\%) and \cls{badhita} (97.3\%).
 
@@ -333,7 +335,75 @@ E0 & Decision \emph{clear} with no absence claim at all & \textbf{accepted}\\
 
 \textbf{Resulting changes to our claims.} (i) The T0 numbers are a regression result. (ii) ``No miss'' is restricted to the fault classes and instances tested and does not imply soundness. (iii) The paper's claim is restricted to agents that emit a claim graph.
 
-\textbf{Status of fixes.} A separate work item is fixing A1--A3 (requiring each thesis to be supported by at least one in-force, satisfied vyapti; computing priority comparisons only over rules that hold; validating rebuttals; deterministic tie handling) and adding comparators (a plain rule-trace checker and an LLM judge). \emph{Results of the fixed verifier and the added baselines are not yet in this draft and will replace this paragraph.}
+\textbf{Status of fixes.} Fixed in the round reported next: A1, A2, D0, B1, B2, A3 and the hard-coded tolerance. Documented but not fixed: A4 (the verifier checks consistency with the record, not its truth), A5 (omission of an absence claim), contradiction detection coupled to attribute naming, type errors swallowed in conditions, and an absence contradiction filed under \cls{badhita}.
+
+%--------------------------------------------------------------------
+\section{Fix round and re-measurement}
+\label{sec:fix}
+\subsection{Fixes and adversarial regression}
+\Cref{tab:fix} lists the changes. A thesis must now be licensed by a cited, in-force vyapti that holds on the record (\cls{savyabhichara}, \emph{no supporting rule}); priority comparisons use only cited rules that are in force and hold; a rebuttal no longer clears an equal-priority applicable rival (the strict policy resolves it only by the escalation decision, and a name-only policy is kept for comparison); evidence ties follow a total order. The old decoy ``rebutted counter'' became a false alarm by design, so it was replaced by ``escalated counter''; on the pre-fix verifier that decoy raises 97 false alarms in 12,000 clean items, and on the fixed verifier 0.
+
+\begin{table}[t]
+\caption{Detection of the review's attacks as seeded operators (labelled from world semantics; they never call the verifier). Pre-fix 0 of each.}
+\label{tab:fix}
+\centering\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Operator & Pre-fix & Fixed\\
+\midrule
+\code{empty\_argument} & 0/423 & 423/423\\
+\code{reasons\_without\_rule} & 0/349 & 349/349\\
+\code{decoy\_citation} & 0/288 & 288/288\\
+\code{junk\_rebuttal} & 0/460 & 460/460\\
+\code{tied\_evidence} & 0/236 & 236/236\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The full suite is 10,800/10,800 faults flagged with the right class and 0/12,000 false alarms, again regression evidence. The test suite grows to 100 tests.
+
+\textbf{Effective sample size.} With all 14 templates fully detected, the template-level Wilson lower bound is 78\% (68\% for \cls{satpratipaksha}, 8 templates). Roughly 150 independent templates would be needed to bound recall at 98\%. \emph{The 98\% target cannot be certified from this generator whatever the item count.}
+
+\subsection{Comparators}
+\begin{table}[t]
+\caption{Comparators on the same synthetic faults (10,800) and clean items (12,000). Judge: 225 faults, 120 clean.}
+\label{tab:comp}
+\centering\small
+\begin{tabular}{@{}lrrc@{}}
+\toprule
+Method & Detects & False alarm & Class?\\
+\midrule
+Format only & 7.2\% & 0\% & no\\
+Outcome recheck & 25.1\% & 0\% & no\\
+Rule-trace (generic) & 100\% & 0\% & no\\
+LLM judge (Opus 5.5) & 99.6\% & 0/120 & 52--100\%\\
+Nyaya-Verify & 100\% & 0\% & yes\\
+\bottomrule
+\end{tabular}
+\end{table}
+\Cref{tab:comp} shows the result. A generic rule-engine audit written without Nyaya terms matches the verifier on detection, as the review predicted, and the Opus judge misses one fault (a \code{contradicted\_absence}; 224/225, interval 97.5--99.9\%). The judge's class attribution is weak where taxonomy boundaries blur: \cls{badhita} 13/25 (it files absence contradictions as a bad absence search) and \cls{svarupa-asiddha} 22/25. What the typed verifier adds on this evidence is determinism, zero marginal cost, a machine-readable class and an audit trace. It does not add detection. The faults are synthetic and the comparison is on those faults only.
+
+\subsection{Does Nyaya typing help repair?}
+Haiku 5.5 revised faulty arguments after one round of feedback; success means the verifier accepts and the decision equals gold. Typed feedback (class, subtype and message) fixed 94/100, generic feedback (``argument invalid, fix it'') 95/100. Typed only: 1; generic only: 2; exact McNemar $p=1.0$. \textbf{We found no benefit of typed feedback} for a model that sees the full case and policy. It may differ for weaker agents, longer cases or human reviewers, which we did not test.
+
+\subsection{Extraction from free prose}
+\begin{table}[t]
+\caption{Claim-graph extraction (Opus) from prose written by Haiku from a structured argument, so an upper bound on how clean real prose is. 45 faulty and 45 clean items.}
+\label{tab:extract}
+\centering\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Extractor & Exact & Verdict agrees & Clean flagged\\
+\midrule
+No vocabulary & 72\% (65/90) & 80\% & 24\% (11/45)\\
+With vocabulary & 99\% (89/90) & 100\% & 0/45\\
+\bottomrule
+\end{tabular}
+\end{table}
+\Cref{tab:extract} shows extraction fidelity depends on a controlled vocabulary: nearly all failures without it are decision labels rendered as prose (``close the alert'' for \code{close\_alert}). Faults stayed detected after extraction in both arms (45/45). Real analyst prose has not been tested. The extraction gap is therefore closable in the setting we tested, but only with a controlled vocabulary, and not demonstrated for real narratives.
+
+\subsection{Unprompted copilots}
+Removing the checker-aligned instructions from the prompt did not raise error rates. Haiku 5.5: guided 96.7\% accepted (3 faults, 2 wrong decisions, $n=90$), bare 97.8\% (2 faults, 0 wrong, $n=90$). Opus 5.5: 100\% accepted in both arms ($n=45$ each). Natural faults remain too rare (5 in 270) to estimate per-class recall. Haiku's faults were \emph{defeated by stronger rule}, \emph{indicator only}, \emph{cited rule unsatisfied}, \emph{rule proves opposite} and \emph{unknown thesis subject}; they were not hand-labelled.
 
 %--------------------------------------------------------------------
 \section{Discussion}
@@ -341,20 +411,21 @@ E0 & Decision \emph{clear} with no absence claim at all & \textbf{accepted}\\
 \subsection{What the evidence supports}
 \begin{itemize}
 \item Outcome-only checking misses most reasoning faults of the kinds we seeded (T0). This follows from what the operators change, but it shows that argument-level checks carry information outcome checks do not.
-\item On the instances we could generate and label independently (T2, T3), no confirmed fault of the four case-record classes was missed, and no wrong decision from a live agent was accepted.
-\item Typed findings are actionable: 6 of 7 repair-routed live cases ended accepted. We have no ablation against an untyped ``invalid'' message, so we do not claim the typing caused it.
+\item On the instances we could generate and label independently (T2, T3), no confirmed fault of the four case-record classes was missed by the pre-fix verifier, and no wrong decision from a live agent was accepted. The fixes in \cref{sec:fix} were not re-run against T2.
+\item The review's attacks are closed on the fixed verifier (\cref{tab:fix}); that does not show no others exist.
+\item Repair works (6 of 7 repair-routed live cases ended accepted; 94/100 in the ablation) but \emph{typed feedback caused no gain} over a generic message.
 \end{itemize}
 
 \subsection{What it does not support}
 \begin{itemize}
-\item \textbf{98\% per-class recall is not certified.} At 150 instances and independence the bound is 97.5\%, items are not independent, and five of nine classes (\cls{ashraya-asiddha}, \cls{svarupa-asiddha}, \cls{vyapyatva-asiddha}, \cls{viruddha}, \cls{savyabhichara}) have no independent oracle.
-\item \textbf{Soundness.} \Cref{sec:adversarial} shows accepted wrong arguments. 100\% on a benchmark and false alarms of 0\% on controls built by the same rules prove consistency of the implementation with itself.
-\item \textbf{Natural-fault rates.} Ten confirmed natural faults in two classes, and none from the strong agent.
-\item \textbf{Extraction.} All live agents emitted the claim graph directly, including the evidence references the verifier then checks. Real copilots emit prose. The narrative adapter is a rule-based stub and the LLM extractor has no reported fidelity. Every claim here is conditional on the graph faithfully representing the agent's reasoning.
+\item \textbf{98\% per-class recall is not certified.} At 150 items and independence the bound is 97.5\%, but the independent unit is the scenario template, which gives 78\% (14 templates); about 150 templates would be needed. Five of nine classes (\cls{ashraya-asiddha}, \cls{svarupa-asiddha}, \cls{vyapyatva-asiddha}, \cls{viruddha}, \cls{savyabhichara}) have no independent oracle.
+\item \textbf{Soundness.} \Cref{sec:adversarial} shows accepted wrong arguments in the original verifier; we fixed those and cannot show that no other gaps remain. Omission (A5) and truth of the record (A4) are out of scope by design.
+\item \textbf{Natural-fault rates.} Ten confirmed natural faults in two classes in the first study, 5 in 270 more runs, and none from the strong agent.
+\item \textbf{Extraction.} Live agents emitted the claim graph directly, including the evidence references the verifier then checks. Prose written by a model from a structure and extracted by Opus was 72\% exact without a controlled vocabulary and 99\% with one; real analyst prose is untested. Every claim here is conditional on the graph faithfully representing the agent's reasoning.
 \end{itemize}
 
 \subsection{What is Nyaya-specific?}
-Most detectors reduce to standard rule-trace audit checks: entity exists, evidence exists and matches, rule exists and is in force, source precedence, priority, condition satisfaction and search adequacy. A plain rule-trace checker without Nyaya vocabulary would plausibly match the verifier on many classes. The case for Nyaya is therefore the \emph{taxonomy}: compact, domain-neutral, typed output that supports routing and targeted repair. That is testable (repair success with typed against generic feedback) and untested. Pramana's own result, no gain from fine-tuning, suggests the benefit, if any, is in the checker and not in the model's internalisation.
+Most detectors reduce to standard rule-trace audit checks, and the comparison confirms it: a generic rule-trace audit with no Nyaya vocabulary matches the verifier's detection on our faults, and a strong LLM judge nearly does. Typed feedback did not improve repair for a capable agent. Pramana's own result, no gain from fine-tuning, points the same way. On this evidence, \emph{Nyaya contributes a vocabulary, not detection power}. What the typed, deterministic verifier measurably provides is reproducible behaviour, zero marginal cost per check, a machine-readable class for routing and audit, and a trace. Whether the taxonomy helps human reviewers, weaker agents or regulators is untested, and may be the more defensible reason to adopt it.
 
 \subsection{Threats to validity}
 \textbf{Construct:} the packs have 23 rules and equal-priority conflicts are rare, so the common core is shown for three packs of the same shape. \textbf{Internal:} the verifier, operators, gold builder and oracle share an author and a specification; the oracle was corrected toward the operators' labels. Editors, fault authors and agents are all Claude models, so a shared blind spot is possible. \textbf{Statistical:} dependence among mutants; selection by oracle confirmation and dropped impossible requests. \textbf{External:} synthetic worlds, synthetic policy, no human evaluation and no institutional data. Agents were prompted with the checker's own contract.
@@ -366,20 +437,19 @@ A wrong or incomplete rule makes the verifier confidently enforce the wrong thin
 \section{Limitations and future work}
 \label{sec:limits}
 In order of value per cost:
-(1) rerun everything on the fixed verifier and add an adversarial-fuzz tier (random deletion of rules, reasons and rebuttal reasons; random added citations);
-(2) run a plain rule-trace baseline and an LLM-judge baseline, and an ablation of typed against generic repair feedback;
-(3) report cluster-bootstrap intervals over worlds and scenario templates;
-(4) store arguments for every live case and hand-label the unconfirmed flags with two readers;
-(5) extend the oracle to the remaining five classes, with an external reviewer for a sample of labels;
-(6) run an unprompted-agent arm and a free-text arm through the extractor, with human-labelled extraction fidelity;
-(7) build a world generator that produces rival-rule worlds;
-(8) pilot on a de-identified real policy with analyst review.
+(1) add independent scenario templates (about 150 for a 98\% template-level bound) and re-run T2 on the fixed verifier;
+(2) hand-label the unconfirmed live flags with two readers, and store arguments for every live case;
+(3) extend the oracle to the remaining five classes, with a second person labelling a sample;
+(4) test extraction on real analyst prose and typed repair feedback on weaker agents and human reviewers;
+(5) build a world generator that produces rival-rule worlds, and an unconstrained adversarial-fuzz tier beyond the five known operators;
+(6) address A4/A5 by requiring absence claims where a decision depends on one and by recording search findings;
+(7) pilot on a de-identified real policy with analyst review.
 
 \section{Conclusion}
-A deterministic verifier over a five-member argument can check what outcome-only controls cannot: whether a stated reason is in the file, in force, not overridden and not undercut. On a synthetic benchmark co-designed with the detectors it detects every seeded fault, which we treat as a regression result. Live Claude agents and Claude-edited records produced no confirmed miss in the four case-record classes, but an independent review found that the verifier accepts arguments citing no rule at all and can be gamed by one inflated citation. The claim that survives is narrow: for agents that emit a claim graph, typed argument-level checks detect the faults we know how to generate and label. Whether that extends to real faults, to free text, and to 98\% recall per class is the work still to do.
+A deterministic verifier over a five-member argument can check what outcome-only controls cannot: whether a stated reason is in the file, in force, not overridden and not undercut. On a synthetic benchmark co-designed with the detectors it detects every seeded fault, which we treat as regression evidence. An independent review showed the original verifier accepted arguments citing no rule at all; we fixed it, and the review's attacks are now caught. Re-measurement is sobering in two ways. A generic rule-trace audit and a strong LLM judge match the verifier's detection, and Nyaya-typed feedback gave no repair gain, so the evidence supports Nyaya as a vocabulary for deterministic, auditable, routable findings rather than as a source of detection power. And with the template as the unit of independence, the data bound recall at 78\%, not 98\%. The remaining work is independent scenarios, real policy and prose, and tests with human reviewers.
 
 \section*{Reproducibility}
-Code, configuration, seeds and raw runs are in the \texttt{nyaya-verify} repository. \code{nyaya generate} and \code{nyaya evaluate} reproduce T0 deterministically (hash \code{bf4570849b17b924}). Live runs need an Anthropic API key in the environment and are not byte-reproducible; raw outputs are stored. Key files: \code{docs/SPEC.md}, \code{docs/TRIZ.md}, \code{results/synthetic-v1-report.md}, \code{results/live-claude-v\{1,2,3\}-report.md}, \code{src/nyaya\_verify/evaluation/oracle.py}, and \code{review/} (adversarial review and attack scripts).
+Code, configuration, seeds and raw runs are in the \texttt{nyaya-verify} repository. \code{nyaya generate} and \code{nyaya evaluate} reproduce T0 deterministically (hash \code{bf4570849b17b924}). Live runs need an Anthropic API key in the environment and are not byte-reproducible; raw outputs are stored. Key files: \code{docs/SPEC.md}, \code{docs/TRIZ.md}, \code{results/synthetic-v1-report.md}, \code{results/live-claude-v\{1,2,3\}-report.md}, \code{results/fix-round-report.md}, \code{src/nyaya\_verify/evaluation/oracle.py}, \code{experiments/llm\_arms.py}, and \code{review/} (adversarial review and attack scripts).
 
 \section*{Acknowledgements and AI use}
 The system and this manuscript were developed with Claude (Anthropic) as research and engineering assistant; Claude models also served as experimental subjects, editors and fault authors. An independent adversarial review was performed by a separate Claude session. The author is responsible for the content. Authorship and disclosure rules differ between venues and should be checked before submission.
