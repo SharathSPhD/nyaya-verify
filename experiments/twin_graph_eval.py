@@ -27,6 +27,7 @@ def naive(f):   # the usual amount rule: big total or large single-ticket flow
 
 
 rows = [json.loads(x) for x in Path(sys.argv[1]).read_text().splitlines()]
+LAUNDER = {r["typology"] for r in rows if r["kind"] == "laundering"}
 agg = defaultdict(lambda: [0, 0, 0, 0])   # n, flagged, right typology, naive flagged
 for r in rows:
     d = decide(r["facts"])
@@ -37,8 +38,18 @@ for r in rows:
     a[3] += naive(r["facts"])
 tot = defaultdict(lambda: [0, 0, 0, 0])
 for (t, e), a in sorted(agg.items()):
-    k = "benign" if e == "none" else "laundering"
+    k = "laundering" if t in LAUNDER else "benign"
     for i in range(4):
         tot[k][i] += a[i]
     print(f"{t:26} {e:6} n={a[0]:3} flagged={a[1]:3} typology_right={a[2]:3} naive_flagged={a[3]:3}")
+var = defaultdict(lambda: [0, 0, 0])
+for r in rows:
+    if r.get("variant"):
+        d = decide(r["facts"])
+        v = var[(r["typology"], r["variant"])]
+        v[0] += 1
+        v[1] += d is not None
+        v[2] += d == r["typology"]
+for (t, vname), (n, fl, ok) in sorted(var.items()):
+    print(f"variant {t}/{vname}: n={n} flagged={fl} typology_right={ok}")
 print({k: dict(zip(("n", "flagged", "typology_right", "naive_flagged"), v)) for k, v in tot.items()})

@@ -21,7 +21,7 @@ for sid, s in schemes.items():
     f = flow_facts(rows[sid])
     if "benchmark_unit_value" in s["facts"]:
         f["price_ratio"] = price_ratio(rows[sid], s["facts"]["benchmark_unit_value"])
-    res.append({"scheme_id": sid, "typology": s["typology"], "kind": s["kind"], "evasion": s["evasion"], "facts": f})
+    res.append({"scheme_id": sid, "typology": s["typology"], "kind": s["kind"], "evasion": s.get("evasion", "none"), "variant": s.get("variant"), "facts": f})
 Path(out).write_text("\n".join(json.dumps(r) for r in res))
 by = defaultdict(list)
 for r in res:
