@@ -36,14 +36,15 @@ class Badhita:
         for h in ctx.argument.hetu:
             losers = {s.evidence_id: s for s in ctx.record.sublated(h.subject, h.attr)}
             refs = [r for r in h.evidence_refs if r in losers]
-            if refs and len(refs) == len(h.evidence_refs) and same(losers[refs[0]].value, h.value):
+            if refs and len(refs) == len(h.evidence_refs) and same(losers[refs[0]].value, h.value, getattr(ctx.config, 'rel_tol', 1e-9), getattr(ctx.config, 'abs_tol', 1e-9)):
                 win = ctx.record.entry(h.subject, h.attr)
                 yield Finding(self.name, "sublated_fact", "hetu",
                               f"hetu {h.id} uses {h.attr}={h.value!r} from {refs[0]}, sublated by "
                               f"{win.evidence_id} ({win.value!r}) of higher pramana precedence",
                               (h.id, *refs, win.evidence_id))
-        cited_max = max((r.priority for r in ctx.cited_rules), default=None)
-        if cited_max is not None:
+        # the bar is the strongest cited rule that actually supports the thesis on the record
+        cited_max = max((r.priority for r in ctx.effective_supporting), default=0)
+        if True:
             for r in ctx.opposing_rules_on_record():
                 if r.priority > cited_max:
                     yield Finding(self.name, "defeated_by_stronger_rule", "pratijna",

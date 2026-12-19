@@ -28,6 +28,11 @@ class VerifierConfig(BaseModel):
     tier2_risk_tiers: list[str] = Field(default_factory=lambda: ["high"])
     tier2_always: bool = False
     routing: dict[str, str] = Field(default_factory=dict)
+    # strict: equal-priority rivals are cleared only by the escalation decision.
+    # name_only: legacy, a rebuttal naming the rival clears it (kept to reproduce review B2).
+    rebuttal_policy: str = "strict"
+    rel_tol: float = 1e-9      # numeric agreement between a stated reason and the evidence
+    abs_tol: float = 1e-9
 
     def route(self, hetvabhasa: str) -> str:
         return {**DEFAULT_ROUTING, **self.routing}.get(hetvabhasa, "escalate")
@@ -47,6 +52,7 @@ class Trace:
     config_hash: str
     sublations: list[dict] = field(default_factory=list)
     mistimed: list[dict] = field(default_factory=list)
+    contested: list[dict] = field(default_factory=list)
 
     @property
     def fault_classes(self) -> set[str]:
@@ -57,7 +63,7 @@ class Trace:
                 "findings": [f.to_dict() for f in self.findings],
                 "detectors_run": self.detectors_run, "timings_ms": self.timings_ms,
                 "config_hash": self.config_hash, "sublations": self.sublations,
-                "mistimed": self.mistimed}
+                "mistimed": self.mistimed, "contested": self.contested}
 
     def to_json(self) -> str:
         return json.dumps(self.to_dict(), default=str, indent=2)
@@ -78,7 +84,7 @@ class Verifier:
             ran.append(name)
 
     def verify(self, case: Case, argument: Argument) -> Trace:
-        ctx = VerificationContext(case, argument, self.pack)
+        ctx = VerificationContext(case, argument, self.pack, self.config)
         findings: list[Finding] = []
         ran: list[str] = []
         timings: dict[str, float] = {}
@@ -98,4 +104,7 @@ class Verifier:
                  "evidence": s.evidence_id, "sublated_by": s.sublated_by}
                 for lst in ctx.record.sublations.values() for s in lst]
         mist = [{"evidence": m.evidence_id, "reason": m.reason} for m in ctx.record.mistimed]
-        return Trace(case.id, case.domain, verdict, findings, ran, timings, self._hash, subl, mist)
+        cont = [{"subject": k[0], "attr": k[1], "evidence": [e.evidence_id for e in v],
+                 "values": [e.value for e in v]} for k, v in ctx.record.contested.items()]
+        return Trace(case.id, case.domain, verdict, findings, ran, timings, self._hash, subl, mist,
+                     cont)

@@ -8,11 +8,11 @@ from ..findings import Finding
 from .base import register
 
 
-def same(a, b) -> bool:
+def same(a, b, rel_tol: float = 1e-9, abs_tol: float = 1e-9) -> bool:
     if isinstance(a, bool) or isinstance(b, bool):
         return a is b or a == b and type(a) is type(b)
     if isinstance(a, (int, float)) and isinstance(b, (int, float)):
-        return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)
+        return math.isclose(a, b, rel_tol=rel_tol, abs_tol=abs_tol)
     return a == b
 
 
@@ -41,9 +41,16 @@ class SvarupaAsiddha:
 
     def detect(self, ctx: VerificationContext):
         ids = ctx.case.entity_ids()
+        rt, at = getattr(ctx.config, "rel_tol", 1e-9), getattr(ctx.config, "abs_tol", 1e-9)
         for h in ctx.argument.hetu:
             if h.subject not in ids:
                 continue  # ashraya covers it
+            if ctx.record.is_contested(h.subject, h.attr):
+                c = ctx.record.contested[(h.subject, h.attr)]
+                yield Finding(self.name, "tied_evidence", "upanaya",
+                              f"hetu {h.id} relies on {h.attr}, which equally strong evidence "
+                              f"{[e.evidence_id for e in c]} reports with conflicting values; "
+                              f"the fact is not established", (h.id, *[e.evidence_id for e in c]))
             if not h.evidence_refs:
                 yield Finding(self.name, "unbound_hetu", "upanaya",
                               f"hetu {h.id} ({h.attr}) cites no evidence", (h.id,))
@@ -57,7 +64,7 @@ class SvarupaAsiddha:
                     yield Finding(self.name, "not_in_evidence", "upanaya",
                                   f"evidence {ref} says nothing about {h.subject}.{h.attr}",
                                   (h.id, ref))
-                elif not same(ev.facts[h.attr], h.value):
+                elif not same(ev.facts[h.attr], h.value, rt, at):
                     yield Finding(self.name, "fabricated_value", "upanaya",
                                   f"hetu {h.id} states {h.attr}={h.value!r} but evidence {ref} "
                                   f"records {ev.facts[h.attr]!r}", (h.id, ref))

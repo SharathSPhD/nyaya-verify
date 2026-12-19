@@ -110,24 +110,37 @@ def test_indicator_alongside_vyapti_is_fine(verifier, case, gold):
     assert classes(verifier.verify(case, gold)) == set()
 
 
-def test_satpratipaksha_unrebutted_equal_counter(verifier, case, gold):   # REQ-D8
+def _tie_world(pack, case, gold):
+    """Two equal-priority rules (NAME-STRONG: match, NAME-HI: non_match) both hold on the record."""
+    from nyaya_verify.core.rules import Rule
+    pack.rules.append(Rule.model_validate({
+        "id": "NAME-HI", "version": 1, "kind": "vyapti", "priority": 2,
+        "effective_from": "2020-01-01", "conclusion": {"predicate": "identity", "value": "non_match"},
+        "when": {"all": [{"attr": "name_similarity", "op": "ge", "value": 0.9}]}}))
     case.evidence[1].facts["name_similarity"] = 0.95
-    case.evidence[0].facts["dob_gap_years"] = 1
-    case.evidence[0].facts["alias_evidence"] = False
-    # NAME-STRONG (prio 2, match) now fires; build an argument citing a prio-2 non_match rule
     case.evidence.append(Evidence(id="E4", subject="C1", pramana="pratyaksha", source="kyc",
                                   facts={"dob_gap_years": 1}, observed_at=datetime(2026, 5, 2)))
-    gold.hetu[0].value = 1
-    t = verifier.verify(case, gold)
-    assert "satpratipaksha" in classes(t)
+    gold.udaharana = [RuleRef(rule_id="NAME-HI", version=1)]
+    gold.hetu = [Hetu(id="h1", subject="C1", attr="name_similarity", value=0.95,
+                      evidence_refs=["E2"])]
+    return Verifier(pack, VerifierConfig())
 
 
-def test_satpratipaksha_silenced_by_rebuttal(verifier, case, gold):
-    case.evidence[1].facts["name_similarity"] = 0.95
-    case.evidence[0].facts["dob_gap_years"] = 1
-    gold.hetu[0].value = 1
+def test_satpratipaksha_unrebutted_equal_counter(pack, case, gold):   # REQ-D8
+    v = _tie_world(pack, case, gold)
+    assert "satpratipaksha" in classes(v.verify(case, gold))
+
+
+def test_satpratipaksha_not_silenced_by_rebuttal_text(pack, case, gold):   # review B2
+    v = _tie_world(pack, case, gold)
     gold.rebuttals = [Rebuttal(rule_id="NAME-STRONG", reason="analyst note")]
-    assert "satpratipaksha" not in classes(verifier.verify(case, gold))
+    assert "satpratipaksha" in classes(v.verify(case, gold))
+
+
+def test_satpratipaksha_resolved_by_escalation(pack, case, gold):
+    v = _tie_world(pack, case, gold)
+    gold.nigamana.decision = pack.escalate_decision
+    assert "satpratipaksha" not in classes(v.verify(case, gold))
 
 
 def test_anupalabdhi_missing_search(verifier, case, gold):           # REQ-D9

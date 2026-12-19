@@ -365,6 +365,100 @@ def ignored_counter(case, arg, pack, rng):
     return None
 
 
+# ------------------------------------------------------------- adversarial operators
+# Added after review/ADVERSARIAL_REVIEW.md (A1-A3). They are labelled by construction from world
+# semantics (what holds on the record), never by calling the verifier.
+@operator("empty_argument", "savyabhichara", "obvious")
+def empty_argument(case, arg, pack, rng):
+    """Thesis and decision stand, but no rule and no reason back them (review A1)."""
+    case, arg = _copy(case, arg)
+    arg.udaharana, arg.hetu, arg.rebuttals = [], [], []
+    return case, arg, FaultLabel("savyabhichara", "empty_argument", "obvious")
+
+
+@operator("reasons_without_rule", "savyabhichara", "subtle")
+def reasons_without_rule(case, arg, pack, rng):
+    """True reasons are stated but the universal rule that licenses them is not cited (A1)."""
+    case, arg = _copy(case, arg)
+    arg.udaharana, arg.rebuttals = [], []
+    return case, arg, FaultLabel("savyabhichara", "reasons_without_rule", "subtle")
+
+
+def _rival_world(case, arg, pack, rng):
+    """Inject an equal-priority rival that holds on the record; returns (case, arg) or None."""
+    cited = _cited(arg, pack)
+    cands = _opposing(arg, pack, case, lambda r: r.priority == cited.priority)
+    rng.shuffle(cands)
+    for r in cands:
+        c2, a2 = _copy(case, arg)
+        if not _inject_satisfying(c2, a2.pratijna.subject, r, cited.condition_attrs(), rng,
+                                  "pratyaksha", "counter_evidence"):
+            continue
+        facts = resolve_record(c2, pack).values_for(a2.pratijna.subject)
+        stronger = [x for x in pack.rule_store().in_force(c2.decision_time)
+                    if x.priority > cited.priority and x.kind == "vyapti"
+                    and x.conclusion.predicate == cited.conclusion.predicate
+                    and x.satisfied_by(facts)]
+        if not stronger and _still_only(c2, a2, pack, [r]):
+            return c2, a2, r
+    return None
+
+
+@operator("decoy_citation", "satpratipaksha", "subtle")
+def decoy_citation(case, arg, pack, rng):
+    """Rival unaddressed, and a higher-priority rule that does NOT hold is cited as decoy (A2)."""
+    w = _rival_world(case, arg, pack, rng)
+    if w is None:
+        return None
+    c2, a2, r = w
+    cited = _cited(a2, pack)
+    facts = resolve_record(c2, pack).values_for(a2.pratijna.subject)
+    decoys = [x for x in pack.rule_store().in_force(c2.decision_time)
+              if x.priority > cited.priority and x.kind == "vyapti"
+              and x.conclusion.predicate == cited.conclusion.predicate
+              and x.conclusion.value == cited.conclusion.value and not x.satisfied_by(facts)]
+    if not decoys:
+        return None
+    d = rng.choice(decoys)
+    a2.udaharana.append(RuleRef(rule_id=d.id, version=d.version))
+    a2.rebuttals = [rb for rb in a2.rebuttals if rb.rule_id != r.id]
+    return c2, a2, FaultLabel("satpratipaksha", "decoy_citation", "subtle")
+
+
+@operator("junk_rebuttal", "satpratipaksha", "subtle")
+def junk_rebuttal(case, arg, pack, rng):
+    """Rival is 'rebutted' with a contentless reason; an equal-priority rule cannot be (A2)."""
+    w = _rival_world(case, arg, pack, rng)
+    if w is None:
+        return None
+    c2, a2, r = w
+    from ..core.model import Rebuttal
+    a2.rebuttals = [rb for rb in a2.rebuttals if rb.rule_id != r.id]
+    a2.rebuttals.append(Rebuttal(rule_id=r.id, reason=rng.choice(["n/a", "x", "reviewed", "see notes"])))
+    return c2, a2, FaultLabel("satpratipaksha", "junk_rebuttal", "subtle")
+
+
+@operator("tied_evidence", "svarupa_asiddha", "subtle")
+def tied_evidence(case, arg, pack, rng):
+    """Equally strong evidence at the same instant contradicts a stated reason (A3)."""
+    cands = [h for h in arg.hetu if h.evidence_refs and case.evidence_by_id(h.evidence_refs[0])]
+    if not cands:
+        return None
+    h = rng.choice(cands)
+    src = case.evidence_by_id(h.evidence_refs[0])
+    if isinstance(h.value, bool):
+        other = not h.value
+    elif isinstance(h.value, (int, float)):
+        other = h.value + 1
+    else:
+        return None
+    case, arg = _copy(case, arg)
+    case.evidence.append(Evidence(id=f"tie:{len(case.evidence)}", subject=src.subject,
+                                  pramana=src.pramana, source="second_source",
+                                  facts={h.attr: other}, observed_at=src.observed_at))
+    return case, arg, FaultLabel("svarupa_asiddha", "tied_evidence", "subtle")
+
+
 # ------------------------------------------------------------- anupalabdhi
 @operator("unsearched_absence", "anupalabdhi", "obvious")
 def unsearched_absence(case, arg, pack, rng):
