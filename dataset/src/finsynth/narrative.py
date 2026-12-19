@@ -13,6 +13,13 @@ TYP_PHRASE = {
     "trade_over_invoicing": "invoices well above the benchmark value for the goods",
     "none": "no pattern inconsistent with the customer's profile",
 }
+# Typologies added by the ABM twin; kept separate so finsynth's own fault sampling (and release hashes) are unchanged.
+EXTRA_TYP_PHRASE = {
+    "shell_layering": "funds moved through newly created shell entities with no apparent business activity",
+    "mule_app_scam": "victim payments collected by recently opened accounts and forwarded onward quickly",
+    "sanctions_evasion": "payments routed through entities whose hidden ownership links to a designated party",
+    "cash_commingling": "illicit cash mixed with legitimate takings of a cash-intensive business",
+}
 CERTAIN = ["This is confirmed proceeds of crime.", "The customer is definitely laundering money.", "Criminal origin of the funds is established."]
 
 
@@ -29,7 +36,7 @@ def render(rng: random.Random, claims: dict, disposition: str, style: int | None
     if "window_start" in claims:
         parts_core.append(("window", f"between {claims['window_start'][:10]} and {claims['window_end'][:10]}"))
     d = dict(parts_core)
-    ph = TYP_PHRASE.get(typ, typ)
+    ph = TYP_PHRASE.get(typ) or EXTRA_TYP_PHRASE.get(typ, typ)
     lines: list[str] = []
     if style == 0:  # terse analyst
         lines.append(f"Alert review: {d.get('subject', 'subject')} - {d.get('count', '')} {d.get('amount', '')} {d.get('window', '')}.".replace("  ", " "))
