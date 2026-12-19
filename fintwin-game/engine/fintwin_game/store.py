@@ -66,17 +66,24 @@ class Store:
         return {"txn_id": tid, "label": t["label"], "typology": t["typology"], "decoy_type": t["decoy_type"], "scheme": d["scheme"]}
 
     def cases(self, n=12):
-        """Mission list: accounts with 4+ transactions, half touched by a scheme transaction and half not, shuffled
-        deterministically. Nothing says which is which, so picking a case reveals no ground truth."""
+        """Mission list: accounts with 4-80 transactions, mixing accounts that touch laundering, accounts that only touch
+        benign look-alikes, and clean ones, shuffled deterministically. Nothing says which is which, so picking a case
+        reveals no ground truth."""
         import random
         rng = random.Random(7)
-        hot, cold = [], []
+        bad, decoy, cold = [], [], []
         for aid, tids in self.by_account.items():
-            if aid not in self.accounts or len(tids) < 4 or len(tids) > 60:
+            if aid not in self.accounts or len(tids) < 4 or len(tids) > 80:
                 continue
-            (hot if any(self.txns[t]["scheme_id"] for t in tids) else cold).append(aid)
-        hot.sort(); cold.sort(); rng.shuffle(hot); rng.shuffle(cold)
-        pick = hot[: n // 2] + cold[: n - n // 2]
+            if any(self.txns[t]["label"] == "1" for t in tids):
+                bad.append(aid)
+            elif any(self.txns[t]["scheme_id"] for t in tids):
+                decoy.append(aid)
+            else:
+                cold.append(aid)
+        for g in (bad, decoy, cold):
+            g.sort(); rng.shuffle(g)
+        pick = bad[: n // 2 - 1] + decoy[: n // 4] + cold[: n - (n // 2 - 1) - n // 4]
         rng.shuffle(pick)
         out = []
         for aid in pick:
