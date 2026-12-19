@@ -471,7 +471,7 @@ def checks(w) -> dict:
     for k, n in check_statements(w).items():
         v[k] += n
     for r in w.eco_returns:
-        if r["txn_id"] not in tids or r["amount"] <= 0:
+        if r["amount"] <= 0 or r["reason_code"] != "AM04":
             v["dd_return_row"] += 1
     acct_c = w.acct_country
     for t in w.led.txns:

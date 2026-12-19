@@ -29,11 +29,11 @@ class ReleaseRejected(Exception):
     pass
 
 
-def build(cfg: Config) -> World:
+def build(cfg: Config, monitor=None) -> World:
     w = build_world(cfg)
     run_baseline(w)
     w.watch = build_watchlist(w, random.Random(f"{cfg.seed}:watch"))
-    run_crime(w)
+    run_crime(w, monitor)
     w.led.txns.sort(key=lambda t: t["ts"])
     w.screening = build_screening(w)
     w.fraud = build_fraud(w)
@@ -98,7 +98,7 @@ def write_release(w: World, out: Path, per_class: int = 20, require_gate: bool =
         _csv(out / "graph/ownership.csv", w.ownership, source=False)
     for rel, rows in (("banks/banks.csv", w.eco_banks), ("banks/correspondent_relationships.csv", w.eco_corr), ("kyc/customers_kyc.csv", w.eco_kyc),
                       ("kyc/addresses.csv", w.eco_addr), ("corporate/legal_entities.csv", w.eco_entities), ("corporate/ownership_edges.csv", w.eco_edges),
-                      ("corporate/ubo.csv", w.eco_ubo), ("payments/rails.csv", w.eco_rails), ("payments/cards.csv", w.eco_cards), ("payments/mandates.csv", w.eco_mandates), ("payments/dd_returns.csv", w.eco_returns), ("payments/chargebacks.csv", w.eco_chargebacks), ("trade/invoices.csv", w.eco_invoices), ("trade/documents.csv", w.eco_trade_docs)):
+                      ("corporate/ubo.csv", w.eco_ubo), ("payments/rails.csv", w.eco_rails), ("payments/cards.csv", w.eco_cards), ("payments/mandates.csv", w.eco_mandates), ("payments/dd_returns.csv", w.eco_returns), ("payments/chargebacks.csv", w.eco_chargebacks), ("payments/declined_attempts.csv", w.eco_declines), ("trade/invoices.csv", w.eco_invoices), ("trade/documents.csv", w.eco_trade_docs)):
         _csv(out / rel, rows)
     rp = w.eco_reporting
     _csv(out / "reporting/tm_alerts.csv", rp["alerts"])
@@ -151,6 +151,14 @@ def write_release(w: World, out: Path, per_class: int = 20, require_gate: bool =
               "amounts": quality.amount_summary(led), "rule_baseline_utility": quality.rule_baseline(led), "rule_baseline_by_evasion": by_ev,
               "oracle_agreement": {"outputs_checked": len(ao) + len(so), "oracle_disagrees_with_label": mism},
               "calibration": cal, "ecosystem": eco, "open_data": w.provenance}
+    ad = getattr(w, "adaptation", None)
+    if ad:
+        L = ad["log"]
+        report["adaptation"] = {"epochs": ad["epochs"], "epoch_days": ad["epoch_days"], "monitor": "nyaya_verify.regtech AMLMonitor (default)",
+                                "detection_by_epoch": [round(sum(x["caught"] for x in L if x["epoch"] == e) / max(1, sum(1 for x in L if x["epoch"] == e)), 3) for e in range(ad["epochs"])],
+                                "schemes_by_epoch": [sum(1 for x in L if x["epoch"] == e) for e in range(ad["epochs"])],
+                                "style_mix_by_epoch": [dict(Counter(x["style"] for x in L if x["epoch"] == e)) for e in range(ad["epochs"])]}
+        _csv(out / "crime/adaptation_log.csv", L)
     (out / "quality_report.json").write_text(json.dumps(report, indent=2, sort_keys=True, default=str))
     files = sorted(p for p in out.rglob("*") if p.is_file() and p.name != "MANIFEST.json")
     (out / "MANIFEST.json").write_text(json.dumps({"files": {str(p.relative_to(out)): {"sha256": _sha(p), "bytes": p.stat().st_size} for p in files},

@@ -427,7 +427,7 @@ def make_orgs(w: World, rng: random.Random, n: int) -> list[Org]:
     return orgs
 
 
-def run_crime(w: World) -> Sim:
+def run_crime(w: World, monitor=None) -> Sim:
     cfg, rng = w.cfg, random.Random(f"{w.cfg.seed}:plan")
     sim = Sim(w)
     n_laund = max(len(ALL_TYPOLOGIES), round(cfg.laundering_per_1000 * cfg.n_persons / 1000))
@@ -439,11 +439,17 @@ def run_crime(w: World) -> Sim:
         typ = ALL_TYPOLOGIES[i % len(ALL_TYPOLOGIES)]
         plan.append((typ, rng.choice([o for o in orgs if typ in o.typologies] or orgs)))
     n_evade = min(cfg.sanction_evasion, max(1, n_laund // 6))
-    for typ, org in plan:
-        d0 = rng.randint(10, span)
-        getattr(sim, typ)(org, d0)
-    for _ in range(max(0, n_evade - sum(1 for t, _ in plan if t == "sanctions_evasion"))):
-        sim.sanctions_evasion(rng.choice(orgs), rng.randint(10, span))
+    days0 = [rng.randint(10, span) for _ in plan]
+    extra = [(rng.choice(orgs), rng.randint(10, span)) for _ in range(max(0, n_evade - sum(1 for t, _ in plan if t == "sanctions_evasion")))]
+    if cfg.adaptive:                                   # organisations learn their evasion style from a monitor's alerts, epoch by epoch
+        from .adaptation import run_epochs
+        items = [(d, typ, org) for (typ, org), d in zip(plan, days0)] + [(d, "!sanctions_evasion", org) for org, d in extra]
+        run_epochs(w, sim, items, orgs, span, cfg.adaptive_epochs, monitor)
+    else:
+        for (typ, org), d0 in zip(plan, days0):
+            getattr(sim, typ)(org, d0)
+        for org, d0 in extra:
+            sim.sanctions_evasion(org, d0)
     n_decoy = round(n_laund * cfg.decoys_per_laundering)
     for i in range(n_decoy):
         getattr(sim, DECOYS[i % len(DECOYS)])(rng.randint(10, span))

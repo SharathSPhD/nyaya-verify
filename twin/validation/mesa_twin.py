@@ -200,6 +200,13 @@ class TwinModel(mesa.Model):
         self.day += 1
         self.steps_done = self.day
 
+    def settled(self):
+        """Apply the shared balance constraint (fintwin.settlement) to the proposed payments: returns executed rows and the settlement stats."""
+        from fintwin.settlement import opening_balance, settle
+        opening = {a["account_id"]: opening_balance(a["monthly_income"]) for a in self.world.led.accounts}
+        ex, dec, st, _ = settle(self.txns, opening, {p.account for p in self.world.persons})
+        return ex, st
+
     def run(self, days: int):
         for _ in range(days):
             self.step()

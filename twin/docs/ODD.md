@@ -31,3 +31,6 @@ Format: Grimm et al. ODD (Overview, Design concepts, Details). Describes what th
 ## 4. Implementations
 - `fintwin` (custom, stdlib only): production engine, runs 60k agents in about a minute.
 - `validation/mesa_twin.py` (Mesa 3.5, independent re-implementation of the lawful layer from this document): reference for docking. See `docs/VALIDATION.md`.
+
+## 5. Stage D additions
+Balances: person accounts hold balances; intents settle in time order (`settlement.py`), so shortfalls change what is executed (returns, retries, scaled or declined payments). Adaptive crime (opt-in): criminal orgs choose typology and style per epoch by epsilon-greedy learning on whether the monitor alerted their previous scheme (`adaptation.py`). See VALIDATION.md Stage D for limits.
