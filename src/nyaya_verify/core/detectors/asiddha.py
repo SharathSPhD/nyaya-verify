@@ -78,7 +78,7 @@ class SvarupaAsiddha:
                                   f"hetu {h.id} uses {h.attr} from {ref}, whose scope "
                                   f"{ev.scope or '{}'} differs from the {_scope_gap(ctx, h.attr, ev)} "
                                   f"the rule requires", (h.id, ref))
-                elif not same(ev.facts[h.attr], h.value, rt, at):
+                elif not same(ev.facts[h.attr], h.value, rt, ctx.pack.attr_tolerances.get(h.attr, at)):
                     yield Finding(self.name, "fabricated_value", "upanaya",
                                   f"hetu {h.id} states {h.attr}={h.value!r} but evidence {ref} "
                                   f"records {ev.facts[h.attr]!r}", (h.id, ref))

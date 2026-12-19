@@ -68,3 +68,31 @@ def test_mistimed_evidence_excluded(pack, case):
 def test_evidence_lookup(case):
     assert case.evidence_by_id("E2").pramana == "upamana"
     assert case.evidence_by_id("nope") is None
+
+
+def test_per_attribute_tolerance_does_not_mask_other_fields():
+    from datetime import datetime
+
+    from nyaya_verify.core.model import Argument, Case, Entity, Evidence, Hetu, Nigamana, Pratijna, RuleRef
+    from nyaya_verify.core.pack import DomainPack
+    from nyaya_verify.core.verifier import Verifier
+    pack = DomainPack.model_validate({
+        "name": "t", "predicates": {"p": ["a", "b"]}, "decisions": {"p": {"a": "x", "b": "y"}},
+        "pramana_precedence": ["pratyaksha", "shabda", "anumana", "upamana"],
+        "attr_tolerances": {"amount": 0.01},
+        "rules": [{"id": "R", "version": 1, "kind": "vyapti", "priority": 1, "effective_from": "2020-01-01",
+                   "conclusion": {"predicate": "p", "value": "a"},
+                   "when": {"all": [{"attr": "amount", "op": "gt", "value": 1}]}}]})
+    t = datetime(2026, 1, 1)
+    case = Case(id="c", domain="t", decision_time=t, entities=[Entity(id="E")],
+                evidence=[Evidence(id="v", subject="E", pramana="pratyaksha", source="s",
+                                   facts={"amount": 10.0, "score": 0.5}, observed_at=t)])
+
+    def run(amount, score):
+        arg = Argument(case_id="c", pratijna=Pratijna(subject="E", predicate="p", value="a"),
+                       hetu=[Hetu(id="h1", subject="E", attr="amount", value=amount, evidence_refs=["v"]),
+                             Hetu(id="h2", subject="E", attr="score", value=score, evidence_refs=["v"])],
+                       udaharana=[RuleRef(rule_id="R", version=1)], nigamana=Nigamana(decision="x"))
+        return Verifier(pack).verify(case, arg).verdict
+    assert run(10.005, 0.5) == "accept"        # within the money tolerance
+    assert run(10.0, 0.505) != "accept"        # the same slack does not apply to score
