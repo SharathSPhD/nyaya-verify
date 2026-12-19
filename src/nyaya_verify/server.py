@@ -4,6 +4,7 @@
   POST /v1/verify/{domain}        {"case":…, "output":{kind,payload,meta}|<raw>, "adapter":…}
   POST /v1/verify/{domain}/batch  {"items":[{case, output, adapter?}, …]}
   POST /v1/regtech/{screen|aml|fraud}  software+ML tier outputs as evidence (see regtech/api.py)
+  GET  /v1/models  /v1/models/{id@version}[/card]   versioned ML model registry (cards; see bench/registry.py)
   GET  /v1/audit/verify           chain integrity of the audit log
   GET  /v1/audit/{case_id}?format=md|json   decision record for one case
 Auth: set NYAYA_API_KEY (or api_key=) and send `Authorization: Bearer <key>` / `X-API-Key`.
@@ -70,6 +71,17 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
             rid = self._guard()
             if rid is None:
                 return
+            if u.path in ("/v1/models",) or u.path.startswith("/v1/models/"):
+                from .bench.registry import card_markdown, load_cards
+                cards = load_cards()
+                if u.path == "/v1/models":
+                    return self._send(200, {"models": [{k: c[k] for k in ("id", "version", "layer", "algorithm")} for c in cards.values()]})
+                key = u.path[len("/v1/models/"):].removesuffix("/card")
+                if key not in cards:
+                    return self._send(404, {"error": f"unknown model {key!r}; GET /v1/models lists id@version"})
+                if u.path.endswith("/card"):
+                    return self._send(200, card_markdown(cards[key]), "text/markdown")
+                return self._send(200, cards[key])
             parts = u.path.strip("/").split("/")
             if u.path == "/metrics":
                 return self._send(200, nyaya.metrics.render(), "text/plain; version=0.0.4", rid)

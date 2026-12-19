@@ -55,3 +55,14 @@ def test_psro_runs_on_cyclic_game_and_records_history():
     res = psro.run(att_br, def_br, payoff, 0, 0, 4, log=lambda *_: None)
     assert len(res["history"]) == 4
     assert psro.cyclicity(np.array(res["payoff"])) >= 0.0
+
+
+def test_registry_card_validation_and_markdown(tmp_path):
+    from nyaya_verify.bench import registry as R
+    c = R.make_card("aml-edge-lgbm", "0.1.0", "lightgbm", {"num_leaves": 31}, {"twin": {"f1": 0.9}}, {"source": "fintwin"}, ["x"])
+    (tmp_path / "a.json").write_text(__import__("json").dumps(c))
+    cards = R.load_cards(tmp_path)
+    assert list(cards) == ["aml-edge-lgbm@0.1.0"] and "Model card" in R.card_markdown(c)
+    (tmp_path / "b.json").write_text('{"id": "x"}')
+    with pytest.raises(ValueError):
+        R.load_cards(tmp_path)

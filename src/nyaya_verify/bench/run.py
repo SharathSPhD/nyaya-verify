@@ -48,12 +48,21 @@ def prep(df):
     return F.to_numpy(), df["label"].to_numpy(), list(F.columns)
 
 
+def quantile_norm(parts):
+    """Per-dataset rank normalisation fitted on that dataset's own train split, features only (no labels): removes
+    scale effects such as world size and currency so a model can be moved between generators. parts = (tr, va, te) tuples."""
+    from sklearn.preprocessing import QuantileTransformer
+    qt = QuantileTransformer(n_quantiles=500, subsample=200_000, output_distribution="uniform", random_state=0).fit(parts[0][0])
+    return [(qt.transform(p[0]).astype("float32"),) + tuple(p[1:]) for p in parts]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--samld"); ap.add_argument("--samld-rows", type=int)
     ap.add_argument("--twin-size", default="small"); ap.add_argument("--twin-seeds", default="7")
     ap.add_argument("--twin-over", default="{}", help='JSON Config overrides, e.g. {"adaptive":true,"per_bank":true}')
     ap.add_argument("--models", default="logreg,hgb,lightgbm,iforest")
+    ap.add_argument("--norm", choices=["none", "quantile"], default="none")
     ap.add_argument("--no-tune", action="store_true"); ap.add_argument("--out", default="results/bench/ml.json")
     a = ap.parse_args(argv)
     names, rep, t0 = a.models.split(","), {"protocol": __doc__, "runs": {}}, time.time()
@@ -67,12 +76,16 @@ def main(argv=None):
         df = twin_world(a.twin_size, sd, **over)
         tr, va, te = temporal_split(df)
         twin[sd] = [prep(p) + (len(p),) for p in (tr, va, te)]
+        if a.norm == "quantile":
+            twin[sd] = quantile_norm(twin[sd])
         log(f"twin seed {sd}: {len(df)} edges, {int(df.label.sum())} laundering")
     saml = None
     if a.samld:
         df = load_samld(a.samld, a.samld_rows)
         tr, va, te = temporal_split(df)
         saml = [prep(p) + (len(p),) for p in (tr, va, te)]
+        if a.norm == "quantile":
+            saml = quantile_norm(saml)
         log(f"SAML-D: {len(df)} edges, {int(df.label.sum())} laundering")
     for name in names:
         r = rep["runs"].setdefault(name, {})
@@ -92,6 +105,21 @@ def main(argv=None):
                 r[f"twin2samld/seed{sd}"] = {"params": params, "threshold_from_twin": thr, **at_threshold(st, s_te[1], thr),
                                              "pr_auc": pa(st, s_te[1]), "roc_auc": roc_auc(st, s_te[1]), "base_rate": float(s_te[1].mean())}
                 log(name, f"twin2samld seed{sd}", {k: round(r[f'twin2samld/seed{sd}'][k], 3) for k in ("f1", "pr_auc")})
+        if saml and twin:
+            # (b) does the twin help the EXTERNAL task? hyper-parameters chosen on twin only, then fit on SAML-D train;
+            # (c) SAML-D train + twin worlds (laundering from the twin as extra positives), threshold on SAML-D validation.
+            tr, va, te = saml
+            sd0 = next(iter(twin))
+            twin_params = r[f"twin_in/seed{sd0}"]["params"]
+            Xt, yt = sub_train(tr[0], tr[1])
+            m = M.ZOO[name](**twin_params).fit(Xt, yt)
+            r["samld_in_twinhp"] = {"params": twin_params, **evaluate(m.score(va[0]), va[1], m.score(te[0]), te[1])}
+            log(name, "samld_in_twinhp", {k: round(r["samld_in_twinhp"][k], 3) for k in ("f1", "pr_auc")})
+            if sup:
+                Xa = np.vstack([Xt] + [twin[s_][0][0] for s_ in twin]); ya = np.concatenate([yt] + [twin[s_][0][1] for s_ in twin])
+                m = M.ZOO[name](**twin_params).fit(Xa, ya)
+                r["samld_aug_twin"] = {"params": twin_params, **evaluate(m.score(va[0]), va[1], m.score(te[0]), te[1])}
+                log(name, "samld_aug_twin", {k: round(r["samld_aug_twin"][k], 3) for k in ("f1", "pr_auc")})
         if saml:
             tr, va, te = saml
             Xt, yt = sub_train(tr[0], tr[1])
