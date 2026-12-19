@@ -34,6 +34,7 @@ class LiveMonitor:
         self.verifier = Verifier(self.pack, VerifierConfig())
         self.adapter, self.fs, self.rounds = get_adapter("json"), builtin_features(), max_repair_rounds
         self.last: dict = {}
+        self.errors: list[str] = []
 
     def __call__(self, txns: list[Txn], monthly_income: dict[str, float] | None = None) -> dict[str, set[str]]:
         inc = monthly_income or {}
@@ -73,7 +74,10 @@ class LiveMonitor:
                     continue
                 try:
                     arg = self.adapter.to_argument(o, cases[by_id[cid]])
-                except Exception:  # noqa: BLE001
+                except Exception as e:  # noqa: BLE001  (malformed agent output: no action, recorded)
+                    self.errors.append(f"{cid}: {type(e).__name__}")
+                    arg = None
+                if arg is None:
                     continue
                 if not self.verify:
                     if arg.nigamana.decision == "file_sar":
