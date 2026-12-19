@@ -141,7 +141,11 @@ def cmd_pack(a):
         if a.dry_run:
             print(P.COMPILE_PROMPT.format(name=a.name, policy=text))
             return
-        pack, issues, raw = P.compile_policy(text, a.name, P.cli_llm(a.llm_cmd))
+        try:
+            pack, issues, raw = P.compile_policy(text, a.name, P.cli_llm(a.llm_cmd))
+        except (RuntimeError, ValueError, OSError) as e:
+            print(f"compile failed: {e}", file=sys.stderr)
+            sys.exit(2)
         Path(a.out).write_text(raw)
         print(f"compiled {len(pack.rules)} rules -> {a.out}; review before use")
         for i in issues:

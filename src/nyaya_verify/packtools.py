@@ -175,6 +175,7 @@ def cli_llm(cmd: str = "claude -p", timeout: int = 300) -> Callable[[str], str]:
         r = subprocess.run(cmd.split(), input=prompt, capture_output=True, text=True, timeout=timeout,
                            check=False)
         if r.returncode:
-            raise RuntimeError(f"{cmd} failed: {r.stderr[:300]}")
+            raise RuntimeError(f"{cmd} failed (exit {r.returncode}): "
+                               f"{(r.stderr or r.stdout).strip()[:300]}")
         return r.stdout
     return call
