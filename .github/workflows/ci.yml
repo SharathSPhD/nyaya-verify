@@ -46,3 +46,15 @@ jobs:
           docker run -d --name nyaya -p 8787:8787 -e NYAYA_API_KEY=k nyaya-verify
           for i in $(seq 20); do curl -sf localhost:8787/healthz && break; sleep 1; done
           curl -sf -H "X-API-Key: k" localhost:8787/v1/domains
+  dataset:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -e dataset[dev]
+      - run: pytest -q dataset
+      - name: release reproducibility (checked-in small release must match a fresh build)
+        run: |
+          finsynth --size small --seed 7 --out /tmp/fresh >/dev/null
+          diff <(python -c "import json;print(json.dumps(json.load(open('/tmp/fresh/MANIFEST.json')),sort_keys=True))") <(python -c "import json;print(json.dumps(json.load(open('dataset/releases/v0.1-small/MANIFEST.json')),sort_keys=True))")
