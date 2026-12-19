@@ -284,7 +284,7 @@ def settle_baseline(world, intents) -> None:
     from .settlement import opening_balance, settle
     opening = {a["account_id"]: opening_balance(a["monthly_income"]) for a in world.led.accounts}
     constrained = {p.account for p in world.persons}
-    executed, declines, stats, _ = settle(intents, opening, constrained)
+    executed, declines, stats, _ = settle(intents, opening, constrained, horizon=world.cfg.days)
     for d, s_, t_, a_, f_ in executed:
         world.led.add(d, s_, t_, a_, f_)
     world.opening_balance = opening
