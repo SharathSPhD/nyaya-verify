@@ -9,6 +9,7 @@ from . import names
 from .geo import build_jurisdictions, gini_to_sigma
 from .model import EPOCH, Business, Ledger, Person, fake_iban, lognormal
 from .sources import load_snapshots
+from .timing import event_days
 
 SECTORS = {  # sector: (weight, cash_share, revenue multiple of local median income)
     "retail": (0.22, 0.45, 9), "restaurant": (0.14, 0.55, 7), "construction": (0.10, 0.10, 14),
@@ -207,16 +208,16 @@ def run_baseline(world: World) -> None:
     # peer-to-peer and cash
     for p in persons:
         j = js[p.country]
-        for _ in range(_poisson(rng, 1.4 * days / 30)):
-            q = pid[rng.choice(p.contacts)] if p.contacts else None
-            if q:
+        if p.contacts:
+            for t in event_days(rng, 1.4, days):
+                q = pid[rng.choice(p.contacts)]
                 fmt = "wire" if q.country != p.country else "ACH"
-                led.add(when(rng.randrange(days), False), p.account, q.account, lognormal(rng, p.income * 0.08, 0.8), fmt)
-        for _ in range(_poisson(rng, (1.2 + 2.5 * (1 - j.findex / 100)) * days / 30)):
-            led.add(when(rng.randrange(days)), p.account, p.account, lognormal(rng, p.income * 0.09, 0.6), "cash_withdrawal")
+                led.add(t, p.account, q.account, lognormal(rng, p.income * 0.08, 0.8), fmt)
+        for t in event_days(rng, 1.2 + 2.5 * (1 - j.findex / 100), days):
+            led.add(t, p.account, p.account, lognormal(rng, p.income * 0.09, 0.6), "cash_withdrawal")
         if rng.random() < 0.15 * (1 - j.findex / 100) * 3:                      # informal-economy cash income
-            for _ in range(_poisson(rng, 1.5 * days / 30)):
-                led.add(when(rng.randrange(days)), p.account, p.account, lognormal(rng, p.income * 0.25, 0.5), "cash_deposit")
+            for t in event_days(rng, 1.5, days):
+                led.add(t, p.account, p.account, lognormal(rng, p.income * 0.25, 0.5), "cash_deposit")
     # remittances: migrants in richer countries support family in higher remittance-dependence countries
     recv = [(c, js[c].remit_gdp * js[c].pop ** 0.5) for c in sorted(world._by_c) if js[c].income_group != "High income"]
     rc, rw = [x[0] for x in recv], [x[1] for x in recv]
@@ -236,18 +237,20 @@ def run_baseline(world: World) -> None:
         if b.cash_share > 0.05:
             for wk in range(0, days, 7):
                 amt = b.revenue * b.cash_share / 4.3 * rng.uniform(0.6, 1.4)
-                led.add(when(wk + rng.randint(0, 6)), b.account, b.account, amt, "cash_deposit")
+                dd = wk + rng.randint(0, 6)
+                if dd < days:                                # found by Mesa docking: deposits used to spill past the horizon
+                    led.add(when(dd), b.account, b.account, amt, "cash_deposit")
         peers = world._biz_by_c.get(b.country, [])
-        for _ in range(_poisson(rng, 2.0 * days / 30)):
+        for t in event_days(rng, 2.0, days):
             q = rng.choice(peers)
             if q.bid != b.bid:
                 x = lognormal(rng, b.revenue * 0.12, 0.7)
-                led.add(when(rng.randrange(days)), b.account, q.account, x, "wire" if x > 5000 and rng.random() < 0.6 else "ACH")
+                led.add(t, b.account, q.account, x, "wire" if x > 5000 and rng.random() < 0.6 else "ACH")
         if b.sector == "import_export":
-            for _ in range(_poisson(rng, 0.6 * days / 30)):
+            for t in event_days(rng, 0.6, days):
                 pc = _wchoice(rng, sorted(world._biz_by_c), [js[c].trade_gdp * js[c].pop ** 0.3 for c in sorted(world._biz_by_c)])
                 q = rng.choice(world._biz_by_c[pc])
-                led.add(when(rng.randrange(days)), b.account, q.account, lognormal(rng, b.revenue * 0.12, 0.7), "wire")
+                led.add(t, b.account, q.account, lognormal(rng, b.revenue * 0.12, 0.7), "wire")
 
 
 def _poisson(rng, lam: float) -> int:

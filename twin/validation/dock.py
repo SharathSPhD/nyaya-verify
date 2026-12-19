@@ -1,0 +1,144 @@
+"""Docking (Axtell et al. 1996): do two independent implementations of the same conceptual model give the same
+distributions? Same population per seed; behaviour differs by implementation; compare to the within-engine noise floor."""
+from __future__ import annotations
+
+import json
+import math
+import statistics
+import sys
+import time
+from collections import Counter, defaultdict
+from pathlib import Path
+
+import numpy as np
+from scipy import stats
+
+sys.path.insert(0, str(Path(__file__).parent))
+from mesa_twin import TwinModel  # noqa: E402
+
+from fintwin.calibrate import BENFORD, gini, spearman  # noqa: E402
+from fintwin.world import Config, build_world, run_baseline  # noqa: E402
+
+FORMATS = ["ACH", "wire", "cash_deposit", "cash_withdrawal"]
+
+
+def rows_custom(w):
+    return [(t["ts"], t["src_account"], t["dst_account"], t["amount"], t["payment_format"]) for t in w.led.txns], None
+
+
+def run_pair(seed: int, n: int, days: int, params=None):
+    cfg = Config(seed=seed, n_persons=n, days=days)
+    w = build_world(cfg)
+    t0 = time.time()
+    mm = TwinModel(w, seed=seed * 101 + 1, params=params)
+    mm.run(days)
+    t_mesa = time.time() - t0
+    mesa_rows = [(d, s, t, a, f) for d, s, t, a, f in mm.txns]
+    t0 = time.time()
+    run_baseline(w)
+    t_cust = time.time() - t0
+    from fintwin.model import EPOCH
+    cust_rows = [((datetime_to_day(t["ts"], EPOCH)), t["src_account"], t["dst_account"], t["amount"], t["payment_format"]) for t in w.led.txns]
+    return w, cust_rows, mesa_rows, t_cust, t_mesa, mm
+
+
+def datetime_to_day(ts, EPOCH):
+    from datetime import datetime
+    return (datetime.strptime(ts, "%Y-%m-%dT%H:%M:%S") - EPOCH).total_seconds() / 86400
+
+
+def metrics(w, rows, days):
+    by = defaultdict(list)
+    for d, s, t, a, f in rows:
+        by[f].append(a)
+    cnt = {f: len(by[f]) for f in FORMATS}
+    amts = {f: np.array(by[f]) for f in FORMATS}
+    out_deg, in_deg = defaultdict(set), defaultdict(set)
+    vol = defaultdict(float)
+    for d, s, t, a, f in rows:
+        if s != t:
+            out_deg[s].add(t)
+            in_deg[t].add(s)
+        vol[s] += a
+    od = np.array([len(v) for v in out_deg.values()])
+    idg = np.array([len(v) for v in in_deg.values()])
+    dom = np.bincount([int(d) % 30 for d, *_ in rows], minlength=30) / max(1, len(rows))
+    wk = np.bincount([int(d) % 7 for d, *_ in rows], minlength=7) / max(1, len(rows))
+    ben = [a for d, s, t, a, f in rows if f in ("ACH", "wire") and a >= 1]
+    c = Counter(int(f"{a:.6e}"[0]) for a in ben)
+    n = sum(c.values())
+    mad = statistics.mean(abs(c.get(k, 0) / n - BENFORD[k - 1]) for k in range(1, 10))
+    wd, tot = Counter(), Counter()
+    for d, s, t, a, f in rows:
+        cc = w.acct_country[s]
+        tot[cc] += 1
+        wd[cc] += f == "cash_withdrawal"
+    cs = [x for x in tot if tot[x] >= 80]
+    rho = spearman([wd[x] / tot[x] for x in cs], [1 - w.js[x].findex / 100 for x in cs])
+    return dict(counts=cnt, total=len(rows), amts=amts, od=od, idg=idg, dom=dom, wk=wk, benford_mad=mad,
+                vol_gini=gini(list(vol.values())), deg_ratio=float(np.percentile(np.concatenate([od, idg]), 99) / max(1, np.median(np.concatenate([od, idg])))),
+                cash_vs_excl=rho)
+
+
+def ks(a, b):
+    return float(stats.ks_2samp(a, b).statistic)
+
+
+def main(seeds=8, n=3000, days=150, out="twin/results/mesa-docking.json"):
+    runs = []
+    for s in range(1, seeds + 1):
+        w, cr, mr, tc, tm, _ = run_pair(s, n, days)
+        runs.append(dict(custom=metrics(w, cr, days), mesa=metrics(w, mr, days), t_custom=tc, t_mesa=tm))
+        print("seed", s, "custom", len(cr), "mesa", len(mr), flush=True)
+    res = {"seeds": seeds, "n_persons": n, "days": days, "tests": {}}
+    # 1 aggregate counts, TOST equivalence on log ratio (margin +-5%)
+    for f in FORMATS + ["total"]:
+        c = np.array([r["custom"]["total"] if f == "total" else r["custom"]["counts"][f] for r in runs], float)
+        m = np.array([r["mesa"]["total"] if f == "total" else r["mesa"]["counts"][f] for r in runs], float)
+        lr = np.log(m / c)
+        se = lr.std(ddof=1) / math.sqrt(len(lr))
+        mean = lr.mean()
+        margin = math.log(1.05)
+        t1 = (mean + margin) / se
+        t2 = (margin - mean) / se
+        p = max(1 - stats.t.cdf(t1, len(lr) - 1), 1 - stats.t.cdf(t2, len(lr) - 1))
+        tcrit = stats.t.ppf(0.975, len(lr) - 1)
+        res["tests"][f"count_{f}"] = dict(mean_ratio=round(math.exp(mean), 4), ci95_ratio=[round(math.exp(mean - tcrit * se), 4), round(math.exp(mean + tcrit * se), 4)],
+                                          paired_t_p=round(float(stats.ttest_rel(m, c).pvalue), 4), tost_p_5pct=round(p, 4), equivalent=bool(p < 0.05))
+    # 2 distributions: engine-vs-engine KS compared with within-engine noise floor (seed i vs seed i+1, different populations -> use mesa vs mesa seeds too)
+    def pooled(key, eng, f=None):
+        return np.concatenate([(r[eng]["amts"][f] if key == "amts" else r[eng][key]) for r in runs])
+    for f in FORMATS:
+        a, b = pooled("amts", "custom", f), pooled("amts", "mesa", f)
+        noise = [ks(runs[i]["custom"]["amts"][f], runs[i + 1]["custom"]["amts"][f]) for i in range(len(runs) - 1)]
+        noise_m = [ks(runs[i]["mesa"]["amts"][f], runs[i + 1]["mesa"]["amts"][f]) for i in range(len(runs) - 1)]
+        paired = [ks(r["custom"]["amts"][f], r["mesa"]["amts"][f]) for r in runs]
+        res["tests"][f"amount_ks_{f}"] = dict(pooled_D=round(ks(a, b), 4), paired_D_mean=round(float(np.mean(paired)), 4),
+                                              noise_floor_custom_D=round(float(np.mean(noise)), 4), noise_floor_mesa_D=round(float(np.mean(noise_m)), 4),
+                                              within_noise=bool(np.mean(paired) <= max(np.mean(noise), np.mean(noise_m)) * 1.5))
+    for key in ("od", "idg"):
+        paired = [ks(r["custom"][key], r["mesa"][key]) for r in runs]
+        noise = [ks(runs[i]["custom"][key], runs[i + 1]["custom"][key]) for i in range(len(runs) - 1)]
+        res["tests"][f"{key}_degree_ks"] = dict(paired_D_mean=round(float(np.mean(paired)), 4), noise_floor_D=round(float(np.mean(noise)), 4),
+                                                within_noise=bool(np.mean(paired) <= np.mean(noise) * 1.5))
+    # 3 scalar stylised facts
+    for k in ("benford_mad", "vol_gini", "deg_ratio", "cash_vs_excl"):
+        c = np.array([r["custom"][k] for r in runs])
+        m = np.array([r["mesa"][k] for r in runs])
+        t = stats.ttest_rel(c, m)
+        res["tests"][k] = dict(custom=round(float(c.mean()), 4), mesa=round(float(m.mean()), 4), paired_t_p=round(float(t.pvalue), 4), rel_diff=round(float(abs(m.mean() - c.mean()) / abs(c.mean())), 4))
+    # 4 temporal profile
+    dc, dm = np.mean([r["custom"]["dom"] for r in runs], 0), np.mean([r["mesa"]["dom"] for r in runs], 0)
+    res["tests"]["day_of_month_profile"] = dict(pearson=round(float(np.corrcoef(dc, dm)[0, 1]), 4), max_abs_diff=round(float(np.abs(dc - dm).max()), 4),
+                                                payday_share_custom=round(float(dc[24:28].sum()), 4), payday_share_mesa=round(float(dm[24:28].sum()), 4))
+    wc, wm = np.mean([r["custom"]["wk"] for r in runs], 0), np.mean([r["mesa"]["wk"] for r in runs], 0)
+    res["tests"]["weekday_profile"] = dict(custom=[round(float(x), 3) for x in wc], mesa=[round(float(x), 3) for x in wm],
+                                           note="both engines draw timestamps without a weekday effect; real payment systems show one")
+    res["runtime_s"] = dict(custom=round(float(np.mean([r["t_custom"] for r in runs])), 3), mesa=round(float(np.mean([r["t_mesa"] for r in runs])), 3))
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    Path(out).write_text(json.dumps(res, indent=1))
+    print(json.dumps(res, indent=1))
+
+
+if __name__ == "__main__":
+    main()

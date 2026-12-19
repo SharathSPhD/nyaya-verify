@@ -13,3 +13,8 @@ Loop: the twin generates, the platform vets (`nyaya_verify.connectors.fintwin.ve
 
 ## Held-out variants (done)
 `fintwin generate --variants --seed N` adds graph-visible variants the rules were not tuned for: `cycle` with every hop split across two accounts (`variant: split_hops`) and `rapid_pass_through` with a ~30-day dwell (`variant: long_dwell`), only at medium/high evasion, recorded per scheme with its evasion level. Default output is unchanged. Use a different seed and `--laundering-per-1000` / `--decoys-per-laundering` for a different organisation and parameter draw.
+
+## From the Mesa validation (issues 76, 77)
+- Emergent, adaptive crime in Mesa: organisations that observe detections and change structuring band, dwell and hop count; balances with overdraft limits so liquidity constrains behaviour. Today crime is scripted.
+- Test amounts and inter-event times against real public marginals (PaySim, SAML-D, AMLworld) once access allows; keep them external benchmarks only.
+- Extend docking to the crime layer once it is agent-based.
