@@ -29,3 +29,11 @@ def test_unknown_tier_fails_closed():
     case, gold = make("aml", 3)
     case.risk_tier = "weird"
     assert any(f.subtype == "unknown_risk_tier" for f in _verify(case, gold).findings)
+
+
+def test_free_text_without_claim_escalates_not_raises():
+    from nyaya_verify.sdk import Nyaya
+    case, _ = make("aml", 3)
+    v = Nyaya().verify("aml", case, "Looked fine to me, probably ok.", adapter="narrative")
+    assert v.verdict == "escalate"
+    assert v.trace.findings[0].subtype == "unextractable_claim"
