@@ -11,8 +11,40 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "${{ matrix.python }}"}
       - run: pip install -e ".[dev]"
-      - run: ruff check src/nyaya_verify/{sdk,audit,schema,server,packtools,builtin,observability}.py src/nyaya_verify/adapters/frameworks.py src/nyaya_verify/integrations
+      - run: ruff check src/nyaya_verify/{sdk,audit,schema,server,packtools,builtin,observability,plugins,openapi,client,mcp_server,datasets}.py src/nyaya_verify/adapters/frameworks.py src/nyaya_verify/integrations
       - run: pytest -q
+  frameworks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -e ".[dev]" langgraph openai-agents claude-agent-sdk
+      - run: pytest -q tests/test_agent_frameworks.py tests/test_mcp_server.py
+      - name: AutoGen needs mcp<2, so it gets its own environment
+        run: |
+          python -m venv /tmp/ag && /tmp/ag/bin/pip install -e ".[dev]" autogen-agentchat "autogen-ext[mcp]" "mcp<2"
+          /tmp/ag/bin/pytest -q tests/test_agent_frameworks.py
+  crewai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: "CrewAI and its MCP tool adapter (own environment, it pins its own mcp)"
+        run: |
+          pip install -e ".[dev]" crewai "crewai-tools[mcp]"
+          CREWAI_DISABLE_TELEMETRY=true OTEL_SDK_DISABLED=true pytest -q tests/test_agent_frameworks.py -k "crewai"
+  hermes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: "Hermes Agent MCP client discovers and calls the verifier"
+        run: |
+          pip install -e ".[dev]" "hermes-agent[mcp]"
+          pytest -q tests/test_agent_frameworks.py -k "hermes"
   package:
     runs-on: ubuntu-latest
     steps:
@@ -34,3 +66,15 @@ jobs:
           docker run -d --name nyaya -p 8787:8787 -e NYAYA_API_KEY=k nyaya-verify
           for i in $(seq 20); do curl -sf localhost:8787/healthz && break; sleep 1; done
           curl -sf -H "X-API-Key: k" localhost:8787/v1/domains
+  dataset:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -e dataset[dev]
+      - run: pytest -q dataset
+      - name: release reproducibility (checked-in small release must match a fresh build)
+        run: |
+          finsynth --size small --seed 7 --out /tmp/fresh >/dev/null
+          diff <(python -c "import json;print(json.dumps(json.load(open('/tmp/fresh/MANIFEST.json')),sort_keys=True))") <(python -c "import json;print(json.dumps(json.load(open('dataset/releases/v0.1-small/MANIFEST.json')),sort_keys=True))")

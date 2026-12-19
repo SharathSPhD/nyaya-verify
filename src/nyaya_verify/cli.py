@@ -82,7 +82,7 @@ def _nyaya(a):
     if getattr(a, "platform", None):
         from .platform.service import Platform
         return Nyaya.from_platform(Platform.from_config(a.platform), audit=audit)
-    n = Nyaya(audit=audit)
+    n = Nyaya(audit=audit, plugins=True)
     for spec in getattr(a, "pack", None) or []:
         name, _, path = spec.partition("=")
         reg = os.environ.get("NYAYA_PACK_REGISTRY")
@@ -101,6 +101,30 @@ def cmd_serve(a):
           f"auth={'on' if os.environ.get('NYAYA_API_KEY') else 'off'} "
           f"audit={'on' if n.audit_log else 'off'}", flush=True)
     srv.serve_forever()
+
+
+def cmd_mcp(a):
+    from .mcp_server import build
+    build(a.audit_log, a.pack, not a.no_plugins).serve()
+
+
+def cmd_plugins(a):
+    from .plugins import discover
+    n = Nyaya_for_plugins()
+    print(json.dumps({**n.plugin_report.to_dict(),
+                      "advertised": [f"{e.group}:{e.name}" for e in discover()]}, indent=2))
+
+
+def Nyaya_for_plugins():
+    from .sdk import Nyaya
+    return Nyaya(plugins=True)
+
+
+def cmd_openapi(a):
+    from .openapi import openapi_spec
+    from .sdk import Nyaya
+    text = json.dumps(openapi_spec(Nyaya()), indent=2)
+    Path(a.out).write_text(text) if a.out else print(text)
 
 
 def cmd_check(a):
@@ -258,6 +282,11 @@ def main(argv=None):
     s.add_argument("--pack", action="append", help="extra domain as name=path/to/pack.yaml")
     s.add_argument("--audit-log"); s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8787)
+    m = sub.add_parser("mcp", help="MCP server over stdio"); m.set_defaults(fn=cmd_mcp)
+    m.add_argument("--audit-log"); m.add_argument("--pack", action="append")
+    m.add_argument("--no-plugins", action="store_true")
+    sub.add_parser("plugins", help="list discovered plugins").set_defaults(fn=cmd_plugins)
+    o = sub.add_parser("openapi"); o.set_defaults(fn=cmd_openapi); o.add_argument("--out")
     c = sub.add_parser("check"); c.set_defaults(fn=cmd_check)
     c.add_argument("--domain", required=True); c.add_argument("--case", required=True)
     c.add_argument("--output", required=True); c.add_argument("--adapter", default="json")

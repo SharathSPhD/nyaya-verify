@@ -16,9 +16,11 @@ from pathlib import Path
 from typing import Any
 
 from .adapters.base import AgentOutput, get_adapter
+from .adapters.narrative import UnextractableClaim
 from .audit import AuditLog, build_record
 from .builtin import builtin_names, load_builtin
-from .core.model import Argument, Case
+from .core.findings import Finding
+from .core.model import Argument, Case, Nigamana, Pratijna
 from .core.pack import DomainPack
 from .core.verifier import Trace, Verifier, VerifierConfig
 from .observability import Metrics, log_event
@@ -74,7 +76,7 @@ class Nyaya:
     def __init__(self, packs: dict[str, DomainPack | str | Path] | None = None,
                  config: VerifierConfig | dict | None = None, audit: AuditLog | None = None,
                  default_adapter: str = "native", store_payload: bool = False,
-                 metrics: Metrics | None = None):
+                 metrics: Metrics | None = None, plugins: bool = False):
         if packs is None:
             packs = {n: load_builtin(n) for n in builtin_names()}
         self.default_adapter = default_adapter
@@ -88,6 +90,28 @@ class Nyaya:
         self._hooks: list[Callable[[Verification], None]] = []
         for name, p in packs.items():
             self.register(name, p)
+        self.plugin_report = None
+        self._datasets: dict[str, Any] = {}
+        if plugins:
+            self.load_plugins()
+
+    def register_dataset(self, connector) -> None:
+        self._datasets[connector.name] = connector
+
+    def dataset(self, name: str):
+        try:
+            return self._datasets[name]
+        except KeyError:
+            raise KeyError(f"unknown dataset {name!r}; registered: {sorted(self._datasets)}") from None
+
+    def datasets(self) -> list[str]:
+        return sorted(self._datasets)
+
+    def load_plugins(self):
+        """Discover and register installed plugins (entry points); failures are isolated."""
+        from .plugins import load_plugins
+        self.plugin_report = load_plugins(self)
+        return self.plugin_report
 
     # ----- construction -------------------------------------------------------------------
     @classmethod
@@ -158,8 +182,29 @@ class Nyaya:
             output = AgentOutput.model_validate(output)
         elif not isinstance(output, AgentOutput):
             output = AgentOutput(kind="raw", payload=output)
-        arg = get_adapter(adapter or self.default_adapter).to_argument(output, case)
+        try:
+            arg = get_adapter(adapter or self.default_adapter).to_argument(output, case)
+        except UnextractableClaim as e:
+            return self._unverifiable(domain, case, output, str(e))
         return self.verify_argument(domain, case, arg, history)
+
+    def _unverifiable(self, domain: str, case: Case, output: AgentOutput, why: str) -> Verification:
+        """Proof-carrying rule: a claim that cannot be extracted has no certificate, so it escalates."""
+        text = str(output.payload)
+        arg = Argument(case_id=case.id, pratijna=Pratijna(subject=case.subject if hasattr(case, "subject") else case.id,
+                       predicate="unextracted", value=""), hetu=[], udaharana=[],
+                       nigamana=Nigamana(decision=""), narrative=text)
+        f = Finding("unproven", "unextractable_claim", "pratijna", why, ())
+        trace = Trace(case.id, domain, "escalate", [f], [], {}, self._verifiers[domain].config.digest())
+        self.metrics.observe(domain, trace, 0.0)
+        rec = None
+        if self.audit_log is not None:
+            rec = self.audit_log.append(build_record(case, arg, trace, self.pack(domain),
+                                                     store_payload=self.store_payload))
+        v = Verification(trace, arg, rec)
+        for h in self._hooks:
+            h(v)
+        return v
 
     # ----- agent loop ---------------------------------------------------------------------
     def run(self, domain: str, case: Case, decide: Callable[[Case], Any],

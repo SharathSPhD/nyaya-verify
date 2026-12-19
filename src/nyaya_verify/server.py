@@ -61,6 +61,9 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
             u = urlparse(self.path)
             if u.path == "/healthz":
                 return self._send(200, {"status": "ok"})
+            if u.path == "/v1/openapi.json":
+                from .openapi import openapi_spec
+                return self._send(200, openapi_spec(nyaya))
             if u.path == "/readyz":
                 return self._send(200 if nyaya.domains() else 503, {"domains": nyaya.domains()})
             rid = self._guard()
@@ -69,6 +72,11 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
             parts = u.path.strip("/").split("/")
             if u.path == "/metrics":
                 return self._send(200, nyaya.metrics.render(), "text/plain; version=0.0.4", rid)
+            if parts[:2] == ["v1", "plugins"]:
+                from .plugins import PLUGIN_API
+                rep = nyaya.plugin_report.to_dict() if nyaya.plugin_report else {
+                    "plugin_api": PLUGIN_API, "loaded": [], "errors": []}
+                return self._send(200, rep, rid=rid)
             if parts[:2] == ["v1", "domains"]:
                 return self._send(200, {"domains": nyaya.domains()}, rid=rid)
             if parts[:2] == ["v1", "schema"]:

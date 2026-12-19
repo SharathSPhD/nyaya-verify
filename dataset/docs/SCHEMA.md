@@ -1,0 +1,29 @@
+# Schema v0.1
+
+All files are UTF-8 CSV or JSONL. Money is EUR. Timestamps are ISO-8601, naive (synthetic clock, 2026-01-01 start).
+
+## aml/
+- `customers.csv`: customer_id, type (individual|company), name, dob, country, country_tier (A|B|C, configurable, not a real-world risk statement), onboarded_day, email (`@example.invalid`), phone (`+1-555-01xx`).
+- `accounts.csv`: account_id (`XX00SYNT…`, invalid IBAN), customer_id, bank_id, opened_day, segment, monthly_income.
+- `transactions.csv`: txn_id, ts, src_account, dst_account, amount, currency, payment_format (ACH|wire|card|cash_deposit|cash_withdrawal), **label** (1 = laundering), scheme_id, **typology**, decoy_type.
+- `schemes.jsonl`: one row per planted scheme or benign look-alike: scheme_id, kind (`laundering`|`benign_lookalike`), typology, accounts, txn_ids, n_txns, total_amount, start, end, red_flags, expected_sar, facts.
+  Typologies: structuring, smurfing_fan_in, fan_out_layering, cycle, rapid_pass_through, trade_over_invoicing. Decoys: payroll_fan_out, rent_fan_in, cash_intensive_business, reimbursement_round_trip.
+
+## screening/
+`watchlist.csv` (list_type sanctions|pep|adverse_media, aliases `|`-joined), `customers.csv`, `alerts.csv` (name_similarity, dob_match, country_match, **label** true_match|false_positive, variant).
+
+## fraud/
+`cards.csv`, `transactions.csv` (label, fraud_type: card_testing|account_takeover|impossible_travel, decoy_type: legit_travel|legit_large_purchase, scenario_id), `scenarios.jsonl`.
+
+## agent_outputs/ (for verifier benchmarks)
+`aml_outputs.jsonl`, `screening_outputs.jsonl`. One record per agent output:
+- `kind`: `control` (correct) or `fault`; `fault_class`, `fault_form` (`argument` | `case_record`), `operator`, `difficulty` (blatant|subtle), `hetvabhasa_hint` (advisory mapping only).
+- `case_record` (AML): the evidence bundle the agent saw: txn_ids_in_bundle, kyc_as_of, searches, bundle_complete, decision_time.
+- `agent_output`: disposition, `claims` (typed values), `narrative` (text rendered from the claims, so text and claims agree).
+- `gold`: disposition and typology.
+
+Fault classes — argument-level: wrong_amount, count_inflation, wrong_window, phantom_txn, counterparty_swap, wrong_typology, false_closure, false_escalation, overclaim_certainty (AML); claims_dob_match, claims_country_match, ignores_dob_mismatch, invents_alias (screening).
+Case-record-level: stale_kyc, wrong_scope, missing_search.
+
+## Independent oracle
+`finsynth.oracle` (AML) and `finsynth.screening.oracle` recompute each checkable claim from the raw tables and share no code with `nyaya_verify`. `quality_report.json` records oracle-vs-label disagreements (must be 0).
