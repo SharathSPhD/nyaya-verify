@@ -11,7 +11,8 @@ from pathlib import Path
 
 from . import __version__
 from .calibrate import run_checks
-from . import ecosystem
+from .model import THRESHOLD
+from . import ecosystem, reporting
 from .fraud import build_fraud
 from .screening import build_screening, build_watchlist
 from .typologies import DECOYS, FINSYNTH_TYPOLOGIES, run_crime
@@ -37,6 +38,7 @@ def build(cfg: Config) -> World:
     w.screening = build_screening(w)
     w.fraud = build_fraud(w)
     ecosystem.build_ecosystem(w)
+    w.eco_reporting = reporting.run(w)
     for t in w.led.txns:                                   # geography columns for analytics (not labels)
         t["src_country"] = w.acct_country[t["src_account"]]
         t["dst_country"] = w.acct_country[t["dst_account"]]
@@ -98,6 +100,10 @@ def write_release(w: World, out: Path, per_class: int = 20, require_gate: bool =
                       ("kyc/addresses.csv", w.eco_addr), ("corporate/legal_entities.csv", w.eco_entities), ("corporate/ownership_edges.csv", w.eco_edges),
                       ("corporate/ubo.csv", w.eco_ubo), ("payments/rails.csv", w.eco_rails), ("trade/invoices.csv", w.eco_invoices), ("trade/documents.csv", w.eco_trade_docs)):
         _csv(out / rel, rows)
+    rp = w.eco_reporting
+    _csv(out / "reporting/tm_alerts.csv", rp["alerts"])
+    _csv(out / "reporting/sar.csv", rp["sars"])
+    _csv(out / "reporting/ctr.csv", rp["ctrs"])
     _jsonl(out / "messaging/messages.jsonl", w.eco_messages)
     _jsonl(out / "trade/letters_of_credit.jsonl", w.eco_lcs)
     # agent outputs for typologies finsynth's generator supports; twin-only typologies are cases without seeded faults
@@ -123,6 +129,11 @@ def write_release(w: World, out: Path, per_class: int = 20, require_gate: bool =
                      and v.get("recall") is not None}
     cal = run_checks(w)
     eco = ecosystem.checks(w)
+    rsum = reporting.summary(w, w.eco_reporting)
+    bad_ctr = sum(1 for c in w.eco_reporting["ctrs"] if c["total_amount"] <= THRESHOLD)
+    eco["violations"].update({k: v for k, v in (("late_sars", rsum["late_sars"]), ("ctr_below_threshold", bad_ctr)) if v})
+    eco["total_violations"] = sum(eco["violations"].values())
+    eco["reporting"] = rsum
     tails_ok = all(c["pass"] for c in cal["checks"] if c.get("kind") == "external_reference")      # issue 93: tails must sit inside the public-reference envelope
     accepted = violations == 0 and mism == 0 and eco["total_violations"] == 0 and tails_ok
     report = {"generator": f"fintwin {__version__}", "source": SOURCE, "seed": seed, "config": w.cfg.__dict__ | {},

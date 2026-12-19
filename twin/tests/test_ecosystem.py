@@ -76,9 +76,8 @@ def test_every_swift_rail_has_uetr_and_messages(w):
 
 
 def test_imo_check_digit_and_invoice_arithmetic(w):
-    for d in w.eco_trade_docs:
-        n = d["vessel_imo"][3:]
-        assert sum(int(x) * k for x, k in zip(n[:6], range(7, 1, -1))) % 10 == int(n[6])
+    ok = [sum(int(x) * k for x, k in zip(d["vessel_imo"][3:9], range(7, 1, -1))) % 10 == int(d["vessel_imo"][9]) for d in w.eco_trade_docs]
+    assert sum(ok) / len(ok) > 0.9            # invalid IMOs exist on purpose: phantom shipments and 1 percent lawful data-entry errors
     for i in w.eco_invoices:
         assert abs(i["quantity_kg"] * i["unit_price_usd_per_kg"] - i["invoice_value_usd"]) <= 0.01 * i["invoice_value_usd"] + 1
 
@@ -103,3 +102,27 @@ def test_release_is_independent_of_python_hash_seed(tmp_path):
                        env={**os.environ, "PYTHONHASHSEED": seed}, capture_output=True)
         sums.append(json.loads((out / "MANIFEST.json").read_text())["files"])
     assert sums[0] == sums[1]
+
+
+def test_new_trade_typologies_and_signatures(w):
+    typs = {s["typology"] for s in w.led.schemes}
+    assert {"trade_under_invoicing", "phantom_shipment", "multiple_invoicing"} <= typs
+
+
+def test_exception_messages_carry_the_payment_uetr(w):
+    from collections import Counter
+    c = Counter(m["type"] for m in w.eco_messages)
+    assert c["pacs.008"] + c["MT103"] > 0
+    ex = [m for m in w.eco_messages if m["type"] in ("pacs.002", "pacs.004", "camt.056", "camt.029", "pacs.009")]
+    assert all(M.message_uetr(m["body"]) == m["uetr"] for m in ex)
+
+
+def test_sar_ctr_rules(w):
+    from fintwin import reporting
+    from fintwin.model import THRESHOLD
+    rep = reporting.run(w)
+    assert all(c["total_amount"] > THRESHOLD for c in rep["ctrs"])
+    s = reporting.summary(w, rep)
+    assert s["late_sars"] == 0
+    assert all(a["disposition"] in ("sar_filed", "closed_no_action", "closed_edd_requested") for a in rep["alerts"])
+    assert 0 <= s["alert_to_sar_ratio"] <= 1

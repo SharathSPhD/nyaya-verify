@@ -162,3 +162,47 @@ def validate_canonical(c: dict) -> list[str]:
     if not UETR_RE.match(c["uetr"]):
         bad.append("uetr")
     return bad
+
+
+def _doc(ns: str, inner: str) -> str:
+    return f'<Document xmlns="urn:iso:std:iso:20022:tech:xsd:{ns}">{inner}</Document>'
+
+
+def build_pacs009_cov(c: dict, sender_bic: str, receiver_bic: str, msg_id: str, created: str) -> str:
+    """pacs.009 COV: bank-to-bank cover with the underlying customer credit transfer parties (UndrlygCstmrCdtTrf)."""
+    d, k = c["debtor"], c["creditor"]
+    return _doc("pacs.009.001.08", f'<FICdtTrf><GrpHdr><MsgId>{_x(msg_id)}</MsgId><CreDtTm>{created}</CreDtTm><NbOfTxs>1</NbOfTxs><SttlmInf><SttlmMtd>INDA</SttlmMtd></SttlmInf></GrpHdr>'
+                f'<CdtTrfTxInf><PmtId><InstrId>{_x(msg_id)}</InstrId><EndToEndId>{_x(c["msg_ref"])}</EndToEndId><UETR>{c["uetr"]}</UETR></PmtId>'
+                f'<IntrBkSttlmAmt Ccy="{c["currency"]}">{c["amount"]:.2f}</IntrBkSttlmAmt><IntrBkSttlmDt>{c["value_date"]}</IntrBkSttlmDt>'
+                f'<InstgAgt><FinInstnId><BICFI>{sender_bic}</BICFI></FinInstnId></InstgAgt><InstdAgt><FinInstnId><BICFI>{receiver_bic}</BICFI></FinInstnId></InstdAgt>'
+                f'<Dbtr><FinInstnId><BICFI>{d["agent_bic"]}</BICFI></FinInstnId></Dbtr><Cdtr><FinInstnId><BICFI>{k["agent_bic"]}</BICFI></FinInstnId></Cdtr>'
+                f'<UndrlygCstmrCdtTrf><Dbtr><Nm>{_x(d["name"])}</Nm></Dbtr><DbtrAgt><FinInstnId><BICFI>{d["agent_bic"]}</BICFI></FinInstnId></DbtrAgt>'
+                f'<CdtrAgt><FinInstnId><BICFI>{k["agent_bic"]}</BICFI></FinInstnId></CdtrAgt><Cdtr><Nm>{_x(k["name"])}</Nm></Cdtr></UndrlygCstmrCdtTrf></CdtTrfTxInf></FICdtTrf>')
+
+
+def build_status(uetr: str, status: str, reason: str, created: str) -> str:
+    return _doc("pacs.002.001.10", f'<FIToFIPmtStsRpt><GrpHdr><MsgId>ST{uetr[:8]}</MsgId><CreDtTm>{created}</CreDtTm></GrpHdr><TxInfAndSts><OrgnlUETR>{uetr}</OrgnlUETR>'
+                f'<TxSts>{status}</TxSts><StsRsnInf><Rsn><Cd>{reason}</Cd></Rsn></StsRsnInf></TxInfAndSts></FIToFIPmtStsRpt>')
+
+
+def build_return(c: dict, reason: str, created: str) -> str:
+    return _doc("pacs.004.001.09", f'<PmtRtr><GrpHdr><MsgId>RT{c["uetr"][:8]}</MsgId><CreDtTm>{created}</CreDtTm><NbOfTxs>1</NbOfTxs></GrpHdr><TxInf><RtrId>RT{c["msg_ref"]}</RtrId>'
+                f'<OrgnlUETR>{c["uetr"]}</OrgnlUETR><RtrdIntrBkSttlmAmt Ccy="{c["currency"]}">{c["amount"]:.2f}</RtrdIntrBkSttlmAmt><RtrRsnInf><Rsn><Cd>{reason}</Cd></Rsn></RtrRsnInf></TxInf></PmtRtr>')
+
+
+def build_recall(c: dict, reason: str, created: str) -> str:
+    return _doc("camt.056.001.08", f'<FIToFIPmtCxlReq><Assgnmt><Id>RC{c["uetr"][:8]}</Id><CreDtTm>{created}</CreDtTm></Assgnmt><Undrlyg><TxInf><CxlId>CX{c["msg_ref"]}</CxlId>'
+                f'<OrgnlUETR>{c["uetr"]}</OrgnlUETR><OrgnlIntrBkSttlmAmt Ccy="{c["currency"]}">{c["amount"]:.2f}</OrgnlIntrBkSttlmAmt><CxlRsnInf><Rsn><Cd>{reason}</Cd></Rsn></CxlRsnInf></TxInf></Undrlyg></FIToFIPmtCxlReq>')
+
+
+def build_recall_answer(uetr: str, status: str, created: str) -> str:
+    return _doc("camt.029.001.09", f'<RsltnOfInvstgtn><Assgnmt><Id>AN{uetr[:8]}</Id><CreDtTm>{created}</CreDtTm></Assgnmt><Sts><Conf>{status}</Conf></Sts><CxlDtls><OrgnlUETR>{uetr}</OrgnlUETR></CxlDtls></RsltnOfInvstgtn>')
+
+
+def message_uetr(xml: str) -> str:
+    """UETR of any pacs/camt message built here (well-formedness plus identity check used by the release gate)."""
+    r = ET.fromstring(xml)
+    for el in r.iter():
+        if el.tag.endswith("UETR"):
+            return el.text
+    raise ValueError("no UETR")
