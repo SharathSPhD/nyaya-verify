@@ -47,3 +47,33 @@ def test_no_arms_means_no_change():
     case, gold = make("screening")
     v = Nyaya().verify_argument("screening", case, gold)
     assert v.accepted and v.proofs == []
+
+
+def test_verify_many_prefetches_batchable_arms_once():
+    calls = {"prefetch": 0, "check": 0}
+
+    @register_proof_arm
+    class Batched:
+        name = "batched-test"
+        version = "1"
+
+        def __init__(self):
+            self.cache = {}
+
+        def prefetch(self, triples):
+            calls["prefetch"] += 1
+            for c, a, _ in triples:
+                self.cache[c.id] = True
+
+        def check(self, case, argument, pack):
+            calls["check"] += 1
+            return ProofResult(self.cache.get(case.id), self.name, self.version, {"ok": 1}, "")
+
+    n = Nyaya(config={"proof_arms": ["batched-test"]})
+    items = []
+    for s in (1, 2, 3):
+        case, gold = make("aml", s)
+        items.append((case, gold.model_dump(mode="json")))
+    out = n.verify_many("aml", items, adapter="json")
+    assert [v.accepted for v in out] == [True] * 3
+    assert calls == {"prefetch": 1, "check": 3}

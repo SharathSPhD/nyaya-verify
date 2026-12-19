@@ -206,6 +206,24 @@ class Nyaya:
             h(v)
         return v
 
+    def verify_many(self, domain: str, items: list[tuple[Case | dict, Any]], adapter: str | None = None
+                    ) -> list[Verification]:
+        """Verify a batch. Proof arms that expose `prefetch(items)` (an LLM judge that can batch, an async
+        solver) are warmed once with all (case, argument, pack) triples, then `check` reads their cache."""
+        ad = get_adapter(adapter or self.default_adapter)
+        prepared = []
+        for case, output in items:
+            case = case if isinstance(case, Case) else Case.model_validate(case)
+            if not isinstance(output, AgentOutput):
+                output = AgentOutput.model_validate(output) if (
+                    isinstance(output, dict) and "kind" in output and "payload" in output
+                ) else AgentOutput(kind="raw", payload=output)
+            prepared.append((case, ad.to_argument(output, case)))
+        for arm in self._verifiers[domain].proof_arms():
+            if hasattr(arm, "prefetch"):
+                arm.prefetch([(c, a, self.pack(domain)) for c, a in prepared])
+        return [self.verify_argument(domain, c, a) for c, a in prepared]
+
     # ----- agent loop ---------------------------------------------------------------------
     def run(self, domain: str, case: Case, decide: Callable[[Case], Any],
             revise: Callable[[Case, Any, Verification], Any] | None = None,
