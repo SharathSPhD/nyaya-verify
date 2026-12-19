@@ -1,7 +1,6 @@
 """Edge tables: one row per transaction, columns common to the twin and SAML-D so models can be moved between them."""
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
 
 FMTS = ["cash_deposit", "cash_withdrawal", "cross_border", "domestic_transfer", "card", "other"]

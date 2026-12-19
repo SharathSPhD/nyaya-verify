@@ -16,10 +16,10 @@ from pathlib import Path
 import numpy as np
 
 from . import models as M
+from . import psro
 from .data import from_twin_txns
 from .features import featurize
 from .protocol import at_budget
-from . import psro
 
 TYPS = None
 

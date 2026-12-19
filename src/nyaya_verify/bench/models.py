@@ -2,8 +2,6 @@
 fit(X, y) and score(X) -> float array in rank order. Hyper-parameter grids are small and searched on twin validation only."""
 from __future__ import annotations
 
-import numpy as np
-
 
 class _Sk:
     def __init__(self, est, supervised=True):

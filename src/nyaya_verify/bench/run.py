@@ -99,7 +99,8 @@ def main(argv=None):
                 s_va = saml[1]
                 s_te = saml[2]
                 # frozen transfer: threshold from twin validation scores, applied to SAML-D test scores
-                from .protocol import at_threshold, best_f1_threshold, pr_auc as pa, roc_auc
+                from .protocol import at_threshold, best_f1_threshold, roc_auc
+                from .protocol import pr_auc as pa
                 f1v, thr = best_f1_threshold(sva, va[1])
                 st = m.score(s_te[0])
                 r[f"twin2samld/seed{sd}"] = {"params": params, "threshold_from_twin": thr, **at_threshold(st, s_te[1], thr),
@@ -123,7 +124,6 @@ def main(argv=None):
         if saml:
             tr, va, te = saml
             Xt, yt = sub_train(tr[0], tr[1])
-            Xv, yv = sub_train(va[0], va[1], max_neg=10**9)
             m, params, sva, _ = tune_and_fit(name, Xt, yt, va[0], va[1], not a.no_tune)
             r["samld_in"] = {"params": params, **evaluate(sva, va[1], m.score(te[0]), te[1])}
             log(name, "samld_in", {k: round(r["samld_in"][k], 3) for k in ("f1", "pr_auc")})

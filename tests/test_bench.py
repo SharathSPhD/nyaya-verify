@@ -1,7 +1,7 @@
-import numpy as np
-import pandas as pd
 import pytest
 
+np = pytest.importorskip("numpy")
+pd = pytest.importorskip("pandas")
 pytest.importorskip("scipy")
 from nyaya_verify.bench import psro
 from nyaya_verify.bench.features import featurize
