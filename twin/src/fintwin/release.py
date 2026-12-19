@@ -1,0 +1,129 @@
+"""Build a twin world and write a finsynth-schema release (ABM_CONTRACT.md), gated by finsynth's own quality and oracle."""
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import random
+import types
+from collections import Counter
+from pathlib import Path
+
+from . import __version__
+from .calibrate import run_checks
+from .fraud import build_fraud
+from .screening import build_screening, build_watchlist
+from .typologies import ALL_TYPOLOGIES, DECOYS, FINSYNTH_TYPOLOGIES, run_crime
+from .world import Config, World, build_world, run_baseline
+
+SOURCE = "abm-twin"
+SIZES = {"tiny": dict(n_persons=600, days=120, n_watch=120, fraud_scenarios=40),
+         "small": dict(n_persons=2500, days=150, n_watch=300, fraud_scenarios=100),
+         "medium": dict(n_persons=12000, days=180, n_watch=1000, fraud_scenarios=400),
+         "large": dict(n_persons=60000, days=180, n_watch=2000, fraud_scenarios=1500)}
+
+
+class ReleaseRejected(Exception):
+    pass
+
+
+def build(cfg: Config) -> World:
+    w = build_world(cfg)
+    run_baseline(w)
+    w.watch = build_watchlist(w, random.Random(f"{cfg.seed}:watch"))
+    run_crime(w)
+    w.led.txns.sort(key=lambda t: t["ts"])
+    w.screening = build_screening(w)
+    w.fraud = build_fraud(w)
+    for t in w.led.txns:                                   # geography columns for analytics (not labels)
+        t["src_country"] = w.acct_country[t["src_account"]]
+        t["dst_country"] = w.acct_country[t["dst_account"]]
+    return w
+
+
+def config_for(size: str, seed: int = 7, **over) -> Config:
+    return Config(seed=seed, **{**SIZES[size], **over})
+
+
+def _csv(path: Path, rows: list[dict], source: bool = True) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if source:
+        rows = [{**r, "source": SOURCE} for r in rows]
+    with path.open("w", newline="") as f:
+        wr = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        wr.writeheader()
+        wr.writerows(rows)
+
+
+def _jsonl(path: Path, rows) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w") as f:
+        for r in rows:
+            f.write(json.dumps({**r, "source": SOURCE}, sort_keys=True) + "\n")
+
+
+def _sha(p: Path) -> str:
+    h = hashlib.sha256()
+    h.update(p.read_bytes())
+    return h.hexdigest()
+
+
+def write_release(w: World, out: Path, per_class: int = 20, require_gate: bool = True) -> dict:
+    try:
+        from finsynth import faults, oracle, quality, screening as fscreen
+    except ImportError as e:  # pragma: no cover
+        raise ReleaseRejected("finsynth must be installed (pip install -e dataset) for the quality gate and oracle") from e
+    seed, led = w.cfg.seed, w.led
+    out.mkdir(parents=True, exist_ok=True)
+    _csv(out / "aml/customers.csv", led.customers)
+    _csv(out / "aml/accounts.csv", led.accounts)
+    _csv(out / "aml/transactions.csv", led.txns)
+    _jsonl(out / "aml/schemes.jsonl", [{k: v for k, v in s.items()} for s in led.schemes])
+    sc, fr = w.screening, w.fraud
+    _csv(out / "screening/watchlist.csv", sc["watchlist"], source=False)
+    _csv(out / "screening/customers.csv", sc["customers"])
+    _csv(out / "screening/alerts.csv", sc["alerts"])
+    _csv(out / "fraud/cards.csv", fr["cards"])
+    _csv(out / "fraud/transactions.csv", fr["txns"])
+    _jsonl(out / "fraud/scenarios.jsonl", fr["scenarios"])
+    _csv(out / "geo/jurisdictions.csv", [j.public() for j in sorted(w.js.values(), key=lambda j: j.iso2)], source=False)
+    if w.ownership:
+        _csv(out / "graph/ownership.csv", w.ownership, source=False)
+    # agent outputs for typologies finsynth's generator supports; twin-only typologies are cases without seeded faults
+    known = set(FINSYNTH_TYPOLOGIES) | set(DECOYS)
+    view = types.SimpleNamespace(txns=led.txns, accounts=led.accounts, customers=led.customers,
+                                 schemes=[s for s in led.schemes if s["typology"] in known])
+    ao = faults.produce(random.Random(f"{seed}:aml-faults"), view, per_class)
+    so = fscreen.outputs(random.Random(f"{seed}:scr-faults"), sc, per_class)
+    _jsonl(out / "agent_outputs/aml_outputs.jsonl", ao)
+    _jsonl(out / "agent_outputs/screening_outputs.jsonl", so)
+    ix = {t["txn_id"]: t for t in led.txns}
+    sch = {s["scheme_id"]: s for s in led.schemes}
+    al = {a["alert_id"]: a for a in sc["alerts"]}
+    mism = sum(1 for r in ao if (r["fault_class"] is None and oracle.verify(r, ix, sch)) or (r["fault_class"] and r["fault_class"] not in oracle.verify(r, ix, sch)))
+    mism += sum(1 for r in so if (r["fault_class"] is None and fscreen.oracle(r, al)) or (r["fault_class"] and r["fault_class"] not in fscreen.oracle(r, al)))
+    integ = quality.integrity(led)
+    violations = (sum(v for k, v in integ.items() if k != "unique_txn_ids" and isinstance(v, int)) + (0 if integ["unique_txn_ids"] else 1)
+                  + sum(quality.synthetic_id_scan(led)["violations"].values()))
+    cal = run_checks(w)
+    accepted = violations == 0 and mism == 0
+    report = {"generator": f"fintwin {__version__}", "source": SOURCE, "seed": seed, "config": w.cfg.__dict__ | {},
+              "accepted": accepted,
+              "counts": {"persons": len(w.persons), "businesses": len(w.businesses), "banks": len(w.banks),
+                         "jurisdictions": len(w.js), "aml_txns": len(led.txns), "aml_schemes": len(led.schemes),
+                         "laundering_by_typology": dict(sorted(Counter(s["typology"] for s in led.schemes if s["kind"] == "laundering").items())),
+                         "decoys_by_type": dict(sorted(Counter(s["typology"] for s in led.schemes if s["kind"] != "laundering").items())),
+                         "screening_alerts": len(sc["alerts"]), "fraud_txns": len(fr["txns"]),
+                         "fraud_scenarios": dict(sorted(Counter(s["kind"] for s in fr["scenarios"]).items())),
+                         "agent_outputs": len(ao) + len(so)},
+              "integrity": integ, "synthetic_identifier_scan": quality.synthetic_id_scan(led),
+              "amounts": quality.amount_summary(led), "rule_baseline_utility": quality.rule_baseline(led),
+              "oracle_agreement": {"outputs_checked": len(ao) + len(so), "oracle_disagrees_with_label": mism},
+              "calibration": cal, "open_data": w.provenance}
+    (out / "quality_report.json").write_text(json.dumps(report, indent=2, sort_keys=True, default=str))
+    files = sorted(p for p in out.rglob("*") if p.is_file() and p.name != "MANIFEST.json")
+    (out / "MANIFEST.json").write_text(json.dumps({"files": {str(p.relative_to(out)): {"sha256": _sha(p), "bytes": p.stat().st_size} for p in files},
+                                                   "model": f"fintwin {__version__}", "seed": seed, "source": SOURCE}, indent=2, sort_keys=True))
+    if require_gate and not accepted:
+        raise ReleaseRejected(f"gate failed: integrity violations={violations}, oracle disagreements={mism}")
+    return report

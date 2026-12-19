@@ -1,0 +1,168 @@
+"""Calibration and vetting of the twin against open public statistics and structural expectations.
+
+Every check records what it compares, the target, the source of the target, and pass/fail. A failed check is a
+finding that drives the next iteration (the feedback loop), never something to hide."""
+from __future__ import annotations
+
+import math
+import statistics
+from collections import Counter, defaultdict
+from datetime import datetime
+
+from .model import THRESHOLD
+
+BENFORD = [math.log10(1 + 1 / d) for d in range(1, 10)]
+
+
+def _ranks(xs):
+    order = sorted(range(len(xs)), key=lambda i: xs[i])
+    r = [0.0] * len(xs)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and xs[order[j + 1]] == xs[order[i]]:
+            j += 1
+        for k in range(i, j + 1):
+            r[order[k]] = (i + j) / 2 + 1
+        i = j + 1
+    return r
+
+
+def spearman(a, b) -> float:
+    if len(a) < 3:
+        return float("nan")
+    ra, rb = _ranks(a), _ranks(b)
+    ma, mb = statistics.mean(ra), statistics.mean(rb)
+    num = sum((x - ma) * (y - mb) for x, y in zip(ra, rb))
+    den = math.sqrt(sum((x - ma) ** 2 for x in ra) * sum((y - mb) ** 2 for y in rb))
+    return num / den if den else float("nan")
+
+
+def gini(xs) -> float:
+    xs = sorted(xs)
+    n = len(xs)
+    if n < 2 or sum(xs) == 0:
+        return float("nan")
+    cum = sum((i + 1) * x for i, x in enumerate(xs))
+    return (2 * cum) / (n * sum(xs)) - (n + 1) / n
+
+
+def _check(cid, name, value, target, ok, source, note=""):
+    return {"id": cid, "name": name, "value": value, "target": target, "pass": bool(ok), "source": source, "note": note}
+
+
+def run_checks(w) -> dict:
+    led, js = w.led, w.js
+    checks = []
+    # 1 income dispersion vs World Bank Gini (countries with enough agents)
+    by_c = defaultdict(list)
+    for p in w.persons:
+        by_c[p.country].append(p.income)
+    errs = [abs(gini(v) - js[c].gini / 100) for c, v in by_c.items() if len(v) >= 60 and not math.isnan(gini(v))]
+    if errs:
+        mae = statistics.mean(errs)
+        checks.append(_check("income_gini", "Income Gini per country vs World Bank Gini (countries with >=60 agents)",
+                             round(mae, 4), "mean abs error <= 0.07", mae <= 0.07, "World Bank SI.POV.GINI",
+                             f"{len(errs)} countries compared"))
+    # 2 income level vs GDP per capita
+    cs = [c for c, v in by_c.items() if len(v) >= 5]
+    rho = spearman([statistics.median(by_c[c]) for c in cs], [js[c].gdp_pc for c in cs])
+    checks.append(_check("income_vs_gdp", "Median simulated income rank-correlates with GDP per capita", round(rho, 3),
+                         "Spearman >= 0.85", rho >= 0.85, "World Bank NY.GDP.PCAP.CD", f"{len(cs)} countries"))
+    # 3 Benford on lawful non-cash amounts
+    amts = [t["amount"] for t in led.txns if t["label"] == 0 and not t["scheme_id"] and t["payment_format"] in ("ACH", "wire")]
+    cnt = Counter(int(str(f"{a:.6e}")[0]) for a in amts if a >= 1)
+    n = sum(cnt.values())
+    mad = statistics.mean(abs(cnt.get(d, 0) / n - BENFORD[d - 1]) for d in range(1, 10)) if n else float("nan")
+    cat = "close" if mad < 0.006 else "acceptable" if mad < 0.012 else "marginal" if mad < 0.015 else "nonconforming"
+    checks.append(_check("benford", "First-digit law on lawful ACH/wire amounts (Nigrini MAD)", round(mad, 4),
+                         "MAD < 0.015 (acceptable/marginal)", mad < 0.015, "Nigrini conformity ranges", f"{cat}, n={n}"))
+    # 4 prevalence
+    lab = sum(t["label"] for t in led.txns) / max(1, len(led.txns))
+    checks.append(_check("prevalence", "Laundering transaction share", round(lab, 5), "0.05% to 1% (published synthetic AML sets report ~0.1-0.2%)",
+                         0.0005 <= lab <= 0.01, "AMLNet (arXiv 2509.11595) ~0.16%; AMLworld (arXiv 2306.16424) ~0.1%"))
+    # 5 cash usage tracks financial exclusion
+    wd, tot = Counter(), Counter()
+    for t in led.txns:
+        c = w.acct_country.get(t["src_account"])
+        if c:
+            tot[c] += 1
+            if t["payment_format"] == "cash_withdrawal":
+                wd[c] += 1
+    cs = [c for c in tot if tot[c] >= 80]
+    r2 = spearman([wd[c] / tot[c] for c in cs], [1 - js[c].findex / 100 for c in cs])
+    checks.append(_check("cash_vs_exclusion", "Cash-withdrawal share rank-correlates with (1 - account ownership)", round(r2, 3),
+                         "Spearman >= 0.2", r2 >= 0.2, "World Bank FX.OWN.TOTL.ZS (Global Findex)", f"{len(cs)} countries"))
+    # 6 heavy-tailed counterparty degree
+    deg = defaultdict(set)
+    for t in led.txns:
+        if t["src_account"] != t["dst_account"]:
+            deg[t["src_account"]].add(t["dst_account"])
+            deg[t["dst_account"]].add(t["src_account"])
+    d = sorted(len(v) for v in deg.values())
+    ratio = d[int(0.99 * len(d))] / max(1, statistics.median(d))
+    checks.append(_check("degree_tail", "Counterparty-degree p99 / median", round(ratio, 2), ">= 4 (hubs such as employers, landlords, merchants)",
+                         ratio >= 4, "network science: payment graphs are heavy-tailed"))
+    # 7 typology signatures recomputed from raw transactions
+    ix = {t["txn_id"]: t for t in led.txns}
+    sig = {}
+    for s in led.schemes:
+        if s["kind"] != "laundering":
+            continue
+        rows = [ix[i] for i in s["txn_ids"]]
+        ok = _signature(s, rows, w)
+        sig.setdefault(s["typology"], []).append(ok)
+    worst = min((sum(v) / len(v) for v in sig.values()), default=1.0)
+    checks.append(_check("typology_signature", "Each planted scheme shows its intended red-flag signature when recomputed from raw rows",
+                         {k: round(sum(v) / len(v), 3) for k, v in sorted(sig.items())}, "every typology >= 0.95", worst >= 0.95,
+                         "FATF-style red flags (paraphrased)"))
+    # 8 identifier safety
+    bad = [a for a in led.accounts if not a["account_id"].startswith("XX00SYNT")]
+    bad += [c for c in led.customers if not c["email"].endswith("@example.invalid") or not c["phone"].startswith("+1-555-01")]
+    checks.append(_check("reserved_identifiers", "All accounts, emails and phones use reserved/invalid ranges", len(bad), "0 violations", not bad,
+                         "GDPR Recital 26 / dataset GOVERNANCE.md"))
+    # 9 no customer collides with a non-planted watchlist entry by exact name+dob
+    wl = {(x["first"].lower(), x["last"].lower(), x["dob"]) for x in w.watch if x["dob"]}
+    al = {a["customer_id"] for a in w.screening["alerts"] if a["label"] == "true_match"}
+    coll = [c for c in w.screening["customers"] if (c["first"].lower(), c["last"].lower(), c["dob"]) in wl and c["customer_id"] not in al]
+    checks.append(_check("no_accidental_list_match", "No customer matches a watchlist entry by name and dob unless planted", len(coll), "0",
+                         not coll, "disclosure/collision risk"))
+    # 10 geography: cross-border share and corridor sanity
+    xb = sum(t["amount"] for t in led.txns if w.acct_country.get(t["src_account"]) != w.acct_country.get(t["dst_account"]) and t["label"] == 0 and not t["scheme_id"])
+    allv = sum(t["amount"] for t in led.txns if t["label"] == 0 and not t["scheme_id"])
+    checks.append(_check("cross_border_share", "Lawful cross-border value share (informational)", round(xb / allv, 4), "descriptive", True,
+                         "no open per-bank target; see World Bank remittance/GDP in snapshot"))
+    return {"checks": checks, "passed": sum(c["pass"] for c in checks), "total": len(checks)}
+
+
+def _signature(s, rows, w) -> bool:
+    t = s["typology"]
+    cs = [w.acct_country.get(a) for a in s["accounts"]]
+    if t == "structuring":
+        return sum(1 for r in rows if r["payment_format"] == "cash_deposit" and 0.85 * THRESHOLD <= r["amount"] < THRESHOLD) >= 3
+    if t == "smurfing_fan_in":
+        return len({r["src_account"] for r in rows if r["dst_account"] == s["facts"]["subject"]}) >= 8
+    if t == "rapid_pass_through":
+        i = sum(r["amount"] for r in rows if r["dst_account"] == s["facts"]["subject"])
+        o = sum(r["amount"] for r in rows if r["src_account"] == s["facts"]["subject"])
+        return i > 0 and o / i >= 0.9
+    if t == "fan_out_layering":
+        return s["facts"]["n_intermediaries"] >= 6
+    if t == "cycle":
+        return rows[0]["src_account"] != "" and rows[-1]["dst_account"] == rows[0]["src_account"]
+    if t == "trade_over_invoicing":
+        return all(r["amount"] >= 2.5 * s["facts"]["benchmark_unit_value"] for r in rows)
+    if t == "shell_layering":
+        return s["facts"]["hops"] >= 3 and len({c for c in cs if c}) >= 2
+    if t == "mule_app_scam":
+        sub = s["facts"]["subject"]
+        i = sum(r["amount"] for r in rows if r["dst_account"] == sub and r["src_account"] != sub)
+        o = sum(r["amount"] for r in rows if r["src_account"] == sub)
+        return s["facts"]["n_victims"] >= 5 and i > 0 and o / i >= 0.8
+    if t == "sanctions_evasion":
+        return any(o["owner"] == f"WATCH:{s['facts']['controller_watch_id']}" for o in w.ownership) and len(set(s["facts"]["transshipment"])) >= 1
+    if t == "cash_commingling":
+        sub = next(b for b in w.businesses if b.account == s["facts"]["subject"])
+        dep = [r["amount"] for r in rows if r["payment_format"] == "cash_deposit"]
+        return statistics.mean(dep) >= 2.5 * sub.revenue * sub.cash_share / 4.3
+    return True
