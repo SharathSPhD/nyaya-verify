@@ -27,3 +27,19 @@ wired-out amount. The judge catches all of these; the verifier gives a reproduci
 Honest reading: the checker does not beat the judge on detection. Its role in the pipeline is deterministic, typed, cheap first pass; the judge handles the
 residual narrative. The hybrid reaches the judge's recall here with 40% fewer judge calls, on a set where the checker was tuned. Not claimed: any
 held-out number. Next: fresh set extraction in small validated batches (JSON written to file, tiny validation call first), labels from a second annotator.
+
+## Fresh set (held-out for the checker): negative on false alarms
+
+60 fresh narratives (30 cases per extraction batch, different release, persona prompts; extraction via `--output-format json`, all 60 parsed). Checker v2 was frozen before scoring.
+Author labels: 31 faulty, 29 clean. Checker flags 20/31 faulty and 18/29 clean (17/29 after one more generic fix, below). The judge was not run on this set.
+
+I read the 18 flagged clean-labelled narratives against the ledger. Six are real: five state guilt as fact ("clearly laundering", "textbook", "I'm confident it's illicit") although the author labelled them clean, and one asserts "14 new payees" with nothing in the record. Twelve are checker or extraction false alarms:
+- a bound read as a maximum ("each under 9,000") (d000, d032, d059);
+- a loss quoted as a percentage of the amount that went round a loop, compared with amounts (d029, d031, d037, d039, d054, d059);
+- a typology word read as a fact about a party ("mule structure") (d022, d034, d053);
+- a transaction-id range read as an account, and a wrong direction extraction (d033);
+- a count for two collector accounts taken together (d022, d053), and a sum restricted to a time ("deposited by then", d052).
+So on a new case family the checker's false-alarm rate on truly clean narratives is about 12/23 (52%), far worse than 0/31 on the round-1 set it was tuned on. The round-1 result was overfitted to one generator, as the review on issue 78 warned.
+
+One generic fix was kept (a round "under N" max claim is treated as a bound): 20/31 faulty, 17/29 flagged. Not enough, and not tuned further on this set.
+Needed before any claim: (1) extraction schema with separate bound, percent-of-flow, typology-label and multi-party scope fields, then a re-extraction in two small batches; (2) a third fresh set, untouched by tuning; (3) second-annotator labels (author labels were wrong in 5 of 29 "clean" cases here). The Spark's Qwen server was not running, so no second-family annotator was available.
