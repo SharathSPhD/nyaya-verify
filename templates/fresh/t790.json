@@ -1,0 +1,357 @@
+{
+ "name": "t790_precious_metals_dealer_monitoring_790",
+ "theme": "Transaction monitoring for a precious-metals dealer, assessing cash bullion deals, scrap intake and provenance documentation for illicit-origin risk.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "metal_form",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "bullion_bar",
+    "coin",
+    "scrap_jewelry",
+    "refinery_grain",
+    "numismatic"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Inventory_System"
+  },
+  {
+   "name": "payment_method",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "cash",
+    "wire",
+    "cheque",
+    "crypto",
+    "trade_in"
+   ],
+   "pramana": "pratyaksha",
+   "source": "POS_Ledger"
+  },
+  {
+   "name": "counterparty_class",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail_walkin",
+    "licensed_jeweler",
+    "refiner",
+    "unregistered_broker"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Counterparty_Onboarding_CRM"
+  },
+  {
+   "name": "transaction_value_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "POS_Ledger"
+  },
+  {
+   "name": "assay_provenance_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Assay_Certificate_Store"
+  },
+  {
+   "name": "sanctions_or_conflict_origin_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Screening_Engine"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Media_Screening_Service"
+  },
+  {
+   "name": "price_deviation_from_spot_pct",
+   "type": "float",
+   "min": -40.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Spot_Price_Feed"
+  }
+ ],
+ "predicate": {
+  "name": "illicit_origin_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "hold_settlement_and_file_SAR",
+   "not_suspicious": "settle_and_log_transaction"
+  },
+  "escalate": "escalate_to_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "PM-NEG-REFINER-OVERRIDE-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_class",
+     "op": "eq",
+     "value": "refiner"
+    },
+    {
+     "attr": "metal_form",
+     "op": "eq",
+     "value": "refinery_grain"
+    },
+    {
+     "attr": "sanctions_or_conflict_origin_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PM-POS-SANCTION-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2019-11-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_or_conflict_origin_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PM-POS-CASHBULLION-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2020-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "payment_method",
+     "op": "eq",
+     "value": "cash"
+    },
+    {
+     "attr": "transaction_value_usd",
+     "op": "ge",
+     "value": 10000
+    },
+    {
+     "attr": "metal_form",
+     "op": "in",
+     "value": [
+      "bullion_bar",
+      "coin"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PM-NEG-DOCUMENTED-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2020-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_class",
+     "op": "in",
+     "value": [
+      "licensed_jeweler",
+      "refiner"
+     ]
+    },
+    {
+     "attr": "assay_provenance_documented",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PM-IND-SCRAPWALKIN-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "metal_form",
+     "op": "eq",
+     "value": "scrap_jewelry"
+    },
+    {
+     "attr": "counterparty_class",
+     "op": "eq",
+     "value": "retail_walkin"
+    },
+    {
+     "attr": "transaction_value_usd",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "PM-IND-SCRAPWALKIN-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "metal_form",
+     "op": "eq",
+     "value": "scrap_jewelry"
+    },
+    {
+     "attr": "counterparty_class",
+     "op": "eq",
+     "value": "retail_walkin"
+    },
+    {
+     "attr": "transaction_value_usd",
+     "op": "ge",
+     "value": 3000
+    }
+   ]
+  },
+  {
+   "id": "PM-IND-ADVERSE-BROKER-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "counterparty_class",
+     "op": "eq",
+     "value": "unregistered_broker"
+    }
+   ]
+  },
+  {
+   "id": "PM-IND-BELOWSPOT-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "price_deviation_from_spot_pct",
+     "op": "le",
+     "value": -8
+    },
+    {
+     "attr": "assay_provenance_documented",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PM-IND-LOWVALUE-TRACEABLE-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "payment_method",
+     "op": "in",
+     "value": [
+      "cheque",
+      "wire",
+      "trade_in"
+     ]
+    },
+    {
+     "attr": "transaction_value_usd",
+     "op": "le",
+     "value": 2500
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctions_or_conflict_origin_hit",
+   "sources": [
+    "OFAC_SDN",
+    "EU_Consolidated_List",
+    "Conflict_Minerals_Registry"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "Global_Media_Index",
+    "Trade_Press_Archive"
+   ],
+   "min_variants": 3,
+   "window_days": 540
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "precious metals dealer monitoring"
+}

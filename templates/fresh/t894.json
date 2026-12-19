@@ -1,0 +1,356 @@
+{
+ "name": "t894_payroll_card_misuse_policy_894",
+ "theme": "Alert review for prepaid payroll cards, separating mule-driven or drain-style misuse from normal wage spending patterns.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "employer_payroll_deposit_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payroll_ledger"
+  },
+  {
+   "name": "atm_cash_withdrawal_pct_of_load",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor"
+  },
+  {
+   "name": "days_since_last_payroll_load",
+   "type": "int",
+   "min": 0.0,
+   "max": 365.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payroll_ledger"
+  },
+  {
+   "name": "p2p_outbound_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor"
+  },
+  {
+   "name": "unique_merchants_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor"
+  },
+  {
+   "name": "employer_active_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "active",
+    "delinquent",
+    "dissolved",
+    "unverified"
+   ],
+   "pramana": "pratyaksha",
+   "source": "employer_registry"
+  },
+  {
+   "name": "card_not_present_spend_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor"
+  },
+  {
+   "name": "spend_vs_cohort_zscore",
+   "type": "float",
+   "min": -3.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "cohort_analytics"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "card_fraud_model"
+  },
+  {
+   "name": "cardholder_reported_lost",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "call_center_notes"
+  },
+  {
+   "name": "shared_device_with_other_cards",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_graph"
+  },
+  {
+   "name": "mule_network_link_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "graph_analytics"
+  },
+  {
+   "name": "employer_complaint_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "employer_support_inbox"
+  }
+ ],
+ "predicate": {
+  "name": "card_misuse",
+  "values": [
+   "misuse",
+   "legitimate"
+  ],
+  "decisions": {
+   "misuse": "freeze_card_and_open_investigation",
+   "legitimate": "dismiss_alert"
+  },
+  "escalate": "send_to_payroll_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "PC-ACTIVE-EMPLOYER-CONFIRMED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "employer_active_status",
+     "op": "eq",
+     "value": "active"
+    },
+    {
+     "attr": "employer_payroll_deposit_count_90d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "cardholder_reported_lost",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PC-MULE-LINK-FREEZE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "misuse",
+   "conditions": [
+    {
+     "attr": "mule_network_link_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "p2p_outbound_count_7d",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "PC-COHORT-NORMAL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "spend_vs_cohort_zscore",
+     "op": "le",
+     "value": 1.0
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "le",
+     "value": 20
+    }
+   ]
+  },
+  {
+   "id": "PC-ATM-DRAIN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": "2025-11-30",
+   "conclusion": "misuse",
+   "conditions": [
+    {
+     "attr": "atm_cash_withdrawal_pct_of_load",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "days_since_last_payroll_load",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "PC-ATM-DRAIN",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-12-01",
+   "effective_to": null,
+   "conclusion": "misuse",
+   "conditions": [
+    {
+     "attr": "atm_cash_withdrawal_pct_of_load",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "days_since_last_payroll_load",
+     "op": "le",
+     "value": 3
+    },
+    {
+     "attr": "shared_device_with_other_cards",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PC-CNP-BURST",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-11-15",
+   "effective_to": null,
+   "conclusion": "misuse",
+   "conditions": [
+    {
+     "attr": "card_not_present_spend_ratio",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "unique_merchants_24h",
+     "op": "ge",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "PC-ORPHANED-PAYROLL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "misuse",
+   "conditions": [
+    {
+     "attr": "employer_active_status",
+     "op": "in",
+     "value": [
+      "dissolved",
+      "unverified"
+     ]
+    },
+    {
+     "attr": "employer_complaint_on_file",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PC-STEADY-WAGE-SPEND",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "employer_payroll_deposit_count_90d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "unique_merchants_24h",
+     "op": "le",
+     "value": 5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "mule_network_link_found",
+   "sources": [
+    "consortium_mule_database",
+    "internal_device_graph"
+   ],
+   "min_variants": 2,
+   "window_days": 120
+  },
+  {
+   "attr": "employer_complaint_on_file",
+   "sources": [
+    "hr_portal_tickets",
+    "employer_support_inbox"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "payroll card misuse"
+}

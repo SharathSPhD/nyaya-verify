@@ -1,0 +1,344 @@
+{
+ "name": "t780_deposit_item_fraud_screen_780",
+ "theme": "Screening of newly deposited checks and remote-capture items for altered, duplicate or counterfeit instruments before funds availability is granted.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "deposit_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 250000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "micr_line_validation_failed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "check_imaging_platform"
+  },
+  {
+   "name": "payer_bank_return_history_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "check_return_ledger"
+  },
+  {
+   "name": "image_alteration_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "image_forensics_model"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "deposit_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mobile_remote",
+    "atm",
+    "branch_teller",
+    "mail_lockbox"
+   ],
+   "pramana": "pratyaksha",
+   "source": "deposit_gateway"
+  },
+  {
+   "name": "duplicate_item_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "duplicate_presentment_index"
+  },
+  {
+   "name": "payer_verified_by_issuing_bank",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "issuer_positive_pay_confirmation"
+  },
+  {
+   "name": "deposit_size_peer_zscore",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  }
+ ],
+ "predicate": {
+  "name": "deposit_fraud_suspicion",
+  "values": [
+   "suspected_fraud",
+   "cleared"
+  ],
+  "decisions": {
+   "suspected_fraud": "place_extended_hold_and_refer_to_deposit_fraud_ops",
+   "cleared": "release_funds_under_standard_availability_schedule"
+  },
+  "escalate": "route_to_senior_deposit_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "DEP-ALT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "image_alteration_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "micr_line_validation_failed",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "DEP-ISS-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "payer_verified_by_issuing_bank",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    },
+    {
+     "attr": "deposit_amount_usd",
+     "op": "le",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "DEP-DUP-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "duplicate_item_detected",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "deposit_channel",
+     "op": "eq",
+     "value": "mobile_remote"
+    }
+   ]
+  },
+  {
+   "id": "DEP-RTN-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "payer_bank_return_history_count",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "DEP-RTN-04",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "payer_bank_return_history_count",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "DEP-OVR-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "deposit_channel",
+     "op": "eq",
+     "value": "branch_teller"
+    },
+    {
+     "attr": "payer_verified_by_issuing_bank",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "image_alteration_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "deposit_amount_usd",
+     "op": "le",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "DEP-PEER-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "deposit_size_peer_zscore",
+     "op": "ge",
+     "value": 3.5
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 180
+    }
+   ]
+  },
+  {
+   "id": "DEP-NEW-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "deposit_channel",
+     "op": "eq",
+     "value": "mobile_remote"
+    },
+    {
+     "attr": "deposit_amount_usd",
+     "op": "ge",
+     "value": 7500
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "DEP-LOW-08",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "image_alteration_score",
+     "op": "lt",
+     "value": 0.1
+    },
+    {
+     "attr": "deposit_amount_usd",
+     "op": "le",
+     "value": 1000
+    },
+    {
+     "attr": "payer_bank_return_history_count",
+     "op": "le",
+     "value": 0
+    },
+    {
+     "attr": "duplicate_item_detected",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "duplicate_item_detected",
+   "sources": [
+    "duplicate_presentment_index",
+    "interbank_image_exchange"
+   ],
+   "min_variants": 2,
+   "window_days": 45
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "check deposit fraud"
+}

@@ -1,0 +1,329 @@
+{
+ "name": "t778_synthetic_identity_onboarding_screen",
+ "theme": "Screening of new-account applications for synthetic identities built from blended or fabricated personal data, with a long-footprint override for clean established customers.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "identifier_issue_lag_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 70.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ssn_verification_service"
+  },
+  {
+   "name": "credit_file_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_api"
+  },
+  {
+   "name": "tradelines_authorized_user_only",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_api"
+  },
+  {
+   "name": "document_authenticity_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "document_verification_vendor"
+  },
+  {
+   "name": "selfie_liveness_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "pass",
+    "fail",
+    "inconclusive"
+   ],
+   "pramana": "pratyaksha",
+   "source": "biometric_liveness_vendor"
+  },
+  {
+   "name": "declared_address_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "residential_owned",
+    "residential_rented",
+    "commercial_mail_drop",
+    "po_box",
+    "unknown"
+   ],
+   "pramana": "shabda",
+   "source": "application_form"
+  },
+  {
+   "name": "id_document_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "passport",
+    "drivers_licence",
+    "national_id",
+    "foreign_visa"
+   ],
+   "pramana": "pratyaksha",
+   "source": "document_verification_vendor"
+  },
+  {
+   "name": "phone_number_tenure_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "telecom_intelligence_api"
+  },
+  {
+   "name": "email_first_seen_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "email_risk_api"
+  },
+  {
+   "name": "applicants_sharing_contact_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "onboarding_link_graph"
+  },
+  {
+   "name": "identity_in_fraud_consortium",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_synthetic_id_db"
+  },
+  {
+   "name": "ssn_deceased_or_unissued_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ssa_death_master_check"
+  }
+ ],
+ "predicate": {
+  "name": "synthetic_identity_risk",
+  "values": [
+   "likely_synthetic",
+   "likely_genuine_identity"
+  ],
+  "decisions": {
+   "likely_synthetic": "decline_application_and_file_fraud_report",
+   "likely_genuine_identity": "approve_onboarding"
+  },
+  "escalate": "send_to_manual_identity_review"
+ },
+ "rules": [
+  {
+   "id": "SYN-R1",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "likely_synthetic",
+   "conditions": [
+    {
+     "attr": "tradelines_authorized_user_only",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "lt",
+     "value": 18
+    },
+    {
+     "attr": "applicants_sharing_contact_30d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "SYN-R2",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "likely_genuine_identity",
+   "conditions": [
+    {
+     "attr": "selfie_liveness_result",
+     "op": "eq",
+     "value": "pass"
+    },
+    {
+     "attr": "document_authenticity_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "id_document_type",
+     "op": "in",
+     "value": [
+      "passport",
+      "drivers_licence"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SYN-R3",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "likely_genuine_identity",
+   "conditions": [
+    {
+     "attr": "identity_in_fraud_consortium",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "ssn_deceased_or_unissued_flag",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "ge",
+     "value": 120
+    }
+   ]
+  },
+  {
+   "id": "SYN-R4",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-10-01",
+   "effective_to": null,
+   "conclusion": "likely_synthetic",
+   "conditions": [
+    {
+     "attr": "ssn_deceased_or_unissued_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SYN-R5",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "likely_synthetic",
+   "conditions": [
+    {
+     "attr": "declared_address_type",
+     "op": "in",
+     "value": [
+      "commercial_mail_drop",
+      "po_box"
+     ]
+    },
+    {
+     "attr": "email_first_seen_days",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "phone_number_tenure_days",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "SYN-R6",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "likely_genuine_identity",
+   "conditions": [
+    {
+     "attr": "declared_address_type",
+     "op": "eq",
+     "value": "residential_owned"
+    },
+    {
+     "attr": "identifier_issue_lag_years",
+     "op": "lt",
+     "value": 2
+    },
+    {
+     "attr": "email_first_seen_days",
+     "op": "ge",
+     "value": 1095
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "identity_in_fraud_consortium",
+   "sources": [
+    "consortium_synthetic_id_db",
+    "bureau_fraud_alerts",
+    "internal_blocklist"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  },
+  {
+   "attr": "ssn_deceased_or_unissued_flag",
+   "sources": [
+    "ssa_death_master_check",
+    "ssn_issuance_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "synthetic identity onboarding fraud"
+}

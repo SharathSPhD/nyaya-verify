@@ -1,0 +1,281 @@
+{
+ "name": "t864_sim_swap_takeover_triage_864",
+ "theme": "Triage of post-SIM-swap account activity at a mobile-first bank to separate hostile number takeovers from genuine customer swaps.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "hours_since_sim_change",
+   "type": "float",
+   "min": 0.0,
+   "max": 720.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "telco_provisioning_feed"
+  },
+  {
+   "name": "swap_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail_store_id_verified",
+    "online_self_service",
+    "call_centre",
+    "dealer_agent"
+   ],
+   "pramana": "pratyaksha",
+   "source": "telco_provisioning_feed"
+  },
+  {
+   "name": "otp_resets_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "auth_event_store"
+  },
+  {
+   "name": "device_takeover_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "device_risk_model"
+  },
+  {
+   "name": "customer_confirmed_via_callback",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "outbound_verification_log"
+  },
+  {
+   "name": "post_swap_outflow_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "transaction_analytics"
+  },
+  {
+   "name": "consortium_swap_fraud_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "telco_fraud_exchange"
+  },
+  {
+   "name": "mule_link_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "mule_account_registry"
+  }
+ ],
+ "predicate": {
+  "name": "sim_swap_fraud",
+  "values": [
+   "fraud_likely",
+   "swap_legitimate"
+  ],
+  "decisions": {
+   "fraud_likely": "Freeze outbound transfers and OTP delivery, then contact the customer on a pre-swap channel",
+   "swap_legitimate": "Clear the alert and restore normal transaction limits"
+  },
+  "escalate": "Send to fraud operations analyst for manual SIM-swap review"
+ },
+ "rules": [
+  {
+   "id": "SS-FRAUD-MULE-FRESH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "fraud_likely",
+   "conditions": [
+    {
+     "attr": "mule_link_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "hours_since_sim_change",
+     "op": "le",
+     "value": 48
+    }
+   ]
+  },
+  {
+   "id": "SS-FRAUD-OTP-TAKEOVER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "fraud_likely",
+   "conditions": [
+    {
+     "attr": "otp_resets_24h",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "device_takeover_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "SS-LEGIT-CALLBACK-STORE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "swap_legitimate",
+   "conditions": [
+    {
+     "attr": "customer_confirmed_via_callback",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "swap_channel",
+     "op": "eq",
+     "value": "retail_store_id_verified"
+    }
+   ]
+  },
+  {
+   "id": "SS-LEGIT-AGED-LOWRISK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-06-15",
+   "effective_to": null,
+   "conclusion": "swap_legitimate",
+   "conditions": [
+    {
+     "attr": "hours_since_sim_change",
+     "op": "gt",
+     "value": 168
+    },
+    {
+     "attr": "device_takeover_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "SS-FRAUD-REMOTE-OUTFLOW",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-06-15",
+   "effective_to": null,
+   "conclusion": "fraud_likely",
+   "conditions": [
+    {
+     "attr": "swap_channel",
+     "op": "in",
+     "value": [
+      "online_self_service",
+      "call_centre"
+     ]
+    },
+    {
+     "attr": "post_swap_outflow_ratio",
+     "op": "gt",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "SS-FRAUD-OTP-BURST",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "fraud_likely",
+   "conditions": [
+    {
+     "attr": "otp_resets_24h",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "hours_since_sim_change",
+     "op": "le",
+     "value": 24
+    }
+   ]
+  },
+  {
+   "id": "SS-LEGIT-CLEAN-SEARCH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "swap_legitimate",
+   "conditions": [
+    {
+     "attr": "consortium_swap_fraud_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "mule_link_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_swap_fraud_hit",
+   "sources": [
+    "telco_fraud_exchange",
+    "internal_case_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "mule_link_found",
+   "sources": [
+    "mule_account_registry",
+    "device_graph_db",
+    "payee_blocklist"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "SIM-swap fraud"
+}

@@ -1,0 +1,364 @@
+{
+ "name": "t838_npo_transaction_abuse_review_838",
+ "theme": "Review of charity and non-profit account activity for terrorist-financing and diversion risk, distinguishing verified, well-governed organisations from pass-through and unregistered-recipient patterns.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_donation_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "beneficiary_in_high_risk_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_screening_engine"
+  },
+  {
+   "name": "disbursement_to_unregistered_recipient",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_screening_engine"
+  },
+  {
+   "name": "org_charity_registry_status_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "national_charity_regulator_registry"
+  },
+  {
+   "name": "annual_filing_current",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "charity_regulator_filings"
+  },
+  {
+   "name": "outbound_to_inbound_ratio_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 5.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "donation_velocity_zscore",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "txn_monitoring_model"
+  },
+  {
+   "name": "donor_concentration_top3_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "donor_analytics_mart"
+  },
+  {
+   "name": "peer_program_spend_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 3.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "npo_peer_benchmark_db"
+  },
+  {
+   "name": "third_party_audit_clean_opinion",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "auditor_report_repository"
+  },
+  {
+   "name": "terrorism_financing_watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "watchlist_screening_engine"
+  }
+ ],
+ "predicate": {
+  "name": "npo_abuse_suspicion",
+  "values": [
+   "suspected_npo_abuse",
+   "no_abuse_indicated"
+  ],
+  "decisions": {
+   "suspected_npo_abuse": "Restrict outbound disbursements and file a suspicious activity report with the financial intelligence unit",
+   "no_abuse_indicated": "Close the alert and document the governance evidence relied on"
+  },
+  "escalate": "Route to the NPO specialist team for manual review"
+ },
+ "rules": [
+  {
+   "id": "NP-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "no_abuse_indicated",
+   "conditions": [
+    {
+     "attr": "org_charity_registry_status_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "third_party_audit_clean_opinion",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "terrorism_financing_watchlist_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "disbursement_to_unregistered_recipient",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "NP-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-15",
+   "effective_to": null,
+   "conclusion": "suspected_npo_abuse",
+   "conditions": [
+    {
+     "attr": "beneficiary_in_high_risk_jurisdiction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "disbursement_to_unregistered_recipient",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "outbound_to_inbound_ratio_30d",
+     "op": "ge",
+     "value": 0.9
+    }
+   ]
+  },
+  {
+   "id": "NP-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-15",
+   "effective_to": null,
+   "conclusion": "no_abuse_indicated",
+   "conditions": [
+    {
+     "attr": "annual_filing_current",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_program_spend_ratio",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "donor_concentration_top3_pct",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "cash_donation_share_pct",
+     "op": "lt",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "NP-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_npo_abuse",
+   "conditions": [
+    {
+     "attr": "cash_donation_share_pct",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "donation_velocity_zscore",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "NP-04",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_npo_abuse",
+   "conditions": [
+    {
+     "attr": "cash_donation_share_pct",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "donation_velocity_zscore",
+     "op": "ge",
+     "value": 3.5
+    },
+    {
+     "attr": "donor_concentration_top3_pct",
+     "op": "ge",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "NP-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "suspected_npo_abuse",
+   "conditions": [
+    {
+     "attr": "terrorism_financing_watchlist_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "NP-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-08-01",
+   "effective_to": null,
+   "conclusion": "suspected_npo_abuse",
+   "conditions": [
+    {
+     "attr": "outbound_to_inbound_ratio_30d",
+     "op": "ge",
+     "value": 0.95
+    },
+    {
+     "attr": "donation_velocity_zscore",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  },
+  {
+   "id": "NP-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-08-01",
+   "effective_to": null,
+   "conclusion": "no_abuse_indicated",
+   "conditions": [
+    {
+     "attr": "annual_filing_current",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_program_spend_ratio",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "donation_velocity_zscore",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "NP-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-08-01",
+   "effective_to": null,
+   "conclusion": "suspected_npo_abuse",
+   "conditions": [
+    {
+     "attr": "donor_concentration_top3_pct",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "org_charity_registry_status_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "terrorism_financing_watchlist_hit",
+   "sources": [
+    "un_consolidated_list",
+    "ofac_sdn_list",
+    "eu_consolidated_list",
+    "national_designations_db"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "charity and NPO transaction review"
+}

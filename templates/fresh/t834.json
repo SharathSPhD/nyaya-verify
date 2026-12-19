@@ -1,0 +1,361 @@
+{
+ "name": "t834_procurement_invoice_fraud_hold_834",
+ "theme": "Accounts-payable screening of supplier invoices for fake vendors, bank-detail diversion, split purchases and duplicate billing, with a verified-clean override and an escalation path when diversion signals coincide with a seasoned vendor passing three-way match.",
+ "subject_kind": "invoice",
+ "attributes": [
+  {
+   "name": "invoice_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_AccountsPayable"
+  },
+  {
+   "name": "vendor_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 14600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "VendorMasterData"
+  },
+  {
+   "name": "bank_account_changed_30d",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "VendorChangeLog"
+  },
+  {
+   "name": "three_way_match_passed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_Procurement"
+  },
+  {
+   "name": "requester_is_approver",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_Procurement"
+  },
+  {
+   "name": "amount_pct_of_approval_limit",
+   "type": "float",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "DelegationOfAuthorityTable"
+  },
+  {
+   "name": "vendor_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "goods",
+    "professional_services",
+    "construction",
+    "it_licensing",
+    "logistics"
+   ],
+   "pramana": "pratyaksha",
+   "source": "VendorMasterData"
+  },
+  {
+   "name": "duplicate_invoice_similarity",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "InvoiceDuplicateDetector"
+  },
+  {
+   "name": "vendor_callback_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "VendorCallbackLog"
+  },
+  {
+   "name": "shell_or_sanctions_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "VendorScreeningHub"
+  }
+ ],
+ "predicate": {
+  "name": "invoice_fraud_suspicion",
+  "values": [
+   "hold_payment_and_investigate",
+   "approve_for_payment"
+  ],
+  "decisions": {
+   "hold_payment_and_investigate": "Block payment run inclusion and open an invoice fraud investigation",
+   "approve_for_payment": "Release invoice into the next scheduled payment run"
+  },
+  "escalate": "Route to AP controller and internal audit for joint manual review"
+ },
+ "rules": [
+  {
+   "id": "PF-500",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "approve_for_payment",
+   "conditions": [
+    {
+     "attr": "three_way_match_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "vendor_callback_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "shell_or_sanctions_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "bank_account_changed_30d",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PF-410",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-01-01",
+   "effective_to": null,
+   "conclusion": "hold_payment_and_investigate",
+   "conditions": [
+    {
+     "attr": "shell_or_sanctions_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PF-310",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "hold_payment_and_investigate",
+   "conditions": [
+    {
+     "attr": "bank_account_changed_30d",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "vendor_callback_verified",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "invoice_amount_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "PF-320",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "approve_for_payment",
+   "conditions": [
+    {
+     "attr": "three_way_match_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "vendor_age_days",
+     "op": "ge",
+     "value": 1095
+    },
+    {
+     "attr": "vendor_category",
+     "op": "in",
+     "value": [
+      "goods",
+      "logistics"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PF-220",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-10-01",
+   "effective_to": null,
+   "conclusion": "hold_payment_and_investigate",
+   "conditions": [
+    {
+     "attr": "duplicate_invoice_similarity",
+     "op": "ge",
+     "value": 0.92
+    },
+    {
+     "attr": "invoice_amount_usd",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "PF-210",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "hold_payment_and_investigate",
+   "conditions": [
+    {
+     "attr": "amount_pct_of_approval_limit",
+     "op": "ge",
+     "value": 95
+    },
+    {
+     "attr": "requester_is_approver",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PF-210",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "hold_payment_and_investigate",
+   "conditions": [
+    {
+     "attr": "amount_pct_of_approval_limit",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "requester_is_approver",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "vendor_age_days",
+     "op": "lt",
+     "value": 365
+    }
+   ]
+  },
+  {
+   "id": "PF-110",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "hold_payment_and_investigate",
+   "conditions": [
+    {
+     "attr": "vendor_age_days",
+     "op": "le",
+     "value": 90
+    },
+    {
+     "attr": "invoice_amount_usd",
+     "op": "ge",
+     "value": 50000
+    },
+    {
+     "attr": "vendor_category",
+     "op": "in",
+     "value": [
+      "professional_services",
+      "it_licensing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PF-120",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "approve_for_payment",
+   "conditions": [
+    {
+     "attr": "three_way_match_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "invoice_amount_usd",
+     "op": "le",
+     "value": 2500
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "shell_or_sanctions_hit",
+   "sources": [
+    "ofac_sdn",
+    "corporate_registry",
+    "internal_blocked_vendor_list"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "procurement and invoice fraud"
+}

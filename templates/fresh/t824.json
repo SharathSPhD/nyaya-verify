@@ -1,0 +1,333 @@
+{
+ "name": "t824_crypto_mixer_exposure_review_p824",
+ "theme": "Reviewing customer wallet activity for material exposure to cryptocurrency mixing services, using chain-analytics exposure, source-of-funds evidence and customer risk context.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "mixer_inflow_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "chain_analytics_exposure_api"
+  },
+  {
+   "name": "mixer_inflow_usd_90d",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "chain_analytics_exposure_api"
+  },
+  {
+   "name": "mixer_hop_distance",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "chain_analytics_graph_tracer"
+  },
+  {
+   "name": "mixer_service_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "custodial_mixer",
+    "coinjoin_noncustodial",
+    "cross_chain_bridge_mixer",
+    "none_detected"
+   ],
+   "pramana": "pratyaksha",
+   "source": "chain_analytics_entity_labels"
+  },
+  {
+   "name": "wallet_cluster_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "wallet_cluster_risk_model"
+  },
+  {
+   "name": "source_of_funds_doc_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_document_management_system"
+  },
+  {
+   "name": "customer_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "pep_or_edd"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_customer_risk_engine"
+  },
+  {
+   "name": "verified_victim_restitution_payout",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "recovery_distribution_ledger"
+  },
+  {
+   "name": "sanctioned_mixer_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ofac_sdn_wallet_screening"
+  },
+  {
+   "name": "withdrawal_destination_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "self_hosted_wallet",
+    "exchange_vasp",
+    "defi_protocol",
+    "unknown"
+   ],
+   "pramana": "pratyaksha",
+   "source": "withdrawal_gateway_log"
+  },
+  {
+   "name": "rapid_onward_transfer_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "transaction_monitoring_platform"
+  },
+  {
+   "name": "peer_mixer_exposure_percentile",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_benchmarking_service"
+  },
+  {
+   "name": "adverse_media_mixer_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening_vendor"
+  }
+ ],
+ "predicate": {
+  "name": "mixer_exposure_risk",
+  "values": [
+   "material_exposure",
+   "no_material_exposure"
+  ],
+  "decisions": {
+   "material_exposure": "freeze_withdrawals_and_open_suspicious_activity_review",
+   "no_material_exposure": "release_hold_and_close_alert"
+  },
+  "escalate": "route_to_senior_crypto_compliance_analyst"
+ },
+ "rules": [
+  {
+   "id": "MXR-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "material_exposure",
+   "conditions": [
+    {
+     "attr": "mixer_inflow_share_pct",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "mixer_inflow_usd_90d",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "MXR-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "material_exposure",
+   "conditions": [
+    {
+     "attr": "mixer_inflow_share_pct",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "mixer_inflow_usd_90d",
+     "op": "ge",
+     "value": 7500
+    }
+   ]
+  },
+  {
+   "id": "MXR-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "material_exposure",
+   "conditions": [
+    {
+     "attr": "wallet_cluster_risk_score",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "mixer_service_type",
+     "op": "in",
+     "value": [
+      "custodial_mixer",
+      "cross_chain_bridge_mixer"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "MXR-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "no_material_exposure",
+   "conditions": [
+    {
+     "attr": "source_of_funds_doc_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "medium"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "MXR-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-09-15",
+   "effective_to": null,
+   "conclusion": "no_material_exposure",
+   "conditions": [
+    {
+     "attr": "verified_victim_restitution_payout",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctioned_mixer_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "MXR-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "material_exposure",
+   "conditions": [
+    {
+     "attr": "withdrawal_destination_type",
+     "op": "in",
+     "value": [
+      "self_hosted_wallet",
+      "unknown"
+     ]
+    },
+    {
+     "attr": "rapid_onward_transfer_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MXR-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "material_exposure",
+   "conditions": [
+    {
+     "attr": "peer_mixer_exposure_percentile",
+     "op": "ge",
+     "value": 95
+    },
+    {
+     "attr": "mixer_hop_distance",
+     "op": "le",
+     "value": 3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_mixer_hit",
+   "sources": [
+    "adverse_media_screening_vendor",
+    "internal_case_notes_db",
+    "chain_intel_vendor_alerts"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "crypto mixer exposure review"
+}

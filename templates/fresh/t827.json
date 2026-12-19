@@ -1,0 +1,404 @@
+{
+ "name": "t827_app_scam_payment_review_p827",
+ "theme": "Reviewing outbound faster payments for authorised push payment scam indicators using payee intelligence, Confirmation of Payee outcomes, session context and payment history.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payee_account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 7300.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payee_bank_account_intel_service"
+  },
+  {
+   "name": "payment_amount_gbp",
+   "type": "float",
+   "min": 0.0,
+   "max": 250000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "cop_match_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "exact_match",
+    "close_match",
+    "no_match",
+    "not_checked"
+   ],
+   "pramana": "pratyaksha",
+   "source": "confirmation_of_payee_service"
+  },
+  {
+   "name": "payment_purpose_declared",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "goods_and_services",
+    "investment_or_crypto",
+    "property_purchase",
+    "family_or_friend",
+    "bills_and_tax",
+    "other"
+   ],
+   "pramana": "shabda",
+   "source": "customer_payment_declaration_form"
+  },
+  {
+   "name": "session_context",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "normal",
+    "on_live_call",
+    "remote_access_tool_active"
+   ],
+   "pramana": "pratyaksha",
+   "source": "mobile_session_telemetry"
+  },
+  {
+   "name": "payee_reported_mule_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "industry_mule_intel_shared_database"
+  },
+  {
+   "name": "payment_size_vs_peer_p95_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_benchmarking_service"
+  },
+  {
+   "name": "customer_vulnerability_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_vulnerability_register"
+  },
+  {
+   "name": "payee_previously_paid_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_history_store"
+  },
+  {
+   "name": "payee_in_scam_intel_listed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fraud_consortium_alerts"
+  }
+ ],
+ "predicate": {
+  "name": "scam_likelihood",
+  "values": [
+   "probable_app_scam",
+   "probable_genuine_payment"
+  ],
+  "decisions": {
+   "probable_app_scam": "hold_payment_and_initiate_victim_contact",
+   "probable_genuine_payment": "release_payment"
+  },
+  "escalate": "refer_to_scam_investigations_team"
+ },
+ "rules": [
+  {
+   "id": "APP-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-04-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "probable_app_scam",
+   "conditions": [
+    {
+     "attr": "payee_account_age_days",
+     "op": "le",
+     "value": 30
+    },
+    {
+     "attr": "payment_amount_gbp",
+     "op": "ge",
+     "value": 5000
+    },
+    {
+     "attr": "cop_match_result",
+     "op": "in",
+     "value": [
+      "no_match",
+      "close_match"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "APP-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "probable_app_scam",
+   "conditions": [
+    {
+     "attr": "payee_account_age_days",
+     "op": "le",
+     "value": 45
+    },
+    {
+     "attr": "payment_amount_gbp",
+     "op": "ge",
+     "value": 3000
+    },
+    {
+     "attr": "cop_match_result",
+     "op": "in",
+     "value": [
+      "no_match",
+      "close_match",
+      "not_checked"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "APP-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "probable_genuine_payment",
+   "conditions": [
+    {
+     "attr": "payee_previously_paid_count",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "cop_match_result",
+     "op": "eq",
+     "value": "exact_match"
+    },
+    {
+     "attr": "session_context",
+     "op": "eq",
+     "value": "normal"
+    }
+   ]
+  },
+  {
+   "id": "APP-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "probable_genuine_payment",
+   "conditions": [
+    {
+     "attr": "payment_purpose_declared",
+     "op": "eq",
+     "value": "bills_and_tax"
+    },
+    {
+     "attr": "payment_size_vs_peer_p95_ratio",
+     "op": "le",
+     "value": 1.0
+    },
+    {
+     "attr": "customer_vulnerability_flag",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "APP-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "probable_app_scam",
+   "conditions": [
+    {
+     "attr": "payee_reported_mule_count",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "session_context",
+     "op": "in",
+     "value": [
+      "on_live_call",
+      "remote_access_tool_active"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "APP-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "probable_app_scam",
+   "conditions": [
+    {
+     "attr": "payment_purpose_declared",
+     "op": "eq",
+     "value": "investment_or_crypto"
+    },
+    {
+     "attr": "payment_amount_gbp",
+     "op": "ge",
+     "value": 2000
+    },
+    {
+     "attr": "payee_account_age_days",
+     "op": "le",
+     "value": 180
+    }
+   ]
+  },
+  {
+   "id": "APP-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "probable_app_scam",
+   "conditions": [
+    {
+     "attr": "customer_vulnerability_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "session_context",
+     "op": "eq",
+     "value": "on_live_call"
+    }
+   ]
+  },
+  {
+   "id": "APP-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "probable_app_scam",
+   "conditions": [
+    {
+     "attr": "payment_size_vs_peer_p95_ratio",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "cop_match_result",
+     "op": "eq",
+     "value": "no_match"
+    }
+   ]
+  },
+  {
+   "id": "APP-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "probable_app_scam",
+   "conditions": [
+    {
+     "attr": "payment_purpose_declared",
+     "op": "eq",
+     "value": "property_purchase"
+    },
+    {
+     "attr": "cop_match_result",
+     "op": "in",
+     "value": [
+      "close_match",
+      "no_match"
+     ]
+    },
+    {
+     "attr": "payment_amount_gbp",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "APP-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "probable_app_scam",
+   "conditions": [
+    {
+     "attr": "payee_in_scam_intel_listed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_previously_paid_count",
+     "op": "eq",
+     "value": 0
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "payee_in_scam_intel_listed",
+   "sources": [
+    "industry_mule_account_register",
+    "fraud_consortium_alerts",
+    "police_reported_accounts_db"
+   ],
+   "min_variants": 2,
+   "window_days": 120
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "authorised push payment scam review"
+}

@@ -1,0 +1,328 @@
+{
+ "name": "t830_first_party_credit_application_misrepresentation_830",
+ "theme": "Identify first-party credit application fraud such as income inflation and bust-out intent by the applicant themselves.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "stated_to_verified_income_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "income_verification_service"
+  },
+  {
+   "name": "employment_verified_by_employer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "employer_verification_vendor"
+  },
+  {
+   "name": "applications_last_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_inquiries"
+  },
+  {
+   "name": "requested_limit_to_income_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 3.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "loan_origination_system"
+  },
+  {
+   "name": "prior_first_party_fraud_record",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_fraud_db"
+  },
+  {
+   "name": "address_linked_to_charged_off_account",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "household_graph"
+  },
+  {
+   "name": "application_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "online",
+    "branch",
+    "broker_referred",
+    "mail_in"
+   ],
+   "pramana": "pratyaksha",
+   "source": "loan_origination_system"
+  },
+  {
+   "name": "employment_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "salaried",
+    "self_employed",
+    "gig_or_contract",
+    "unemployed_or_retired"
+   ],
+   "pramana": "shabda",
+   "source": "application_form"
+  },
+  {
+   "name": "income_document_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "payslip",
+    "tax_return",
+    "bank_statement_derived",
+    "none_provided"
+   ],
+   "pramana": "shabda",
+   "source": "document_intake"
+  },
+  {
+   "name": "first_party_fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "application_fraud_ml_scorer"
+  },
+  {
+   "name": "income_vs_peer_occupation_zscore",
+   "type": "float",
+   "min": -4.0,
+   "max": 8.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_occupation_benchmarks"
+  }
+ ],
+ "predicate": {
+  "name": "application_integrity",
+  "values": [
+   "first_party_fraud",
+   "legitimate_applicant"
+  ],
+  "decisions": {
+   "first_party_fraud": "decline_application_and_refer_to_fraud_investigations",
+   "legitimate_applicant": "proceed_to_standard_underwriting"
+  },
+  "escalate": "refer_to_senior_credit_fraud_reviewer"
+ },
+ "rules": [
+  {
+   "id": "FPF-R01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-02-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "first_party_fraud",
+   "conditions": [
+    {
+     "attr": "stated_to_verified_income_ratio",
+     "op": "ge",
+     "value": 1.5
+    },
+    {
+     "attr": "applications_last_30d",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "FPF-R01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "first_party_fraud",
+   "conditions": [
+    {
+     "attr": "stated_to_verified_income_ratio",
+     "op": "ge",
+     "value": 1.35
+    },
+    {
+     "attr": "applications_last_30d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "employment_type",
+     "op": "in",
+     "value": [
+      "self_employed",
+      "gig_or_contract"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FPF-R02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-06-05",
+   "effective_to": null,
+   "conclusion": "first_party_fraud",
+   "conditions": [
+    {
+     "attr": "income_vs_peer_occupation_zscore",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "requested_limit_to_income_ratio",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "application_channel",
+     "op": "in",
+     "value": [
+      "broker_referred",
+      "online"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FPF-R03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-08-22",
+   "effective_to": null,
+   "conclusion": "first_party_fraud",
+   "conditions": [
+    {
+     "attr": "first_party_fraud_model_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "applications_last_30d",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "FPF-R04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-08-22",
+   "effective_to": null,
+   "conclusion": "legitimate_applicant",
+   "conditions": [
+    {
+     "attr": "employment_verified_by_employer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "income_document_type",
+     "op": "in",
+     "value": [
+      "payslip",
+      "tax_return"
+     ]
+    },
+    {
+     "attr": "address_linked_to_charged_off_account",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "FPF-R05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-03-04",
+   "effective_to": null,
+   "conclusion": "legitimate_applicant",
+   "conditions": [
+    {
+     "attr": "prior_first_party_fraud_record",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "address_linked_to_charged_off_account",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "stated_to_verified_income_ratio",
+     "op": "le",
+     "value": 1.05
+    },
+    {
+     "attr": "first_party_fraud_model_score",
+     "op": "le",
+     "value": 0.05
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_first_party_fraud_record",
+   "sources": [
+    "consortium_fraud_db",
+    "internal_charge_off_db",
+    "bureau_alert_file"
+   ],
+   "min_variants": 2,
+   "window_days": 1095
+  },
+  {
+   "attr": "address_linked_to_charged_off_account",
+   "sources": [
+    "internal_charge_off_db",
+    "household_graph"
+   ],
+   "min_variants": 2,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "first-party credit application fraud"
+}

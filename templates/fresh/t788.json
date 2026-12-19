@@ -1,0 +1,315 @@
+{
+ "name": "t788_re_purchase_aml_review_788",
+ "theme": "AML review of residential and commercial real-estate purchases, weighing cash-heavy or third-party funding against verified ownership and documented funds.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "purchase_price_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Closing_Ledger"
+  },
+  {
+   "name": "cash_portion_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Escrow_System"
+  },
+  {
+   "name": "buyer_entity_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "individual",
+    "llc",
+    "trust",
+    "foreign_shell",
+    "public_company"
+   ],
+   "pramana": "pratyaksha",
+   "source": "KYC_Registry"
+  },
+  {
+   "name": "beneficial_owner_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "UBO_Registry"
+  },
+  {
+   "name": "third_party_funding",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Escrow_System"
+  },
+  {
+   "name": "price_vs_appraisal_pct",
+   "type": "float",
+   "min": -50.0,
+   "max": 150.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Appraisal_Comps_Service"
+  },
+  {
+   "name": "months_since_seller_acquisition",
+   "type": "int",
+   "min": 0.0,
+   "max": 120.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Title_Registry"
+  },
+  {
+   "name": "buyer_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Customer_Risk_Model"
+  },
+  {
+   "name": "source_of_funds_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Document_Intake_Portal"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse_Media_Index"
+  },
+  {
+   "name": "mortgage_from_regulated_lender",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Lender_Feed"
+  }
+ ],
+ "predicate": {
+  "name": "laundering_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_to_FIU_and_pause_closing",
+   "not_suspicious": "clear_and_proceed_to_closing"
+  },
+  "escalate": "escalate_to_AML_officer"
+ },
+ "rules": [
+  {
+   "id": "RE-NEG-OVERRIDE-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "mortgage_from_regulated_lender",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_portion_pct",
+     "op": "le",
+     "value": 15
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RE-POS-CASHFUND-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_portion_pct",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "third_party_funding",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RE-NEG-VERIFIED-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "beneficial_owner_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "source_of_funds_documented",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "buyer_risk_score",
+     "op": "le",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "RE-POS-SHELL-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2019-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_entity_type",
+     "op": "eq",
+     "value": "foreign_shell"
+    },
+    {
+     "attr": "beneficial_owner_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RE-POS-ADVERSE-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "purchase_price_usd",
+     "op": "ge",
+     "value": 500000
+    }
+   ]
+  },
+  {
+   "id": "RE-IND-OVERPAY-FLIP-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "price_vs_appraisal_pct",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "months_since_seller_acquisition",
+     "op": "le",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "RE-IND-LOWRISK-PROFILE-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_entity_type",
+     "op": "in",
+     "value": [
+      "individual",
+      "public_company"
+     ]
+    },
+    {
+     "attr": "purchase_price_usd",
+     "op": "le",
+     "value": 750000
+    },
+    {
+     "attr": "buyer_risk_score",
+     "op": "le",
+     "value": 40
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "Adverse_Media_Index",
+    "Sanctions_PEP_List",
+    "Property_Court_Records"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "real-estate purchase AML review"
+}

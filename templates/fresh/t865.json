@@ -1,0 +1,308 @@
+{
+ "name": "t865_bec_vendor_payment_hold_865",
+ "theme": "Deciding whether to hold or release outbound vendor payments that may have been redirected by business email compromise.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "bank_change_days_ago",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "vendor_master_data"
+  },
+  {
+   "name": "change_request_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "email",
+    "vendor_portal",
+    "phone",
+    "in_person_signed"
+   ],
+   "pramana": "pratyaksha",
+   "source": "vendor_master_audit_log"
+  },
+  {
+   "name": "sender_domain_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "exact_match",
+    "lookalike",
+    "free_webmail",
+    "unrelated"
+   ],
+   "pramana": "pratyaksha",
+   "source": "mail_gateway"
+  },
+  {
+   "name": "amount_vs_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "ap_ledger_analytics"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "urgency_language_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "nlp_email_classifier"
+  },
+  {
+   "name": "reply_to_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "mail_gateway"
+  },
+  {
+   "name": "callback_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "treasury_callback_log"
+  },
+  {
+   "name": "beneficiary_geo",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "domestic",
+    "low_risk_foreign",
+    "high_risk_foreign"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "beneficiary_account_flagged",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "interbank_fraud_network"
+  },
+  {
+   "name": "vendor_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 360.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "vendor_master_data"
+  }
+ ],
+ "predicate": {
+  "name": "bec_risk",
+  "values": [
+   "hold_payment",
+   "release_payment"
+  ],
+  "decisions": {
+   "hold_payment": "Place the payment on hold and call the requester back on a directory-verified number",
+   "release_payment": "Release the payment under standard dual-approval controls"
+  },
+  "escalate": "Send to treasury fraud desk for dual-control review"
+ },
+ "rules": [
+  {
+   "id": "BEC-HOLD-FLAGGED-BENEFICIARY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "hold_payment",
+   "conditions": [
+    {
+     "attr": "beneficiary_account_flagged",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "gt",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "BEC-HOLD-LOOKALIKE-REPLYTO",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "hold_payment",
+   "conditions": [
+    {
+     "attr": "sender_domain_status",
+     "op": "eq",
+     "value": "lookalike"
+    },
+    {
+     "attr": "reply_to_mismatch",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BEC-REL-CALLBACK-TENURE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "release_payment",
+   "conditions": [
+    {
+     "attr": "callback_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "vendor_tenure_months",
+     "op": "ge",
+     "value": 36
+    }
+   ]
+  },
+  {
+   "id": "BEC-HOLD-BANKCHANGE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "hold_payment",
+   "conditions": [
+    {
+     "attr": "bank_change_days_ago",
+     "op": "le",
+     "value": 14
+    },
+    {
+     "attr": "change_request_channel",
+     "op": "eq",
+     "value": "email"
+    }
+   ]
+  },
+  {
+   "id": "BEC-HOLD-BANKCHANGE",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "hold_payment",
+   "conditions": [
+    {
+     "attr": "bank_change_days_ago",
+     "op": "le",
+     "value": 30
+    },
+    {
+     "attr": "change_request_channel",
+     "op": "in",
+     "value": [
+      "email",
+      "phone"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "BEC-HOLD-URGENT-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "hold_payment",
+   "conditions": [
+    {
+     "attr": "urgency_language_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "amount_vs_median_ratio",
+     "op": "ge",
+     "value": 4.0
+    }
+   ]
+  },
+  {
+   "id": "BEC-REL-DOMESTIC-TYPICAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "release_payment",
+   "conditions": [
+    {
+     "attr": "beneficiary_geo",
+     "op": "eq",
+     "value": "domestic"
+    },
+    {
+     "attr": "amount_vs_median_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "beneficiary_account_flagged",
+   "sources": [
+    "interbank_fraud_network",
+    "internal_fraud_case_db",
+    "vendor_complaint_log"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "business email compromise payment hold"
+}

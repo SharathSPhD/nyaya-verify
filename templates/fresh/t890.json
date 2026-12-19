@@ -1,0 +1,367 @@
+{
+ "name": "t890_real_estate_purchase_aml_review_v890",
+ "theme": "AML review of residential and commercial property purchases at closing, focused on funding source, ownership opacity and valuation anomalies.",
+ "subject_kind": "property_purchase",
+ "attributes": [
+  {
+   "name": "buyer_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "individual",
+    "domestic_company",
+    "offshore_company",
+    "trust",
+    "government_entity",
+    "listed_pension_fund"
+   ],
+   "pramana": "pratyaksha",
+   "source": "KYC_Onboarding"
+  },
+  {
+   "name": "funding_source_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mortgage",
+    "savings_transfer",
+    "third_party_gift",
+    "crypto_conversion",
+    "sale_proceeds",
+    "cash"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Closing_Escrow_System"
+  },
+  {
+   "name": "property_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "residential",
+    "commercial",
+    "land",
+    "luxury_residential"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Title_Registry"
+  },
+  {
+   "name": "purchase_price_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Closing_Escrow_System"
+  },
+  {
+   "name": "cash_component_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Closing_Escrow_System"
+  },
+  {
+   "name": "price_vs_appraisal_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 3.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Valuation_Comparables_Engine"
+  },
+  {
+   "name": "seller_prior_holding_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Land_Registry"
+  },
+  {
+   "name": "ubo_disclosed_and_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Corporate_Registry_Extracts"
+  },
+  {
+   "name": "buyer_pep_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PEP_Screening_Platform"
+  },
+  {
+   "name": "buyer_resident_in_high_risk_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_Onboarding"
+  },
+  {
+   "name": "mortgage_lender_regulated",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Lender_Confirmation_Letters"
+  },
+  {
+   "name": "source_of_wealth_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "SoW_Document_Vault"
+  },
+  {
+   "name": "buyer_risk_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Customer_Risk_Model"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse_Media_Aggregator"
+  }
+ ],
+ "predicate": {
+  "name": "laundering_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "File SAR and suspend closing disbursement",
+   "not_suspicious": "Proceed with closing and standard record retention"
+  },
+  "escalate": "Escalate to MLRO for manual determination"
+ },
+ "rules": [
+  {
+   "id": "RE-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-06-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_component_pct",
+     "op": "gt",
+     "value": 25
+    },
+    {
+     "attr": "purchase_price_usd",
+     "op": "gt",
+     "value": 500000
+    }
+   ]
+  },
+  {
+   "id": "RE-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_component_pct",
+     "op": "gt",
+     "value": 10
+    },
+    {
+     "attr": "property_segment",
+     "op": "in",
+     "value": [
+      "luxury_residential",
+      "commercial"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "RE-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_type",
+     "op": "eq",
+     "value": "offshore_company"
+    },
+    {
+     "attr": "ubo_disclosed_and_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RE-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "funding_source_type",
+     "op": "eq",
+     "value": "mortgage"
+    },
+    {
+     "attr": "mortgage_lender_regulated",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RE-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_type",
+     "op": "in",
+     "value": [
+      "government_entity",
+      "listed_pension_fund"
+     ]
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RE-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "price_vs_appraisal_ratio",
+     "op": "gt",
+     "value": 1.3
+    },
+    {
+     "attr": "seller_prior_holding_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "RE-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "funding_source_type",
+     "op": "in",
+     "value": [
+      "third_party_gift",
+      "crypto_conversion"
+     ]
+    },
+    {
+     "attr": "source_of_wealth_documented",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RE-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_pep_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "buyer_resident_in_high_risk_jurisdiction",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "World-Check",
+    "Dow Jones Factiva",
+    "Local_Sanctions_Lists"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "real-estate purchase AML review"
+}

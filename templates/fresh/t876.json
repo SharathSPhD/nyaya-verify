@@ -1,0 +1,303 @@
+{
+ "name": "t876_cnp_fraud_authorisation_policy_876",
+ "theme": "Real-time authorisation decisioning for card-not-present e-commerce transactions, balancing device and velocity signals against strong-authentication and issuer-confirmation evidence.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "device_fingerprint_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "device_intelligence_engine"
+  },
+  {
+   "name": "billing_shipping_distance_km",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_management_system"
+  },
+  {
+   "name": "ip_country_matches_card_country",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ip_geolocation_service"
+  },
+  {
+   "name": "cvv_failed_attempts_1h",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "authorisation_switch"
+  },
+  {
+   "name": "card_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 7300.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_issuing_platform"
+  },
+  {
+   "name": "amount_vs_peer_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_baseline_service"
+  },
+  {
+   "name": "three_ds_authenticated",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "three_ds_directory_server"
+  },
+  {
+   "name": "issuer_contact_confirmed_cardholder",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "issuer_callback_log"
+  },
+  {
+   "name": "fraud_network_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_fraud_database"
+  },
+  {
+   "name": "tokenized_wallet_payment",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_gateway"
+  }
+ ],
+ "predicate": {
+  "name": "cnp_fraud_status",
+  "values": [
+   "fraudulent",
+   "legitimate"
+  ],
+  "decisions": {
+   "fraudulent": "Decline the authorisation and open a card compromise review",
+   "legitimate": "Approve the authorisation"
+  },
+  "escalate": "Route to the manual card fraud analyst queue"
+ },
+ "rules": [
+  {
+   "id": "CNP-R1",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "fraudulent",
+   "conditions": [
+    {
+     "attr": "cvv_failed_attempts_1h",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "device_fingerprint_risk_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "CNP-R2",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "three_ds_authenticated",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "tokenized_wallet_payment",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "card_age_days",
+     "op": "ge",
+     "value": 365
+    }
+   ]
+  },
+  {
+   "id": "CNP-R3",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "issuer_contact_confirmed_cardholder",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "fraud_network_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CNP-R4",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "fraudulent",
+   "conditions": [
+    {
+     "attr": "ip_country_matches_card_country",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "billing_shipping_distance_km",
+     "op": "gt",
+     "value": 3000
+    }
+   ]
+  },
+  {
+   "id": "CNP-R5",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "fraudulent",
+   "conditions": [
+    {
+     "attr": "amount_vs_peer_median_ratio",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "card_age_days",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "CNP-R6",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "fraudulent",
+   "conditions": [
+    {
+     "attr": "cvv_failed_attempts_1h",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "CNP-R6",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "fraudulent",
+   "conditions": [
+    {
+     "attr": "cvv_failed_attempts_1h",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "ip_country_matches_card_country",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CNP-R7",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "three_ds_authenticated",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "amount_vs_peer_median_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "fraud_network_hit",
+   "sources": [
+    "consortium_fraud_database",
+    "internal_chargeback_database",
+    "merchant_blocklist"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "card-not-present fraud authorisation"
+}

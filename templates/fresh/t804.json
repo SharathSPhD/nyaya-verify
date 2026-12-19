@@ -1,0 +1,312 @@
+{
+ "name": "t804_ewallet_topup_abuse_mule_funding_804",
+ "theme": "Review of e-wallet top-up activity for card-testing, mule funding and structured cash-in abuse before top-ups are frozen.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "topup_count_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wallet_ledger"
+  },
+  {
+   "name": "distinct_funding_instruments_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_gateway"
+  },
+  {
+   "name": "funding_source_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "debit_card",
+    "credit_card",
+    "bank_transfer",
+    "prepaid_voucher",
+    "third_party_agent"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payment_gateway"
+  },
+  {
+   "name": "kyc_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "tier0_unverified",
+    "tier1_basic",
+    "tier2_full"
+   ],
+   "pramana": "shabda",
+   "source": "kyc_document_vendor"
+  },
+  {
+   "name": "topup_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mobile_app",
+    "web",
+    "retail_agent",
+    "ussd"
+   ],
+   "pramana": "pratyaksha",
+   "source": "wallet_ledger"
+  },
+  {
+   "name": "wallet_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wallet_core"
+  },
+  {
+   "name": "device_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "device_intel_engine"
+  },
+  {
+   "name": "peer_topup_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "mule_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "internal_mule_registry"
+  }
+ ],
+ "predicate": {
+  "name": "abuse_suspicion",
+  "values": [
+   "abusive_topup",
+   "legitimate_topup"
+  ],
+  "decisions": {
+   "abusive_topup": "freeze_topups_and_open_fraud_case",
+   "legitimate_topup": "release_topup_and_close_alert"
+  },
+  "escalate": "route_to_senior_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "WTU-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "abusive_topup",
+   "conditions": [
+    {
+     "attr": "distinct_funding_instruments_7d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "topup_count_24h",
+     "op": "ge",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "WTU-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "legitimate_topup",
+   "conditions": [
+    {
+     "attr": "wallet_age_days",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "peer_topup_percentile",
+     "op": "le",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "WTU-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "abusive_topup",
+   "conditions": [
+    {
+     "attr": "mule_list_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "WTU-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "legitimate_topup",
+   "conditions": [
+    {
+     "attr": "kyc_tier",
+     "op": "eq",
+     "value": "tier2_full"
+    },
+    {
+     "attr": "funding_source_type",
+     "op": "eq",
+     "value": "bank_transfer"
+    },
+    {
+     "attr": "mule_list_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "WTU-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "abusive_topup",
+   "conditions": [
+    {
+     "attr": "funding_source_type",
+     "op": "in",
+     "value": [
+      "prepaid_voucher",
+      "third_party_agent"
+     ]
+    },
+    {
+     "attr": "kyc_tier",
+     "op": "eq",
+     "value": "tier0_unverified"
+    }
+   ]
+  },
+  {
+   "id": "WTU-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-20",
+   "effective_to": null,
+   "conclusion": "abusive_topup",
+   "conditions": [
+    {
+     "attr": "device_risk_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "wallet_age_days",
+     "op": "le",
+     "value": 14
+    }
+   ]
+  },
+  {
+   "id": "WTU-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-08-01",
+   "effective_to": null,
+   "conclusion": "abusive_topup",
+   "conditions": [
+    {
+     "attr": "topup_channel",
+     "op": "eq",
+     "value": "web"
+    },
+    {
+     "attr": "peer_topup_percentile",
+     "op": "ge",
+     "value": 97
+    }
+   ]
+  },
+  {
+   "id": "WTU-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-08-01",
+   "effective_to": null,
+   "conclusion": "legitimate_topup",
+   "conditions": [
+    {
+     "attr": "funding_source_type",
+     "op": "eq",
+     "value": "debit_card"
+    },
+    {
+     "attr": "device_risk_score",
+     "op": "le",
+     "value": 0.15
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "mule_list_hit",
+   "sources": [
+    "internal_mule_registry",
+    "consortium_fraud_db",
+    "sanctions_watchlist"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "e-wallet top-up abuse"
+}

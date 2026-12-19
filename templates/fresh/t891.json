@@ -1,0 +1,369 @@
+{
+ "name": "t891_casino_gaming_aml_review_v891",
+ "theme": "Alert review of casino cage, table and slot activity for chip-walking, minimal-play cash-outs and third-party funding of high-value players.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "chip_purchase_cash_24h_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Cage_Management_System"
+  },
+  {
+   "name": "minimal_play_cashout_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Table_Games_Tracking"
+  },
+  {
+   "name": "wager_to_buyin_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Player_Tracking_System"
+  },
+  {
+   "name": "third_party_chip_transfers_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Cage_Management_System"
+  },
+  {
+   "name": "ticket_in_ticket_out_unplayed_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Slot_TITO_System"
+  },
+  {
+   "name": "player_risk_rating",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "anumana",
+   "source": "Casino_Risk_Engine"
+  },
+  {
+   "name": "verified_source_of_funds_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Customer_Due_Diligence_Vault"
+  },
+  {
+   "name": "is_pep",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PEP_Screening_Platform"
+  },
+  {
+   "name": "peer_buyin_deviation_zscore",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "VIP_Peer_Benchmark"
+  },
+  {
+   "name": "junket_operator_linked",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Junket_Registry"
+  },
+  {
+   "name": "loyalty_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 360.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Loyalty_CRM"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse_Media_Aggregator"
+  }
+ ],
+ "predicate": {
+  "name": "gaming_laundering_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "File STR and restrict cage withdrawals",
+   "not_suspicious": "Close alert with no further action"
+  },
+  "escalate": "Escalate to casino MLRO for manual review"
+ },
+ "rules": [
+  {
+   "id": "GM-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "minimal_play_cashout_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "chip_purchase_cash_24h_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "GM-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_source_of_funds_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "player_risk_rating",
+     "op": "eq",
+     "value": "low"
+    }
+   ]
+  },
+  {
+   "id": "GM-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "wager_to_buyin_ratio",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "GM-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "is_pep",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "verified_source_of_funds_on_file",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "GM-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "third_party_chip_transfers_30d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "peer_buyin_deviation_zscore",
+     "op": "gt",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "GM-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "ticket_in_ticket_out_unplayed_pct",
+     "op": "gt",
+     "value": 60
+    },
+    {
+     "attr": "player_risk_rating",
+     "op": "in",
+     "value": [
+      "medium",
+      "high"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "GM-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "junket_operator_linked",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "verified_source_of_funds_on_file",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "GM-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "player_risk_rating",
+     "op": "eq",
+     "value": "high"
+    },
+    {
+     "attr": "chip_purchase_cash_24h_usd",
+     "op": "ge",
+     "value": 3000
+    }
+   ]
+  },
+  {
+   "id": "GM-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "loyalty_tenure_months",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "wager_to_buyin_ratio",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "GM-010",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "ticket_in_ticket_out_unplayed_pct",
+     "op": "lt",
+     "value": 10
+    },
+    {
+     "attr": "chip_purchase_cash_24h_usd",
+     "op": "lt",
+     "value": 3000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "World-Check",
+    "Dow Jones Factiva"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "casino and gaming AML"
+}

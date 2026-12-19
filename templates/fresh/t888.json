@@ -1,0 +1,387 @@
+{
+ "name": "t888_cross_border_payment_bribery_review_v888",
+ "theme": "Review of outbound supplier, agent and facilitation payments for foreign bribery and corruption risk, with a statutory-fee safe harbour.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payee_pep_or_official_linked",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PEP_Screening_Platform"
+  },
+  {
+   "name": "recipient_country_cpi_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "TI_CPI_Feed"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_AP_Ledger"
+  },
+  {
+   "name": "intermediary_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "sales_agent",
+    "consultant",
+    "freight_forwarder",
+    "distributor"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Vendor_Master"
+  },
+  {
+   "name": "payment_purpose_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "goods_and_materials",
+    "professional_services",
+    "facilitation_expedite",
+    "gifts_hospitality",
+    "sponsorship_donation",
+    "statutory_fee"
+   ],
+   "pramana": "pratyaksha",
+   "source": "AP_Invoice_System"
+  },
+  {
+   "name": "fee_matches_published_tariff",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Government_Tariff_Register"
+  },
+  {
+   "name": "invoice_vagueness_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "NLP_Invoice_Scorer"
+  },
+  {
+   "name": "agent_fee_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Benchmark_Engine"
+  },
+  {
+   "name": "signed_contract_matches_invoice",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Contract_Repository"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse_Media_Aggregator"
+  }
+ ],
+ "predicate": {
+  "name": "bribery_risk",
+  "values": [
+   "high_risk",
+   "low_risk"
+  ],
+  "decisions": {
+   "high_risk": "Hold payment and refer to Anti-Corruption Compliance Officer",
+   "low_risk": "Release payment with standard monitoring"
+  },
+  "escalate": "Route to Chief Compliance Officer for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "BR-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "payee_pep_or_official_linked",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_purpose_category",
+     "op": "in",
+     "value": [
+      "facilitation_expedite",
+      "gifts_hospitality"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "BR-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "signed_contract_matches_invoice",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "recipient_country_cpi_score",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "lt",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "BR-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "invoice_vagueness_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "BR-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "intermediary_type",
+     "op": "in",
+     "value": [
+      "sales_agent",
+      "consultant"
+     ]
+    },
+    {
+     "attr": "agent_fee_vs_peer_ratio",
+     "op": "gt",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "BR-004",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "intermediary_type",
+     "op": "in",
+     "value": [
+      "sales_agent",
+      "consultant",
+      "freight_forwarder"
+     ]
+    },
+    {
+     "attr": "agent_fee_vs_peer_ratio",
+     "op": "gt",
+     "value": 2.0
+    },
+    {
+     "attr": "invoice_vagueness_score",
+     "op": "ge",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "BR-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "payment_amount_usd",
+     "op": "gt",
+     "value": 50000
+    },
+    {
+     "attr": "recipient_country_cpi_score",
+     "op": "lt",
+     "value": 35
+    }
+   ]
+  },
+  {
+   "id": "BR-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "intermediary_type",
+     "op": "eq",
+     "value": "none"
+    },
+    {
+     "attr": "recipient_country_cpi_score",
+     "op": "ge",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "BR-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "payment_purpose_category",
+     "op": "eq",
+     "value": "statutory_fee"
+    },
+    {
+     "attr": "fee_matches_published_tariff",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BR-008",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "invoice_vagueness_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "intermediary_type",
+     "op": "in",
+     "value": [
+      "sales_agent",
+      "consultant",
+      "freight_forwarder"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "BR-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "payment_purpose_category",
+     "op": "eq",
+     "value": "goods_and_materials"
+    },
+    {
+     "attr": "signed_contract_matches_invoice",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "World-Check",
+    "Dow Jones Factiva",
+    "LexisNexis Bridger"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 10,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "bribery and corruption payment review"
+}

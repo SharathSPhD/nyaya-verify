@@ -1,0 +1,373 @@
+{
+ "name": "t898_romance_investment_scam_victim_detection_898",
+ "theme": "Identify retail customers who are likely victims of romance or investment scams before outbound payments settle, balancing intervention against payment friction.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "first_time_payee_to_crypto_exchange",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "cumulative_transfers_to_new_payees_14d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "reported_contact_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "dating_app",
+    "social_media_dm",
+    "messaging_app",
+    "none_known"
+   ],
+   "pramana": "shabda",
+   "source": "contact_centre_call_notes"
+  },
+  {
+   "name": "customer_describes_unreachable_partner",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "contact_centre_call_notes"
+  },
+  {
+   "name": "victim_scam_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "scam_victim_model"
+  },
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_cif"
+  },
+  {
+   "name": "customer_dismissed_warning_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_warning_log"
+  },
+  {
+   "name": "regulator_warning_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "investment_warning_aggregator"
+  },
+  {
+   "name": "customer_verified_payee_in_branch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_verification_records"
+  },
+  {
+   "name": "payment_pattern_peer_deviation",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_behaviour_benchmark"
+  },
+  {
+   "name": "payee_history_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payee_registry"
+  }
+ ],
+ "predicate": {
+  "name": "scam_victim_risk",
+  "values": [
+   "likely_scam_victim",
+   "unlikely_scam_victim"
+  ],
+  "decisions": {
+   "likely_scam_victim": "pause_outbound_payment_and_call_customer",
+   "unlikely_scam_victim": "release_payment_without_intervention"
+  },
+  "escalate": "refer_to_fraud_victim_support_specialist"
+ },
+ "rules": [
+  {
+   "id": "SV-R01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "unlikely_scam_victim",
+   "conditions": [
+    {
+     "attr": "customer_verified_payee_in_branch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "regulator_warning_list_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "payee_history_days",
+     "op": "ge",
+     "value": 365
+    }
+   ]
+  },
+  {
+   "id": "SV-R02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-08-01",
+   "effective_to": null,
+   "conclusion": "likely_scam_victim",
+   "conditions": [
+    {
+     "attr": "regulator_warning_list_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cumulative_transfers_to_new_payees_14d_usd",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "SV-R03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-08-01",
+   "effective_to": null,
+   "conclusion": "unlikely_scam_victim",
+   "conditions": [
+    {
+     "attr": "victim_scam_model_score",
+     "op": "lt",
+     "value": 0.1
+    },
+    {
+     "attr": "payment_pattern_peer_deviation",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "SV-R04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "likely_scam_victim",
+   "conditions": [
+    {
+     "attr": "customer_describes_unreachable_partner",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "reported_contact_channel",
+     "op": "in",
+     "value": [
+      "dating_app",
+      "social_media_dm",
+      "messaging_app"
+     ]
+    },
+    {
+     "attr": "first_time_payee_to_crypto_exchange",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SV-R05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-10-01",
+   "effective_to": null,
+   "conclusion": "likely_scam_victim",
+   "conditions": [
+    {
+     "attr": "customer_dismissed_warning_count",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "cumulative_transfers_to_new_payees_14d_usd",
+     "op": "ge",
+     "value": 2000
+    }
+   ]
+  },
+  {
+   "id": "SV-R06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-10-01",
+   "effective_to": null,
+   "conclusion": "likely_scam_victim",
+   "conditions": [
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "first_time_payee_to_crypto_exchange",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SV-R07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "likely_scam_victim",
+   "conditions": [
+    {
+     "attr": "victim_scam_model_score",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "payment_pattern_peer_deviation",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "SV-R08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "unlikely_scam_victim",
+   "conditions": [
+    {
+     "attr": "reported_contact_channel",
+     "op": "eq",
+     "value": "none_known"
+    },
+    {
+     "attr": "customer_dismissed_warning_count",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "SV-R09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "unlikely_scam_victim",
+   "conditions": [
+    {
+     "attr": "payee_history_days",
+     "op": "ge",
+     "value": 180
+    },
+    {
+     "attr": "cumulative_transfers_to_new_payees_14d_usd",
+     "op": "lt",
+     "value": 1000
+    }
+   ]
+  },
+  {
+   "id": "SV-R10",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "likely_scam_victim",
+   "conditions": [
+    {
+     "attr": "reported_contact_channel",
+     "op": "eq",
+     "value": "dating_app"
+    },
+    {
+     "attr": "cumulative_transfers_to_new_payees_14d_usd",
+     "op": "ge",
+     "value": 1000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "regulator_warning_list_hit",
+   "sources": [
+    "fca_warning_list",
+    "sec_investor_alerts",
+    "ftc_sentinel"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "romance and investment scam victim detection"
+}

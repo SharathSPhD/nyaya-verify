@@ -1,0 +1,338 @@
+{
+ "name": "t764_employee_expense_fraud_reimbursement_review_764",
+ "theme": "Review of employee expense reimbursement claims and corporate card submissions for duplicate, inflated, or related-party fraud before payout.",
+ "subject_kind": "expense_claim",
+ "attributes": [
+  {
+   "name": "duplicate_receipt_hash_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExpenseOCR"
+  },
+  {
+   "name": "claim_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 100000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExpenseReportingSystem"
+  },
+  {
+   "name": "merchant_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "lodging",
+    "ground_transport",
+    "meals_entertainment",
+    "office_supplies",
+    "gift_cards_cash_equivalent"
+   ],
+   "pramana": "pratyaksha",
+   "source": "CardIssuerFeed"
+  },
+  {
+   "name": "peer_spend_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBenchmarkingModel"
+  },
+  {
+   "name": "pre_approval_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TravelApprovalWorkflow"
+  },
+  {
+   "name": "related_party_vendor_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "VendorMasterEntityResolution"
+  },
+  {
+   "name": "prior_violation_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "HRCaseManagement"
+  },
+  {
+   "name": "internal_audit_signoff",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "InternalAuditPortal"
+  }
+ ],
+ "predicate": {
+  "name": "expense_fraud_suspicion",
+  "values": [
+   "fraud_suspected",
+   "legitimate_expense"
+  ],
+  "decisions": {
+   "fraud_suspected": "hold_reimbursement_and_open_investigation",
+   "legitimate_expense": "approve_reimbursement"
+  },
+  "escalate": "refer_to_corporate_investigations_and_finance_controller"
+ },
+ "rules": [
+  {
+   "id": "EXP-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "legitimate_expense",
+   "conditions": [
+    {
+     "attr": "internal_audit_signoff",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "duplicate_receipt_hash_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "prior_violation_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EXP-DUP-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-03-15",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "duplicate_receipt_hash_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 75
+    }
+   ]
+  },
+  {
+   "id": "EXP-PRE-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "legitimate_expense",
+   "conditions": [
+    {
+     "attr": "pre_approval_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_spend_zscore",
+     "op": "lt",
+     "value": 1.0
+    },
+    {
+     "attr": "merchant_category",
+     "op": "in",
+     "value": [
+      "lodging",
+      "ground_transport",
+      "office_supplies"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EXP-RPV-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "related_party_vendor_score",
+     "op": "ge",
+     "value": 0.9
+    }
+   ]
+  },
+  {
+   "id": "EXP-RPV-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "related_party_vendor_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 500
+    },
+    {
+     "attr": "pre_approval_on_file",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EXP-IND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "peer_spend_zscore",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "merchant_category",
+     "op": "eq",
+     "value": "gift_cards_cash_equivalent"
+    }
+   ]
+  },
+  {
+   "id": "EXP-IND-02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "prior_violation_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 250
+    }
+   ]
+  },
+  {
+   "id": "EXP-IND-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 1000
+    },
+    {
+     "attr": "pre_approval_on_file",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "merchant_category",
+     "op": "in",
+     "value": [
+      "meals_entertainment",
+      "gift_cards_cash_equivalent"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EXP-IND-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "legitimate_expense",
+   "conditions": [
+    {
+     "attr": "peer_spend_zscore",
+     "op": "lt",
+     "value": 0
+    },
+    {
+     "attr": "prior_violation_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "merchant_category",
+     "op": "eq",
+     "value": "ground_transport"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_violation_found",
+   "sources": [
+    "hr_case_management_db",
+    "internal_audit_findings_db"
+   ],
+   "min_variants": 2,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "employee expense fraud"
+}

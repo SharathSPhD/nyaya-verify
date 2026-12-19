@@ -1,0 +1,339 @@
+{
+ "name": "t769_msb_agent_network_and_cash_flow_monitoring_769",
+ "theme": "AML monitoring of money service businesses weighing agent-network registration gaps and structuring against independent assurance and prior SAR coverage.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "msb_license_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "active",
+    "suspended",
+    "expired",
+    "unlicensed_found"
+   ],
+   "pramana": "pratyaksha",
+   "source": "state_msb_license_registry"
+  },
+  {
+   "name": "primary_corridor_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "very_high"
+   ],
+   "pramana": "anumana",
+   "source": "corridor_risk_model"
+  },
+  {
+   "name": "agent_network_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "owned_branches",
+    "franchise_agents",
+    "sub_agent_chain",
+    "online_only"
+   ],
+   "pramana": "pratyaksha",
+   "source": "msb_onboarding_kyc"
+  },
+  {
+   "name": "daily_cash_in_volume_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "msb_settlement_feed"
+  },
+  {
+   "name": "sub_threshold_send_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_engine"
+  },
+  {
+   "name": "peer_cash_velocity_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "unregistered_agent_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "agent_registry_reconciliation"
+  },
+  {
+   "name": "independent_audit_passed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "third_party_audit_reports"
+  },
+  {
+   "name": "ofac_screening_failure_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_logs"
+  },
+  {
+   "name": "structuring_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "structuring_detection_model"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "years_in_operation",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "activity_covered_by_filed_sar",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  }
+ ],
+ "predicate": {
+  "name": "msb_risk_assessment",
+  "values": [
+   "elevated_risk",
+   "standard_risk"
+  ],
+  "decisions": {
+   "elevated_risk": "open_enhanced_review_and_evaluate_sar_filing",
+   "standard_risk": "close_alert_and_retain_monitoring_cadence"
+  },
+  "escalate": "refer_to_msb_compliance_committee_for_manual_decision"
+ },
+ "rules": [
+  {
+   "id": "R-UNREGAGENT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "unregistered_agent_count",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "agent_network_type",
+     "op": "in",
+     "value": [
+      "franchise_agents",
+      "sub_agent_chain"
+     ]
+    },
+    {
+     "attr": "primary_corridor_risk_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "very_high"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-INDEPAUDIT-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "standard_risk",
+   "conditions": [
+    {
+     "attr": "independent_audit_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "years_in_operation",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "peer_cash_velocity_ratio",
+     "op": "le",
+     "value": 1.3
+    }
+   ]
+  },
+  {
+   "id": "R-SARCOVERED-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "standard_risk",
+   "conditions": [
+    {
+     "attr": "activity_covered_by_filed_sar",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ofac_screening_failure_count_90d",
+     "op": "le",
+     "value": 0
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-STRUCTSEND-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-07-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "sub_threshold_send_ratio",
+     "op": "ge",
+     "value": 0.35
+    },
+    {
+     "attr": "structuring_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "R-LICENSE-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-07-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "msb_license_status",
+     "op": "in",
+     "value": [
+      "suspended",
+      "expired",
+      "unlicensed_found"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-CASHSPIKE-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "daily_cash_in_volume_usd",
+     "op": "ge",
+     "value": 750000
+    },
+    {
+     "attr": "peer_cash_velocity_ratio",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "R-OFACFAIL-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "ofac_screening_failure_count_90d",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "fincen_314a_requests",
+    "internal_investigations_db"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "AML monitoring of money service businesses"
+}

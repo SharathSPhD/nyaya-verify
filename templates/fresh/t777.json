@@ -1,0 +1,365 @@
+{
+ "name": "t777_mule_account_pass_through_detection",
+ "theme": "Detection of money mule accounts using pass-through velocity, device and network linkage, offset by evidence of ordinary salaried behaviour.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "pct_inbound_forwarded_24h",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "distinct_senders_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "account_master"
+  },
+  {
+   "name": "device_shared_account_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  },
+  {
+   "name": "onboarding_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "online_self_serve",
+    "agent_assisted",
+    "third_party_referral"
+   ],
+   "pramana": "pratyaksha",
+   "source": "onboarding_system"
+  },
+  {
+   "name": "mule_network_graph_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "graph_analytics_engine"
+  },
+  {
+   "name": "has_recurring_employer_payroll",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "flagged_in_consortium_mule_list",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_mule_exchange"
+  },
+  {
+   "name": "inbound_payment_dispute_reported",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "scam_reimbursement_claims_db"
+  }
+ ],
+ "predicate": {
+  "name": "mule_suspicion",
+  "values": [
+   "suspected_mule",
+   "legitimate_activity"
+  ],
+  "decisions": {
+   "suspected_mule": "restrict_account_and_open_investigation",
+   "legitimate_activity": "no_action_continue_monitoring"
+  },
+  "escalate": "refer_to_financial_crime_investigator"
+ },
+ "rules": [
+  {
+   "id": "MULE-R1",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "suspected_mule",
+   "conditions": [
+    {
+     "attr": "flagged_in_consortium_mule_list",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "pct_inbound_forwarded_24h",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "MULE-R2",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_mule",
+   "conditions": [
+    {
+     "attr": "mule_network_graph_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "device_shared_account_count",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "MULE-R3",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "legitimate_activity",
+   "conditions": [
+    {
+     "attr": "has_recurring_employer_payroll",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 540
+    },
+    {
+     "attr": "inbound_payment_dispute_reported",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "MULE-R4",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-11-01",
+   "effective_to": null,
+   "conclusion": "suspected_mule",
+   "conditions": [
+    {
+     "attr": "distinct_senders_7d",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "pct_inbound_forwarded_24h",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "MULE-R5",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "suspected_mule",
+   "conditions": [
+    {
+     "attr": "onboarding_channel",
+     "op": "eq",
+     "value": "third_party_referral"
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "MULE-R6",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "suspected_mule",
+   "conditions": [
+    {
+     "attr": "inbound_payment_dispute_reported",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MULE-R7",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-11-01",
+   "effective_to": null,
+   "conclusion": "suspected_mule",
+   "conditions": [
+    {
+     "attr": "device_shared_account_count",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "distinct_senders_7d",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "MULE-R8",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "legitimate_activity",
+   "conditions": [
+    {
+     "attr": "onboarding_channel",
+     "op": "eq",
+     "value": "branch"
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    }
+   ]
+  },
+  {
+   "id": "MULE-R9",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "legitimate_activity",
+   "conditions": [
+    {
+     "attr": "has_recurring_employer_payroll",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "pct_inbound_forwarded_24h",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "MULE-R10",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "legitimate_activity",
+   "conditions": [
+    {
+     "attr": "flagged_in_consortium_mule_list",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "mule_network_graph_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "pct_inbound_forwarded_24h",
+     "op": "lt",
+     "value": 0.4
+    },
+    {
+     "attr": "distinct_senders_7d",
+     "op": "lt",
+     "value": 8
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "flagged_in_consortium_mule_list",
+   "sources": [
+    "consortium_mule_exchange",
+    "internal_mule_register",
+    "partner_bank_exchange"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  },
+  {
+   "attr": "inbound_payment_dispute_reported",
+   "sources": [
+    "scam_reimbursement_claims_db",
+    "bank_complaints_log"
+   ],
+   "min_variants": 1,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 10,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "mule account detection"
+}

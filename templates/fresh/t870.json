@@ -1,0 +1,321 @@
+{
+ "name": "t870_retail_aml_transaction_monitoring_870",
+ "theme": "AML transaction monitoring for retail accounts, balancing structuring and jurisdiction red flags against verified payroll and long-standing low-risk profiles.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_deposits_7d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "structuring_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "tm_behavior_model"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "customer_risk_rating",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_risk_engine"
+  },
+  {
+   "name": "counterparty_country_group",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "domestic",
+    "fatf_member",
+    "fatf_grey_list",
+    "fatf_black_list"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "payroll_pattern_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payroll_feed_matcher"
+  },
+  {
+   "name": "prior_sar_filed_12m",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  },
+  {
+   "name": "negative_news_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "media_screening_vendor"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "open_investigation_and_evaluate_SAR_filing",
+   "not_suspicious": "close_alert_with_no_action"
+  },
+  "escalate": "escalate_to_senior_aml_analyst"
+ },
+ "rules": [
+  {
+   "id": "TM-PAYROLL-DOMESTIC-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "payroll_pattern_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "counterparty_country_group",
+     "op": "in",
+     "value": [
+      "domestic",
+      "fatf_member"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TM-BLACKLIST-CASH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_country_group",
+     "op": "eq",
+     "value": "fatf_black_list"
+    },
+    {
+     "attr": "cash_deposits_7d_usd",
+     "op": "ge",
+     "value": 3000.0
+    }
+   ]
+  },
+  {
+   "id": "TM-STRUCTURING-CONFIRMED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "cash_deposits_7d_usd",
+     "op": "ge",
+     "value": 8000.0
+    }
+   ]
+  },
+  {
+   "id": "TM-LOWRISK-LONGSTANDING-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "customer_risk_rating",
+     "op": "eq",
+     "value": "low"
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 1095
+    }
+   ]
+  },
+  {
+   "id": "TM-PRIOR-SAR-CASH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "prior_sar_filed_12m",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposits_7d_usd",
+     "op": "ge",
+     "value": 5000.0
+    }
+   ]
+  },
+  {
+   "id": "TM-GREYLIST-NEWACCOUNT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_country_group",
+     "op": "eq",
+     "value": "fatf_grey_list"
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "TM-NEGNEWS-HIGHRISK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "negative_news_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_risk_rating",
+     "op": "eq",
+     "value": "high"
+    }
+   ]
+  },
+  {
+   "id": "TM-CLEAN-LOWVALUE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "negative_news_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "cash_deposits_7d_usd",
+     "op": "lt",
+     "value": 1000.0
+    }
+   ]
+  },
+  {
+   "id": "TM-STRUCTURING-WATCH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "customer_risk_rating",
+     "op": "in",
+     "value": [
+      "medium",
+      "high"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "negative_news_hit",
+   "sources": [
+    "Dow Jones Factiva",
+    "LexisNexis Diligence",
+    "Internal case management notes"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 9,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "AML transaction monitoring for retail accounts"
+}

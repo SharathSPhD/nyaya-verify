@@ -1,0 +1,335 @@
+{
+ "name": "t828_mule_account_pass_through_review_828",
+ "theme": "Detect retail accounts used as pass-through mule accounts by combining rapid fund movement, sender fan-in, tenure and consortium intelligence.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "pass_through_ratio_24h",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.5,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_ledger"
+  },
+  {
+   "name": "distinct_senders_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 300.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 12000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "mule_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "mule_ml_scorer"
+  },
+  {
+   "name": "salary_credit_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "employer_payroll_attestation"
+  },
+  {
+   "name": "consortium_mule_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_mule_registry"
+  },
+  {
+   "name": "onboarding_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "mobile_app",
+    "web",
+    "agent_assisted"
+   ],
+   "pramana": "pratyaksha",
+   "source": "onboarding_system"
+  },
+  {
+   "name": "peer_volume_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 25.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  }
+ ],
+ "predicate": {
+  "name": "mule_status",
+  "values": [
+   "mule_suspected",
+   "not_mule"
+  ],
+  "decisions": {
+   "mule_suspected": "freeze_outbound_transfers_and_open_mule_investigation",
+   "not_mule": "close_alert_no_action"
+  },
+  "escalate": "route_to_financial_crime_analyst_review"
+ },
+ "rules": [
+  {
+   "id": "MULE-R01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-16",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "consortium_mule_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "mule_model_score",
+     "op": "le",
+     "value": 0.05
+    }
+   ]
+  },
+  {
+   "id": "MULE-R04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "consortium_mule_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mule_model_score",
+     "op": "ge",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "MULE-R02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-14",
+   "effective_to": null,
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "pass_through_ratio_24h",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "distinct_senders_7d",
+     "op": "ge",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "MULE-R03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-14",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "salary_credit_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 730
+    }
+   ]
+  },
+  {
+   "id": "MULE-R05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-08",
+   "effective_to": null,
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "le",
+     "value": 90
+    },
+    {
+     "attr": "distinct_senders_7d",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "MULE-R06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-19",
+   "effective_to": null,
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "peer_volume_zscore",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "onboarding_channel",
+     "op": "in",
+     "value": [
+      "agent_assisted",
+      "web"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "MULE-R07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-02",
+   "effective_to": null,
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "mule_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "pass_through_ratio_24h",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "MULE-R08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-12",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "salary_credit_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "pass_through_ratio_24h",
+     "op": "le",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "MULE-R09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-08-21",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "peer_volume_zscore",
+     "op": "le",
+     "value": 1
+    },
+    {
+     "attr": "onboarding_channel",
+     "op": "eq",
+     "value": "branch"
+    }
+   ]
+  },
+  {
+   "id": "MULE-R10",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-13",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    },
+    {
+     "attr": "mule_model_score",
+     "op": "le",
+     "value": 0.2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_mule_hit",
+   "sources": [
+    "consortium_mule_registry",
+    "internal_case_db",
+    "fiu_watchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "mule account detection"
+}

@@ -1,0 +1,303 @@
+{
+ "name": "t899_shell_company_beneficial_ownership_review_899",
+ "theme": "Assess whether a corporate customer with opaque ownership is a shell entity, weighing structural red flags against verified beneficial owners and operating-business evidence.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "ownership_layers",
+   "type": "int",
+   "min": 1.0,
+   "max": 12.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_registry_extract"
+  },
+  {
+   "name": "registered_agent_address_shared_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_registry_extract"
+  },
+  {
+   "name": "jurisdiction_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "onshore_transparent",
+    "onshore_nominee_permitted",
+    "offshore_secrecy",
+    "free_trade_zone"
+   ],
+   "pramana": "pratyaksha",
+   "source": "corporate_registry_extract"
+  },
+  {
+   "name": "nominee_director_declared",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "incorporation_documents"
+  },
+  {
+   "name": "employee_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 100000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payroll_tax_filings"
+  },
+  {
+   "name": "ubo_identity_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_identity_verification"
+  },
+  {
+   "name": "shell_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "shell_entity_model"
+  },
+  {
+   "name": "revenue_to_peer_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "industry_peer_benchmark"
+  },
+  {
+   "name": "sanctions_or_pep_hit_on_ubo",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "screening_engine"
+  }
+ ],
+ "predicate": {
+  "name": "shell_risk",
+  "values": [
+   "likely_shell_entity",
+   "legitimate_operating_entity"
+  ],
+  "decisions": {
+   "likely_shell_entity": "restrict_account_and_file_sar",
+   "legitimate_operating_entity": "clear_ubo_review_and_continue_relationship"
+  },
+  "escalate": "escalate_to_edd_committee"
+ },
+ "rules": [
+  {
+   "id": "SH-R01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "likely_shell_entity",
+   "conditions": [
+    {
+     "attr": "ownership_layers",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "jurisdiction_type",
+     "op": "eq",
+     "value": "offshore_secrecy"
+    }
+   ]
+  },
+  {
+   "id": "SH-R02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "legitimate_operating_entity",
+   "conditions": [
+    {
+     "attr": "ubo_identity_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_or_pep_hit_on_ubo",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SH-R03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "likely_shell_entity",
+   "conditions": [
+    {
+     "attr": "registered_agent_address_shared_count",
+     "op": "ge",
+     "value": 200
+    },
+    {
+     "attr": "employee_count",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "SH-R04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "likely_shell_entity",
+   "conditions": [
+    {
+     "attr": "nominee_director_declared",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "jurisdiction_type",
+     "op": "in",
+     "value": [
+      "offshore_secrecy",
+      "onshore_nominee_permitted"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SH-R05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "likely_shell_entity",
+   "conditions": [
+    {
+     "attr": "shell_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "ownership_layers",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "SH-R05",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "likely_shell_entity",
+   "conditions": [
+    {
+     "attr": "shell_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "ownership_layers",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "SH-R06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "legitimate_operating_entity",
+   "conditions": [
+    {
+     "attr": "revenue_to_peer_median_ratio",
+     "op": "ge",
+     "value": 0.5
+    },
+    {
+     "attr": "employee_count",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "SH-R07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "legitimate_operating_entity",
+   "conditions": [
+    {
+     "attr": "jurisdiction_type",
+     "op": "eq",
+     "value": "onshore_transparent"
+    },
+    {
+     "attr": "ownership_layers",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctions_or_pep_hit_on_ubo",
+   "sources": [
+    "ofac_sdn",
+    "eu_consolidated_list",
+    "pep_database",
+    "adverse_media_index"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "shell company beneficial-ownership review"
+}

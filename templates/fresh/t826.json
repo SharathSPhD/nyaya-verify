@@ -1,0 +1,342 @@
+{
+ "name": "t826_account_takeover_detection_p826",
+ "theme": "Detecting unauthorised control of retail banking online accounts by combining login anomalies, identity-change events, SIM-swap intelligence and customer callback confirmation.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "failed_login_attempts_1h",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "auth_gateway_logs"
+  },
+  {
+   "name": "new_device_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_registry"
+  },
+  {
+   "name": "geo_velocity_kmh",
+   "type": "float",
+   "min": 0.0,
+   "max": 2000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "geo_velocity_engine"
+  },
+  {
+   "name": "credentials_changed_within_30min",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "identity_event_log"
+  },
+  {
+   "name": "payee_added_within_session",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_event_stream"
+  },
+  {
+   "name": "sim_swap_detected_72h",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "telco_sim_swap_api"
+  },
+  {
+   "name": "bot_behavior_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "behavioral_biometrics_platform"
+  },
+  {
+   "name": "login_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mobile_app",
+    "web_browser",
+    "api_aggregator",
+    "call_centre_ivr"
+   ],
+   "pramana": "pratyaksha",
+   "source": "auth_gateway_logs"
+  },
+  {
+   "name": "mfa_method_used",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "hardware_key",
+    "passkey",
+    "push_approval",
+    "sms_otp",
+    "none"
+   ],
+   "pramana": "pratyaksha",
+   "source": "mfa_service_audit_log"
+  },
+  {
+   "name": "outbound_callback_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "contact_centre_crm"
+  },
+  {
+   "name": "behavioural_deviation_vs_peers",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_segment_behaviour_model"
+  }
+ ],
+ "predicate": {
+  "name": "takeover_status",
+  "values": [
+   "account_compromised",
+   "legitimate_access"
+  ],
+  "decisions": {
+   "account_compromised": "lock_account_and_force_credential_reset",
+   "legitimate_access": "allow_session_and_clear_alert"
+  },
+  "escalate": "assign_to_identity_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "ATO-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-02-01",
+   "effective_to": "2025-11-30",
+   "conclusion": "account_compromised",
+   "conditions": [
+    {
+     "attr": "failed_login_attempts_1h",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "new_device_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATO-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-12-01",
+   "effective_to": null,
+   "conclusion": "account_compromised",
+   "conditions": [
+    {
+     "attr": "failed_login_attempts_1h",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "new_device_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mfa_method_used",
+     "op": "in",
+     "value": [
+      "sms_otp",
+      "none"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ATO-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "legitimate_access",
+   "conditions": [
+    {
+     "attr": "outbound_callback_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mfa_method_used",
+     "op": "in",
+     "value": [
+      "hardware_key",
+      "passkey"
+     ]
+    },
+    {
+     "attr": "sim_swap_detected_72h",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ATO-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "legitimate_access",
+   "conditions": [
+    {
+     "attr": "login_channel",
+     "op": "eq",
+     "value": "mobile_app"
+    },
+    {
+     "attr": "behavioural_deviation_vs_peers",
+     "op": "le",
+     "value": 0.2
+    },
+    {
+     "attr": "geo_velocity_kmh",
+     "op": "le",
+     "value": 100
+    }
+   ]
+  },
+  {
+   "id": "ATO-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "account_compromised",
+   "conditions": [
+    {
+     "attr": "sim_swap_detected_72h",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "credentials_changed_within_30min",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATO-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "account_compromised",
+   "conditions": [
+    {
+     "attr": "geo_velocity_kmh",
+     "op": "ge",
+     "value": 900
+    },
+    {
+     "attr": "login_channel",
+     "op": "in",
+     "value": [
+      "web_browser",
+      "api_aggregator"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ATO-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "account_compromised",
+   "conditions": [
+    {
+     "attr": "bot_behavior_score",
+     "op": "ge",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "ATO-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "account_compromised",
+   "conditions": [
+    {
+     "attr": "payee_added_within_session",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "new_device_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sim_swap_detected_72h",
+   "sources": [
+    "telco_sim_swap_api_primary",
+    "telco_sim_swap_api_secondary",
+    "consumer_breach_credential_feed"
+   ],
+   "min_variants": 2,
+   "window_days": 7
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "account takeover detection"
+}

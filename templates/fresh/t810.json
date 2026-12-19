@@ -1,0 +1,379 @@
+{
+ "name": "t810_cash_intensive_business_monitoring_810",
+ "theme": "Ongoing monitoring of cash-intensive merchants for structuring, revenue-deposit mismatches and peer outliers, with a clearance override for fully reconciled peer-consistent businesses.",
+ "subject_kind": "merchant",
+ "attributes": [
+  {
+   "name": "business_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "restaurant_bar",
+    "laundromat",
+    "convenience_store",
+    "car_wash",
+    "vending_operator",
+    "parking_operator",
+    "nail_salon_spa",
+    "check_cashing_msb",
+    "other_retail"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_core"
+  },
+  {
+   "name": "primary_cash_deposit_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "armored_car_pickup",
+    "branch_teller",
+    "atm_deposit",
+    "night_drop_bag"
+   ],
+   "pramana": "pratyaksha",
+   "source": "cash_vault_ops"
+  },
+  {
+   "name": "monthly_cash_deposit_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "cash_to_card_revenue_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "merchant_acquiring_ledger"
+  },
+  {
+   "name": "sub_threshold_deposit_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "same_day_multi_branch_deposits",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_deposit_log"
+  },
+  {
+   "name": "peer_cash_deposit_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "pos_to_deposit_gap_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "pos_reconciliation_engine"
+  },
+  {
+   "name": "high_denomination_note_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "cash_vault_ops"
+  },
+  {
+   "name": "tax_return_reconciles_to_deposits",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "tax_transcript_service"
+  },
+  {
+   "name": "armored_carrier_contract_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "carrier_contract_docs"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "sanctions_or_pep_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "sanctions_pep_screening"
+  }
+ ],
+ "predicate": {
+  "name": "cash_laundering_suspicion",
+  "values": [
+   "elevated_risk",
+   "routine_activity"
+  ],
+  "decisions": {
+   "elevated_risk": "open_edd_case_and_consider_sar",
+   "routine_activity": "continue_standard_monitoring"
+  },
+  "escalate": "refer_to_financial_intelligence_unit_analyst"
+ },
+ "rules": [
+  {
+   "id": "CI-R1",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-05-01",
+   "effective_to": "2025-08-31",
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "sub_threshold_deposit_count_30d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "same_day_multi_branch_deposits",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CI-R1",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2025-09-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "sub_threshold_deposit_count_30d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "same_day_multi_branch_deposits",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_cash_deposit_zscore",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "CI-R2",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "pos_to_deposit_gap_pct",
+     "op": "ge",
+     "value": 35
+    },
+    {
+     "attr": "high_denomination_note_share_pct",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "CI-R3",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "routine_activity",
+   "conditions": [
+    {
+     "attr": "tax_return_reconciles_to_deposits",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "armored_carrier_contract_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "primary_cash_deposit_channel",
+     "op": "eq",
+     "value": "armored_car_pickup"
+    }
+   ]
+  },
+  {
+   "id": "CI-R4",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "routine_activity",
+   "conditions": [
+    {
+     "attr": "sanctions_or_pep_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "cash_to_card_revenue_ratio",
+     "op": "le",
+     "value": 1.2
+    },
+    {
+     "attr": "peer_cash_deposit_zscore",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "CI-R5",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "monthly_cash_deposit_usd",
+     "op": "ge",
+     "value": 250000
+    },
+    {
+     "attr": "business_category",
+     "op": "in",
+     "value": [
+      "laundromat",
+      "car_wash",
+      "vending_operator"
+     ]
+    },
+    {
+     "attr": "cash_to_card_revenue_ratio",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "CI-R6",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "peer_cash_deposit_zscore",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "primary_cash_deposit_channel",
+     "op": "eq",
+     "value": "atm_deposit"
+    }
+   ]
+  },
+  {
+   "id": "CI-R7",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "monthly_cash_deposit_usd",
+     "op": "ge",
+     "value": 100000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_screening",
+    "court_records_db",
+    "local_business_news_index"
+   ],
+   "min_variants": 3,
+   "window_days": 1095
+  },
+  {
+   "attr": "sanctions_or_pep_hit",
+   "sources": [
+    "ofac_sdn_list",
+    "eu_consolidated_sanctions",
+    "pep_database"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "cash-intensive business monitoring"
+}

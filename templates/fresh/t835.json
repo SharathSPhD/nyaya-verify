@@ -1,0 +1,366 @@
+{
+ "name": "t835_insider_trading_surveillance_835",
+ "theme": "Surveillance of employee, officer and client trading around material corporate events, with a documented-plan clearance override and an escalation path when event-proximate outsized trades coincide with low-risk account profiles.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "account_holder_role",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "employee_restricted_list",
+    "employee_unrestricted",
+    "external_client",
+    "director_or_officer"
+   ],
+   "pramana": "pratyaksha",
+   "source": "HRIS_EntitlementDB"
+  },
+  {
+   "name": "security_event_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "m_and_a_announcement",
+    "earnings_release",
+    "fda_decision",
+    "index_inclusion",
+    "none"
+   ],
+   "pramana": "pratyaksha",
+   "source": "CorporateEventsCalendar"
+  },
+  {
+   "name": "trade_notional_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OrderManagementSystem"
+  },
+  {
+   "name": "days_before_public_event",
+   "type": "int",
+   "min": 0.0,
+   "max": 90.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CorporateEventsCalendar"
+  },
+  {
+   "name": "position_size_pctile_vs_peers",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "SurveillanceAnalytics"
+  },
+  {
+   "name": "precleared_by_compliance",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PreClearanceSystem"
+  },
+  {
+   "name": "comms_contact_with_deal_team",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CommsSurveillanceVendor"
+  },
+  {
+   "name": "mnpi_wall_crossed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "InformationBarrierLog"
+  },
+  {
+   "name": "trade_under_10b5_1_plan",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TradingPlanRegistry"
+  },
+  {
+   "name": "related_party_link_to_issuer_insider",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYCRelationshipGraph"
+  }
+ ],
+ "predicate": {
+  "name": "insider_trading_suspicion",
+  "values": [
+   "potential_mnpi_misuse",
+   "no_misuse_indicated"
+  ],
+  "decisions": {
+   "potential_mnpi_misuse": "Open market-abuse case and suspend pre-trade approvals for the account",
+   "no_misuse_indicated": "Close alert with documented rationale"
+  },
+  "escalate": "Refer to chief compliance officer review panel for manual determination"
+ },
+ "rules": [
+  {
+   "id": "IT-500",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "no_misuse_indicated",
+   "conditions": [
+    {
+     "attr": "trade_under_10b5_1_plan",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "precleared_by_compliance",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "related_party_link_to_issuer_insider",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "IT-410",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-05-01",
+   "effective_to": null,
+   "conclusion": "potential_mnpi_misuse",
+   "conditions": [
+    {
+     "attr": "mnpi_wall_crossed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "days_before_public_event",
+     "op": "le",
+     "value": 10
+    },
+    {
+     "attr": "trade_notional_usd",
+     "op": "ge",
+     "value": 100000
+    }
+   ]
+  },
+  {
+   "id": "IT-310",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-07-01",
+   "effective_to": null,
+   "conclusion": "potential_mnpi_misuse",
+   "conditions": [
+    {
+     "attr": "security_event_type",
+     "op": "in",
+     "value": [
+      "m_and_a_announcement",
+      "fda_decision"
+     ]
+    },
+    {
+     "attr": "days_before_public_event",
+     "op": "le",
+     "value": 5
+    },
+    {
+     "attr": "position_size_pctile_vs_peers",
+     "op": "ge",
+     "value": 99
+    }
+   ]
+  },
+  {
+   "id": "IT-320",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-07-01",
+   "effective_to": null,
+   "conclusion": "no_misuse_indicated",
+   "conditions": [
+    {
+     "attr": "account_holder_role",
+     "op": "in",
+     "value": [
+      "employee_unrestricted",
+      "external_client"
+     ]
+    },
+    {
+     "attr": "trade_notional_usd",
+     "op": "le",
+     "value": 25000
+    },
+    {
+     "attr": "comms_contact_with_deal_team",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "IT-220",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "potential_mnpi_misuse",
+   "conditions": [
+    {
+     "attr": "comms_contact_with_deal_team",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "days_before_public_event",
+     "op": "le",
+     "value": 14
+    }
+   ]
+  },
+  {
+   "id": "IT-230",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "potential_mnpi_misuse",
+   "conditions": [
+    {
+     "attr": "related_party_link_to_issuer_insider",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "position_size_pctile_vs_peers",
+     "op": "ge",
+     "value": 95
+    }
+   ]
+  },
+  {
+   "id": "IT-120",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "potential_mnpi_misuse",
+   "conditions": [
+    {
+     "attr": "account_holder_role",
+     "op": "eq",
+     "value": "director_or_officer"
+    },
+    {
+     "attr": "security_event_type",
+     "op": "eq",
+     "value": "earnings_release"
+    },
+    {
+     "attr": "days_before_public_event",
+     "op": "le",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "IT-130",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "potential_mnpi_misuse",
+   "conditions": [
+    {
+     "attr": "position_size_pctile_vs_peers",
+     "op": "ge",
+     "value": 97
+    },
+    {
+     "attr": "trade_notional_usd",
+     "op": "ge",
+     "value": 1000000
+    }
+   ]
+  },
+  {
+   "id": "IT-110",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "no_misuse_indicated",
+   "conditions": [
+    {
+     "attr": "security_event_type",
+     "op": "eq",
+     "value": "none"
+    },
+    {
+     "attr": "trade_notional_usd",
+     "op": "le",
+     "value": 50000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "related_party_link_to_issuer_insider",
+   "sources": [
+    "kyc_relationship_graph",
+    "hris_family_declarations",
+    "beneficial_owner_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "insider trading surveillance"
+}

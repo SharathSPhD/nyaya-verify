@@ -1,0 +1,340 @@
+{
+ "name": "t792_payroll_card_misuse_triage_792",
+ "theme": "Triage of alerts on prepaid payroll cards for cash-out, mule-style card-to-card movement, and sham-employer loading.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "card_program_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "employer_payroll",
+    "gig_payout",
+    "government_benefit",
+    "seasonal_worker"
+   ],
+   "pramana": "pratyaksha",
+   "source": "card_program_registry"
+  },
+  {
+   "name": "employer_kyb_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified",
+    "pending",
+    "failed"
+   ],
+   "pramana": "shabda",
+   "source": "employer_kyb_vendor"
+  },
+  {
+   "name": "distinct_employer_loads_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_ledger"
+  },
+  {
+   "name": "atm_cashout_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_ledger"
+  },
+  {
+   "name": "card_to_card_transfer_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_ledger"
+  },
+  {
+   "name": "shared_device_card_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_graph"
+  },
+  {
+   "name": "load_matches_payroll_schedule",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payroll_file_reconciler"
+  },
+  {
+   "name": "misuse_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "card_misuse_model_v4"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "prior_misuse_case_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management"
+  }
+ ],
+ "predicate": {
+  "name": "misuse_suspicion",
+  "values": [
+   "suspected_misuse",
+   "no_misuse_suspected"
+  ],
+  "decisions": {
+   "suspected_misuse": "freeze_card_and_open_internal_referral",
+   "no_misuse_suspected": "close_alert_no_action"
+  },
+  "escalate": "route_to_payroll_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "PCM-R1",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_misuse",
+   "conditions": [
+    {
+     "attr": "distinct_employer_loads_30d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "card_program_type",
+     "op": "in",
+     "value": [
+      "employer_payroll",
+      "seasonal_worker"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PCM-R2",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_misuse",
+   "conditions": [
+    {
+     "attr": "employer_kyb_status",
+     "op": "eq",
+     "value": "failed"
+    },
+    {
+     "attr": "load_matches_payroll_schedule",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PCM-R3",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "suspected_misuse",
+   "conditions": [
+    {
+     "attr": "shared_device_card_count",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "card_to_card_transfer_count_7d",
+     "op": "ge",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "PCM-R4",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "no_misuse_suspected",
+   "conditions": [
+    {
+     "attr": "load_matches_payroll_schedule",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "employer_kyb_status",
+     "op": "eq",
+     "value": "verified"
+    }
+   ]
+  },
+  {
+   "id": "PCM-R5",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-08-01",
+   "effective_to": null,
+   "conclusion": "suspected_misuse",
+   "conditions": [
+    {
+     "attr": "misuse_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "PCM-R6",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "no_misuse_suspected",
+   "conditions": [
+    {
+     "attr": "employer_kyb_status",
+     "op": "eq",
+     "value": "verified"
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PCM-R7",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": "2026-02-28",
+   "conclusion": "suspected_misuse",
+   "conditions": [
+    {
+     "attr": "atm_cashout_share_pct",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "card_to_card_transfer_count_7d",
+     "op": "ge",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "PCM-R7",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2026-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_misuse",
+   "conditions": [
+    {
+     "attr": "atm_cashout_share_pct",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "card_to_card_transfer_count_7d",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "PCM-R8",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "no_misuse_suspected",
+   "conditions": [
+    {
+     "attr": "misuse_model_score",
+     "op": "le",
+     "value": 0.05
+    },
+    {
+     "attr": "prior_misuse_case_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_db",
+    "sanctions_watchlist",
+    "consortium_misuse_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "prior_misuse_case_found",
+   "sources": [
+    "case_management",
+    "consortium_misuse_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 9,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "payroll card misuse"
+}

@@ -1,0 +1,371 @@
+{
+ "name": "t784_insider_trading_surveillance_policy_784",
+ "theme": "Pre-announcement trading surveillance that weighs restricted-list breaches, insider proximity and trade-plan legitimacy to separate likely insider dealing from benign activity.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "pre_announcement_window_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 90.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TradeSurveillanceDB"
+  },
+  {
+   "name": "position_size_pct_of_adv",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OrderManagementSystem"
+  },
+  {
+   "name": "is_on_restricted_list",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "RestrictedListService"
+  },
+  {
+   "name": "has_preclearance_approval",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PersonalTradingPreclearance"
+  },
+  {
+   "name": "insider_role",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "director_officer",
+    "deal_team",
+    "research_staff",
+    "support_staff",
+    "none"
+   ],
+   "pramana": "pratyaksha",
+   "source": "HRIS"
+  },
+  {
+   "name": "trade_plan_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "rule_10b5_1_plan",
+    "discretionary",
+    "index_rebalance",
+    "unknown"
+   ],
+   "pramana": "pratyaksha",
+   "source": "TradePlanRegistry"
+  },
+  {
+   "name": "issuer_connection_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "family_member",
+    "former_colleague",
+    "business_partner"
+   ],
+   "pramana": "anumana",
+   "source": "KYCRelationshipGraph"
+  },
+  {
+   "name": "abnormal_return_zscore",
+   "type": "float",
+   "min": 0.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "SurveillanceModelEngine"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBenchmarkService"
+  },
+  {
+   "name": "tip_allegation_received",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "WhistleblowerCaseMgmt"
+  },
+  {
+   "name": "info_barrier_breach_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CommsArchive"
+  },
+  {
+   "name": "prior_insider_alerts_24m",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AlertHistoryDB"
+  }
+ ],
+ "predicate": {
+  "name": "insider_trading_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_STOR_and_restrict_account_pending_investigation",
+   "not_suspicious": "close_alert_no_further_action"
+  },
+  "escalate": "route_to_compliance_officer_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "ITS-101",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-04-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "insider_role",
+     "op": "in",
+     "value": [
+      "director_officer",
+      "deal_team"
+     ]
+    },
+    {
+     "attr": "pre_announcement_window_days",
+     "op": "le",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "ITS-101",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "insider_role",
+     "op": "in",
+     "value": [
+      "director_officer",
+      "deal_team"
+     ]
+    },
+    {
+     "attr": "pre_announcement_window_days",
+     "op": "le",
+     "value": 7
+    },
+    {
+     "attr": "position_size_pct_of_adv",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "ITS-201",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "is_on_restricted_list",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "pre_announcement_window_days",
+     "op": "le",
+     "value": 5
+    },
+    {
+     "attr": "position_size_pct_of_adv",
+     "op": "ge",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "ITS-202",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "trade_plan_type",
+     "op": "eq",
+     "value": "rule_10b5_1_plan"
+    },
+    {
+     "attr": "has_preclearance_approval",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ITS-401",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "trade_plan_type",
+     "op": "eq",
+     "value": "index_rebalance"
+    },
+    {
+     "attr": "tip_allegation_received",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "info_barrier_breach_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ITS-102",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "abnormal_return_zscore",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "ITS-103",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "issuer_connection_type",
+     "op": "in",
+     "value": [
+      "family_member",
+      "business_partner",
+      "former_colleague"
+     ]
+    },
+    {
+     "attr": "prior_insider_alerts_24m",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "ITS-104",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "insider_role",
+     "op": "ne",
+     "value": "none"
+    },
+    {
+     "attr": "has_preclearance_approval",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "tip_allegation_received",
+   "sources": [
+    "WhistleblowerCaseMgmt",
+    "EthicsHotline"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  },
+  {
+   "attr": "info_barrier_breach_found",
+   "sources": [
+    "CommsArchive",
+    "BadgeAccessLogs",
+    "ChatSurveillance"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "insider trading surveillance"
+}

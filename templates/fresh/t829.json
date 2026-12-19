@@ -1,0 +1,280 @@
+{
+ "name": "t829_synthetic_identity_onboarding_screen_829",
+ "theme": "Screen new-to-bank applicants for synthetic identities built from blended or fabricated SSN, name and date-of-birth data.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "ssn_issue_lag_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 70.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "identity_verification_service"
+  },
+  {
+   "name": "shared_contact_applicants_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "onboarding_graph_db"
+  },
+  {
+   "name": "credit_file_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau"
+  },
+  {
+   "name": "synthetic_id_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "synthetic_id_ml_scorer"
+  },
+  {
+   "name": "id_document_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "passport",
+    "drivers_license",
+    "state_id",
+    "other_foreign_doc"
+   ],
+   "pramana": "pratyaksha",
+   "source": "idv_capture"
+  },
+  {
+   "name": "liveness_and_doc_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "idv_vendor_report"
+  },
+  {
+   "name": "known_synthetic_ring_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_synthetic_registry"
+  },
+  {
+   "name": "ssn_multiple_names_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "bureau_header_data"
+  }
+ ],
+ "predicate": {
+  "name": "identity_authenticity",
+  "values": [
+   "synthetic_identity",
+   "genuine_identity"
+  ],
+  "decisions": {
+   "synthetic_identity": "decline_application_and_open_identity_fraud_case",
+   "genuine_identity": "approve_standard_onboarding"
+  },
+  "escalate": "refer_to_identity_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "SYN-R01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "synthetic_identity",
+   "conditions": [
+    {
+     "attr": "ssn_issue_lag_years",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "le",
+     "value": 24
+    }
+   ]
+  },
+  {
+   "id": "SYN-R01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "synthetic_identity",
+   "conditions": [
+    {
+     "attr": "ssn_issue_lag_years",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "le",
+     "value": 18
+    },
+    {
+     "attr": "shared_contact_applicants_90d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "SYN-R02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-04-17",
+   "effective_to": null,
+   "conclusion": "synthetic_identity",
+   "conditions": [
+    {
+     "attr": "synthetic_id_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "ssn_multiple_names_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SYN-R03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-11-07",
+   "effective_to": null,
+   "conclusion": "synthetic_identity",
+   "conditions": [
+    {
+     "attr": "shared_contact_applicants_90d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "le",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "SYN-R04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-11-07",
+   "effective_to": null,
+   "conclusion": "genuine_identity",
+   "conditions": [
+    {
+     "attr": "liveness_and_doc_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "id_document_type",
+     "op": "in",
+     "value": [
+      "passport",
+      "drivers_license"
+     ]
+    },
+    {
+     "attr": "known_synthetic_ring_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SYN-R05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "genuine_identity",
+   "conditions": [
+    {
+     "attr": "known_synthetic_ring_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "ssn_multiple_names_flag",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "synthetic_id_model_score",
+     "op": "le",
+     "value": 0.05
+    },
+    {
+     "attr": "liveness_and_doc_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "known_synthetic_ring_match",
+   "sources": [
+    "consortium_synthetic_registry",
+    "internal_fraud_case_db",
+    "bureau_alert_file"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  },
+  {
+   "attr": "ssn_multiple_names_flag",
+   "sources": [
+    "bureau_header_data",
+    "ssa_verification_log"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "synthetic identity onboarding fraud"
+}

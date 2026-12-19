@@ -1,0 +1,284 @@
+{
+ "name": "t880_synthetic_identity_onboarding_screen_880",
+ "theme": "Screen new retail account applications for synthetic identities built from blended real and fabricated credentials.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "ssn_issuance_age_gap_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "eCBSV_SSN_Verification"
+  },
+  {
+   "name": "credit_file_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Bureau_Header_API"
+  },
+  {
+   "name": "address_shared_identity_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Identity_Graph_Store"
+  },
+  {
+   "name": "document_authenticity_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "DocVerify_Model"
+  },
+  {
+   "name": "id_verification_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "in_branch",
+    "remote_selfie_liveness",
+    "remote_no_liveness",
+    "mail_in"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Onboarding_Gateway"
+  },
+  {
+   "name": "phone_carrier_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "postpaid_mobile",
+    "prepaid_mobile",
+    "voip",
+    "landline"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Telco_Lookup_Service"
+  },
+  {
+   "name": "consortium_synthetic_hit_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Fraud_Consortium_Gateway"
+  },
+  {
+   "name": "employer_verified_by_third_party",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Employment_Verification_Vendor"
+  }
+ ],
+ "predicate": {
+  "name": "synthetic_identity_risk",
+  "values": [
+   "synthetic_suspected",
+   "genuine_identity"
+  ],
+  "decisions": {
+   "synthetic_suspected": "decline_application_and_refer_to_identity_fraud_ops",
+   "genuine_identity": "approve_onboarding_with_standard_monitoring"
+  },
+  "escalate": "route_to_senior_identity_analyst"
+ },
+ "rules": [
+  {
+   "id": "SYN-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-02-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "synthetic_suspected",
+   "conditions": [
+    {
+     "attr": "credit_file_age_months",
+     "op": "lt",
+     "value": 12
+    },
+    {
+     "attr": "address_shared_identity_count",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "SYN-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "synthetic_suspected",
+   "conditions": [
+    {
+     "attr": "credit_file_age_months",
+     "op": "lt",
+     "value": 18
+    },
+    {
+     "attr": "address_shared_identity_count",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "SYN-02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "synthetic_suspected",
+   "conditions": [
+    {
+     "attr": "phone_carrier_type",
+     "op": "eq",
+     "value": "voip"
+    },
+    {
+     "attr": "id_verification_channel",
+     "op": "eq",
+     "value": "remote_no_liveness"
+    }
+   ]
+  },
+  {
+   "id": "SYN-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "synthetic_suspected",
+   "conditions": [
+    {
+     "attr": "ssn_issuance_age_gap_years",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "address_shared_identity_count",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "SYN-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "genuine_identity",
+   "conditions": [
+    {
+     "attr": "document_authenticity_score",
+     "op": "ge",
+     "value": 0.92
+    },
+    {
+     "attr": "phone_carrier_type",
+     "op": "eq",
+     "value": "postpaid_mobile"
+    },
+    {
+     "attr": "employer_verified_by_third_party",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SYN-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "synthetic_suspected",
+   "conditions": [
+    {
+     "attr": "document_authenticity_score",
+     "op": "lt",
+     "value": 0.6
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "lt",
+     "value": 24
+    }
+   ]
+  },
+  {
+   "id": "SYN-06",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "genuine_identity",
+   "conditions": [
+    {
+     "attr": "id_verification_channel",
+     "op": "eq",
+     "value": "in_branch"
+    },
+    {
+     "attr": "consortium_synthetic_hit_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "document_authenticity_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_synthetic_hit_found",
+   "sources": [
+    "Early_Warning_Consortium",
+    "Bureau_Fraud_Registry",
+    "Internal_Case_DB"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "synthetic identity onboarding fraud"
+}

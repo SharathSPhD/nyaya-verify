@@ -1,0 +1,303 @@
+{
+ "name": "t795_elder_financial_exploitation_alerts_795",
+ "theme": "Review of alerts on older customers' accounts for signs of scams, coercion or abuse by caregivers, balancing protective holds against customer autonomy.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 110.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "new_payee_wire_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wire_platform"
+  },
+  {
+   "name": "cash_withdrawal_ratio_vs_age_peers",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "age_band_peer_benchmark"
+  },
+  {
+   "name": "gift_card_purchases_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_transaction_ledger"
+  },
+  {
+   "name": "new_authorized_signer_added_14d",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "account_maintenance_log"
+  },
+  {
+   "name": "cognitive_decline_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "branch_notes_and_caregiver_reports"
+  },
+  {
+   "name": "trusted_contact_confirmed_transaction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "callback_verification_log"
+  },
+  {
+   "name": "scam_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "elder_scam_model_v3"
+  },
+  {
+   "name": "teller_concern_report",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "branch_observation_form"
+  },
+  {
+   "name": "recurring_payee_history_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 240.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payee_history_store"
+  },
+  {
+   "name": "remote_access_session_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "digital_banking_security"
+  },
+  {
+   "name": "in_branch_verified_transaction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system"
+  },
+  {
+   "name": "prior_exploitation_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "aps_referral_log"
+  }
+ ],
+ "predicate": {
+  "name": "exploitation_suspicion",
+  "values": [
+   "suspected_exploitation",
+   "no_exploitation_indicated"
+  ],
+  "decisions": {
+   "suspected_exploitation": "hold_transaction_and_notify_trusted_contact",
+   "no_exploitation_indicated": "release_and_close_alert"
+  },
+  "escalate": "refer_to_elder_protection_specialist"
+ },
+ "rules": [
+  {
+   "id": "EFE-R1",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "gift_card_purchases_7d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 65
+    }
+   ]
+  },
+  {
+   "id": "EFE-R2",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "cash_withdrawal_ratio_vs_age_peers",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "new_authorized_signer_added_14d",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EFE-R3",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 65
+    },
+    {
+     "attr": "remote_access_session_detected",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "new_payee_wire_amount_usd",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "EFE-R4",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_indicated",
+   "conditions": [
+    {
+     "attr": "trusted_contact_confirmed_transaction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "recurring_payee_history_months",
+     "op": "ge",
+     "value": 12
+    },
+    {
+     "attr": "scam_model_score",
+     "op": "le",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "EFE-R5",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_indicated",
+   "conditions": [
+    {
+     "attr": "in_branch_verified_transaction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cognitive_decline_flag",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "prior_exploitation_report_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EFE-R6",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "teller_concern_report",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "scam_model_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_exploitation_report_found",
+   "sources": [
+    "aps_referral_log",
+    "sar_archive",
+    "branch_incident_reports"
+   ],
+   "min_variants": 2,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "elder financial exploitation alerts"
+}

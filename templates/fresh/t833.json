@@ -1,0 +1,378 @@
+{
+ "name": "t833_healthcare_billing_fraud_review_833",
+ "theme": "Pre-payment review of provider billing lines for upcoding, unbundling, duplicate billing and excluded-provider payments, with a conflict path when abusive coding patterns coexist with strong documentation history.",
+ "subject_kind": "claim_line",
+ "attributes": [
+  {
+   "name": "claim_line_billed_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 250000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ClaimsAdjudicationSystem"
+  },
+  {
+   "name": "em_level5_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerProfilingEngine"
+  },
+  {
+   "name": "max_units_per_day",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ClaimsAdjudicationSystem"
+  },
+  {
+   "name": "unbundling_edit_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "NCCIEditEngine"
+  },
+  {
+   "name": "billing_anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ProviderRiskModel"
+  },
+  {
+   "name": "chart_documentation_supports_code",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ChartAuditVendor"
+  },
+  {
+   "name": "patient_complaint_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "MemberServicesCRM"
+  },
+  {
+   "name": "prior_authorization_valid",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "UtilizationMgmtSystem"
+  },
+  {
+   "name": "oig_exclusion_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExclusionScreeningService"
+  },
+  {
+   "name": "cross_payer_duplicate_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ClearinghouseDupCheck"
+  },
+  {
+   "name": "dos_after_member_death",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "EligibilityMaster"
+  },
+  {
+   "name": "clean_audit_streak_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 120.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ComplianceAuditLog"
+  }
+ ],
+ "predicate": {
+  "name": "billing_fraud_suspicion",
+  "values": [
+   "refer_to_payment_integrity",
+   "release_for_payment"
+  ],
+  "decisions": {
+   "refer_to_payment_integrity": "Pend line and refer provider to Payment Integrity Unit",
+   "release_for_payment": "Release line for standard payment cycle"
+  },
+  "escalate": "Route to clinical coding lead and compliance counsel for manual determination"
+ },
+ "rules": [
+  {
+   "id": "HB-501",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2020-01-01",
+   "effective_to": null,
+   "conclusion": "refer_to_payment_integrity",
+   "conditions": [
+    {
+     "attr": "dos_after_member_death",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "HB-410",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2019-07-01",
+   "effective_to": null,
+   "conclusion": "refer_to_payment_integrity",
+   "conditions": [
+    {
+     "attr": "oig_exclusion_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "HB-420",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "refer_to_payment_integrity",
+   "conditions": [
+    {
+     "attr": "cross_payer_duplicate_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_line_billed_amount_usd",
+     "op": "ge",
+     "value": 2000
+    }
+   ]
+  },
+  {
+   "id": "HB-310",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "refer_to_payment_integrity",
+   "conditions": [
+    {
+     "attr": "unbundling_edit_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "max_units_per_day",
+     "op": "ge",
+     "value": 24
+    },
+    {
+     "attr": "billing_anomaly_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "HB-320",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "release_for_payment",
+   "conditions": [
+    {
+     "attr": "chart_documentation_supports_code",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_authorization_valid",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "clean_audit_streak_months",
+     "op": "ge",
+     "value": 24
+    }
+   ]
+  },
+  {
+   "id": "HB-230",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "release_for_payment",
+   "conditions": [
+    {
+     "attr": "cross_payer_duplicate_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "oig_exclusion_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "billing_anomaly_score",
+     "op": "le",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "HB-240",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "refer_to_payment_integrity",
+   "conditions": [
+    {
+     "attr": "em_level5_share_pct",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "patient_complaint_count_90d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "HB-110",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "refer_to_payment_integrity",
+   "conditions": [
+    {
+     "attr": "max_units_per_day",
+     "op": "ge",
+     "value": 12
+    },
+    {
+     "attr": "claim_line_billed_amount_usd",
+     "op": "ge",
+     "value": 15000
+    }
+   ]
+  },
+  {
+   "id": "HB-120",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "refer_to_payment_integrity",
+   "conditions": [
+    {
+     "attr": "billing_anomaly_score",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "chart_documentation_supports_code",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "HB-130",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "release_for_payment",
+   "conditions": [
+    {
+     "attr": "claim_line_billed_amount_usd",
+     "op": "le",
+     "value": 250
+    },
+    {
+     "attr": "prior_authorization_valid",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "oig_exclusion_hit",
+   "sources": [
+    "oig_leie",
+    "sam_gov",
+    "state_medicaid_exclusion_list"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  },
+  {
+   "attr": "cross_payer_duplicate_hit",
+   "sources": [
+    "internal_claims_history",
+    "clearinghouse_dup_check",
+    "medicare_cwf"
+   ],
+   "min_variants": 1,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "healthcare billing fraud"
+}

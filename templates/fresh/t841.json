@@ -1,0 +1,286 @@
+{
+ "name": "t841_precious_metals_dealer_policy_841",
+ "theme": "Monitoring of bullion and scrap-gold dealer counterparties for rapid cash-to-resale cycling, unmarked bars and conflict-sourced metal.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "cash_paid_usd_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 3000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dealer_pos_ledger"
+  },
+  {
+   "name": "days_purchase_to_resale",
+   "type": "int",
+   "min": 0.0,
+   "max": 365.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "inventory_system"
+  },
+  {
+   "name": "refinery_chain_of_custody_cert",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "refiner_certificate_repository"
+  },
+  {
+   "name": "bars_without_serial_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "vault_inventory"
+  },
+  {
+   "name": "origin_country_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "geo_risk_model"
+  },
+  {
+   "name": "customer_is_licensed_dealer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "licensing_registry"
+  },
+  {
+   "name": "weight_variance_vs_peer_pct",
+   "type": "float",
+   "min": -50.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_dealer_benchmark"
+  },
+  {
+   "name": "sanctions_or_conflict_mineral_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "name_screening_engine"
+  },
+  {
+   "name": "third_party_payment_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "bank_wire_ledger"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_suspicious_activity_report",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "PM-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-10",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_paid_usd_30d",
+     "op": "ge",
+     "value": 10000
+    },
+    {
+     "attr": "days_purchase_to_resale",
+     "op": "le",
+     "value": 7
+    }
+   ]
+  },
+  {
+   "id": "PM-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_paid_usd_30d",
+     "op": "ge",
+     "value": 15000
+    },
+    {
+     "attr": "days_purchase_to_resale",
+     "op": "le",
+     "value": 5
+    },
+    {
+     "attr": "bars_without_serial_count",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "PM-02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "weight_variance_vs_peer_pct",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "origin_country_risk_score",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "PM-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_paid_usd_30d",
+     "op": "ge",
+     "value": 50000
+    },
+    {
+     "attr": "bars_without_serial_count",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "third_party_payment_detected",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PM-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "refinery_chain_of_custody_cert",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_is_licensed_dealer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "weight_variance_vs_peer_pct",
+     "op": "le",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "PM-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_or_conflict_mineral_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "third_party_payment_detected",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "customer_is_licensed_dealer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "origin_country_risk_score",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctions_or_conflict_mineral_hit",
+   "sources": [
+    "ofac_sdn",
+    "eu_consolidated_list",
+    "conflict_minerals_registry"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  },
+  {
+   "attr": "third_party_payment_detected",
+   "sources": [
+    "payment_gateway_db",
+    "bank_wire_ledger"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "precious metals dealer monitoring"
+}

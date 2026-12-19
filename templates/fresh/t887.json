@@ -1,0 +1,346 @@
+{
+ "name": "t887_spoofing_layering_alert_review_887",
+ "theme": "Disposition of order-book spoofing and layering alerts by weighing cancellation behavior and intent evidence against market-making obligations and stressed-market conditions.",
+ "subject_kind": "trader_session",
+ "attributes": [
+  {
+   "name": "cancel_to_order_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_audit_trail"
+  },
+  {
+   "name": "median_order_lifetime_ms",
+   "type": "int",
+   "min": 0.0,
+   "max": 600000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_audit_trail"
+  },
+  {
+   "name": "opposite_side_fill_lag_ms",
+   "type": "int",
+   "min": 0.0,
+   "max": 60000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "execution_management_system"
+  },
+  {
+   "name": "quote_size_vs_top_of_book_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "market_data_depth_feed"
+  },
+  {
+   "name": "distinct_price_levels_quoted",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_audit_trail"
+  },
+  {
+   "name": "trader_desk_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "market_maker",
+    "prop_trading",
+    "agency_flow",
+    "hedging_desk"
+   ],
+   "pramana": "pratyaksha",
+   "source": "desk_registry"
+  },
+  {
+   "name": "market_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "equities",
+    "futures",
+    "options",
+    "fixed_income"
+   ],
+   "pramana": "pratyaksha",
+   "source": "order_management_system"
+  },
+  {
+   "name": "market_liquidity_regime",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "normal",
+    "thin",
+    "stressed"
+   ],
+   "pramana": "anumana",
+   "source": "market_regime_classifier"
+  },
+  {
+   "name": "trader_prior_spoofing_flags_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "surveillance_case_database"
+  },
+  {
+   "name": "spoof_pattern_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "spoofing_detection_model"
+  },
+  {
+   "name": "cancel_ratio_percentile_vs_desk_peers",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "has_documented_market_making_obligation",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "exchange_registration_records"
+  },
+  {
+   "name": "intent_language_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ecomms_lexicon_surveillance"
+  }
+ ],
+ "predicate": {
+  "name": "spoofing_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "open_case_and_prepare_regulatory_referral",
+   "not_suspicious": "close_alert_as_legitimate_quoting"
+  },
+  "escalate": "route_to_head_of_trade_surveillance_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "SP-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "has_documented_market_making_obligation",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "trader_desk_type",
+     "op": "eq",
+     "value": "market_maker"
+    },
+    {
+     "attr": "intent_language_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SP-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-08-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "intent_language_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cancel_to_order_ratio",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "SP-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-10-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cancel_to_order_ratio",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "distinct_price_levels_quoted",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "opposite_side_fill_lag_ms",
+     "op": "le",
+     "value": 1500
+    }
+   ]
+  },
+  {
+   "id": "SP-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "market_liquidity_regime",
+     "op": "eq",
+     "value": "stressed"
+    },
+    {
+     "attr": "trader_prior_spoofing_flags_12m",
+     "op": "le",
+     "value": 0
+    },
+    {
+     "attr": "spoof_pattern_model_score",
+     "op": "le",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "SP-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-06-01",
+   "effective_to": "2025-11-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "quote_size_vs_top_of_book_ratio",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "median_order_lifetime_ms",
+     "op": "le",
+     "value": 500
+    }
+   ]
+  },
+  {
+   "id": "SP-05",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-12-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "quote_size_vs_top_of_book_ratio",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "median_order_lifetime_ms",
+     "op": "le",
+     "value": 750
+    },
+    {
+     "attr": "market_segment",
+     "op": "in",
+     "value": [
+      "futures",
+      "equities"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SP-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "spoof_pattern_model_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "cancel_ratio_percentile_vs_desk_peers",
+     "op": "ge",
+     "value": 95
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "intent_language_found",
+   "sources": [
+    "bloomberg_chat_archive",
+    "email_archive",
+    "voice_transcripts"
+   ],
+   "min_variants": 4,
+   "window_days": 14
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "market manipulation (spoofing) alerts"
+}

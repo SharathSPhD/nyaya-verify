@@ -1,0 +1,302 @@
+{
+ "name": "t785_spoofing_alert_review_policy_785",
+ "theme": "Order-book spoofing and layering alert triage that combines cancellation behaviour, opposite-side execution and venue/market-maker context to decide whether to refer or close.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cancel_to_order_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OrderAuditTrail"
+  },
+  {
+   "name": "median_resting_time_ms",
+   "type": "int",
+   "min": 0.0,
+   "max": 600000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OrderAuditTrail"
+  },
+  {
+   "name": "opposite_side_execution_within_5s",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TradeCaptureSystem"
+  },
+  {
+   "name": "layered_price_levels",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OrderBookReconstructor"
+  },
+  {
+   "name": "spoof_order_size_vs_top_of_book",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OrderBookReconstructor"
+  },
+  {
+   "name": "is_registered_market_maker",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExchangeMembershipDB"
+  },
+  {
+   "name": "venue_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "lit_exchange",
+    "dark_pool",
+    "mtf",
+    "otc_rfq"
+   ],
+   "pramana": "pratyaksha",
+   "source": "VenueReferenceData"
+  },
+  {
+   "name": "strategy_tag",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "market_making",
+    "stat_arb",
+    "hedging",
+    "discretionary",
+    "unclassified"
+   ],
+   "pramana": "shabda",
+   "source": "TraderStrategyDeclarations"
+  },
+  {
+   "name": "pattern_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "SpoofPatternML"
+  },
+  {
+   "name": "peer_cancel_ratio_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerDeskBenchmark"
+  },
+  {
+   "name": "prior_spoofing_warnings_36m",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ComplianceCaseDB"
+  },
+  {
+   "name": "exchange_inquiry_received",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ExchangeSurveillanceLetters"
+  },
+  {
+   "name": "intent_language_found_in_comms",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CommsArchive"
+  }
+ ],
+ "predicate": {
+  "name": "spoofing_suspicion",
+  "values": [
+   "spoofing_suspected",
+   "legitimate_activity"
+  ],
+  "decisions": {
+   "spoofing_suspected": "refer_to_market_abuse_investigations_and_file_STOR",
+   "legitimate_activity": "close_alert_as_false_positive"
+  },
+  "escalate": "escalate_to_head_of_market_surveillance"
+ },
+ "rules": [
+  {
+   "id": "SPF-101",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-02-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "spoofing_suspected",
+   "conditions": [
+    {
+     "attr": "cancel_to_order_ratio",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "median_resting_time_ms",
+     "op": "lt",
+     "value": 500
+    }
+   ]
+  },
+  {
+   "id": "SPF-101",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "spoofing_suspected",
+   "conditions": [
+    {
+     "attr": "cancel_to_order_ratio",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "peer_cancel_ratio_percentile",
+     "op": "ge",
+     "value": 95
+    }
+   ]
+  },
+  {
+   "id": "SPF-102",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-03-15",
+   "effective_to": null,
+   "conclusion": "spoofing_suspected",
+   "conditions": [
+    {
+     "attr": "pattern_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "layered_price_levels",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "SPF-201",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-03-15",
+   "effective_to": null,
+   "conclusion": "spoofing_suspected",
+   "conditions": [
+    {
+     "attr": "opposite_side_execution_within_5s",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "spoof_order_size_vs_top_of_book",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "SPF-202",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-03-15",
+   "effective_to": null,
+   "conclusion": "legitimate_activity",
+   "conditions": [
+    {
+     "attr": "is_registered_market_maker",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "strategy_tag",
+     "op": "eq",
+     "value": "market_making"
+    }
+   ]
+  },
+  {
+   "id": "SPF-301",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "legitimate_activity",
+   "conditions": [
+    {
+     "attr": "venue_type",
+     "op": "in",
+     "value": [
+      "dark_pool",
+      "otc_rfq"
+     ]
+    },
+    {
+     "attr": "intent_language_found_in_comms",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "intent_language_found_in_comms",
+   "sources": [
+    "EmailArchive",
+    "ChatArchive",
+    "VoiceRecordingTranscripts"
+   ],
+   "min_variants": 3,
+   "window_days": 60
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 6,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "market manipulation (spoofing) alerts"
+}

@@ -1,0 +1,408 @@
+{
+ "name": "t866_employee_expense_claim_review_866",
+ "theme": "Pre-payout review of employee expense claims to separate fabricated, duplicated or collusive claims from legitimate reimbursements.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "claim_amount_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 100000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "expense_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "meals",
+    "travel",
+    "lodging",
+    "client_entertainment",
+    "equipment",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "receipt_format",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "merchant_issued_pdf",
+    "phone_photo",
+    "no_receipt",
+    "edited_or_reconstructed"
+   ],
+   "pramana": "pratyaksha",
+   "source": "receipt_ocr_service"
+  },
+  {
+   "name": "approver_relationship",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "line_manager",
+    "delegated_approver",
+    "peer",
+    "reports_to_claimant"
+   ],
+   "pramana": "pratyaksha",
+   "source": "hr_org_hierarchy"
+  },
+  {
+   "name": "receipt_duplicate_hash_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "receipt_ocr_service"
+  },
+  {
+   "name": "claims_just_below_limit_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "merchant_category_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_feed_reconciliation"
+  },
+  {
+   "name": "card_feed_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_card_feed"
+  },
+  {
+   "name": "peer_spend_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "expense_analytics_warehouse"
+  },
+  {
+   "name": "outlier_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "expense_anomaly_model"
+  },
+  {
+   "name": "claimed_during_approved_leave",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "hr_leave_system"
+  },
+  {
+   "name": "pre_approved_trip_request",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "travel_booking_platform"
+  },
+  {
+   "name": "related_party_vendor_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "conflict_of_interest_register"
+  },
+  {
+   "name": "finance_exception_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "finance_policy_exceptions_log"
+  }
+ ],
+ "predicate": {
+  "name": "expense_fraud_suspicion",
+  "values": [
+   "suspect_fraud",
+   "clear_claim"
+  ],
+  "decisions": {
+   "suspect_fraud": "Freeze reimbursement and refer the claim to internal audit",
+   "clear_claim": "Approve the claim for reimbursement in the next payout run"
+  },
+  "escalate": "Route to expense audit manager for joint review with HR"
+ },
+ "rules": [
+  {
+   "id": "EXP-CLEAR-FINANCE-EXCEPTION",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "clear_claim",
+   "conditions": [
+    {
+     "attr": "finance_exception_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "card_feed_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "receipt_duplicate_hash_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EXP-FRAUD-DUPLICATE-RECEIPT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "suspect_fraud",
+   "conditions": [
+    {
+     "attr": "receipt_duplicate_hash_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "receipt_format",
+     "op": "eq",
+     "value": "edited_or_reconstructed"
+    }
+   ]
+  },
+  {
+   "id": "EXP-CLEAR-PREAPPROVED-TRIP",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "clear_claim",
+   "conditions": [
+    {
+     "attr": "pre_approved_trip_request",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "le",
+     "value": 2500
+    },
+    {
+     "attr": "approver_relationship",
+     "op": "eq",
+     "value": "line_manager"
+    }
+   ]
+  },
+  {
+   "id": "EXP-FRAUD-RELATED-PARTY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "suspect_fraud",
+   "conditions": [
+    {
+     "attr": "related_party_vendor_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 500
+    }
+   ]
+  },
+  {
+   "id": "EXP-SUSPECT-BELOW-LIMIT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "suspect_fraud",
+   "conditions": [
+    {
+     "attr": "claims_just_below_limit_90d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "approver_relationship",
+     "op": "in",
+     "value": [
+      "peer",
+      "reports_to_claimant"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EXP-SUSPECT-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-04-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspect_fraud",
+   "conditions": [
+    {
+     "attr": "peer_spend_zscore",
+     "op": "gt",
+     "value": 3.0
+    },
+    {
+     "attr": "expense_category",
+     "op": "eq",
+     "value": "client_entertainment"
+    }
+   ]
+  },
+  {
+   "id": "EXP-SUSPECT-OUTLIER",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspect_fraud",
+   "conditions": [
+    {
+     "attr": "peer_spend_zscore",
+     "op": "gt",
+     "value": 2.5
+    },
+    {
+     "attr": "outlier_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "expense_category",
+     "op": "in",
+     "value": [
+      "client_entertainment",
+      "other"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EXP-SUSPECT-MCC-LEAVE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "suspect_fraud",
+   "conditions": [
+    {
+     "attr": "merchant_category_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claimed_during_approved_leave",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EXP-CLEAR-CARD-TYPICAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "clear_claim",
+   "conditions": [
+    {
+     "attr": "card_feed_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_spend_zscore",
+     "op": "lt",
+     "value": 1.0
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "receipt_duplicate_hash_match",
+   "sources": [
+    "receipt_ocr_service",
+    "expense_claims_archive",
+    "card_feed_receipts"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "related_party_vendor_found",
+   "sources": [
+    "conflict_of_interest_register",
+    "vendor_master_data",
+    "hr_relationship_declarations"
+   ],
+   "min_variants": 2,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "employee expense fraud"
+}

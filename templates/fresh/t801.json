@@ -1,0 +1,328 @@
+{
+ "name": "t801_sar_narrative_eligibility_policy_801",
+ "theme": "Deciding whether a monitored alert case is eligible to proceed to SAR narrative drafting.",
+ "subject_kind": "case",
+ "attributes": [
+  {
+   "name": "aggregate_suspicious_amount_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CaseMgmtLedger"
+  },
+  {
+   "name": "suspicious_activity_window_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 365.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TxnMonitoring"
+  },
+  {
+   "name": "typology_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "structuring",
+    "trade_based_laundering",
+    "mule_activity",
+    "elder_exploitation",
+    "other_unclassified"
+   ],
+   "pramana": "shabda",
+   "source": "InvestigatorCaseNotes"
+  },
+  {
+   "name": "subject_identification_level",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "fully_identified",
+    "partially_identified",
+    "unidentified"
+   ],
+   "pramana": "pratyaksha",
+   "source": "KYCMaster"
+  },
+  {
+   "name": "alert_data_error_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AlertQAWorkbench"
+  },
+  {
+   "name": "prior_sar_count_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SARFilingRegistry"
+  },
+  {
+   "name": "model_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "BehaviorScoringModel"
+  },
+  {
+   "name": "law_enforcement_inquiry_open",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "LegalProcessInbox"
+  },
+  {
+   "name": "peer_deviation_zscore",
+   "type": "float",
+   "min": 0.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerGroupAnalytics"
+  },
+  {
+   "name": "legitimate_explanation_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CustomerOutreachLog"
+  },
+  {
+   "name": "adverse_media_or_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaVendor"
+  }
+ ],
+ "predicate": {
+  "name": "sar_narrative_eligibility",
+  "values": [
+   "eligible_for_sar_narrative",
+   "not_eligible"
+  ],
+  "decisions": {
+   "eligible_for_sar_narrative": "assign_to_narrative_drafting_queue",
+   "not_eligible": "close_alert_with_documented_rationale"
+  },
+  "escalate": "refer_to_bsa_officer_for_filing_decision"
+ },
+ "rules": [
+  {
+   "id": "SAR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "not_eligible",
+   "conditions": [
+    {
+     "attr": "alert_data_error_confirmed",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SAR-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "eligible_for_sar_narrative",
+   "conditions": [
+    {
+     "attr": "law_enforcement_inquiry_open",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "aggregate_suspicious_amount_usd",
+     "op": "ge",
+     "value": 5000
+    },
+    {
+     "attr": "subject_identification_level",
+     "op": "in",
+     "value": [
+      "fully_identified",
+      "partially_identified"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SAR-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "not_eligible",
+   "conditions": [
+    {
+     "attr": "legitimate_explanation_documented",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "model_risk_score",
+     "op": "lt",
+     "value": 0.35
+    },
+    {
+     "attr": "adverse_media_or_list_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SAR-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "eligible_for_sar_narrative",
+   "conditions": [
+    {
+     "attr": "typology_category",
+     "op": "in",
+     "value": [
+      "structuring",
+      "mule_activity",
+      "trade_based_laundering"
+     ]
+    },
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "suspicious_activity_window_days",
+     "op": "le",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "SAR-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "eligible_for_sar_narrative",
+   "conditions": [
+    {
+     "attr": "prior_sar_count_12m",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "model_risk_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "SAR-05",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "eligible_for_sar_narrative",
+   "conditions": [
+    {
+     "attr": "prior_sar_count_12m",
+     "op": "ge",
+     "value": 1
+    },
+    {
+     "attr": "model_risk_score",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "suspicious_activity_window_days",
+     "op": "le",
+     "value": 120
+    }
+   ]
+  },
+  {
+   "id": "SAR-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "not_eligible",
+   "conditions": [
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "lt",
+     "value": 1.5
+    },
+    {
+     "attr": "aggregate_suspicious_amount_usd",
+     "op": "lt",
+     "value": 5000
+    },
+    {
+     "attr": "prior_sar_count_12m",
+     "op": "eq",
+     "value": 0
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_or_list_hit",
+   "sources": [
+    "AdverseMediaVendor",
+    "InternalWatchlist",
+    "FinCEN_314a_List"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "SAR narrative eligibility review"
+}

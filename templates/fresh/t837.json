@@ -1,0 +1,363 @@
+{
+ "name": "t837_bribery_corruption_payment_review_837",
+ "theme": "Review of outbound third-party and intermediary payments for bribery and corruption risk, balancing foreign-official exposure against direct-payment and pre-clearance controls.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "recipient_foreign_official_link",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "PEP_and_SOE_screening_vendor"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_AP_ledger"
+  },
+  {
+   "name": "intermediary_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "sales_agent",
+    "customs_broker",
+    "consultant",
+    "event_vendor"
+   ],
+   "pramana": "pratyaksha",
+   "source": "vendor_master"
+  },
+  {
+   "name": "commission_vs_peer_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "contract_benchmark_db"
+  },
+  {
+   "name": "cpi_country_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "TI_CPI_feed"
+  },
+  {
+   "name": "vendor_risk_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "TPRM_scoring_engine"
+  },
+  {
+   "name": "legal_preclearance_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "gifts_hospitality_approval_workflow"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "debarment_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "debarment_watchlist_db"
+  }
+ ],
+ "predicate": {
+  "name": "corruption_risk",
+  "values": [
+   "bribery_risk_suspected",
+   "no_bribery_concern"
+  ],
+  "decisions": {
+   "bribery_risk_suspected": "Hold the payment, open an anti-bribery investigation and notify the ABC compliance lead",
+   "no_bribery_concern": "Release the payment and record the review outcome in the payment file"
+  },
+  "escalate": "Refer to the Chief Compliance Officer's ABC review panel"
+ },
+ "rules": [
+  {
+   "id": "BR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "bribery_risk_suspected",
+   "conditions": [
+    {
+     "attr": "recipient_foreign_official_link",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cpi_country_score",
+     "op": "lt",
+     "value": 40
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "BR-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "no_bribery_concern",
+   "conditions": [
+    {
+     "attr": "intermediary_type",
+     "op": "eq",
+     "value": "none"
+    },
+    {
+     "attr": "commission_vs_peer_median_ratio",
+     "op": "le",
+     "value": 1.0
+    },
+    {
+     "attr": "vendor_risk_model_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "BR-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "no_bribery_concern",
+   "conditions": [
+    {
+     "attr": "legal_preclearance_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "le",
+     "value": 25000
+    },
+    {
+     "attr": "debarment_list_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BR-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2021-04-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "bribery_risk_suspected",
+   "conditions": [
+    {
+     "attr": "intermediary_type",
+     "op": "in",
+     "value": [
+      "sales_agent",
+      "consultant"
+     ]
+    },
+    {
+     "attr": "commission_vs_peer_median_ratio",
+     "op": "ge",
+     "value": 2.0
+    }
+   ]
+  },
+  {
+   "id": "BR-04",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "bribery_risk_suspected",
+   "conditions": [
+    {
+     "attr": "intermediary_type",
+     "op": "in",
+     "value": [
+      "sales_agent",
+      "consultant",
+      "event_vendor"
+     ]
+    },
+    {
+     "attr": "commission_vs_peer_median_ratio",
+     "op": "ge",
+     "value": 1.75
+    },
+    {
+     "attr": "vendor_risk_model_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "BR-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "bribery_risk_suspected",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "vendor_risk_model_score",
+     "op": "ge",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "BR-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "no_bribery_concern",
+   "conditions": [
+    {
+     "attr": "debarment_list_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "vendor_risk_model_score",
+     "op": "lt",
+     "value": 0.25
+    }
+   ]
+  },
+  {
+   "id": "BR-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "bribery_risk_suspected",
+   "conditions": [
+    {
+     "attr": "cpi_country_score",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 50000
+    },
+    {
+     "attr": "intermediary_type",
+     "op": "ne",
+     "value": "none"
+    }
+   ]
+  },
+  {
+   "id": "BR-08",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "bribery_risk_suspected",
+   "conditions": [
+    {
+     "attr": "debarment_list_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor_primary",
+    "local_language_press_archive",
+    "court_records_db"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  },
+  {
+   "attr": "debarment_list_hit",
+   "sources": [
+    "world_bank_debarment_list",
+    "eu_exclusion_db",
+    "internal_blocklist"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "bribery and corruption payment review"
+}

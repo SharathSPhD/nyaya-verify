@@ -1,0 +1,355 @@
+{
+ "name": "t766_corporate_counterparty_sanctions_exposure_766",
+ "theme": "Sanctions exposure screening of corporate counterparties covering direct listings, 50 percent ownership aggregation, control, and evasion typologies.",
+ "subject_kind": "counterparty",
+ "attributes": [
+  {
+   "name": "entity_name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "EntityScreeningEngine"
+  },
+  {
+   "name": "direct_listing_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ListIdentifierMatcher"
+  },
+  {
+   "name": "ownership_pct_by_listed_parties",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "UBORegistryAggregator"
+  },
+  {
+   "name": "control_by_listed_person",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CorporateRegistryFilings"
+  },
+  {
+   "name": "registered_in_high_risk_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYBOnboarding"
+  },
+  {
+   "name": "lei_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "GLEIFLookup"
+  },
+  {
+   "name": "years_since_incorporation",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CompanyRegistry"
+  },
+  {
+   "name": "beneficial_owner_disclosure_complete",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYBOnboarding"
+  },
+  {
+   "name": "shared_address_with_listed_entity",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "AddressClusteringModel"
+  },
+  {
+   "name": "transaction_value_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PaymentHub"
+  },
+  {
+   "name": "peer_sector_diversion_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "TradeFlowPeerBenchmark"
+  },
+  {
+   "name": "listed_vessel_or_aircraft_link_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "MaritimeAviationRegistryIndex"
+  },
+  {
+   "name": "trade_diversion_adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaVendor"
+  }
+ ],
+ "predicate": {
+  "name": "sanctions_exposure",
+  "values": [
+   "sanctioned_exposure",
+   "no_exposure"
+  ],
+  "decisions": {
+   "sanctioned_exposure": "freeze_assets_and_reject_transaction",
+   "no_exposure": "release_transaction_and_clear_counterparty"
+  },
+  "escalate": "refer_to_sanctions_review_committee"
+ },
+ "rules": [
+  {
+   "id": "SCP-DIRECT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-01-06",
+   "effective_to": null,
+   "conclusion": "sanctioned_exposure",
+   "conditions": [
+    {
+     "attr": "direct_listing_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "entity_name_match_score",
+     "op": "ge",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "SCP-OWN50-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-02-01",
+   "effective_to": null,
+   "conclusion": "sanctioned_exposure",
+   "conditions": [
+    {
+     "attr": "ownership_pct_by_listed_parties",
+     "op": "ge",
+     "value": 50
+    },
+    {
+     "attr": "beneficial_owner_disclosure_complete",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SCP-CLEAN-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-05-09",
+   "effective_to": null,
+   "conclusion": "no_exposure",
+   "conditions": [
+    {
+     "attr": "lei_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "years_since_incorporation",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "listed_vessel_or_aircraft_link_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SCP-LOWRISK-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-01-23",
+   "effective_to": null,
+   "conclusion": "no_exposure",
+   "conditions": [
+    {
+     "attr": "entity_name_match_score",
+     "op": "lt",
+     "value": 60
+    },
+    {
+     "attr": "registered_in_high_risk_jurisdiction",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "trade_diversion_adverse_media_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SCP-ADDR-IND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "sanctioned_exposure",
+   "conditions": [
+    {
+     "attr": "shared_address_with_listed_entity",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "entity_name_match_score",
+     "op": "ge",
+     "value": 75
+    }
+   ]
+  },
+  {
+   "id": "SCP-JUR-IND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "sanctioned_exposure",
+   "conditions": [
+    {
+     "attr": "registered_in_high_risk_jurisdiction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "transaction_value_usd",
+     "op": "ge",
+     "value": 250000
+    },
+    {
+     "attr": "peer_sector_diversion_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "SCP-CTRL-IND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "sanctioned_exposure",
+   "conditions": [
+    {
+     "attr": "control_by_listed_person",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ownership_pct_by_listed_parties",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "SCP-AGE-IND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-12",
+   "effective_to": null,
+   "conclusion": "no_exposure",
+   "conditions": [
+    {
+     "attr": "years_since_incorporation",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "peer_sector_diversion_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "listed_vessel_or_aircraft_link_found",
+   "sources": [
+    "ofac_vessel_list",
+    "imo_gisis_registry",
+    "aircraft_registry_index"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  },
+  {
+   "attr": "trade_diversion_adverse_media_found",
+   "sources": [
+    "adverse_media_vendor_db",
+    "trade_finance_intel_db",
+    "export_control_enforcement_db"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "sanctions screening of corporate counterparties"
+}

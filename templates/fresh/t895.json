@@ -1,0 +1,283 @@
+{
+ "name": "t895_high_risk_merchant_onboarding_policy_895",
+ "theme": "Onboarding review for prospective merchants in elevated-risk categories, balancing prohibited or blacklisted profiles against established, low-chargeback businesses.",
+ "subject_kind": "merchant",
+ "attributes": [
+  {
+   "name": "mcc_risk_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "standard",
+    "elevated",
+    "high_risk_regulated",
+    "prohibited"
+   ],
+   "pramana": "pratyaksha",
+   "source": "acquirer_mcc_registry"
+  },
+  {
+   "name": "projected_monthly_volume_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "merchant_application_form"
+  },
+  {
+   "name": "expected_chargeback_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 0.15,
+   "values": null,
+   "pramana": "anumana",
+   "source": "chargeback_forecast_model"
+  },
+  {
+   "name": "business_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "company_registry"
+  },
+  {
+   "name": "beneficial_owner_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyb_platform"
+  },
+  {
+   "name": "match_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "terminated_merchant_screening"
+  },
+  {
+   "name": "website_policy_gap_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "website_scan_service"
+  },
+  {
+   "name": "peer_ticket_size_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "merchant_peer_benchmarking"
+  }
+ ],
+ "predicate": {
+  "name": "onboarding_risk",
+  "values": [
+   "high_risk",
+   "acceptable_risk"
+  ],
+  "decisions": {
+   "high_risk": "decline_application",
+   "acceptable_risk": "approve_with_standard_monitoring"
+  },
+  "escalate": "refer_to_merchant_risk_committee"
+ },
+ "rules": [
+  {
+   "id": "MR-STANDARD-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "mcc_risk_category",
+     "op": "eq",
+     "value": "standard"
+    },
+    {
+     "attr": "match_list_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "MR-PROHIBITED-MCC",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "mcc_risk_category",
+     "op": "eq",
+     "value": "prohibited"
+    }
+   ]
+  },
+  {
+   "id": "MR-MATCH-LISTED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "match_list_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MR-ESTABLISHED-CLEAN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "business_age_months",
+     "op": "ge",
+     "value": 48
+    },
+    {
+     "attr": "expected_chargeback_ratio",
+     "op": "le",
+     "value": 0.005
+    }
+   ]
+  },
+  {
+   "id": "MR-CB-VOLUME",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "expected_chargeback_ratio",
+     "op": "ge",
+     "value": 0.015
+    },
+    {
+     "attr": "projected_monthly_volume_usd",
+     "op": "ge",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "MR-CB-VOLUME",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "expected_chargeback_ratio",
+     "op": "ge",
+     "value": 0.009
+    },
+    {
+     "attr": "projected_monthly_volume_usd",
+     "op": "ge",
+     "value": 100000
+    }
+   ]
+  },
+  {
+   "id": "MR-POLICY-GAPS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "website_policy_gap_count",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "mcc_risk_category",
+     "op": "in",
+     "value": [
+      "elevated",
+      "high_risk_regulated"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "MR-TICKET-ANOMALY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "peer_ticket_size_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "beneficial_owner_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "match_list_hit",
+   "sources": [
+    "mastercard_match",
+    "visa_tmf",
+    "internal_blocklist"
+   ],
+   "min_variants": 2,
+   "window_days": 1825
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "merchant onboarding risk (high-risk merchants)"
+}

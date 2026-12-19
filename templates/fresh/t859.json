@@ -1,0 +1,286 @@
+{
+ "name": "t859_hts_financial_indicators_859",
+ "theme": "Screening of account and payment activity for financial red flags consistent with human trafficking and exploitation.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "distinct_cash_depositors_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_transactions"
+  },
+  {
+   "name": "hotel_motel_spend_30d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor_feed"
+  },
+  {
+   "name": "adult_classified_ad_payments_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_acquirer_mcc_feed"
+  },
+  {
+   "name": "shared_address_account_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_master"
+  },
+  {
+   "name": "outbound_high_risk_corridor_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_screening_engine"
+  },
+  {
+   "name": "third_party_controls_account_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "branch_staff_observation_notes"
+  },
+  {
+   "name": "trafficking_watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "typology_and_sanctions_screening"
+  },
+  {
+   "name": "structured_deposits_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_transactions"
+  },
+  {
+   "name": "payroll_from_registered_employer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payroll_feed"
+  },
+  {
+   "name": "txn_pattern_peer_zscore",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_behavior_analytics"
+  },
+  {
+   "name": "verified_licensed_hospitality_business",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "business_registry"
+  }
+ ],
+ "predicate": {
+  "name": "trafficking_indicator_status",
+  "values": [
+   "indicators_present",
+   "no_indicators"
+  ],
+  "decisions": {
+   "indicators_present": "file_suspicious_activity_report_and_notify_fiu",
+   "no_indicators": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_specialist_trafficking_investigator"
+ },
+ "rules": [
+  {
+   "id": "HTS-V-LICENSED-HOSPITALITY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "no_indicators",
+   "conditions": [
+    {
+     "attr": "verified_licensed_hospitality_business",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "trafficking_watchlist_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "HTS-V-WATCHLIST-MATCH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "indicators_present",
+   "conditions": [
+    {
+     "attr": "trafficking_watchlist_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "HTS-V-PAYROLL-STABLE-HOUSEHOLD",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "no_indicators",
+   "conditions": [
+    {
+     "attr": "payroll_from_registered_employer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "shared_address_account_count",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "HTS-I-THIRD-PARTY-CONTROL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "indicators_present",
+   "conditions": [
+    {
+     "attr": "third_party_controls_account_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "txn_pattern_peer_zscore",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "HTS-I-MULTI-DEPOSITOR-STRUCTURING",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "indicators_present",
+   "conditions": [
+    {
+     "attr": "distinct_cash_depositors_7d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "structured_deposits_30d",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "HTS-I-LODGING-AND-ADS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "indicators_present",
+   "conditions": [
+    {
+     "attr": "hotel_motel_spend_30d_usd",
+     "op": "ge",
+     "value": 3000
+    },
+    {
+     "attr": "adult_classified_ad_payments_30d",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "HTS-I-CROWDED-ADDRESS-CORRIDOR",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "indicators_present",
+   "conditions": [
+    {
+     "attr": "shared_address_account_count",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "outbound_high_risk_corridor_share_pct",
+     "op": "ge",
+     "value": 40
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "trafficking_watchlist_hit",
+   "sources": [
+    "ofac_sdn_list",
+    "fincen_314a_requests",
+    "ngo_typology_feed"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "human-trafficking financial indicators"
+}

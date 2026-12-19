@@ -1,0 +1,280 @@
+{
+ "name": "t807_crs_fatca_tax_evasion_indicator_review_807",
+ "theme": "Review of account holders for CRS/FATCA tax-evasion indicators such as undeclared foreign residency, nominee structures and flows to non-reporting jurisdictions.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "self_cert_tax_residency",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "domestic_only",
+    "single_foreign",
+    "multiple_foreign",
+    "not_provided"
+   ],
+   "pramana": "shabda",
+   "source": "onboarding_self_certification"
+  },
+  {
+   "name": "foreign_indicia_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 6.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_master"
+  },
+  {
+   "name": "cross_border_inflows_12m_eur",
+   "type": "float",
+   "min": 0.0,
+   "max": 100000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "high_risk_jurisdiction_transfer_share",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "recent_move_to_non_reporting_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "crm_address_history"
+  },
+  {
+   "name": "valid_self_certification_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "tax_documentation_repository"
+  },
+  {
+   "name": "nominee_structure_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ownership_graph_model"
+  },
+  {
+   "name": "balance_vs_peer_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "third_party_undeclared_account_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "crs_inbound_exchange_files"
+  }
+ ],
+ "predicate": {
+  "name": "tax_evasion_indicator",
+  "values": [
+   "evasion_indicator_confirmed",
+   "no_evasion_indicator"
+  ],
+  "decisions": {
+   "evasion_indicator_confirmed": "open_tax_compliance_case_and_request_documentation",
+   "no_evasion_indicator": "clear_review_and_retain_standard_reporting"
+  },
+  "escalate": "escalate_to_tax_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "CRS-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "evasion_indicator_confirmed",
+   "conditions": [
+    {
+     "attr": "foreign_indicia_count",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "valid_self_certification_on_file",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CRS-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "evasion_indicator_confirmed",
+   "conditions": [
+    {
+     "attr": "foreign_indicia_count",
+     "op": "ge",
+     "value": 1
+    },
+    {
+     "attr": "valid_self_certification_on_file",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "cross_border_inflows_12m_eur",
+     "op": "ge",
+     "value": 250000
+    },
+    {
+     "attr": "self_cert_tax_residency",
+     "op": "in",
+     "value": [
+      "domestic_only",
+      "not_provided"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CRS-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "evasion_indicator_confirmed",
+   "conditions": [
+    {
+     "attr": "high_risk_jurisdiction_transfer_share",
+     "op": "ge",
+     "value": 0.4
+    },
+    {
+     "attr": "nominee_structure_risk_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "recent_move_to_non_reporting_jurisdiction",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CRS-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "no_evasion_indicator",
+   "conditions": [
+    {
+     "attr": "valid_self_certification_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "self_cert_tax_residency",
+     "op": "eq",
+     "value": "domestic_only"
+    },
+    {
+     "attr": "foreign_indicia_count",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "CRS-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "evasion_indicator_confirmed",
+   "conditions": [
+    {
+     "attr": "third_party_undeclared_account_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "foreign_indicia_count",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "CRS-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "evasion_indicator_confirmed",
+   "conditions": [
+    {
+     "attr": "balance_vs_peer_percentile",
+     "op": "ge",
+     "value": 95
+    },
+    {
+     "attr": "self_cert_tax_residency",
+     "op": "eq",
+     "value": "multiple_foreign"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "third_party_undeclared_account_hit",
+   "sources": [
+    "crs_inbound_exchange_files",
+    "adverse_media_db",
+    "tax_authority_inquiries"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "tax-evasion indicator review (CRS/FATCA)"
+}

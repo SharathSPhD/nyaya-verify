@@ -1,0 +1,308 @@
+{
+ "name": "t858_crs_fatca_indicia_review_858",
+ "theme": "Review of account holders for CRS/FATCA reportable indicia and signs of undeclared foreign tax residency.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "tax_residency_declared",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "domestic_only",
+    "single_foreign",
+    "multiple_foreign",
+    "undeclared"
+   ],
+   "pramana": "shabda",
+   "source": "self_certification_form_repository"
+  },
+  {
+   "name": "account_holder_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "individual",
+    "passive_nfe",
+    "active_nfe",
+    "financial_institution"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_master"
+  },
+  {
+   "name": "indicia_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "foreign_birthplace",
+    "foreign_address",
+    "foreign_phone",
+    "foreign_standing_order",
+    "foreign_power_of_attorney"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_master"
+  },
+  {
+   "name": "year_end_balance_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "foreign_inbound_transfers_12m_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "jurisdiction_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "tax_jurisdiction_risk_model"
+  },
+  {
+   "name": "foreign_indicia_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "indicia_search_service"
+  },
+  {
+   "name": "adverse_media_tax_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  }
+ ],
+ "predicate": {
+  "name": "reportable_indicia_status",
+  "values": [
+   "reportable_indicia",
+   "no_reportable_indicia"
+  ],
+  "decisions": {
+   "reportable_indicia": "request_self_certification_and_queue_crs_fatca_report",
+   "no_reportable_indicia": "close_review_without_report"
+  },
+  "escalate": "refer_to_tax_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "TAX-V-EXEMPT-DOMESTIC-ENTITY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "no_reportable_indicia",
+   "conditions": [
+    {
+     "attr": "account_holder_type",
+     "op": "in",
+     "value": [
+      "active_nfe",
+      "financial_institution"
+     ]
+    },
+    {
+     "attr": "tax_residency_declared",
+     "op": "eq",
+     "value": "domestic_only"
+    },
+    {
+     "attr": "indicia_type",
+     "op": "eq",
+     "value": "none"
+    }
+   ]
+  },
+  {
+   "id": "TAX-V-UNDECLARED-WITH-INDICIA",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "reportable_indicia",
+   "conditions": [
+    {
+     "attr": "tax_residency_declared",
+     "op": "eq",
+     "value": "undeclared"
+    },
+    {
+     "attr": "indicia_type",
+     "op": "ne",
+     "value": "none"
+    },
+    {
+     "attr": "foreign_inbound_transfers_12m_usd",
+     "op": "ge",
+     "value": 100000
+    }
+   ]
+  },
+  {
+   "id": "TAX-V-UNDECLARED-WITH-INDICIA",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "reportable_indicia",
+   "conditions": [
+    {
+     "attr": "tax_residency_declared",
+     "op": "eq",
+     "value": "undeclared"
+    },
+    {
+     "attr": "indicia_type",
+     "op": "ne",
+     "value": "none"
+    },
+    {
+     "attr": "foreign_inbound_transfers_12m_usd",
+     "op": "ge",
+     "value": 50000
+    }
+   ]
+  },
+  {
+   "id": "TAX-V-HIGH-RISK-LARGE-BALANCE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "reportable_indicia",
+   "conditions": [
+    {
+     "attr": "jurisdiction_risk_score",
+     "op": "ge",
+     "value": 75
+    },
+    {
+     "attr": "year_end_balance_usd",
+     "op": "ge",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "TAX-V-DOMESTIC-CLEAN-MEDIA",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "no_reportable_indicia",
+   "conditions": [
+    {
+     "attr": "tax_residency_declared",
+     "op": "eq",
+     "value": "domestic_only"
+    },
+    {
+     "attr": "adverse_media_tax_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TAX-I-PASSIVE-NFE-INDICIA",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "reportable_indicia",
+   "conditions": [
+    {
+     "attr": "account_holder_type",
+     "op": "eq",
+     "value": "passive_nfe"
+    },
+    {
+     "attr": "foreign_indicia_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TAX-I-MEDIA-AND-INFLOWS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "reportable_indicia",
+   "conditions": [
+    {
+     "attr": "adverse_media_tax_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "foreign_inbound_transfers_12m_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "foreign_indicia_found",
+   "sources": [
+    "kyc_master",
+    "returned_mail_database",
+    "swift_payment_messages"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  },
+  {
+   "attr": "adverse_media_tax_hit",
+   "sources": [
+    "adverse_media_screening",
+    "tax_authority_notice_db"
+   ],
+   "min_variants": 2,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "tax-evasion indicator review (CRS/FATCA)"
+}

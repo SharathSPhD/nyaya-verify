@@ -1,0 +1,298 @@
+{
+ "name": "t773_mixer_exposure_review_773",
+ "theme": "Review of customer accounts whose funds show direct or indirect exposure to cryptocurrency mixing services, balancing taint analytics against documented source of funds.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "mixer_exposure_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ChainAnalyticsExposureEngine"
+  },
+  {
+   "name": "hops_to_mixer",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ChainGraphIndex"
+  },
+  {
+   "name": "sanctioned_mixer_interaction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OFAC_SDN_Match"
+  },
+  {
+   "name": "darknet_market_link_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "DarknetIntelFeed"
+  },
+  {
+   "name": "mixer_deposit_value_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 10000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ChainGraphIndex"
+  },
+  {
+   "name": "source_of_funds_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "KYC_Document_Store"
+  },
+  {
+   "name": "mixer_use_self_disclosed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "EDD_Questionnaire"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBankingLedger"
+  },
+  {
+   "name": "prior_sar_count_24m",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CaseManagement"
+  },
+  {
+   "name": "wallet_cluster_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "WalletRiskModel"
+  },
+  {
+   "name": "peer_exposure_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerCohortModel"
+  },
+  {
+   "name": "txn_volume_vs_baseline_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TransactionMonitoring"
+  }
+ ],
+ "predicate": {
+  "name": "mixer_exposure_risk",
+  "values": [
+   "elevated_exposure",
+   "acceptable_exposure"
+  ],
+  "decisions": {
+   "elevated_exposure": "freeze_withdrawals_and_open_edd_case",
+   "acceptable_exposure": "close_alert_with_rationale_note"
+  },
+  "escalate": "route_to_senior_blockchain_analyst"
+ },
+ "rules": [
+  {
+   "id": "MX-R01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "elevated_exposure",
+   "conditions": [
+    {
+     "attr": "mixer_exposure_pct",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "hops_to_mixer",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "MX-R01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "elevated_exposure",
+   "conditions": [
+    {
+     "attr": "mixer_exposure_pct",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "hops_to_mixer",
+     "op": "le",
+     "value": 2
+    },
+    {
+     "attr": "mixer_deposit_value_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "MX-R02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "elevated_exposure",
+   "conditions": [
+    {
+     "attr": "prior_sar_count_24m",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "wallet_cluster_risk_score",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "MX-R03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "acceptable_exposure",
+   "conditions": [
+    {
+     "attr": "source_of_funds_documented",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 1095
+    },
+    {
+     "attr": "peer_exposure_percentile",
+     "op": "lt",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "MX-R04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "elevated_exposure",
+   "conditions": [
+    {
+     "attr": "darknet_market_link_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "txn_volume_vs_baseline_ratio",
+     "op": "ge",
+     "value": 5.0
+    }
+   ]
+  },
+  {
+   "id": "MX-R05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "acceptable_exposure",
+   "conditions": [
+    {
+     "attr": "mixer_use_self_disclosed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mixer_exposure_pct",
+     "op": "lt",
+     "value": 5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctioned_mixer_interaction",
+   "sources": [
+    "OFAC_SDN",
+    "EU_Consolidated_List",
+    "ChainAnalytics_Sanctions_Cluster"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  },
+  {
+   "attr": "darknet_market_link_found",
+   "sources": [
+    "DarknetIntelFeed",
+    "LawEnforcement_Bulletins"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "crypto mixer exposure review"
+}

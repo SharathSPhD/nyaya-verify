@@ -1,0 +1,280 @@
+{
+ "name": "t802_ctr_structuring_review_policy_802",
+ "theme": "Reviewing customers with repeated sub-threshold cash deposits for possible structuring around the $10,000 currency transaction report threshold.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "sub_threshold_cash_deposit_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBankingLedger"
+  },
+  {
+   "name": "aggregate_cash_deposits_7d_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 3000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBankingLedger"
+  },
+  {
+   "name": "distinct_branches_used_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "BranchTxnLog"
+  },
+  {
+   "name": "mean_deposit_to_ctr_threshold_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.5,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBankingLedger"
+  },
+  {
+   "name": "deposit_source_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "KYCDocumentVault"
+  },
+  {
+   "name": "peer_cash_volume_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerGroupAnalytics"
+  },
+  {
+   "name": "structuring_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "AMLScenarioModel"
+  },
+  {
+   "name": "third_party_depositor_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TellerSystem"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBankingLedger"
+  },
+  {
+   "name": "cash_intensive_business_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "KYCDocumentVault"
+  },
+  {
+   "name": "linked_account_split_deposit_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "LinkedAccountGraph"
+  }
+ ],
+ "predicate": {
+  "name": "structuring_suspicion",
+  "values": [
+   "structuring_suspected",
+   "no_structuring"
+  ],
+  "decisions": {
+   "structuring_suspected": "open_investigation_and_consider_sar",
+   "no_structuring": "clear_alert_no_action"
+  },
+  "escalate": "escalate_to_bsa_compliance_review"
+ },
+ "rules": [
+  {
+   "id": "CTR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "no_structuring",
+   "conditions": [
+    {
+     "attr": "deposit_source_documented",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "linked_account_split_deposit_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CTR-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-07-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "sub_threshold_cash_deposit_count_7d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "mean_deposit_to_ctr_threshold_ratio",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "distinct_branches_used_7d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "CTR-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-07-01",
+   "effective_to": null,
+   "conclusion": "no_structuring",
+   "conditions": [
+    {
+     "attr": "cash_intensive_business_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_cash_volume_percentile",
+     "op": "lt",
+     "value": 80
+    },
+    {
+     "attr": "account_age_days",
+     "op": "gt",
+     "value": 730
+    }
+   ]
+  },
+  {
+   "id": "CTR-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-06-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "structuring_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "third_party_depositor_count_7d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "CTR-04",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "structuring_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "third_party_depositor_count_7d",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "CTR-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "aggregate_cash_deposits_7d_usd",
+     "op": "ge",
+     "value": 25000
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 180
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "linked_account_split_deposit_found",
+   "sources": [
+    "CoreBankingLedger",
+    "LinkedAccountGraph",
+    "TellerSystem"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "currency transaction report structuring"
+}

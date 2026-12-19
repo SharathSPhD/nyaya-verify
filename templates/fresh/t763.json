@@ -1,0 +1,375 @@
+{
+ "name": "t763_bec_payment_hold_review_763",
+ "theme": "Treasury fraud desk decides whether an outbound vendor payment shows business email compromise indicators and must be held or can be released.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payment_rail",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "ach_credit",
+    "wire_domestic",
+    "wire_international",
+    "rtp",
+    "check"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Payment_Hub"
+  },
+  {
+   "name": "beneficiary_change_origin",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "email_request",
+    "portal_self_service",
+    "relationship_manager_call",
+    "vendor_master_update"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Vendor_Master_Audit_Log"
+  },
+  {
+   "name": "beneficiary_account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payments_Core"
+  },
+  {
+   "name": "amount_vs_vendor_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Vendor_Payment_History"
+  },
+  {
+   "name": "sender_domain_lookalike_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Email_Security_Gateway"
+  },
+  {
+   "name": "reply_to_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Email_Security_Gateway"
+  },
+  {
+   "name": "urgency_language_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "NLP_Email_Classifier"
+  },
+  {
+   "name": "callback_verified_known_number",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Treasury_Callback_Log"
+  },
+  {
+   "name": "invoice_matches_open_po",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_PO_System"
+  },
+  {
+   "name": "beneficiary_bank_country_changed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Vendor_Master_Audit_Log"
+  },
+  {
+   "name": "mule_account_consortium_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Consortium_Mule_Registry"
+  },
+  {
+   "name": "vendor_relationship_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Vendor_Master"
+  }
+ ],
+ "predicate": {
+  "name": "bec_payment_risk",
+  "values": [
+   "suspected_bec",
+   "legitimate_payment"
+  ],
+  "decisions": {
+   "suspected_bec": "Place the payment on hold and start out-of-band callback verification with the vendor of record",
+   "legitimate_payment": "Release the payment for normal processing"
+  },
+  "escalate": "Escalate to the treasury fraud desk lead for manual review before any release or recall"
+ },
+ "rules": [
+  {
+   "id": "BEC-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-02-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspected_bec",
+   "conditions": [
+    {
+     "attr": "beneficiary_change_origin",
+     "op": "eq",
+     "value": "email_request"
+    },
+    {
+     "attr": "beneficiary_account_age_days",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "BEC-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspected_bec",
+   "conditions": [
+    {
+     "attr": "beneficiary_change_origin",
+     "op": "in",
+     "value": [
+      "email_request",
+      "vendor_master_update"
+     ]
+    },
+    {
+     "attr": "beneficiary_account_age_days",
+     "op": "lt",
+     "value": 45
+    }
+   ]
+  },
+  {
+   "id": "BEC-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "legitimate_payment",
+   "conditions": [
+    {
+     "attr": "invoice_matches_open_po",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "vendor_relationship_years",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "BEC-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_bec",
+   "conditions": [
+    {
+     "attr": "mule_account_consortium_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BEC-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "legitimate_payment",
+   "conditions": [
+    {
+     "attr": "callback_verified_known_number",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mule_account_consortium_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BEC-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_bec",
+   "conditions": [
+    {
+     "attr": "sender_domain_lookalike_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "reply_to_mismatch",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BEC-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_bec",
+   "conditions": [
+    {
+     "attr": "urgency_language_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "amount_vs_vendor_median_ratio",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "BEC-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-15",
+   "effective_to": null,
+   "conclusion": "suspected_bec",
+   "conditions": [
+    {
+     "attr": "beneficiary_bank_country_changed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_rail",
+     "op": "in",
+     "value": [
+      "wire_international",
+      "wire_domestic"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "BEC-008",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "legitimate_payment",
+   "conditions": [
+    {
+     "attr": "vendor_relationship_years",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "amount_vs_vendor_median_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "BEC-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_bec",
+   "conditions": [
+    {
+     "attr": "invoice_matches_open_po",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "amount_vs_vendor_median_ratio",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "mule_account_consortium_hit",
+   "sources": [
+    "Consortium_Mule_Registry",
+    "Beneficiary_Bank_Alert_Feed"
+   ],
+   "min_variants": 2,
+   "window_days": 60
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "business email compromise payment hold"
+}

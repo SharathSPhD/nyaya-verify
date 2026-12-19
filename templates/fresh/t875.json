@@ -1,0 +1,341 @@
+{
+ "name": "t875_crypto_mixer_exposure_review_875",
+ "theme": "Assessment of customer wallet and deposit exposure to mixing services, balancing taint depth, service type and customer context.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "mixer_exposure_hop_distance",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ChainForensicsGraph"
+  },
+  {
+   "name": "mixer_taint_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "TaintScoringEngine"
+  },
+  {
+   "name": "mixer_service_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "custodial_mixer",
+    "coinjoin_noncustodial",
+    "privacy_protocol_contract",
+    "sanctioned_mixer"
+   ],
+   "pramana": "shabda",
+   "source": "EntityTagVendorFeed"
+  },
+  {
+   "name": "funds_origin_declared",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "salary_or_business",
+    "exchange_withdrawal",
+    "mining_or_staking",
+    "airdrop_or_defi",
+    "undeclared"
+   ],
+   "pramana": "shabda",
+   "source": "KYCSourceOfFundsForm"
+  },
+  {
+   "name": "customer_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "standard",
+    "enhanced"
+   ],
+   "pramana": "anumana",
+   "source": "CustomerRiskRatingModel"
+  },
+  {
+   "name": "exposed_value_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 10000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExchangeLedger"
+  },
+  {
+   "name": "post_exposure_cashout_hours",
+   "type": "int",
+   "min": 0.0,
+   "max": 720.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "FiatRampTransactionLog"
+  },
+  {
+   "name": "customer_self_disclosed_privacy_use",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CustomerOutreachResponses"
+  },
+  {
+   "name": "peer_mixer_exposure_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerCohortAnalytics"
+  },
+  {
+   "name": "sanctioned_mixer_link_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SanctionedClusterScreening"
+  }
+ ],
+ "predicate": {
+  "name": "mixer_exposure_concern",
+  "values": [
+   "material_exposure",
+   "immaterial_exposure"
+  ],
+  "decisions": {
+   "material_exposure": "restrict_deposits_and_open_edd_case_with_sar_assessment",
+   "immaterial_exposure": "document_rationale_and_close_alert"
+  },
+  "escalate": "refer_to_blockchain_forensics_lead"
+ },
+ "rules": [
+  {
+   "id": "MX-04-SANCTIONED-CLUSTER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-08-15",
+   "effective_to": null,
+   "conclusion": "material_exposure",
+   "conditions": [
+    {
+     "attr": "sanctioned_mixer_link_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MX-04-DUST-DISTANT-HOP",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "immaterial_exposure",
+   "conditions": [
+    {
+     "attr": "exposed_value_usd",
+     "op": "lt",
+     "value": 250
+    },
+    {
+     "attr": "mixer_exposure_hop_distance",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "sanctioned_mixer_link_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "MX-03-CUSTODIAL-DIRECT-HIGHVALUE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "material_exposure",
+   "conditions": [
+    {
+     "attr": "mixer_service_category",
+     "op": "eq",
+     "value": "custodial_mixer"
+    },
+    {
+     "attr": "mixer_exposure_hop_distance",
+     "op": "le",
+     "value": 2
+    },
+    {
+     "attr": "exposed_value_usd",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "MX-03-LOWRISK-DISCLOSED-LOWTAINT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "immaterial_exposure",
+   "conditions": [
+    {
+     "attr": "customer_risk_tier",
+     "op": "eq",
+     "value": "low"
+    },
+    {
+     "attr": "customer_self_disclosed_privacy_use",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mixer_taint_share_pct",
+     "op": "lt",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "MX-02-TAINT-FAST-CASHOUT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "material_exposure",
+   "conditions": [
+    {
+     "attr": "mixer_taint_share_pct",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "post_exposure_cashout_hours",
+     "op": "le",
+     "value": 24
+    }
+   ]
+  },
+  {
+   "id": "MX-02-UNDECLARED-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-10-01",
+   "effective_to": null,
+   "conclusion": "material_exposure",
+   "conditions": [
+    {
+     "attr": "funds_origin_declared",
+     "op": "eq",
+     "value": "undeclared"
+    },
+    {
+     "attr": "peer_mixer_exposure_percentile",
+     "op": "ge",
+     "value": 95
+    }
+   ]
+  },
+  {
+   "id": "MX-01-PRIVACY-PROTOCOL-ENHANCED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "material_exposure",
+   "conditions": [
+    {
+     "attr": "mixer_service_category",
+     "op": "in",
+     "value": [
+      "coinjoin_noncustodial",
+      "privacy_protocol_contract"
+     ]
+    },
+    {
+     "attr": "exposed_value_usd",
+     "op": "ge",
+     "value": 20000
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "eq",
+     "value": "enhanced"
+    }
+   ]
+  },
+  {
+   "id": "MX-01-DEFI-AIRDROP-TYPICAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "immaterial_exposure",
+   "conditions": [
+    {
+     "attr": "funds_origin_declared",
+     "op": "eq",
+     "value": "airdrop_or_defi"
+    },
+    {
+     "attr": "peer_mixer_exposure_percentile",
+     "op": "le",
+     "value": 60
+    },
+    {
+     "attr": "mixer_exposure_hop_distance",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctioned_mixer_link_found",
+   "sources": [
+    "ofac_sdn_digital_currency_addresses",
+    "eu_uk_sanctions_address_lists",
+    "chain_forensics_cluster_db"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "crypto mixer exposure review"
+}

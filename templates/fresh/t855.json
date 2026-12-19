@@ -1,0 +1,291 @@
+{
+ "name": "t855_ewallet_topup_abuse_triage_855",
+ "theme": "Triage of e-wallet top-up activity to separate card-testing, mule funding and cash-out abuse from legitimate customer top-ups.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "funding_instrument_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "debit_card",
+    "credit_card",
+    "bank_transfer",
+    "prepaid_voucher",
+    "cash_agent",
+    "crypto_onramp"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Wallet_Payments_Gateway"
+  },
+  {
+   "name": "topup_count_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Wallet_Ledger"
+  },
+  {
+   "name": "topup_amount_peer_multiple",
+   "type": "float",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Cohort_Analytics"
+  },
+  {
+   "name": "distinct_funding_cards_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Card_Token_Vault"
+  },
+  {
+   "name": "outbound_transfer_ratio_48h",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.5,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Wallet_Ledger"
+  },
+  {
+   "name": "device_shared_account_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Device_Fingerprint_Service"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Wallet_Account_DB"
+  },
+  {
+   "name": "kyc_tier_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_Platform"
+  },
+  {
+   "name": "topup_risk_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Topup_Abuse_Model"
+  },
+  {
+   "name": "linked_to_known_abuse_ring",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Consortium_Fraud_Intel"
+  }
+ ],
+ "predicate": {
+  "name": "topup_abuse",
+  "values": [
+   "abuse_suspected",
+   "legitimate_topup"
+  ],
+  "decisions": {
+   "abuse_suspected": "suspend_wallet_topups_and_open_case",
+   "legitimate_topup": "release_topup_hold"
+  },
+  "escalate": "route_to_payments_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "TOP-R01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": "2025-11-30",
+   "conclusion": "abuse_suspected",
+   "conditions": [
+    {
+     "attr": "distinct_funding_cards_30d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "outbound_transfer_ratio_48h",
+     "op": "ge",
+     "value": 0.9
+    }
+   ]
+  },
+  {
+   "id": "TOP-R01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2025-12-01",
+   "effective_to": null,
+   "conclusion": "abuse_suspected",
+   "conditions": [
+    {
+     "attr": "distinct_funding_cards_30d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "outbound_transfer_ratio_48h",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "TOP-R03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "abuse_suspected",
+   "conditions": [
+    {
+     "attr": "device_shared_account_count",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "topup_count_24h",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "funding_instrument_type",
+     "op": "in",
+     "value": [
+      "prepaid_voucher",
+      "crypto_onramp"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TOP-R04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "legitimate_topup",
+   "conditions": [
+    {
+     "attr": "kyc_tier_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    },
+    {
+     "attr": "topup_risk_model_score",
+     "op": "lt",
+     "value": 0.25
+    }
+   ]
+  },
+  {
+   "id": "TOP-R05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-10-01",
+   "effective_to": null,
+   "conclusion": "legitimate_topup",
+   "conditions": [
+    {
+     "attr": "kyc_tier_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "topup_amount_peer_multiple",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "linked_to_known_abuse_ring",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TOP-R06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-08-14",
+   "effective_to": null,
+   "conclusion": "abuse_suspected",
+   "conditions": [
+    {
+     "attr": "topup_risk_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "topup_amount_peer_multiple",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "linked_to_known_abuse_ring",
+   "sources": [
+    "internal_fraud_case_db",
+    "card_scheme_alert_feed",
+    "consortium_intel_exchange"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "e-wallet top-up abuse"
+}
