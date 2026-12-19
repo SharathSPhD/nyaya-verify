@@ -173,3 +173,10 @@ def test_runs_restore_after_restart(tmp_path):
     b = Runs(Path(tmp_path))
     assert b.restore(background=False) == [r["run_id"]]
     assert b.get(r["run_id"])["world"].cfg.seed == 7
+
+
+def test_api_responses_are_strict_json():
+    import json
+    from fintwin.api import _clean
+    out = json.dumps(_clean({"a": float("nan"), "b": [float("inf"), 1.5], "c": {"d": float("-inf")}}), allow_nan=False)
+    assert json.loads(out) == {"a": None, "b": [None, 1.5], "c": {"d": None}}

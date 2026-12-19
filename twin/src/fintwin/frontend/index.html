@@ -33,7 +33,7 @@ table{border-collapse:collapse;width:100%}td,th{padding:5px 8px;border-bottom:1p
 .pass{color:var(--ok)}.fail{color:var(--bad)}
 main.view.on{display:grid}section.view{display:none;padding:18px 24px;overflow:auto;height:calc(100% - 98px);max-width:1100px}section.view.on{display:block}
 #vetbody table{table-layout:fixed}#vetbody td,#vetbody th{word-break:break-word}#vetbody th:nth-child(1){width:30%}#vetbody th:nth-child(2){width:22%}#vetbody th:nth-child(5){width:60px}
-pre{white-space:pre-wrap;background:var(--panel);padding:12px;border:1px solid var(--line);border-radius:6px}
+details.help{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-bottom:10px}details.help summary{cursor:pointer;font-weight:600}details.help p{margin:6px 0;font-size:13px;line-height:1.45}pre{white-space:pre-wrap;background:var(--panel);padding:12px;border:1px solid var(--line);border-radius:6px}
 @media (max-width:1000px){main{grid-template-columns:1fr;height:auto}aside{border:0}canvas{height:360px}}
 </style>
 </head>
@@ -45,7 +45,7 @@ pre{white-space:pre-wrap;background:var(--panel);padding:12px;border:1px solid v
   <select id="size"><option>tiny</option><option selected>small</option><option>medium</option></select>
   <label class="small" for="seed">Seed</label><input id="seed" type="number" value="7" style="width:76px">
   <button class="primary" id="gen">Generate world</button>
-  <input id="key" type="password" placeholder="API key (if set)" aria-label="API key" style="width:130px">
+  <input id="key" type="password" placeholder="API key (server requires one)" aria-label="API key" title="Only needed when the server was started with FINTWIN_API_KEY set. Running locally, you do not need it." style="width:170px;display:none">
 </header>
 <nav role="tablist" aria-label="Views">
   <button role="tab" aria-selected="true" data-v="twin">Twin</button>
@@ -54,6 +54,11 @@ pre{white-space:pre-wrap;background:var(--panel);padding:12px;border:1px solid v
 </nav>
 <main id="twin" class="view on">
   <aside aria-label="World and layers">
+    <details class="help" open><summary>What am I looking at?</summary>
+      <p>This is a <b>simulated</b> financial world: people, companies and banks in about 200 countries, making ordinary payments (salaries, rent, bills, card purchases, remittances, trade). No real person or bank is in it.</p>
+      <p>Hidden among the ordinary payments are <b>crime schemes</b> (money laundering, scams, sanctions evasion) and <b>look-alikes</b> that are innocent but look suspicious. Banks and software have to tell them apart, and that is what we test.</p>
+      <p><b>How to use it:</b> press play on the timeline to watch days pass. Red arcs are illicit money moving between countries. Click a scheme in the right-hand list to see the accounts involved and how the money hopped. Hover a bubble for a country's facts.</p>
+    </details>
     <h2>World</h2><div class="kv" id="stats"></div>
     <h2>Layers</h2>
     <div class="row"><label for="l-flow">All cross-border flows</label><input type="checkbox" id="l-flow"></div>
@@ -83,8 +88,13 @@ pre{white-space:pre-wrap;background:var(--panel);padding:12px;border:1px solid v
     <canvas id="gr" style="height:240px;border:1px solid var(--line);border-radius:6px;margin-top:6px" aria-label="Account graph of the selected scheme"></canvas>
   </aside>
 </main>
-<section class="view" id="vet"><h2>Vetting</h2><div id="vetbody" class="small">Loading…</div></section>
-<section class="view" id="gov"><h2>Governance map</h2><pre id="govbody">Loading…</pre></section>
+<section class="view" id="vet"><h2>Vetting</h2>
+  <details class="help" open><summary>What is vetting, in plain words?</summary>
+    <p>Before the simulated data is released, it is <b>checked</b>. Is the data internally consistent (no payment to a missing account)? Does it look like the real world where we can measure that (income inequality, cash use, how payments are spread)? Does it contain nothing that could be a real person's identifier? The release is <b>accepted</b> only if every gate passes.</p>
+    <p><b>Calibration checks</b> compare the simulation to public statistics. The tag in brackets says how strong each check is: <i>parameter_recovery</i> (we fed the number in, so it only proves the engine works), <i>stylised_fact</i> and <i>external_reference</i> (independent evidence), <i>tuned</i> (adjusted until it fit, so it proves little). <b>Ecosystem layer</b> is the banks, payment systems, messages, statements and trade documents built on top of the payments. <b>Rule baseline</b> is how many hidden schemes a simple bank rule would catch.</p>
+    <p class="small">Glossary: <b>typology</b> = a named laundering pattern. <b>Rail</b> = a payment system (SEPA, ACH, Swift, card networks). <b>KYC</b> = know your customer. <b>UBO</b> = the real person behind a company. <b>SAR</b> = suspicious activity report. <b>CTR</b> = report of large cash. <b>Evasion level</b> = how hard the criminals try to stay under the rules.</p>
+  </details><div id="vetbody" class="small">Loading…</div></section>
+<section class="view" id="gov"><h2>Governance map</h2><p class="small">How this data stays within the rules (GDPR, EU AI Act, NIST, bank model-risk guidance): everything is synthetic, nothing is derived from real customers, and each release is checked before it is shared.</p><pre id="govbody">Loading…</pre></section>
 <script>
 "use strict";
 const $=s=>document.querySelector(s);
@@ -137,10 +147,10 @@ function graph(){const c=$("#gr"),g=c.getContext("2d"),d=fit(c);g.clearRect(0,0,
 function hover(ev){const c=$("#map"),r=c.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;let h=null,b=1e9;for(const[hx,hy,hr,j]of S.hit||[]){const dd=Math.hypot(hx-x,hy-y);if(dd<=hr+3&&dd<b){b=dd;h=j}}
   const t=$("#tip");if(!h){t.style.display="none";return}t.style.display="block";t.style.left=Math.min(x+14,r.width-270)+"px";t.style.top=y+14+"px";
   t.textContent=`${h.name} (${h.iso2}) · tier ${h.tier}${h.hub?" · trade hub":""}\nagents ${h.agents} · banks ${h.banks}\nGDP/cap $${fmt(h.gdp_pc)} · Gini ${h.gini} · account ownership ${h.findex.toFixed(0)}%\nOFAC entries ${h.sanction_entries} · illicit-touching €${fmt(h.illicit_touch_value)}`;t.style.whiteSpace="pre-line"}
-async function vetView(){const v=await api(`/v1/vet?run=${S.run}`),b=$("#vetbody");b.replaceChildren();
+async function vetView(){const b=$("#vetbody");let v;try{v=await api(`/v1/vet?run=${S.run}`)}catch(e){b.textContent="Could not load vetting: "+e.message;return}b.replaceChildren();
   const p=document.createElement("p");p.textContent=`Release gate: ${v.accepted?"ACCEPTED":"REJECTED"} · integrity violations ${Object.entries(v.integrity).filter(([k,x])=>k!=="unique_txn_ids"&&x).length} · oracle disagreements ${v.oracle_agreement.oracle_disagrees_with_label} of ${v.oracle_agreement.outputs_checked} outputs · calibration ${v.calibration.passed}/${v.calibration.total} checks pass`;b.append(p);
   const t=document.createElement("table");t.innerHTML="<tr><th>Check</th><th>Value</th><th>Target</th><th>Source</th><th></th></tr>";
-  v.calibration.checks.forEach(c=>{const r=t.insertRow();[c.name,typeof c.value==="object"?Object.entries(c.value).map(([k,x])=>k+" "+x).join(", "):c.value,c.target,"["+(c.kind||"")+"] "+c.source+(c.note?" · "+c.note:"")].forEach(x=>r.insertCell().textContent=x);const e=r.insertCell();e.textContent=c.pass?"pass":"FAIL";e.className=c.pass?"pass":"fail"});b.append(t);
+  v.calibration.checks.forEach(c=>{const r=t.insertRow();[c.name,c.value===null?"not evaluated at this size":typeof c.value==="object"?Object.entries(c.value).map(([k,x])=>k+" "+x).join(", "):c.value,c.target,"["+(c.kind||"")+"] "+c.source+(c.note?" · "+c.note:"")].forEach(x=>r.insertCell().textContent=x);const e=r.insertCell();e.textContent=c.pass?"pass":"FAIL";e.className=c.pass?"pass":"fail"});b.append(t);
   const e=v.rule_baseline_by_evasion;if(e){const h3=document.createElement("h2");h3.textContent="Rule-baseline recall by evasion level (higher sophistication stays under simple rules)";b.append(h3);
     const t3=document.createElement("table");t3.innerHTML="<tr><th>Typology</th><th>low</th><th>medium</th><th>high</th></tr>";
     [...new Set(Object.values(e).flatMap(x=>Object.keys(x)))].forEach(k=>{const r=t3.insertRow();r.insertCell().textContent=k;["low","medium","high"].forEach(l=>r.insertCell().textContent=e[l]?.[k]??"n/a")});b.append(t3)}
@@ -161,6 +171,7 @@ $("#fk").onchange=()=>loadSchemes("");["l-flow","l-ill","l-sch"].forEach(i=>$("#
 $("#day").oninput=e=>{S.day=+e.target.value;$("#dl").textContent="day "+S.day;draw()};
 $("#play").onclick=()=>{if(S.play){clearInterval(S.play);S.play=null;$("#play").textContent="▶";return}$("#play").textContent="❚❚";S.play=setInterval(()=>{S.day=(S.day+1)%(S.tl.days+1);$("#day").value=S.day;$("#dl").textContent="day "+S.day;draw()},120)};
 $("#map").addEventListener("mousemove",hover);$("#map").addEventListener("mouseleave",()=>$("#tip").style.display="none");addEventListener("resize",()=>{draw();if(S.sel)graph()});
+fetch("/healthz").then(r=>r.json()).then(h=>{if(h.auth_required)$("#key").style.display=""}).catch(()=>{});
 load().catch(e=>{$("#stats").textContent="Could not load: "+e.message+" (enter API key if the server requires one)"});
 </script>
 </body>

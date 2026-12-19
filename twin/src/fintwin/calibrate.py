@@ -86,7 +86,9 @@ def thinned_degree_p99(txns, max_mean=2.5):
 
 
 def _check(cid, name, value, target, ok, source, note=""):
-    return {"id": cid, "kind": KINDS.get(cid, "sanity"), "name": name, "value": value, "target": target, "pass": bool(ok), "source": source, "note": note}
+    undefined = isinstance(value, float) and math.isnan(value)          # NaN is not valid JSON: report "not evaluated" explicitly
+    return {"id": cid, "kind": KINDS.get(cid, "sanity"), "name": name, "value": None if undefined else value, "evaluated": not undefined, "target": target,
+            "pass": bool(ok), "source": source, "note": note}
 
 
 def run_checks(w) -> dict:

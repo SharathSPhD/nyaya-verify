@@ -67,13 +67,24 @@ class Runs:
             return self.runs.get(rid) if rid else None
 
 
+def _clean(o):
+    """Replace NaN/inf (not valid JSON, the browser's JSON.parse rejects them) with null."""
+    if isinstance(o, float):
+        return o if o == o and o not in (float("inf"), float("-inf")) else None
+    if isinstance(o, dict):
+        return {k: _clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean(v) for v in o]
+    return o
+
+
 def make_handler(runs: Runs, api_key: str | None):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):  # quiet
             pass
 
         def _send(self, code, body, ctype="application/json"):
-            data = body if isinstance(body, bytes) else json.dumps(body, default=str).encode()
+            data = body if isinstance(body, bytes) else json.dumps(_clean(body), default=str, allow_nan=False).encode()
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
@@ -101,7 +112,7 @@ def make_handler(runs: Runs, api_key: str | None):
             if p == "/":
                 return self._send(200, FRONTEND.read_bytes(), "text/html; charset=utf-8")
             if p == "/healthz":
-                return self._send(200, {"status": "ok", "version": __version__})
+                return self._send(200, {"status": "ok", "version": __version__, "auth_required": bool(api_key)})
             if not p.startswith("/v1"):
                 return self._send(404, {"error": "not found"})
             if not self._authed():
