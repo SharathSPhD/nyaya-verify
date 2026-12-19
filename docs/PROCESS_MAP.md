@@ -100,4 +100,22 @@ Alert budget (LightGBM): reviewing the top 0.5% of accounts (2,581) finds 32.3% 
 
 How the four gaps were closed, with established methods: Smurfing and Structuring by CTR-style cash aggregation (repeated sub-threshold cash deposits summing past the reporting threshold) and a 30-day fan-in horizon next to the 7-day one; Cycle by relaying-chain tracing, since SAML-D's "Cycle" is a 10+ hop relay with decaying amounts over weeks rather than a closed loop (`chain_max_gap_days`, 30-day total window); Behavioural change by profile-deviation monitoring (robust z-score on the account's own history plus new counterparties). Rule thresholds were tuned only on a slice of the train period (first 2.5M rows), then frozen; the final test window was run once, with one later correction: the typology map for Behavioural_Change, which I had left out of `EXPECTED`, was fixed after the first test run (that run showed 0% and 20% for it because the scenario was not mapped; no threshold changed). Typology mapping for Structuring (many senders into one receiver, so `fan_in` counts) and Cycle (relay chain) was chosen from a train-slice look at the data. Sensitivity (`scripts/regtech_sensitivity.py`, train slice, each threshold at 75% and 125%): the union of rules moves by under 0.2 points of recall and under 0.1 point of precision for every threshold tried; the rules alone stay weak (precision about 1.3%), which is why the ML tier matters.
 
+### Reconciling the two SAML-D LightGBM results (review issue 128)
+Two numbers existed for the same data: PR-AUC 0.287 above (PR 101) and 0.620 in `results/saml-d-v0.1.md` (PR 115, Pivot thread). Both are leak-free per-window detection, so neither was wrong; they differ in three settings. `scripts/regtech_saml_reconcile.py` runs every combination on the same data (threshold-free PR-AUC, test prevalence 0.53% for the 30% window and 0.61% for the 40% window):
+
+| split | features | model | PR-AUC | ROC AUC |
+|---|---|---|---|---|
+| A: train 50%, test last 30% | aggregates | small (15 leaves, 200 rounds, 8,000 sampled negatives) | 0.290 | 0.984 |
+| A | aggregates | big (63 leaves, 300 rounds, all negatives) | 0.399 | 0.985 |
+| A | aggregates + per-format counts | small | 0.380 | 0.989 |
+| A | aggregates + per-format counts | big | 0.499 | 0.989 |
+| B: train 60%, test last 40% | aggregates | small | 0.336 | 0.988 |
+| B | aggregates | big | 0.496 | 0.990 |
+| B | aggregates + per-format counts | small | 0.385 | 0.991 |
+| B | aggregates + per-format counts | big | **0.616** | 0.994 |
+
+The 0.287 run is cell one (0.290 reproduced) and the 0.620 run is the last cell (0.616 reproduced). The gap decomposes into: model setup (+0.10 to +0.16: using all negatives with a larger model, not 8,000 sampled ones), features (+0.05 to +0.10: per-payment-format counts), and split (+0.03 to +0.05: B trains on more and tests on a longer window, so more laundering is complete in the test window). Level (transaction versus account) is the same in both: account-level labels and aggregates.
+
+**Agreed protocol and number.** Account-level detection within a time window: features and labels of each window come from that window's transactions only; train on the first 60%, test on the last 40%; aggregates plus per-format counts; LightGBM with 63 leaves, 300 rounds, all negatives. Headline: **PR-AUC 0.62, ROC AUC 0.994** (random 0.006); at a fixed 0.5 threshold precision 27.6%, recall 90.1%. The software-layer rules and the MLTier defaults in this repo use the smaller setup, so quote 0.29 for the shipped `MLTier` and 0.62 for what a tuned LightGBM reaches. Caveats that apply to both: this is detection of laundering already inside the window, not forecasting, and features such as `distinct_receivers` include the laundering transactions themselves; the thresholds of the new rules were tuned on the train period only but the typology mapping was fixed after seeing a test run (disclosed above); the project has seen SAML-D, so it is not blind. Typology recall in this document is matching-scenario recall on the test window; the "any alert" variant is inflated and is not used.
+
 Still open: Over-Invoicing and Single_large need invoice benchmarks and declared income, which SAML-D does not carry; Behavioural_Change_1 and Stacked Bipartite are partial. The 70/30 account split numbers earlier in this file (first 1.5M rows) are likewise superseded by this protocol.
