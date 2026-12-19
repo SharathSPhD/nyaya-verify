@@ -81,4 +81,9 @@ class DomainPack(BaseModel):
 
     @classmethod
     def from_yaml(cls, path: str | Path) -> DomainPack:
-        return cls.model_validate(yaml.safe_load(Path(path).read_text()))
+        path = Path(path)
+        raw = yaml.safe_load(path.read_text())
+        base = raw.pop("extends", None)         # overlay: top-level keys here replace the base pack's
+        if base:
+            raw = {**yaml.safe_load((path.parent / f"{base}.yaml").read_text()), **raw}
+        return cls.model_validate(raw)

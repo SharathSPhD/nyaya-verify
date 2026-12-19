@@ -63,7 +63,7 @@ Only aggregate numbers are committed (`results/regtech/external-*.json`).
 
 | Dataset | Module | Result |
 |---|---|---|
-| SAML-D, first 1.5M rows, temporal 70/30 split by account | AML account-level | any-rule flag: precision 2.2%, recall 72%, AUC 0.75; GBT on GFP-style features: precision 4.2%, recall 94%, AUC 0.90 (positive rate 0.7%). Per-typology rule recall 71-100% (weakest: Cash_Withdrawal 71%, Smurfing 77%, Bipartite 74%) |
+| SAML-D, first 1.5M rows, temporal 70/30 split by account (superseded: see the corrected protocol below) | AML account-level | any-rule flag: precision 2.2%, recall 72%, AUC 0.75; GBT on GFP-style features: precision 4.2%, recall 94%, AUC 0.90 (positive rate 0.7%). Per-typology rule recall 71-100% (weakest: Cash_Withdrawal 71%, Smurfing 77%, Bipartite 74%) |
 | PaySim, all 6.36M rows, chronological split | fraud (tabular) | GBT precision 99.8%, recall 99.5%, AUC 0.9998; leans on a balance-arithmetic artefact (`dest_delta_err`, `drain`), so PaySim says little about real fraud |
 
 Lesson: on a harder, imbalanced AML set the rule tier alone is almost all false positives; the ML tier roughly doubles
@@ -80,24 +80,24 @@ generator's regularity artefacts are learnable.
 
 ## Round 3: full-size SAML-D, LightGBM, ABM twin
 * **LightGBM backend** (`kind: lightgbm`, optional `pip install lightgbm`; `nyaya regtech --kind lightgbm`). Same `MLTier` interface, model saved as LightGBM's text dump inside the JSON.
-* **SAML-D, all 9.5M rows** (run in the cloud container, 6 minutes for the software tier; local only, CC BY-NC-SA): any-rule flag precision 11.8%, recall 96.7%, AUC 0.89; LightGBM precision 27.5%, recall 99.98%, AUC 0.955 (temporal 70/30 by account, 2.4% positive accounts in test). On the first 1.5M rows LightGBM reaches AUC 0.929 against 0.904 for the stdlib GBT. The Spark run is waiting on your OK to download the file there.
+* **SAML-D, all 9.5M rows (superseded by the corrected windowed protocol below; do not cite these figures)** (run in the cloud container, 6 minutes for the software tier; local only, CC BY-NC-SA): any-rule flag precision 11.8%, recall 96.7%, AUC 0.89; LightGBM precision 27.5%, recall 99.98%, AUC 0.955 (temporal 70/30 by account, 2.4% positive accounts in test). On the first 1.5M rows LightGBM reaches AUC 0.929 against 0.904 for the stdlib GBT. The Spark run is waiting on your OK to download the file there.
 * **ABM twin** (`twin/`, `fintwin serve`): `nyaya regtech --twin-url http://host:8800 [--twin-run RUN]` pulls a release over its REST API (`connectors/fintwin.fetch_release`) and trains on it; `scripts/regtech_twin.py` reports results split by laundering evasion level. Typology candidates now cover the twin's 14 laundering and benign types.
 * **Twin, medium size seeds 7 and 11** (336 schemes each): laundering is never auto-cleared (0 of 168 on each seed) and 165 of 168 reach `alert` on both, the rest `review` (high evasion: 72 of 74 on seed 11). Benign look-alikes: 53 of 168 auto-cleared, 38 alerted (23% false alerts), the rest go to review. Where a benign pattern is within 0.2 of a laundering candidate (genuine trade vs over-invoicing needs invoice benchmarks) the case goes to review, never to clear. Typology top-1 is 105 of 168 for benign and 119 of 168 for laundering on seed 11; several laundering types overlap by construction (smurfing and mule scams, cycles and shell layering), the candidates list shows both.
 * The case-level scoring was tuned while looking at twin seed 7 and finsynth seed 7; seed 11 of each is only a mostly-held-out check.
 
-### Spark confirmation and a caveat on per-typology recall
-The full SAML-D run was repeated on the Spark (20 cores, same code, 9.5M rows): LightGBM 358 s, precision 27.5%, recall 99.98%, AUC 0.955 (identical to the cloud run); stdlib GBT 277 s, precision 29.8%, recall 98.9%, AUC 0.956. The stdlib GBT is as good as LightGBM here, and LightGBM leans on one feature (`distinct_receivers`, 73% of gain), so treat the feature ranking with care.
-Per-typology recall is now scored on the matching scenario: a laundering transaction counts as caught only when a scenario mapped to its typology (`EXPECTED` in `scripts/regtech_external.py`) fired on either endpoint account. The earlier any-alert figure (99.7-100%) was inflated because weak rules such as velocity fire on almost every account. Full 9.5M-row SAML-D, rules only (matching / any-alert):
+### SAML-D, corrected protocol (review issue 79) — supersedes every SAML-D number above
+The numbers above (LightGBM P 27.5%, R 99.98%, AUC 0.955; GBT AUC 0.956) came from features and labels computed over the whole period, split by account. An account's features then included the laundering activity itself and the future of the prediction time, so they overstated what a deployed model sees. They should not be cited.
 
-| Typology | n | matching | any |
-|---|---|---|---|
-| Fan_In / Fan_Out | 364 / 237 | 99.5% / 97.5% | 100% |
-| Bipartite, Cash_Withdrawal, Deposit-Send, Gather-Scatter | 383 to 1,334 | 96.8% to 98.6% | 99.7% to 100% |
-| Scatter-Gather, Layered_Fan_Out, Layered_Fan_In | 338 / 529 / 656 | 93.2% / 92.1% / 90.2% | 100% |
-| Smurfing | 932 | 45.3% | 100% |
-| Behavioural_Change_2 / _1 | 345 / 394 | 28.7% / 15.2% | 100% |
-| Cycle | 382 | 5.5% | 100% |
-| Structuring | 1,870 | 0% | 100% |
-| Single_large, Over-Invoicing | 250 / 54 | 0% | 100% |
+Protocol now (`scripts/regtech_external.py samld`, all 9.5M rows): transactions are ordered by time and cut into consecutive windows, train 50% / validation 20% / test 30% (4.75M / 1.90M / 2.85M transactions). Rules, account features and labels of each window use only that window's transactions (a label is "account is an endpoint of a laundering transaction in the window"). The model is fitted on the train window, the alert threshold is the best-F1 point on the validation window and is frozen, then applied once to the test window. Negatives are subsampled to about 8,000 in training only. Test positive rate 0.53% (2,753 of 516,308 accounts); a random ranking has PR-AUC 0.0053.
 
-Reading: the structuring rule looks for deposits just under a reporting threshold, which SAML-D's Structuring typology does not do, so it never fires; round-trip detection catches few cycles at SAML-D's time spacing; over-invoicing and profile mismatch need invoice benchmarks and declared income that SAML-D lacks. Those four are the real software-layer gaps here; the ML tier covers them at account level (P 29.8%, R 98.8%). "Stacked Bipartite" (spelled with a space in the data) has no mapping in this run.
+| Test window | precision | recall | ROC AUC | PR-AUC | precision at recall 50% / 80% / 90% |
+|---|---|---|---|---|---|
+| Rules, any alert | 1.8% | 62.7% | 0.72 | 0.015 | n/a |
+| Stdlib GBT (frozen threshold) | 9.7% | 62.4% | 0.930 | 0.070 | 8.8% / 6.4% / 3.0% |
+| LightGBM (frozen threshold) | 31.8% | 43.2% | 0.983 | 0.287 | 29.8% / 19.2% / 8.3% |
+
+Alert budget (LightGBM): reviewing the top 0.5% of accounts (2,581) finds 32.3% of laundering accounts at 34.4% precision; the top 5% finds 89.1% at 9.5%. LightGBM still leans on `distinct_receivers` (71% of gain), so it is a strong but narrow signal. Per-typology rule recall (matching scenario fired on an endpoint, test window): Structuring 99.8%, Cycle 99.1%, Fan_Out 100%, Fan_In 99.0%, Bipartite 96.8%, Gather-Scatter 96.0%, Smurfing 95.0%, Scatter-Gather 88.8%, Layered 78-81%, Deposit-Send 80.1%, Cash_Withdrawal 67.9%, Stacked Bipartite 52.9%, Behavioural_Change 64.7% and 81.8%, Over-Invoicing and Single_large 0%.
+
+How the four gaps were closed, with established methods: Smurfing and Structuring by CTR-style cash aggregation (repeated sub-threshold cash deposits summing past the reporting threshold) and a 30-day fan-in horizon next to the 7-day one; Cycle by relaying-chain tracing, since SAML-D's "Cycle" is a 10+ hop relay with decaying amounts over weeks rather than a closed loop (`chain_max_gap_days`, 30-day total window); Behavioural change by profile-deviation monitoring (robust z-score on the account's own history plus new counterparties). Rule thresholds were tuned only on a slice of the train period (first 2.5M rows), then frozen; the final test window was run once, with one later correction: the typology map for Behavioural_Change, which I had left out of `EXPECTED`, was fixed after the first test run (that run showed 0% and 20% for it because the scenario was not mapped; no threshold changed). Typology mapping for Structuring (many senders into one receiver, so `fan_in` counts) and Cycle (relay chain) was chosen from a train-slice look at the data. Sensitivity (`scripts/regtech_sensitivity.py`, train slice, each threshold at 75% and 125%): the union of rules moves by under 0.2 points of recall and under 0.1 point of precision for every threshold tried; the rules alone stay weak (precision about 1.3%), which is why the ML tier matters.
+
+Still open: Over-Invoicing and Single_large need invoice benchmarks and declared income, which SAML-D does not carry; Behavioural_Change_1 and Stacked Bipartite are partial. The 70/30 account split numbers earlier in this file (first 1.5M rows) are likewise superseded by this protocol.

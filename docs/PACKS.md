@@ -45,3 +45,9 @@ regtech_evidence:
 Findings: `svarupa_asiddha/required_evidence_missing` (repair: the agent calls the regtech tool and
 resubmits), `kalatita/required_evidence_stale` (repair), `satpratipaksha/conflicts_with_regtech`
 (escalate). An unknown risk tier is treated as `high`. Detector: `core/detectors/regtech.py`.
+
+Shipped overlay: `aml_regtech` (`configs/packs/aml_regtech.yaml`) extends `aml` with the policy above
+(`extends: <pack>` in a pack file takes the base pack and replaces the top-level keys given). Validated
+on 40 generated cases: with RegTech evidence attached its verdicts equal the plain `aml` pack's (0 changes);
+without it every high-risk case is sent back for repair; standard-tier cases are unaffected.
+Use it with `Verifier(load_builtin("aml_regtech"))`; the plain `aml` pack stays the default.

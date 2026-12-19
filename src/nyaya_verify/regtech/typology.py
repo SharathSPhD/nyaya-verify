@@ -98,7 +98,7 @@ def typology_scores(f: dict[str, float], alerts: list[Alert] | None = None,
     cfg = cfg or TypologyConfig()
     if not f:
         return {}
-    fired = {a.scenario for a in alerts or []}
+    fired = {a.scenario for a in alerts or [] if not a.details.get("extended")}  # slow-horizon rules do not drive typology
     regular = _c(1 - f["gap_cv"] / (2 * cfg.regular_gap_cv))
     equal = _c(1 - f["amount_cv"] / (2 * cfg.equal_amount_cv))
     hub_in = f["n_src"] >= cfg.hub_min and f["n_dst"] <= 3
