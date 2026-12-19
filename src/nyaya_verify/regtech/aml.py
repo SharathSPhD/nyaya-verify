@@ -224,7 +224,7 @@ class AMLMonitor:
         def dfs(start, node, path, edges, t_prev):
             for nxt, es in g.get(node, {}).items():
                 for e in es:
-                    if e.ts < t_prev or (edges and e.ts - edges[0].ts > w):
+                    if (t_prev is not None and e.ts < t_prev) or (edges and e.ts - edges[0].ts > w):
                         continue
                     if nxt == start and len(path) >= 2:
                         key = tuple(sorted(path))
@@ -239,7 +239,7 @@ class AMLMonitor:
                         break
 
         for s in sorted(g):
-            dfs(s, s, [s], [], datetime.min)  # noqa: DTZ901
+            dfs(s, s, [s], [], None)
         return list(found.values())
 
     def layering_chains(self, txns: list[Txn]) -> list[Alert]:
