@@ -10,7 +10,7 @@ from pathlib import Path
 import yaml
 
 OPS = {"ge": operator.ge, "le": operator.le, "eq": operator.eq, "gt": operator.gt, "lt": operator.lt}
-rules = yaml.safe_load((Path(__file__).parents[1] / "configs/packs/aml_graph_rules.yaml").read_text())["rules"]
+rules = yaml.safe_load((Path(__file__).parents[1] / "configs/rulesets/aml_graph_rules.yaml").read_text())["rules"]
 
 
 def decide(f):
