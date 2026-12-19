@@ -97,6 +97,7 @@ def main(argv=None):
     ap.add_argument("--timeout", type=int, default=900)
     ap.add_argument("--toolsets", default="", help="comma list passed to hermes -t (empty = hermes default)")
     ap.add_argument("--hermes", default="")
+    ap.add_argument("--only", type=int, default=None, help="run only the case at this 0-based index")
     ap.add_argument("--workdir", default="")
     ap.add_argument("--rescore", action="store_true", help="recompute stats from a finished --workdir, no model calls")
     a = ap.parse_args(argv)
@@ -104,7 +105,9 @@ def main(argv=None):
     workdir.mkdir(parents=True, exist_ok=True)
     nyaya = Nyaya(plugins=False)
     out = []
-    for domain, case in pick_cases(a.cases):
+    for i, (domain, case) in enumerate(pick_cases(a.cases)):
+        if a.only is not None and i != a.only:
+            continue
         s = rescore_case(workdir, domain, case, a) if a.rescore else run_case(domain, case, nyaya, a, workdir)
         out.append(s)
         print(json.dumps(s), flush=True)
