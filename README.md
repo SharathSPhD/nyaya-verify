@@ -49,7 +49,7 @@ The Claude copilot reads its key from the environment (`ANTHROPIC_API_KEY`, or
 ## Results so far
 
 [results/synthetic-v1-report.md](results/synthetic-v1-report.md): 10,800 seeded faults and 12,000
-clean items over 3 domains × 9 classes. Every class reaches 100% recall (Wilson 95% lower bound
+clean items over 3 domains × 9 classes. Every class reaches 100% recall on this regression suite (co-designed with the detectors; see results/fix-round-report.md for what it does and does not show) (Wilson 95% lower bound
 99.7% pooled, 99.1% per domain), with 0% false alarms on matched controls and decoys. A shadow rules
 engine that rechecks only the outcome catches 25.1%.
 

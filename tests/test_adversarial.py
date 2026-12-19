@@ -135,3 +135,12 @@ def test_verdict_identical_under_every_evidence_permutation():
         t = Verifier(PACK).verify(c, a)
         seen.add((t.verdict, tuple(sorted((f.hetvabhasa, f.subtype) for f in t.findings))))
     assert len(seen) == 1
+
+
+def test_a6_numeric_tolerance_is_config_not_constant():
+    c = mk_case(("pratyaksha", {"name_similarity": 0.9199, "dob_gap_years": 0.5}))
+    a = mk_arg("match", [("name_similarity", 0.92), ("dob_gap_years", 0.5)],
+               ["SCR-NAME-DOB-MATCH"], "block_and_report")
+    strict, _ = faults(a, c)
+    loose, _ = faults(a, c, rel_tol=1e-3)
+    assert "svarupa_asiddha" in strict and "svarupa_asiddha" not in loose

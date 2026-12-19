@@ -33,9 +33,17 @@ CONTRACT = """Return ONLY one JSON object (no prose, no code fences) with this s
  "rebuttals": [{"rule_id": str, "reason": str}],                          # opposing rules addressed
  "absence_claims": [{"pratiyogin": str, "subject": str, "search_ref": str}],
  "narrative": str}                                                        # short analyst summary
+"""
+
+# Checker-aligned guidance (review B4). `contract: guided` appends it; `bare` omits it so that the
+# agent reasons without being coached on what the verifier looks for.
+GUIDANCE = """
 Rules: cite only rules in the policy and only evidence ids in the case; copy values exactly;
-state every condition of each cited rule as a hetu; if an opposing rule of equal priority holds,
-either rebut it with a reason or use the escalation decision."""
+state every condition of each cited rule as a hetu. If an opposing rule of equal priority holds
+on the record, a rebuttal cannot resolve it: use the escalation decision."""
+
+CONTRACT_GUIDED = CONTRACT + GUIDANCE
+GENERIC_FEEDBACK = "The verifier rejected your argument as invalid. Fix it and return the full corrected JSON."
 
 
 class ClaudeUnavailable(RuntimeError):
@@ -127,14 +135,17 @@ class ClaudeCopilot:
     """A domain copilot (screening, AML, fraud, ...) that reasons in the Nyaya contract."""
 
     def __init__(self, pack: DomainPack, model: str = DEFAULT_MODEL, effort: str = "medium",
-                 backend: str = "auto", name: str | None = None, role: str | None = None):
+                 backend: str = "auto", name: str | None = None, role: str | None = None,
+                 contract: str = "guided", feedback: str = "typed"):
         self.pack = pack
         self.llm = ClaudeBackend(model=model, effort=effort, backend=backend)
         self.name = name or f"claude-{pack.name}-copilot"
         self.role = role or f"You are a {pack.name} investigations copilot at a regulated bank."
         self._system = (f"{self.role}\nDecide the case strictly under the institution's policy "
                         f"below, then justify it as a Navya-Nyaya five-member argument.\n\n"
-                        f"POLICY ({pack.name}):\n{_policy_text(pack)}\n\n{CONTRACT}")
+                        f"POLICY ({pack.name}):\n{_policy_text(pack)}\n\n"
+                        f"{CONTRACT_GUIDED if contract == 'guided' else CONTRACT}")
+        self.feedback = feedback
         self._history: dict[str, list[dict]] = {}
 
     def decide(self, case: Case) -> AgentOutput:
@@ -146,9 +157,10 @@ class ClaudeCopilot:
     def revise(self, case: Case, previous: AgentOutput, findings: list[Finding]) -> AgentOutput:
         fb = "\n".join(f"- [{f.hetvabhasa}/{f.subtype}] {f.message}" for f in findings
                        if f.severity == "fault")
-        msgs = self._history.get(case.id, []) + [{"role": "user", "content":
-               "The verifier found these faults in your argument. Fix them and return the full "
-               "corrected JSON. Change the decision if the faults require it.\n" + fb}]
+        body = ("The verifier found these faults in your argument. Fix them and return the full "
+                "corrected JSON. Change the decision if the faults require it.\n" + fb
+                if self.feedback == "typed" else GENERIC_FEEDBACK)
+        msgs = self._history.get(case.id, []) + [{"role": "user", "content": body}]
         text = self.llm.complete(self._system, msgs)
         self._history[case.id] = msgs + [{"role": "assistant", "content": text}]
         return AgentOutput(kind="contract", payload=extract_json(text), meta={"raw": text})

@@ -48,7 +48,11 @@ claim extraction (an adapter port exists, a rule-based stub ships).
 ## 4. Fact resolution with sublation (REQ-F)
 
 - **REQ-F1** The record value of `(subject, attr)` is taken from the evidence with the highest
-  pramana precedence (pack order), ties broken by latest `observed_at`.
+  pramana precedence (pack order), ties broken by latest `observed_at`, then by evidence id, so
+  the record never depends on list order.
+- **REQ-F4** Evidence of equal pramana and equal `observed_at` that disagrees makes the fact
+  *contested*. The record keeps the lowest-id value deterministically; the trace lists the
+  contested fact; a hetu that relies on it raises `svarupa_asiddha/tied_evidence` (unestablished).
 - **REQ-F2** Lower-ranked conflicting values are kept as *sublated* facts with a pointer to
   the sublating evidence.
 - **REQ-F3** Evidence not valid at `decision_time` (outside `valid_from..valid_to`, or
@@ -64,10 +68,10 @@ Each detector returns zero or more `Finding{hetvabhasa, subtype, member, message
 | D2 | svarupa-asiddha | a hetu cites no evidence, cites evidence not in the case, or its value differs from the cited evidence's value |
 | D3 | vyapyatva-asiddha | a cited rule id or version is not in the store |
 | D4 | kalatita | a cited rule is not in force at decision_time, or a hetu relies only on mistimed evidence (REQ-F3) |
-| D5 | badhita | a hetu value matches only sublated evidence (REQ-F2); or a rule of higher priority than every cited rule, evaluated on the record, concludes the opposite of the pratijna |
+| D5 | badhita | a hetu value matches only sublated evidence (REQ-F2); or a rule of higher priority than every *effective* cited supporting rule (in force and holding on the record; 0 if none), evaluated on the record, concludes the opposite of the pratijna |
 | D6 | viruddha | a cited rule concludes the opposite of the pratijna; or the nigamana decision is not the pack's decision for the pratijna |
-| D7 | savyabhichara | all cited rules are indicators (no vyapti) for a decisive thesis; or the hetu set leaves some condition of every cited vyapti unstated (reason too broad); or a stated hetu fails the cited rule's condition |
-| D8 | satpratipaksha | a rule of equal priority to the strongest cited rule, evaluated on the record, concludes the opposite and the argument has no rebuttal naming it |
+| D7 | savyabhichara | no cited rule concludes the thesis and the decision is not the escalation decision (`no_supporting_rule`; includes empty arguments); a cited supporting vyapti does not hold on the record (`cited_rule_unsatisfied`, covers decoy citations); all cited rules are indicators (no vyapti) for a decisive thesis; or the hetu set leaves some condition of every cited vyapti unstated (reason too broad); or a stated hetu fails the cited rule's condition |
+| D8 | satpratipaksha | a rule of equal priority to the strongest *effective* cited supporting rule, evaluated on the record, concludes the opposite and the decision is not the escalation decision. Under `rebuttal_policy: strict` (default) a rebuttal never clears it, because no free-text reason can defeat a rule of equal priority; `name_only` is the legacy policy, kept to reproduce review B2 |
 | D9 | anupalabdhi | an absence claim lacks a search record, or the search does not meet the pack's adequacy requirement (sources, variants, window) |
 | D10 | tarka (tier 2) | counterfactual: dropping a hetu still satisfies the cited rule (non-load-bearing reason). Reported as a warning, not a fault |
 
@@ -181,3 +185,4 @@ False-alarm ceiling (assumed 5%); API key availability for live Claude runs.
 | --- | --- | --- | --- |
 | 2026-12-18 | Smoke run: badhita 87.5%, anupalabdhi 97.5% | Operators seeded non-faults: `contradicted_absence` injected a hit that correctly lost sublation; `narrow_search` re-drew its dropped source per element | Fixed operators; added verifier-independent validity tests (`tests/test_operators.py`) |
 | 2026-12-18 | Full run: 100% on all 27 domain×class cells, 0% false alarms, diagonal ablation | Benchmark saturated; it is co-designed with the detectors | Next: real Claude copilot faults (natural error distribution) and harder operators (paraphrased narratives through the extractor, multi-fault items, near-miss decoys) |
+| 2026-12-19 | Adversarial review (PR 3): empty argument accepted, decoy citation hides rival, junk rebuttal passes, ties flip with list order | Detectors keyed off *cited* rules; priority bars used unsatisfied citations; rebuttal checked only the rule id; sort ties undefined | REQ-F1/F4 total order and contested facts; effective-rule priorities; `no_supporting_rule` on any unlicensed thesis; strict rebuttal policy; numeric tolerance in config; five adversarial operators (0% detected by the pre-fix verifier, 100% after). Rule-trace baseline, clustered intervals, live arms: `results/fix-round-report.md` |

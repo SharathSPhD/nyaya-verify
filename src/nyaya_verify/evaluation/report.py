@@ -8,7 +8,14 @@ def _pct(s):
 
 def render(m: dict, objs: list[dict], piv: list[dict], comp: dict, abl: dict | None,
            manifest: dict) -> str:
-    L = ["# nyaya-verify benchmark report", ""]
+    L = ["# nyaya-verify benchmark report (regression suite)", "",
+         "> **How to read this.** The synthetic items are generated from the same rules, record "
+         "resolution and decision tables the detectors use, and the fault operators were written "
+         "against the same specification. Pass rates here are *regression* evidence (the verifier "
+         "still detects what it was built to detect, with no false alarms on gold arguments by "
+         "construction). They are not an estimate of detection on unseen faults. See the adversarial "
+         "suite (`tests/test_adversarial.py`) and the live arms (`results/llm/`) for validation "
+         "evidence, and the cluster table below for the effective sample size.", ""]
     L += [f"Dataset sha256 `{manifest.get('sha256', '')[:16]}`, seed {manifest.get('seed')}, "
           f"{m['n_faults']} faulty items, {m['n_clean']} clean items (controls + decoys).", ""]
     met = sum(o["status"].startswith("met") for o in objs)
@@ -17,6 +24,20 @@ def render(m: dict, objs: list[dict], piv: list[dict], comp: dict, abl: dict | N
           "| Objective | Estimate | Status |", "| --- | --- | --- |"]
     for o in objs:
         L.append(f"| {o['objective']} | {_pct(o)} | {o['status']} |")
+    if m.get("clustered_recall"):
+        L += ["", "## Recall with dependence accounted for", "",
+              "Items are mutations of generated worlds that come from a few scenario templates. "
+              "`worlds` is a cluster bootstrap over source worlds (trivial when every fault has its "
+              "own world); `templates` is a Wilson interval treating each domain/scenario template "
+              "as one trial that succeeds only if every item in it is detected. Templates are the "
+              "honest sample size for generalisation.", "",
+              "| Class | Items | Worlds | Worlds bootstrap 95% | Templates (all-hit/total) | Templates Wilson 95% |",
+              "| --- | --- | --- | --- | --- | --- |"]
+        for cls, c in m["clustered_recall"].items():
+            t = c["template_level"]
+            L.append(f"| {cls} | {c['n_items']} | {c['n_worlds']} | "
+                     f"[{c['world_bootstrap'][0]:.1%}, {c['world_bootstrap'][1]:.1%}] | "
+                     f"{t['clusters_all_hit']}/{t['clusters']} | [{t['lo']:.1%}, {t['hi']:.1%}] |")
     L += ["", "## Pivot diagnostics", ""]
     if not piv:
         L.append("No class is below target. Next lever: harder operators and real-agent faults.")

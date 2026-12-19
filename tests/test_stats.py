@@ -29,3 +29,22 @@ def test_bootstrap_ci_contains_true_diff():
     b = [1] * 60 + [0] * 40
     lo, hi = bootstrap_diff_ci(a, b, resamples=500, seed=1)
     assert lo < 0.30 < hi
+
+
+def test_cluster_bootstrap_is_wider_than_naive_when_items_cluster():
+    from nyaya_verify.evaluation.stats import cluster_bootstrap_mean, cluster_wilson
+    # 10 clusters of 50 items; two clusters fail completely: naive n=500 would give a tight CI
+    vals, cl = [], []
+    for c in range(10):
+        vals += [0 if c < 2 else 1] * 50
+        cl += [f"c{c}"] * 50
+    lo, hi = cluster_bootstrap_mean(vals, cl, resamples=500, seed=2)
+    assert hi - lo > 0.2
+    w = cluster_wilson(vals, cl)
+    assert w["clusters"] == 10 and w["clusters_all_hit"] == 8
+
+
+def test_cluster_wilson_few_templates_cannot_certify_98():
+    from nyaya_verify.evaluation.stats import cluster_wilson
+    w = cluster_wilson([1] * 1200, [f"t{i % 14}" for i in range(1200)])
+    assert w["lo"] < 0.98
