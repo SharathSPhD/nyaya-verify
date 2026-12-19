@@ -123,6 +123,10 @@ class Nyaya:
         check_compatible(case.schema_version)
         check_compatible(argument.schema_version)
         pack = self.pack(domain)
+        if argument.case_id != case.id:
+            raise ValueError(f"argument is for case {argument.case_id!r}, not {case.id!r}")
+        if case.domain != domain:
+            raise ValueError(f"case.domain {case.domain!r} does not match domain {domain!r}")
         t0 = time.perf_counter()
         try:
             trace = self._verifiers[domain].verify(case, argument, history)
