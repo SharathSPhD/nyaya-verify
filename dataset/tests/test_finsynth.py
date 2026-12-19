@@ -123,3 +123,14 @@ def test_variants_oracle_still_agrees():
     for r in faults.produce(random.Random(2), led, 5):
         v = oracle.verify(r, ix, sch)
         assert (not v) if r["fault_class"] is None else (r["fault_class"] in v)
+
+
+def test_extended_variants_present_and_consistent():
+    led = aml.build(random.Random(5), "small", extended=True)
+    v = {(s["typology"], s["variant"]) for s in led.schemes if "variant" in s}
+    assert {("cycle", "long_dwell"), ("structuring", "split_accounts"), ("smurfing_fan_in", "two_collectors")} <= v
+    assert quality.integrity(led)["label_inconsistencies"] == 0
+    ix = {t["txn_id"]: t for t in led.txns}; sch = {s["scheme_id"]: s for s in led.schemes}
+    for r in faults.produce(random.Random(5), led, 4):
+        o = oracle.verify(r, ix, sch)
+        assert (not o) if r["fault_class"] is None else (r["fault_class"] in o)
