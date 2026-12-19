@@ -1,0 +1,35 @@
+PROCEDURE NOTE / t057_correspondent_respondent_bank_risk_
+
+Scope. This document governs the respondent risk decision for each customer. Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Data used: respondent type (enum, values commercial_bank/central_bank/broker_dealer/payment_institution) from KYC_Onboarding_Core; jurisdiction fatf status (enum, values none/increased_monitoring/call_for_action) from FATF_Public_Statements_Feed; cpi score (int, 0.0..100.0) from TI_CPI_Index_Feed; nested relationship flag (bool) from Correspondent_Account_Registry; payable through accounts (bool) from Correspondent_Account_Registry; adverse media hit (bool) from Adverse_Media_Screening; sanctions list hit (bool) from Sanctions_Screening_Engine; questionnaire age months (int, 0.0..60.0) from CBDDQ_Document_Store; monthly usd volume millions (float, 0.0..5000.0) from Payments_Hub_Ledger; peer volume ratio (float, 0.0..20.0) from Peer_Group_Analytics; txn monitoring model score (int, 0.0..100.0) from Respondent_Behaviour_Model; onsite review completed (bool) from Due_Diligence_Case_Mgmt; ownership transparency pct (float, 0.0..100.0) from UBO_Registry_Extracts; enforcement actions 24m (int, 0.0..10.0) from Regulator_Enforcement_Feed.
+
+Decisions. If the finding is unacceptable risk, action: Decline or exit the correspondent relationship and notify the compliance officer. If the finding is acceptable risk, action: Approve or renew the relationship on the standard periodic review cycle. If rules of equal precedence disagree, Refer to the Correspondent Banking Risk Committee for senior management sign-off.
+
+RULES (highest precedence first):
+
+- [5] respondent type = central_bank AND sanctions list hit is not present AND onsite review completed is confirmed => acceptable risk (vyapti, eff 2022-03-01)
+
+- [4] sanctions list hit is confirmed => unacceptable risk (vyapti, eff 2019-06-01)
+
+- [3] jurisdiction fatf status = call_for_action AND nested relationship flag is confirmed => unacceptable risk (vyapti, eff 2021-01-15)
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+- [3] respondent type in [commercial_bank, broker_dealer] AND ownership transparency pct >= 95 AND enforcement actions 24m <= 0 => acceptable risk (vyapti, eff 2023-05-10)
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+- [2] peer volume ratio >= 5 AND txn monitoring model score >= 70 AND payable through accounts is confirmed => unacceptable risk (indicator, eff 2024-02-01)
+
+- [2] questionnaire age months <= 12 AND cpi score >= 60 AND payable through accounts is not present => acceptable risk (indicator, eff 2020-09-01)
+
+- [1] adverse media hit is confirmed AND questionnaire age months > 24 => unacceptable risk (indicator, eff 2025-01-20)
+
+Negative findings. A finding that sanctions list hit is absent is valid only if at least 3 name variants were searched in OFAC_SDN, EU_Consolidated_List, UN_Security_Council_List, UK_OFSI_List covering the last 7 days.
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 2 name variants were searched in Adverse_Media_Vendor_A, Adverse_Media_Vendor_B, Regulator_Press_Releases covering the last 30 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.

@@ -1,0 +1,45 @@
+# Review of employee expense-report line items for fabricated, duplicated, split or conflict-of-interest claims, with a documented pre-approval override that clears a claim.
+
+Scope. This document governs the expense fraud suspicion decision for each expense claim. All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+Data used: claim amount usd (float, 0.0..100000.0) from expense_management_system; receipt attached (bool) from expense_management_system; duplicate receipt match (bool) from receipt_hash_index; vendor related party match (bool) from hr_coi_register; split claims below limit 30d (int, 0.0..30.0) from expense_management_system; merchant category mismatch score (float, 0.0..1.0) from expense_anomaly_model; peer spend zscore (float, -5.0..10.0) from peer_group_analytics; weekend or holiday spend (bool) from expense_management_system; manager preapproval documented (bool) from approval_workflow_documents; travel itinerary conflict (bool) from travel_booking_and_leave_records; prior confirmed violations 24m (int, 0.0..10.0) from internal_audit_case_system.
+
+Decisions. If the finding is suspicious, action: hold reimbursement and open investigation. If the finding is legitimate, action: release reimbursement and close alert. If rules of equal precedence disagree, refer to forensic audit team.
+
+Rules.
+
+Under rule EXP-LOWVALUE-CLEAN-CLEAR (version 1) with effect from 2021-04-01, a conclusive indicator applies: if claim amount usd does not exceed 100, and receipt attached is confirmed, and prior confirmed violations 24m is 0, the outcome is legitimate; this carries precedence level 3.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Under rule EXP-REPEAT-MISMATCH (version 1) with effect from 2023-01-05, a supporting indicator only applies: if prior confirmed violations 24m is at least 2, and merchant category mismatch score is at least 0.7, the outcome is suspicious; this carries precedence level 1.
+
+Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+Under rule EXP-DUP-RECEIPT-HIGH (version 1) with effect from 2021-01-15, a conclusive indicator applies: if duplicate receipt match is confirmed, and claim amount usd is at least 75, the outcome is suspicious; this carries precedence level 3.
+
+Under rule EXP-PEER-NORMAL (version 1) with effect from 2024-07-01, a supporting indicator only applies: if peer spend zscore does not exceed 1.0, and merchant category mismatch score does not exceed 0.2, and receipt attached is confirmed, the outcome is legitimate; this carries precedence level 1.
+
+Under rule EXP-SPLIT-CLAIMS (version 1) with effect from 2022-01-10, a supporting indicator only applies: if split claims below limit 30d is at least 3, and claim amount usd is below 500, the outcome is suspicious; this carries precedence level 1.
+
+Under rule EXP-OVR-PREAPPROVED-CLEAR (version 1) with effect from 2022-03-01, a conclusive indicator applies: if manager preapproval documented is confirmed, and duplicate receipt match is not present, and vendor related party match is not present, the outcome is legitimate; this carries precedence level 5.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Under rule EXP-RELATED-VENDOR (version 1) with effect from 2023-06-01, a conclusive indicator applies: if vendor related party match is confirmed, and manager preapproval documented is not present, the outcome is suspicious; this carries precedence level 3.
+
+Under rule EXP-ITINERARY-CONFLICT (version 1) with effect from 2025-03-01, a supporting indicator only applies: if travel itinerary conflict is confirmed, and claim amount usd is at least 200, the outcome is suspicious; this carries precedence level 1.
+
+Under rule EXP-NO-RECEIPT-HIGH (version 1) with effect from 2020-09-01, a conclusive indicator applies: if receipt attached is not present, and claim amount usd is at least 250, and manager preapproval documented is not present, the outcome is suspicious; this carries precedence level 3.
+
+Under rule EXP-PEER-OUTLIER-WEEKEND (version 1) with effect from 2024-02-01, a supporting indicator only applies: if peer spend zscore is at least 3.0, and weekend or holiday spend is confirmed, the outcome is suspicious; this carries precedence level 1.
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Negative findings. A finding that duplicate receipt match is absent is valid only if at least 2 name variants were searched in receipt_hash_index, prior_claims_db covering the last 365 days.
+
+Negative findings. A finding that vendor related party match is absent is valid only if at least 2 name variants were searched in hr_coi_register, vendor_master, ap_ledger covering the last 730 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.

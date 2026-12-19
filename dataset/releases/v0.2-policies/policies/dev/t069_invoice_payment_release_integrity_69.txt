@@ -1,0 +1,45 @@
+# Triage of accounts-payable invoices for procurement and invoice fraud, covering fictitious vendors, duplicate billing, bank-detail swaps and approver conflicts of interest before payment release.
+
+Scope. This document governs the invoice fraud suspicion decision for each payment. Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+Data used: bank change age days (int, 0.0..3650.0) from ERP_vendor_master_audit_log; po variance pct (float, -100.0..500.0) from ERP_three_way_match; vendor category (enum, values goods/professional_services/construction/logistics/software_licensing) from ERP_vendor_master; duplicate invoice score (float, 0.0..1.0) from AP_duplicate_detection_model; adverse media hit (bool) from third_party_vendor_screening_provider; approver vendor link (bool) from HR_vendor_address_and_account_matching; goods receipt confirmed (bool) from WMS_receiving_and_service_acceptance_records; unit price vs peer median pct (float, -100.0..1000.0) from procurement_peer_price_benchmark.
+
+Decisions. If the finding is suspicious, action: hold payment and refer to fraud investigations. If the finding is legitimate, action: release payment in normal cycle. If rules of equal precedence disagree, route to procurement integrity committee.
+
+Rules.
+
+AP-BANK-CHANGE-RECENT (v2, precedence 3) with effect from 2025-07-01. Where bank change age days does not exceed 14 AND goods receipt confirmed is not present, the alert shall be treated as: suspicious. [A supporting indicator only]
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+AP-LOGISTICS-IN-TOLERANCE (v1, precedence 2) with effect from 2022-09-01. Where vendor category is logistics AND po variance pct does not exceed 5, the alert shall be treated as: legitimate. [A supporting indicator only]
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+AP-PRICE-IN-LINE-NO-LINK (v1, precedence 1) with effect from 2024-01-01. Where unit price vs peer median pct does not exceed 5 AND approver vendor link is not present, the alert shall be treated as: legitimate. [A supporting indicator only]
+
+AP-SERVICES-NO-ACCEPTANCE (v1, precedence 3) with effect from 2023-02-01. Where vendor category is one of {professional_services, software_licensing} AND goods receipt confirmed is not present, the alert shall be treated as: suspicious. [A supporting indicator only]
+
+AP-NEAR-DUPLICATE (v1, precedence 4) with effect from 2020-06-15. Where duplicate invoice score is at least 0.95, the alert shall be treated as: suspicious. [A conclusive indicator]
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+AP-CONSTRUCTION-OVERRUN (v1, precedence 2) with effect from 2022-09-01. Where vendor category is construction AND po variance pct exceeds 25, the alert shall be treated as: suspicious. [A supporting indicator only]
+
+AP-CLEAN-THREE-WAY-MATCH (v1, precedence 4) with effect from 2020-06-15. Where goods receipt confirmed is confirmed AND po variance pct does not exceed 2, the alert shall be treated as: legitimate. [A conclusive indicator]
+
+AP-CONFLICT-NO-RECEIPT (v1, precedence 5) with effect from 2021-03-01. Where approver vendor link is confirmed AND goods receipt confirmed is not present, the alert shall be treated as: suspicious. [A conclusive indicator]
+
+AP-PRICE-OUTLIER (v1, precedence 2) with effect from 2023-05-01. Where unit price vs peer median pct exceeds 40, the alert shall be treated as: suspicious. [A supporting indicator only]
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+AP-BANK-CHANGE-RECENT (v1, precedence 3) with effect from 2022-01-01; withdrawn on 2025-06-30. Where bank change age days does not exceed 30, the alert shall be treated as: suspicious. [A supporting indicator only]
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 3 name variants were searched in third_party_adverse_media_db, government_debarment_registry, corporate_registry_filings covering the last 180 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.

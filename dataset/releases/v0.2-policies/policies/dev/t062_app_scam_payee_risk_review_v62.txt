@@ -1,0 +1,33 @@
+# Pre-release review of outbound faster payments to new or unusual payees to decide whether an authorised push payment scam is likely, using payee verification, device telemetry, customer behaviour and mule intelligence.
+
+Scope. This document governs the app scam likelihood decision for each payment. This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Data used: payee account age days (int, 0.0..3650.0) from Payee Bank Registry; confirmation of payee result (enum, values match/partial_match/no_match/unavailable) from Confirmation of Payee Gateway; payment amount gbp (float, 0.0..1000000.0) from Faster Payments Core Ledger; customer coached indicator score (float, 0.0..1.0) from Call and Session Behaviour Model; payee previously paid count 12m (int, 0.0..500.0) from Customer Payment History Store; payment purpose declared (enum, values family_friend/goods_services/investment/property_purchase/bill_payment/other) from Mobile Banking Payment Journey; active remote access session (bool) from Device Telemetry Platform; payee reported mule flag (bool) from Mule Intelligence Aggregator.
+
+Decisions. If the finding is likely scam, action: Hold the payment and contact the customer on a verified number for a scam-awareness conversation before any release. If the finding is likely genuine, action: Release the payment and log the review outcome. If rules of equal precedence disagree, Refer to senior fraud operations analyst for manual review.
+
+Rules.
+
+APP-SCAM-COACHED-06 (v1, precedence 2) with effect from 2025-03-01. Where customer coached indicator score is at least 0.7 AND payee account age days is below 90, the alert shall be treated as: likely scam. [A supporting indicator only]
+
+APP-GEN-OVERRIDE-01 (v1, precedence 5) with effect from 2022-04-01. Where payee previously paid count 12m is at least 6 AND confirmation of payee result is match AND active remote access session is not present, the alert shall be treated as: likely genuine. [A conclusive indicator]
+
+APP-GEN-LOWVAL-07 (v1, precedence 2) with effect from 2022-11-01. Where confirmation of payee result is match AND payment amount gbp is below 500, the alert shall be treated as: likely genuine. [A supporting indicator only]
+
+APP-SCAM-INVEST-04 (v1, precedence 3) with effect from 2024-01-10. Where confirmation of payee result is one of {no_match, partial_match} AND payment purpose declared is one of {investment, property_purchase} AND payment amount gbp is at least 5000, the alert shall be treated as: likely scam. [A supporting indicator only]
+
+APP-SCAM-REMOTE-02 (v1, precedence 3) with effect from 2021-09-15. Where active remote access session is confirmed AND payment amount gbp is at least 1000 AND payee account age days is below 30, the alert shall be treated as: likely scam. [A conclusive indicator]
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+APP-SCAM-MULE-03 (v1, precedence 3) with effect from 2023-02-01. Where payee reported mule flag is confirmed AND payment amount gbp is at least 100, the alert shall be treated as: likely scam. [A conclusive indicator]
+
+APP-GEN-BILLS-05 (v1, precedence 3) with effect from 2023-06-01. Where payment purpose declared is bill_payment AND payee previously paid count 12m is at least 2 AND customer coached indicator score is below 0.2, the alert shall be treated as: likely genuine. [A supporting indicator only]
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Negative findings. A finding that payee reported mule flag is absent is valid only if at least 2 name variants were searched in cifas_national_fraud_database, internal_mule_registry, consortium_payee_intel covering the last 90 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.

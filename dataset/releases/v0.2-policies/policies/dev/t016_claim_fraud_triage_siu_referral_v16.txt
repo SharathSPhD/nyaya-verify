@@ -1,0 +1,33 @@
+# Triage of incoming property, auto and medical insurance claims to decide between SIU referral and straight-through payment, with adjuster escalation when firm rules conflict.
+
+Scope. This document governs the fraud suspicion decision for each claim. Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+Data used: claim amount usd (int, 0.0..500000.0) from ClaimsCore; days since policy inception (int, 0.0..3650.0) from PolicyAdmin; claimant prior claims 24m (int, 0.0..20.0) from ClaimsCore; provider peer billing ratio (float, 0.0..10.0) from ProviderAnalytics; fraud model score (float, 0.0..1.0) from FraudScoreEngine; police report verified (bool) from PoliceRecordsGateway; loss type (enum, values auto_collision/property_fire/theft/water_damage/medical_injury) from ClaimsCore; siu watchlist match (bool) from SIUCaseDB; adjuster photo evidence complete (bool) from ClaimsDocumentVault.
+
+Decisions. If the finding is refer to siu, action: Place payment on hold and open an SIU investigation file. If the finding is fast track pay, action: Approve for straight-through settlement under standard adjudication. If rules of equal precedence disagree, Route to senior claims adjuster for manual review before any payment or referral.
+
+Rules.
+
+Under rule R-SIU-WATCHLIST-HIT (version 1) with effect from 2021-03-01, a conclusive indicator applies: if siu watchlist match is confirmed, and claim amount usd is at least 1000, the outcome is refer to siu; this carries precedence level 3.
+
+Under rule R-PROVIDER-BILLING-OUTLIER (version 1) with effect from 2022-09-01, a supporting indicator only applies: if provider peer billing ratio is at least 2.5, and loss type is medical_injury, the outcome is refer to siu; this carries precedence level 1.
+
+Under rule R-CLEAN-VERIFIED-LOW-SCORE (version 1) with effect from 2021-03-01, a conclusive indicator applies: if fraud model score is below 0.2, and police report verified is confirmed, and claimant prior claims 24m does not exceed 1, the outcome is fast track pay; this carries precedence level 3.
+
+Under rule R-FREQUENT-CLAIMANT (version 1) with effect from 2020-05-20, a supporting indicator only applies: if claimant prior claims 24m is at least 4, and claim amount usd is at least 5000, the outcome is refer to siu; this carries precedence level 1.
+
+Under rule R-MICRO-CLAIM-OVERRIDE (version 1) with effect from 2020-01-01, a conclusive indicator applies: if claim amount usd does not exceed 750, and siu watchlist match is not present, and fraud model score is below 0.5, the outcome is fast track pay; this carries precedence level 4.
+
+Under rule R-MODEL-HIGH-NO-PHOTOS (version 1) with effect from 2023-06-15, a conclusive indicator applies: if fraud model score is at least 0.9, and adjuster photo evidence complete is not present, the outcome is refer to siu; this carries precedence level 2.
+
+Under rule R-DOCUMENTED-NORMAL-BILLING (version 1) with effect from 2024-02-01, a supporting indicator only applies: if adjuster photo evidence complete is confirmed, and claim amount usd does not exceed 8000, and provider peer billing ratio is below 1.5, the outcome is fast track pay; this carries precedence level 1.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Under rule R-EARLY-HIGH-VALUE-LOSS (version 1) with effect from 2022-01-10, a supporting indicator only applies: if days since policy inception does not exceed 45, and claim amount usd is at least 25000, and loss type is one of {theft, property_fire}, the outcome is refer to siu; this carries precedence level 2.
+
+Negative findings. A finding that siu watchlist match is absent is valid only if at least 2 name variants were searched in SIUCaseDB, ISO_ClaimSearch, InternalWatchlist covering the last 1095 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.

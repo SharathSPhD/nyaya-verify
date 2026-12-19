@@ -1,0 +1,33 @@
+PROCEDURE NOTE / t054_retail_aml_cash_structuring_and_pas
+
+Scope. This document governs the suspicion decision for each account. Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Data used: cash deposit total 7d (float, 0.0..500000.0) from core_banking_ledger; sub threshold deposit count 14d (int, 0.0..50.0) from txn_monitoring_engine; distinct deposit branches 7d (int, 0.0..20.0) from branch_teller_system; funds turnaround hours (float, 0.0..720.0) from payments_hub; peer volume zscore (float, 0.0..20.0) from peer_group_analytics; behavioral anomaly score (float, 0.0..1.0) from aml_ml_scoring_service; account age days (int, 0.0..10000.0) from core_banking_ledger; payroll verified (bool) from employer_verification_documents; adverse media hit (bool) from adverse_media_screening_feed; high risk jurisdiction wire (bool) from swift_gateway; prior sar count 24m (int, 0.0..10.0) from case_management_system; kyc documents current (bool) from kyc_repository.
+
+Decisions. If the finding is suspicious, action: file suspicious activity report. If the finding is not suspicious, action: close alert no action. If rules of equal precedence disagree, refer to senior aml investigator.
+
+RULES (highest precedence first):
+
+- [5] payroll verified is confirmed AND behavioral anomaly score < 0.15 AND high risk jurisdiction wire is not present => not suspicious (vyapti, eff 2024-01-01)
+
+- [3] sub threshold deposit count 14d >= 4 AND cash deposit total 7d > 30000 => suspicious (vyapti, eff 2020-03-01, end 2025-06-30)
+
+- [3] sub threshold deposit count 14d >= 3 AND distinct deposit branches 7d >= 2 AND cash deposit total 7d > 25000 => suspicious (vyapti, v2, eff 2025-07-01)
+
+- [3] payroll verified is confirmed AND peer volume zscore < 2.0 AND kyc documents current is confirmed => not suspicious (vyapti, eff 2022-01-15)
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+- [3] high risk jurisdiction wire is confirmed AND funds turnaround hours <= 24 => suspicious (vyapti, eff 2021-06-01)
+
+- [2] prior sar count 24m >= 1 AND behavioral anomaly score >= 0.7 => suspicious (indicator, eff 2023-02-01)
+
+- [2] account age days < 90 AND peer volume zscore >= 3.0 => suspicious (indicator, eff 2022-09-01)
+
+- [2] behavioral anomaly score >= 0.85 AND peer volume zscore >= 4.0 => suspicious (indicator, eff 2024-04-01)
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 2 name variants were searched in world_check, internal_watchlist, adverse_media_feed covering the last 90 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.

@@ -1,0 +1,35 @@
+PROCEDURE NOTE / t025_bullion_dealer_retail_counter_alert
+
+Scope. This document governs the suspicion decision for each customer. This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Data used: cash purchase amount 30d (float, 0.0..2000000.0) from dealer_pos_ledger; structuring pattern count 30d (int, 0.0..50.0) from txn_monitoring_engine; customer risk tier (enum, values low/standard/elevated/high) from kyc_risk_scoring; third party payer (bool) from payment_gateway_records; adverse media hit (bool) from adverse_media_screening; resale within days (int, 0.0..365.0) from dealer_pos_ledger; peer volume ratio (float, 0.0..20.0) from peer_cohort_analytics; source of funds verified (bool) from kyc_document_vault; ml anomaly score (float, 0.0..1.0) from behavioral_anomaly_model; scrap provenance unverified (bool) from scrap_intake_declarations; sanctions screen hit (bool) from sanctions_screening_service; high risk jurisdiction shipment (bool) from logistics_manifest_system.
+
+Decisions. If the finding is suspicious, action: File suspicious activity report and place customer on enhanced due diligence. If the finding is not suspicious, action: Close alert with documented rationale. If rules of equal precedence disagree, Refer to senior compliance officer for manual review.
+
+RULES (highest precedence first):
+
+- [5] sanctions screen hit is confirmed => suspicious (vyapti, eff 2022-01-01)
+
+- [5] sanctions screen hit is not present AND source of funds verified is confirmed AND cash purchase amount 30d < 5000 AND adverse media hit is not present => not suspicious (vyapti, eff 2022-01-01)
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+- [3] structuring pattern count 30d >= 4 AND cash purchase amount 30d >= 9000 => suspicious (vyapti, eff 2021-03-15)
+
+- [3] ml anomaly score < 0.2 AND source of funds verified is confirmed AND peer volume ratio < 1.5 AND customer risk tier in [low, standard] => not suspicious (vyapti, eff 2021-03-15)
+
+- [2] resale within days <= 5 AND cash purchase amount 30d >= 25000 => suspicious (indicator, eff 2020-03-01, end 2025-06-30)
+
+- [2] resale within days <= 10 AND cash purchase amount 30d >= 15000 AND third party payer is confirmed => suspicious (indicator, v2, eff 2025-07-01)
+
+- [2] scrap provenance unverified is confirmed AND peer volume ratio >= 3 AND high risk jurisdiction shipment is confirmed => suspicious (indicator, eff 2023-06-01)
+
+- [1] ml anomaly score >= 0.8 AND customer risk tier in [elevated, high] => suspicious (indicator, eff 2024-02-01)
+
+- [1] source of funds verified is confirmed AND ml anomaly score < 0.4 AND third party payer is not present => not suspicious (indicator, eff 2024-02-01)
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 2 name variants were searched in world_check_media, internal_news_archive, court_records_index covering the last 365 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.

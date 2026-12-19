@@ -1,0 +1,39 @@
+# Disposition of sanctions screening alerts on corporate counterparties, combining list hits, listed-owner exposure, jurisdiction risk and prior compliance clearances.
+
+Scope. This document governs the sanctions exposure decision for each counterparty. This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Data used: name match score (float, 0.0..100.0) from fuzzy_name_screening_engine; registry id match (bool) from sanctions_list_identifier_matcher; ownership pct by listed party (float, 0.0..100.0) from ubo_declaration_and_registry_filings; jurisdiction risk tier (enum, values comprehensive_embargo/high/medium/low) from country_risk_peer_benchmark; list source (enum, values none/ofac_sdn/eu_consolidated/un_consolidated/uk_ofsi/internal_watchlist) from sanctions_list_ingest; prior cleared by compliance (bool) from case_management_system; days since last clearance (int, 0.0..3650.0) from case_management_system; adverse media evasion hit (bool) from adverse_media_aggregator; nominee director overlap (bool) from ubo_graph_analytics; entity age months (int, 0.0..1200.0) from commercial_registry_api.
+
+Decisions. If the finding is potential match, action: Block onboarding and payments, freeze pending items, and refer to the sanctions officer for adjudication. If the finding is no match, action: Close the alert as a false positive and release the counterparty with the rationale logged. If rules of equal precedence disagree, Route to senior sanctions analyst for manual review with full ownership-chain evidence.
+
+Rules.
+
+Under rule SCR-01-PRIOR-CLEARANCE-OVERRIDE (version 1) with effect from 2023-03-01, a conclusive indicator applies: if prior cleared by compliance is confirmed, and days since last clearance does not exceed 180, and registry id match is not present, and ownership pct by listed party is below 25, the outcome is no match; this carries precedence level 5.
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+Under rule SCR-02-EXACT-REGISTRY-ID (version 1) with effect from 2019-06-01, a conclusive indicator applies: if registry id match is confirmed, and list source is one of {ofac_sdn, eu_consolidated, un_consolidated, uk_ofsi}, the outcome is potential match; this carries precedence level 4.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Under rule SCR-05-EVASION-NETWORK-SIGNALS (version 1) with effect from 2024-01-10, a supporting indicator only applies: if name match score is at least 75, and adverse media evasion hit is confirmed, and nominee director overlap is confirmed, the outcome is potential match; this carries precedence level 2.
+
+Under rule SCR-03-LISTED-OWNER-50-PCT (version 1) with effect from 2021-02-15, a conclusive indicator applies: if ownership pct by listed party is at least 50, and list source is one of {ofac_sdn, eu_consolidated, un_consolidated, uk_ofsi}, the outcome is potential match; this carries precedence level 4.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Under rule SCR-04-HIGH-NAME-RISK-JURISDICTION (version 1) with effect from 2022-09-01, a supporting indicator only applies: if name match score is at least 88, and jurisdiction risk tier is one of {comprehensive_embargo, high}, and entity age months is below 24, the outcome is potential match; this carries precedence level 3.
+
+Under rule SCR-07-ESTABLISHED-LOW-RISK-ENTITY (version 1) with effect from 2020-05-01, a supporting indicator only applies: if name match score is below 80, and jurisdiction risk tier is low, and entity age months is at least 60, the outcome is no match; this carries precedence level 1.
+
+Under rule SCR-06-CLEAN-LOW-SIMILARITY (version 1) with effect from 2024-01-10, a conclusive indicator applies: if name match score is below 60, and adverse media evasion hit is not present, and nominee director overlap is not present, and registry id match is not present, the outcome is no match; this carries precedence level 2.
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+Negative findings. A finding that adverse media evasion hit is absent is valid only if at least 2 name variants were searched in worldcheck_media, dowjones_factiva, internal_news_archive covering the last 90 days.
+
+Negative findings. A finding that nominee director overlap is absent is valid only if at least 2 name variants were searched in commercial_registry_api, ubo_graph_db covering the last 180 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.

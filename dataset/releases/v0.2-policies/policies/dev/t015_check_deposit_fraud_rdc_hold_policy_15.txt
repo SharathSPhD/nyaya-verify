@@ -1,0 +1,29 @@
+# Triage of deposited-check alerts, mainly mobile remote deposit capture, to decide whether to hold funds for fraud review or release them.
+
+Scope. This document governs the deposit fraud suspicion decision for each payment. Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+Data used: deposit amount usd (float, 0.0..500000.0) from deposit_gateway; account age days (int, 0.0..20000.0) from core_banking; deposit channel (enum, values mobile_rdc/atm/branch_teller/mail) from deposit_gateway; check image duplicate match (bool) from image_dedup_service; micr mismatch flag (bool) from check_image_ocr_engine; payer bank confirmed funds (bool) from payer_bank_positive_pay_response; counterfeit model score (float, 0.0..1.0) from check_authenticity_model; withdrawal within 24h pct (float, 0.0..100.0) from core_banking; peer deposit ratio (float, 0.0..100.0) from peer_group_analytics; prior returned items 90d (int, 0.0..50.0) from item_processing_returns_db; consortium fraud hit (bool) from early_warning_consortium.
+
+Decisions. If the finding is suspicious, action: place extended hold and open fraud case. If the finding is legitimate, action: release funds per standard availability. If rules of equal precedence disagree, escalate to check fraud investigator.
+
+Rules.
+
+Under rule R-FAST-DRAIN (version 2) with effect from 2025-04-01, a supporting indicator only applies: if withdrawal within 24h pct is at least 70, and account age days is below 60, and deposit channel is mobile_rdc, the outcome is suspicious; this carries precedence level 2.
+
+Under rule R-FAST-DRAIN (version 1) with effect from 2022-01-01; withdrawn on 2025-03-31, a supporting indicator only applies: if withdrawal within 24h pct is at least 80, and account age days does not exceed 30, the outcome is suspicious; this carries precedence level 2.
+
+Under rule R-COUNTERFEIT-MICR (version 1) with effect from 2022-03-01, a conclusive indicator applies: if counterfeit model score is at least 0.85, and micr mismatch flag is confirmed, the outcome is suspicious; this carries precedence level 3.
+
+Under rule R-VERIFIED-CLEAR (version 1) with effect from 2023-01-01, a conclusive indicator applies: if payer bank confirmed funds is confirmed, and consortium fraud hit is not present, and check image duplicate match is not present, the outcome is legitimate; this carries precedence level 5.
+
+Under rule R-PEER-OUTLIER-RETURNS (version 1) with effect from 2023-09-01, a supporting indicator only applies: if peer deposit ratio is at least 8, and prior returned items 90d is at least 2, and deposit amount usd is at least 3000, the outcome is suspicious; this carries precedence level 2.
+
+Under rule R-DUP-IMAGE (version 1) with effect from 2021-06-01, a conclusive indicator applies: if check image duplicate match is confirmed, the outcome is suspicious; this carries precedence level 3.
+
+Under rule R-SEASONED-LOW-VALUE (version 1) with effect from 2022-01-01, a supporting indicator only applies: if account age days is at least 730, and deposit amount usd does not exceed 2500, and prior returned items 90d is 0, the outcome is legitimate; this carries precedence level 1.
+
+Negative findings. A finding that consortium fraud hit is absent is valid only if at least 2 name variants were searched in early_warning_consortium, internal_fraud_case_db, shared_check_fraud_registry covering the last 365 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.

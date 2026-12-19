@@ -1,0 +1,31 @@
+# Detect payroll-card accounts abused as pass-through or cash-out vehicles for mule activity, shell-employer funding, or device-clustered card farming, while protecting well-established employer payroll flows.
+
+Scope. This document governs the suspicion decision for each account. Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+Data used: employer verification status (enum, values verified/unverified/shell_suspected) from business_registry_extract; card load source type (enum, values employer_payroll_ach/third_party_funding/cash_reload) from card_processor_ledger; dominant spend channel (enum, values pos_retail/atm_cash/p2p_transfer/ecommerce_foreign) from card_transaction_store; withdrawn pct within 24h of load (float, 0.0..100.0) from card_transaction_store; linked cards same device (int, 0.0..50.0) from device_fingerprint_db; employer payroll history months (int, 0.0..120.0) from payroll_program_records; cardholder identity verified (bool) from kyc_platform; misuse model score (float, 0.0..1.0) from card_misuse_ml_scorer; peer spend zscore (float, -5.0..10.0) from peer_cohort_analytics; adverse media hit (bool) from screening_aggregator.
+
+Decisions. If the finding is suspicious misuse, action: freeze card and refer for SAR review. If the finding is no misuse, action: close alert with rationale. If rules of equal precedence disagree, escalate to senior financial crime investigator.
+
+Rules.
+
+Under rule PCM-NEG-ESTABLISHED-EMPLOYER (version 1) with effect from 2022-01-01, a conclusive indicator applies: if employer verification status is verified, and employer payroll history months is at least 24, and adverse media hit is not present, the outcome is no misuse; this carries precedence level 5.
+
+Under rule PCM-POS-DEVICE-FARM (version 2) with effect from 2025-07-01, a conclusive indicator applies: if linked cards same device is at least 6, and withdrawn pct within 24h of load is at least 90, the outcome is suspicious misuse; this carries precedence level 3.
+
+Under rule PCM-IND-PEER-OUTLIER-TRANSFER (version 1) with effect from 2023-09-01, a supporting indicator only applies: if peer spend zscore is at least 3.0, and dominant spend channel is one of {p2p_transfer, ecommerce_foreign}, the outcome is suspicious misuse; this carries precedence level 3.
+
+Under rule PCM-NEG-ORDINARY-RETAIL-USE (version 1) with effect from 2022-01-01, a conclusive indicator applies: if cardholder identity verified is confirmed, and dominant spend channel is pos_retail, and misuse model score is below 0.3, the outcome is no misuse; this carries precedence level 1.
+
+Under rule PCM-POS-DEVICE-FARM (version 1) with effect from 2021-03-01; withdrawn on 2025-06-30, a conclusive indicator applies: if linked cards same device is at least 10, the outcome is suspicious misuse; this carries precedence level 3.
+
+Under rule PCM-IND-HIGH-MODEL-SCORE (version 1) with effect from 2024-01-10, a supporting indicator only applies: if misuse model score is at least 0.8, the outcome is suspicious misuse; this carries precedence level 3.
+
+Under rule PCM-POS-SHELL-FUNDING (version 1) with effect from 2023-02-15, a conclusive indicator applies: if employer verification status is shell_suspected, and card load source type is one of {third_party_funding, cash_reload}, and linked cards same device is at least 5, the outcome is suspicious misuse; this carries precedence level 3.
+
+Under rule PCM-IND-ATM-DRAIN (version 1) with effect from 2022-06-01, a supporting indicator only applies: if withdrawn pct within 24h of load is at least 85, and dominant spend channel is atm_cash, the outcome is suspicious misuse; this carries precedence level 3.
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 2 name variants were searched in adverse_media_db, sanctions_watchlist, internal_case_history covering the last 365 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.

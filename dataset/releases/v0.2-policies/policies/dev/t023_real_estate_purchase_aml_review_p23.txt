@@ -1,0 +1,31 @@
+# Alert review of residential and commercial real-estate purchases for money-laundering risk, covering cash-heavy shell-entity buyers, third-party funding, appraisal gaps, and PEP exposure.
+
+Scope. This document governs the laundering suspicion decision for each payment. Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Data used: purchase price usd (int, 0.0..50000000.0) from closing_system; cash portion pct (float, 0.0..100.0) from escrow_ledger; buyer is legal entity (bool) from kyc_platform; buyer jurisdiction risk (enum, values low/medium/high/sanctioned) from country_risk_engine; ubo identified (bool) from beneficial_ownership_registry; funds from third party (bool) from payment_gateway; price vs appraisal ratio (float, 0.3..3.0) from appraisal_comparables_service; resale days since prior purchase (int, 0.0..3650.0) from land_registry_feed; adverse media hit (bool) from media_screening_vendor; pep flag (bool) from kyc_platform; source of funds doc verified (bool) from document_review_queue; customer risk score (float, 0.0..100.0) from risk_scoring_model; buyer is public body (bool) from kyc_platform; mortgage financed pct (float, 0.0..100.0) from lender_feed.
+
+Decisions. If the finding is suspicious, action: open case and prepare sar review. If the finding is not suspicious, action: clear alert and close. If rules of equal precedence disagree, refer to mlro.
+
+Rules.
+
+Under rule RE-CASH-SHELL (version 2) with effect from 2025-07-01, a conclusive indicator applies: if cash portion pct is at least 40, and buyer is legal entity is confirmed, and ubo identified is not present, and buyer jurisdiction risk is one of {medium, high, sanctioned}, the outcome is suspicious; this carries precedence level 2.
+
+Under rule RE-CASH-SHELL (version 1) with effect from 2022-01-01; withdrawn on 2025-06-30, a conclusive indicator applies: if cash portion pct is at least 60, and buyer is legal entity is confirmed, and ubo identified is not present, the outcome is suspicious; this carries precedence level 2.
+
+Under rule RE-PUBLIC-BODY-CLEAR (version 1) with effect from 2022-01-01, a conclusive indicator applies: if buyer is public body is confirmed, and buyer jurisdiction risk is one of {low, medium}, and pep flag is not present, the outcome is not suspicious; this carries precedence level 3.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Under rule RE-FLIP-THIRDPARTY (version 1) with effect from 2023-09-01, a supporting indicator only applies: if price vs appraisal ratio is at least 1.35, and funds from third party is confirmed, and resale days since prior purchase does not exceed 180, and customer risk score is at least 55, the outcome is suspicious; this carries precedence level 2.
+
+Under rule RE-PEP-UNVERIFIED-FUNDS (version 1) with effect from 2023-03-01, a conclusive indicator applies: if pep flag is confirmed, and source of funds doc verified is not present, and purchase price usd is at least 1000000, the outcome is suspicious; this carries precedence level 2.
+
+Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+Under rule RE-MORTGAGE-CLEAN (version 1) with effect from 2024-01-01, a conclusive indicator applies: if mortgage financed pct is at least 70, and source of funds doc verified is confirmed, and adverse media hit is not present, and customer risk score is below 30, the outcome is not suspicious; this carries precedence level 1.
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 2 name variants were searched in media_screening_vendor, internal_watchlist, local_news_archive covering the last 180 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.

@@ -1,0 +1,35 @@
+# Review of outbound faster-payment alerts for authorised push payment scam risk, balancing payee intelligence, customer-session telemetry and verified legitimacy evidence.
+
+Scope. This document governs the scam suspicion decision for each payment. Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+Data used: payee is new (bool) from payments_ledger; payee account age days (int, 0.0..3650.0) from beneficiary_bank_data_feed; cop name match (bool) from confirmation_of_payee_service; payment amount vs median ratio (float, 0.0..100.0) from peer_behaviour_analytics; scam model score (float, 0.0..1.0) from app_scam_scoring_engine; customer on live call (bool) from digital_banking_session_telemetry; customer age (int, 18.0..110.0) from customer_master; payee mule report found (bool) from consortium_mule_intel; warning overridden (bool) from payment_journey_logs; remote access tool detected (bool) from device_risk_telemetry; prior payments to payee count (int, 0.0..500.0) from payments_ledger; invoice verified by callback (bool) from case_management_notes.
+
+Decisions. If the finding is likely scam, action: hold payment and contact customer. If the finding is likely genuine, action: release payment. If rules of equal precedence disagree, refer to fraud specialist team.
+
+Rules.
+
+APP-002 (v1, precedence 2) with effect from 2022-01-10; withdrawn on 2025-06-30. Where payee mule report found is confirmed, the alert shall be treated as: likely scam. [A conclusive indicator]
+
+APP-007 (v1, precedence 3) with effect from 2023-03-01. Where invoice verified by callback is confirmed AND remote access tool detected is not present AND payee mule report found is not present, the alert shall be treated as: likely genuine. [A conclusive indicator]
+
+APP-009 (v1, precedence 1) with effect from 2025-01-20. Where customer age is at least 70 AND customer on live call is confirmed AND payee is new is confirmed, the alert shall be treated as: likely scam. [A supporting indicator only]
+
+APP-002 (v2, precedence 2) with effect from 2025-07-01. Where payee mule report found is confirmed AND scam model score is at least 0.4, the alert shall be treated as: likely scam. [A conclusive indicator]
+
+APP-008 (v1, precedence 1) with effect from 2022-01-10. Where prior payments to payee count is at least 12 AND payment amount vs median ratio does not exceed 1.5, the alert shall be treated as: likely genuine. [A conclusive indicator]
+
+APP-004 (v1, precedence 1) with effect from 2023-09-01. Where payment amount vs median ratio is at least 8 AND warning overridden is confirmed, the alert shall be treated as: likely scam. [A supporting indicator only]
+
+APP-003 (v1, precedence 1) with effect from 2024-02-15. Where scam model score is at least 0.7 AND payee is new is confirmed, the alert shall be treated as: likely scam. [A supporting indicator only]
+
+APP-001 (v1, precedence 2) with effect from 2023-03-01. Where remote access tool detected is confirmed AND customer on live call is confirmed, the alert shall be treated as: likely scam. [A conclusive indicator]
+
+APP-005 (v1, precedence 2) with effect from 2024-06-01. Where payee is new is confirmed AND cop name match is not present AND payee account age days is below 30, the alert shall be treated as: likely scam. [A supporting indicator only]
+
+APP-006 (v1, precedence 2) with effect from 2024-06-01. Where prior payments to payee count is at least 5 AND cop name match is confirmed AND scam model score is below 0.3, the alert shall be treated as: likely genuine. [A supporting indicator only]
+
+Negative findings. A finding that payee mule report found is absent is valid only if at least 2 name variants were searched in consortium_mule_intel, national_mule_registry, internal_case_db covering the last 90 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.

@@ -1,0 +1,39 @@
+PROCEDURE NOTE / t013_synthetic_identity_onboarding_tin_g
+
+Scope. This document governs the synthetic identity suspicion decision for each customer. Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+Data used: tin issued years after birth (int, 0.0..40.0) from tin_issuance_verification_service; bureau file age months (int, 0.0..600.0) from credit_bureau_api; authorized user tradeline share pct (float, 0.0..100.0) from credit_bureau_api; device shared application count 30d (int, 0.0..50.0) from device_intelligence_platform; email domain age days (int, 0.0..9000.0) from email_risk_service; phone tenure days (int, 0.0..5000.0) from carrier_lookup_service; address type (enum, values single_family/multi_unit/cmra_mailbox/po_box) from address_validation_service; document verification result (enum, values pass/pass_with_warnings/fail/not_performed) from idv_vendor; onboarding channel (enum, values branch/mobile_app/web/broker_partner) from onboarding_workflow_system; synthetic model score (float, 0.0..1.0) from synthetic_id_ml_model; selfie match verified (bool) from liveness_biometric_engine; prior fraud record found (bool) from fraud_record_aggregator; applicant cohort velocity ratio (float, 0.0..20.0) from peer_cohort_analytics.
+
+Decisions. If the finding is suspected synthetic, action: hold onboarding and open fraud case. If the finding is likely genuine, action: proceed with standard account opening. If rules of equal precedence disagree, refer to senior identity fraud analyst.
+
+RULES (highest precedence first):
+
+- [5] onboarding channel = branch AND document verification result = pass AND selfie match verified is confirmed AND prior fraud record found is not present => likely genuine (vyapti, eff 2024-01-08)
+
+- [4] document verification result = fail AND device shared application count 30d >= 4 AND selfie match verified is not present => suspected synthetic (vyapti, eff 2022-03-01)
+
+- [4] synthetic model score >= 0.9 AND bureau file age months <= 24 AND tin issued years after birth >= 8 => suspected synthetic (vyapti, eff 2023-01-15)
+
+- [4] prior fraud record found is confirmed AND synthetic model score >= 0.6 => suspected synthetic (vyapti, eff 2021-06-01)
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+- [3] authorized user tradeline share pct >= 70 AND bureau file age months < 36 => suspected synthetic (indicator, eff 2020-09-01)
+
+- [3] address type in [cmra_mailbox, po_box] AND email domain age days < 60 AND phone tenure days < 90 => suspected synthetic (indicator, eff 2022-08-10)
+
+- [3] bureau file age months >= 120 AND phone tenure days >= 730 AND synthetic model score <= 0.25 AND prior fraud record found is not present => likely genuine (vyapti, eff 2021-02-01)
+
+Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+- [2] applicant cohort velocity ratio >= 5 AND onboarding channel = broker_partner => suspected synthetic (indicator, eff 2024-04-01)
+
+- [2] synthetic model score >= 0.7 AND device shared application count 30d >= 2 => suspected synthetic (indicator, eff 2023-10-01)
+
+- [2] selfie match verified is confirmed AND document verification result = pass AND onboarding channel = branch => likely genuine (indicator, eff 2022-05-01)
+
+Negative findings. A finding that prior fraud record found is absent is valid only if at least 2 name variants were searched in consortium_identity_fraud_db, internal_case_management, bureau_fraud_alert_registry covering the last 365 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.

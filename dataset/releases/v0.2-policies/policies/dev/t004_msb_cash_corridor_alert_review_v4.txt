@@ -1,0 +1,33 @@
+PROCEDURE NOTE / t004_msb_cash_corridor_alert_review_v4
+
+Scope. This document governs the suspicion decision for each customer. Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+Data used: msb license status (enum, values active/pending_renewal/suspended/unlicensed) from FinCEN_MSB_Registry; cash deposit 30d usd (float, 0.0..5000000.0) from core_banking_ledger; structuring pattern count (int, 0.0..100.0) from txn_monitoring_engine; high risk corridor share pct (float, 0.0..100.0) from remittance_ledger; peer volume zscore (float, -5.0..15.0) from peer_benchmark_engine; ml risk score (int, 0.0..100.0) from msb_risk_model; adverse media hit (bool) from news_screening_db; agent network size (int, 0.0..5000.0) from msb_agent_registry; sar filed prior 12m (bool) from case_management_system; independent aml audit clean (bool) from third_party_audit_reports; travel rule complete pct (float, 0.0..100.0) from wire_messaging_gateway.
+
+Decisions. If the finding is suspicious, action: open case and prepare sar referral. If the finding is not suspicious, action: close alert with rationale. If rules of equal precedence disagree, escalate to senior bsa officer.
+
+RULES (highest precedence first):
+
+- [5] ml risk score <= 12 AND adverse media hit is not present => not suspicious (vyapti, eff 2022-01-01)
+
+- [4] msb license status in [suspended, unlicensed] AND cash deposit 30d usd > 250000 => suspicious (vyapti, eff 2021-03-01)
+
+Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+- [4] structuring pattern count >= 8 AND sar filed prior 12m is confirmed => suspicious (vyapti, eff 2022-06-15)
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+- [3] high risk corridor share pct > 35 AND peer volume zscore > 3 => suspicious (indicator, eff 2023-01-10)
+
+- [3] independent aml audit clean is confirmed AND peer volume zscore < 1 => not suspicious (indicator, eff 2023-01-10)
+
+- [2] adverse media hit is confirmed AND agent network size > 200 => suspicious (indicator, eff 2024-02-01)
+
+- [2] ml risk score >= 75 AND travel rule complete pct < 90 => suspicious (indicator, eff 2024-09-01)
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 3 name variants were searched in news_screening_db, sanctions_watchlist_db, law_enforcement_inquiry_db covering the last 180 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.

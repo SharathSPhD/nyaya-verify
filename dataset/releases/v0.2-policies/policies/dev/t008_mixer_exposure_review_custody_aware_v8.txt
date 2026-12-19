@@ -1,0 +1,35 @@
+PROCEDURE NOTE / t008_mixer_exposure_review_custody_aware
+
+Scope. This document governs the mixer risk decision for each account. Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+Data used: mixer exposure pct (float, 0.0..100.0) from chain_analytics_exposure_model; direct mixer txn count 90d (int, 0.0..500.0) from onchain_transaction_monitor; sanctioned mixer interaction (bool) from sanctions_address_screening; wallet risk tier (enum, values low/medium/high/severe) from wallet_risk_scoring_engine; customer segment (enum, values retail/institutional_custody/market_maker/privacy_tool_provider) from kyc_core; source of funds doc verified (bool) from edd_document_vault; mixer hop distance (int, 0.0..10.0) from graph_tracing_service; peer mixer exposure ratio (float, 0.0..20.0) from peer_cohort_analytics; darknet market link found (bool) from chain_analytics_attribution.
+
+Decisions. If the finding is high risk, action: restrict withdrawals and open sar referral. If the finding is cleared, action: close alert with no action. If rules of equal precedence disagree, route to senior crypto investigator.
+
+RULES (highest precedence first):
+
+- [3] customer segment = institutional_custody AND sanctioned mixer interaction is not present AND source of funds doc verified is confirmed => cleared (vyapti, eff 2024-03-01)
+
+- [2] sanctioned mixer interaction is confirmed AND mixer hop distance <= 3 => high risk (vyapti, eff 2022-06-15)
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+- [2] mixer exposure pct >= 20 AND mixer hop distance <= 2 => high risk (vyapti, eff 2023-01-10)
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+- [2] wallet risk tier in [low, medium] AND darknet market link found is not present AND peer mixer exposure ratio < 1.5 => cleared (vyapti, eff 2023-09-01)
+
+- [1] direct mixer txn count 90d >= 8 AND peer mixer exposure ratio >= 3 => high risk (indicator, eff 2021-11-01)
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+- [1] wallet risk tier = severe AND mixer exposure pct >= 5 => high risk (indicator, eff 2025-02-01)
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+Negative findings. A finding that darknet market link found is absent is valid only if at least 3 name variants were searched in chain_analytics_attribution, secondary_attribution_vendor, internal_case_db covering the last 180 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.

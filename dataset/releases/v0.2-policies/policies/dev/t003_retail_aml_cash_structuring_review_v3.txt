@@ -1,0 +1,35 @@
+# Alert disposition for retail-account AML monitoring, focused on cash structuring, peer-deviation and high-risk-jurisdiction wire activity.
+
+Scope. This document governs the suspicion decision for each account. This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Data used: cash deposit total 7d (float, 0.0..500000.0) from core_banking_ledger; structuring pattern score (float, 0.0..1.0) from ml_scenario_engine; distinct depositing branches 7d (int, 0.0..30.0) from branch_teller_system; account age days (int, 0.0..20000.0) from core_banking_ledger; peer volume ratio (float, 0.0..50.0) from peer_group_analytics; customer segment (enum, values salaried/student/pensioner/self_employed/gig_worker) from crm_kyc_profile; adverse media hit (bool) from news_screening_vendor; linked party alert found (bool) from case_management_system; payroll income verified (bool) from employer_letter_repository; hrj wire count 30d (int, 0.0..50.0) from payments_hub.
+
+Decisions. If the finding is suspicious, action: Open investigation case and prepare suspicious activity report referral. If the finding is not suspicious, action: Close alert with documented rationale. If rules of equal precedence disagree, Refer to senior AML investigator for manual review.
+
+Rules.
+
+Under rule R-CASH-STRUCT (version 1) with effect from 2021-01-01; withdrawn on 2025-06-30, a conclusive indicator applies: if structuring pattern score is at least 0.85, and cash deposit total 7d is at least 15000, the outcome is suspicious; this carries precedence level 4.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Under rule R-PEER-NEWACCT (version 1) with effect from 2024-02-01, a supporting indicator only applies: if peer volume ratio is at least 8, and account age days is below 90, the outcome is suspicious; this carries precedence level 2.
+
+Under rule R-CASH-STRUCT (version 2) with effect from 2025-07-01, a conclusive indicator applies: if structuring pattern score is at least 0.8, and cash deposit total 7d is at least 12000, and distinct depositing branches 7d is at least 3, the outcome is suspicious; this carries precedence level 4.
+
+Under rule R-MULTIBRANCH (version 1) with effect from 2022-09-01, a supporting indicator only applies: if distinct depositing branches 7d is at least 4, and cash deposit total 7d is at least 5000, the outcome is suspicious; this carries precedence level 2.
+
+Under rule R-HRJ-MEDIA (version 1) with effect from 2022-03-01, a conclusive indicator applies: if hrj wire count 30d is at least 3, and adverse media hit is confirmed, the outcome is suspicious; this carries precedence level 5.
+
+Under rule R-CLEAR-LOWCASH (version 1) with effect from 2023-06-01, a conclusive indicator applies: if adverse media hit is not present, and linked party alert found is not present, and cash deposit total 7d is below 3000, the outcome is not suspicious; this carries precedence level 3.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Under rule R-CLEAR-PAYROLL (version 1) with effect from 2023-01-15, a conclusive indicator applies: if payroll income verified is confirmed, and customer segment is one of {salaried, pensioner}, and structuring pattern score is below 0.3, the outcome is not suspicious; this carries precedence level 3.
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 2 name variants were searched in news_screening_vendor, internal_watchlist, regulatory_enforcement_feed covering the last 365 days.
+
+Negative findings. A finding that linked party alert found is absent is valid only if at least 2 name variants were searched in case_management_system, fiu_bulletin_archive covering the last 180 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.

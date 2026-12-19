@@ -1,0 +1,51 @@
+PROCEDURE NOTE / t014_first_party_application_fraud_triag
+
+Scope. This document governs the first party fraud suspicion decision for each application. Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Data used: stated income annual (int, 0.0..1000000.0) from loan_origination_system; income verification ratio (float, 0.0..2.0) from payroll_verification_provider; employment status (enum, values employed/self_employed/unemployed/retired/student) from loan_origination_system; application channel (enum, values online/branch/broker/dealer_portal) from channel_gateway_logs; id verification result (enum, values pass/partial/fail) from identity_proofing_service; shared device applicants (int, 0.0..50.0) from device_fingerprint_platform; fraud model score (float, 0.0..1.0) from application_fraud_scoring_model; income peer zscore (float, -5.0..10.0) from peer_cohort_analytics; consortium fraud hit (bool) from consortium_fraud_database.
+
+Decisions. If the finding is suspected first party fraud, action: decline application and refer to fraud investigations. If the finding is no suspicion, action: release to standard underwriting. If rules of equal precedence disagree, route to senior fraud analyst.
+
+RULES (highest precedence first):
+
+- [5] id verification result = pass AND income verification ratio >= 0.95 AND consortium fraud hit is not present AND fraud model score < 0.2 => no suspicion (vyapti, eff 2022-03-01)
+
+- [4] consortium fraud hit is confirmed AND fraud model score >= 0.5 => suspected first party fraud (vyapti, eff 2021-06-15)
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+- [4] id verification result = fail AND income verification ratio < 0.6 AND application channel in [online, broker] => suspected first party fraud (vyapti, eff 2023-01-10)
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+- [3] shared device applicants >= 4 AND income peer zscore >= 2.5 => suspected first party fraud (vyapti, eff 2024-02-01)
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+- [3] employment status in [employed, retired] AND income verification ratio >= 0.9 AND id verification result = pass => no suspicion (vyapti, eff 2024-02-01)
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+- [2] income peer zscore >= 3 AND employment status = self_employed => suspected first party fraud (indicator, eff 2020-09-01)
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+- [2] stated income annual >= 150000 AND income verification ratio < 0.75 AND application channel = dealer_portal => suspected first party fraud (indicator, eff 2025-04-20)
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+- [2] employment status = unemployed AND stated income annual >= 40000 AND income verification ratio < 0.5 => suspected first party fraud (indicator, eff 2023-08-05)
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+- [2] employment status = retired AND income verification ratio >= 1.0 AND stated income annual < 60000 => no suspicion (indicator, eff 2021-11-12)
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+- [2] fraud model score >= 0.7 => suspected first party fraud (indicator, eff 2025-10-01)
+
+Negative findings. A finding that consortium fraud hit is absent is valid only if at least 3 name variants were searched in consortium_fraud_database, internal_case_management covering the last 730 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.

@@ -1,0 +1,37 @@
+PROCEDURE NOTE / t056_tbml_trade_finance_pricing_and_docu
+
+Scope. This document governs the tbml suspicion decision for each trade finance transaction. All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+Data used: price deviation pct (float, -100.0..500.0) from trade_price_benchmark_service; goods category (enum, values commodities/electronics/luxury_goods/machinery/apparel/other) from commercial_invoice_ocr; counterparty jurisdiction risk (enum, values low/medium/high/sanctioned) from jurisdiction_risk_register; docs mismatch (bool) from document_checking_workbench; related party (bool) from kyc_entity_graph; lc amendment count (int, 0.0..20.0) from trade_finance_platform; peer volume ratio (float, 0.0..50.0) from peer_group_analytics; tenure months (int, 0.0..600.0) from core_banking_customer_master; adverse media hit (bool) from adverse_media_screening; trade risk score (float, 0.0..100.0) from tbml_risk_model; customs clearance verified (bool) from customs_single_window_feed.
+
+Decisions. If the finding is suspicious, action: refer to financial intelligence unit liaison for STR filing. If the finding is not suspicious, action: close alert with no further action. If rules of equal precedence disagree, escalate to trade finance compliance committee.
+
+RULES (highest precedence first):
+
+- [5] customs clearance verified is confirmed AND counterparty jurisdiction risk in [low, medium] AND trade risk score < 25 => not suspicious (vyapti, eff 2024-01-10)
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+- [4] counterparty jurisdiction risk = sanctioned => suspicious (vyapti, eff 2022-06-15)
+
+- [3] price deviation pct >= 60 AND docs mismatch is confirmed => suspicious (vyapti, eff 2023-03-01, end 2025-12-31)
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+- [3] price deviation pct >= 45 AND docs mismatch is confirmed AND customs clearance verified is not present => suspicious (vyapti, v2, eff 2026-01-01)
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+- [3] price deviation pct <= -35 AND counterparty jurisdiction risk = high AND goods category in [electronics, luxury_goods] => suspicious (indicator, eff 2025-02-01)
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+- [2] peer volume ratio >= 4 AND related party is confirmed AND lc amendment count >= 3 => suspicious (indicator, eff 2024-05-01)
+
+- [2] tenure months >= 60 AND trade risk score < 30 AND related party is not present => not suspicious (indicator, eff 2024-05-01)
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 3 name variants were searched in adverse_media_screening_db, sanctions_and_watchlist_db, trade_press_archive covering the last 365 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.

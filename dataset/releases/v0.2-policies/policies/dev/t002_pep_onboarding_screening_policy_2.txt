@@ -1,0 +1,31 @@
+PROCEDURE NOTE / t002_pep_onboarding_screening_policy_2
+
+Scope. This document governs the pep exposure decision for each customer. This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Data used: name match score (float, 0.0..100.0) from fuzzy_name_screening_engine; dob match status (enum, values exact/year_only/mismatch/not_available) from kyc_identity_store; pep list category (enum, values none/foreign_senior_official/domestic_senior_official/family_member/close_associate/state_enterprise_executive) from commercial_pep_data_vendor; onboarding channel (enum, values branch/digital/intermediary) from onboarding_workflow_system; months since leaving office (int, 0.0..600.0) from commercial_pep_data_vendor; adverse media hit (bool) from adverse_media_aggregator; pep database hit (bool) from pep_screening_results_table; expected monthly volume usd (int, 0.0..5000000.0) from customer_declared_profile; income to peer median ratio (float, 0.0..20.0) from peer_group_analytics; prior false positive cleared (bool) from case_management_system.
+
+Decisions. If the finding is pep exposure confirmed, action: Route to enhanced due diligence and obtain senior management approval before account opening. If the finding is no pep exposure, action: Proceed with standard onboarding and record the screening outcome. If rules of equal precedence disagree, Refer to the compliance officer for manual PEP review before any onboarding decision.
+
+RULES (highest precedence first):
+
+- [5] prior false positive cleared is confirmed AND dob match status = mismatch => no pep exposure (vyapti, eff 2024-07-01)
+
+- [4] pep database hit is confirmed AND dob match status = exact => pep exposure confirmed (vyapti, eff 2023-03-01)
+
+- [3] name match score >= 90 AND pep list category in [foreign_senior_official, domestic_senior_official, state_enterprise_executive] => pep exposure confirmed (vyapti, eff 2022-01-01, end 2025-03-31)
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+- [3] name match score >= 80 AND pep list category in [foreign_senior_official, domestic_senior_official, state_enterprise_executive] => pep exposure confirmed (vyapti, v2, eff 2025-04-01)
+
+- [3] pep list category in [domestic_senior_official, family_member] AND months since leaving office > 120 => no pep exposure (vyapti, eff 2024-01-15)
+
+- [2] adverse media hit is confirmed AND onboarding channel = intermediary => pep exposure confirmed (indicator, eff 2023-06-01)
+
+Negative findings. A finding that pep database hit is absent is valid only if at least 3 name variants were searched in worldcheck, dowjones_rca, national_pep_registry covering the last 365 days.
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 2 name variants were searched in dow_jones_adverse_media, internal_case_db, regional_news_index covering the last 1095 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.

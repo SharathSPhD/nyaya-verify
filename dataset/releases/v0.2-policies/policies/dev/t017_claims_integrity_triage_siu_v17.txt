@@ -1,0 +1,39 @@
+# Triage of outpatient and ancillary provider claims for billing fraud such as upcoding, unbundling, duplicate billing, phantom services and billing by excluded providers.
+
+Scope. This document governs the billing fraud suspicion decision for each claim. Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+Data used: upcoding ratio vs peers (float, 0.0..10.0) from peer_benchmark_engine; level5 visit share (float, 0.0..1.0) from claims_warehouse; claims per provider day (int, 0.0..400.0) from claims_warehouse; duplicate claim flag (bool) from adjudication_engine; patient not eligible (bool) from eligibility_270_271_service; exclusion list hit (bool) from exclusion_screening_service; provider type (enum, values physician/dme_supplier/lab/home_health/ambulance) from provider_enrollment_registry; prior auth status (enum, values approved/not_required/missing/denied) from utilization_management_system; billed amount usd (float, 0.0..1000000.0) from claims_warehouse; anomaly model score (float, 0.0..1.0) from fwa_anomaly_model; beneficiary complaint count 90d (int, 0.0..50.0) from member_services_complaint_log; services after death flag (bool) from vital_records_match; medical record support verified (bool) from medical_record_review_portal; unbundling code pairs (int, 0.0..30.0) from ncci_edit_engine.
+
+Decisions. If the finding is fraud suspected, action: suspend payment and refer claim to Special Investigations Unit. If the finding is billing legitimate, action: release claim for payment through standard adjudication. If rules of equal precedence disagree, route to senior SIU investigator and compliance officer for manual review.
+
+Rules.
+
+Under rule CLR-RECORD-VERIFIED (version 1) with effect from 2022-01-01, a conclusive indicator applies: if medical record support verified is confirmed, and exclusion list hit is not present, and services after death flag is not present, the outcome is billing legitimate; this carries precedence level 5.
+
+Under rule FRD-EXCLUDED-PROVIDER (version 1) with effect from 2019-06-01, a conclusive indicator applies: if exclusion list hit is confirmed, the outcome is fraud suspected; this carries precedence level 4.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Under rule FRD-DUPLICATE-BILLING (version 1) with effect from 2021-01-01; withdrawn on 2025-03-31, a conclusive indicator applies: if duplicate claim flag is confirmed, and billed amount usd is at least 5000, the outcome is fraud suspected; this carries precedence level 3.
+
+Under rule IND-UPCODING-PATTERN (version 1) with effect from 2023-01-01, a supporting indicator only applies: if upcoding ratio vs peers is at least 2.5, and level5 visit share is at least 0.6, and beneficiary complaint count 90d is at least 2, the outcome is fraud suspected; this carries precedence level 2.
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+Under rule CLR-LOW-RISK-AUTHORIZED (version 1) with effect from 2022-01-01, a conclusive indicator applies: if anomaly model score is below 0.2, and prior auth status is approved, and patient not eligible is not present, the outcome is billing legitimate; this carries precedence level 1.
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+Under rule FRD-SERVICE-AFTER-DEATH (version 1) with effect from 2020-01-01, a conclusive indicator applies: if services after death flag is confirmed, the outcome is fraud suspected; this carries precedence level 4.
+
+Under rule IND-UNBUNDLING-VOLUME (version 1) with effect from 2023-07-01, a supporting indicator only applies: if unbundling code pairs is at least 5, and anomaly model score is at least 0.7, and claims per provider day is at least 100, the outcome is fraud suspected; this carries precedence level 2.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Under rule FRD-DUPLICATE-BILLING (version 2) with effect from 2025-04-01, a conclusive indicator applies: if duplicate claim flag is confirmed, and billed amount usd is at least 2500, and provider type is one of {dme_supplier, lab, home_health}, the outcome is fraud suspected; this carries precedence level 3.
+
+Negative findings. A finding that exclusion list hit is absent is valid only if at least 2 name variants were searched in OIG_LEIE, SAM_gov, State_Medicaid_Exclusions covering the last 30 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
