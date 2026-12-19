@@ -16,9 +16,9 @@ from pathlib import Path
 from typing import Any
 
 from .adapters.base import AgentOutput, get_adapter
+from .adapters.narrative import UnextractableClaim
 from .audit import AuditLog, build_record
 from .builtin import builtin_names, load_builtin
-from .adapters.narrative import UnextractableClaim
 from .core.findings import Finding
 from .core.model import Argument, Case, Nigamana, Pratijna
 from .core.pack import DomainPack
