@@ -196,3 +196,22 @@ def test_fraud_velocity_and_shared_device_ring():
 def test_geo_distance():
     from nyaya_verify.regtech.fraud import haversine_km
     assert haversine_km((48.85, 2.35), (51.5, -0.12)) == pytest.approx(344, abs=5)   # Paris-London
+
+
+def test_cash_aggregation_and_slow_relay_and_behaviour_change():
+    from datetime import datetime, timedelta
+
+    from nyaya_verify.regtech.aml import AMLConfig, AMLMonitor, Txn
+    t0 = datetime(2026, 1, 1)
+    mon = AMLMonitor(AMLConfig(chain_max_gap_days=5.0))
+    # six sub-threshold cash deposits (no near-threshold band) that together pass the reporting threshold
+    dep = [Txn(f"d{i}", t0 + timedelta(days=i), f"D{i}", "ACC", 2100.0, "cash_deposit") for i in range(6)]
+    assert any(a.scenario == "structuring" and a.details.get("mode") == "cash_aggregation" for a in mon.analyze(dep))
+    # a relay chain with 4-day gaps and decaying amounts spread over 16 days (too slow for the 7-day window)
+    chain = [Txn(f"c{i}", t0 + timedelta(days=4 * i), f"N{i}", f"N{i + 1}", 20000.0 * 0.93 ** i, "wire") for i in range(5)]
+    assert any(a.scenario == "layering_chain" for a in mon.analyze(chain))
+    assert not any(a.scenario == "layering_chain" for a in AMLMonitor().analyze(chain))
+    # an account with a stable small history that suddenly sends a very large amount to new counterparties
+    hist = [Txn(f"h{i}", t0 + timedelta(days=i), "X", "Y", 100.0 + i, "wire") for i in range(8)]
+    jump = [Txn(f"j{i}", t0 + timedelta(days=9, hours=i), "X", f"Z{i}", 5000.0, "wire") for i in range(4)]
+    assert any(a.scenario == "behaviour_change" and a.account == "X" for a in mon.analyze(hist + jump))
