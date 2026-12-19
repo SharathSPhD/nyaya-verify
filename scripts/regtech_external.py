@@ -24,6 +24,21 @@ def prf(pred, y):
             "flagged": tp + fp}
 
 
+# Scenario that must fire for a SAML-D laundering typology to count as caught (rule recall by type).
+EXPECTED = {
+    "Structuring": {"structuring"}, "Smurfing": {"structuring", "fan_in"},
+    "Fan_In": {"fan_in"}, "Fan_Out": {"fan_out"},
+    "Layered_Fan_In": {"fan_in", "layering_chain", "pass_through"},
+    "Layered_Fan_Out": {"fan_out", "layering_chain", "pass_through"},
+    "Cycle": {"round_trip"}, "Bipartite": {"fan_in", "fan_out", "layering_chain"},
+    "Stacked_Bipartite": {"layering_chain", "pass_through"},
+    "Gather-Scatter": {"fan_in", "pass_through"}, "Scatter-Gather": {"fan_out", "pass_through"},
+    "Deposit-Send": {"pass_through"}, "Cash_Withdrawal": {"structuring", "velocity"},
+    "Behavioural_Change_1": {"velocity", "profile_mismatch"}, "Behavioural_Change_2": {"velocity", "profile_mismatch"},
+    "Single_large": {"profile_mismatch", "over_invoicing"}, "Over-Invoicing": {"over_invoicing"},
+}
+
+
 def samld(a):
     t0 = time.time()
     txns, risky, ltype = X.load_samld(a.path, a.limit, a.skip)
@@ -69,15 +84,20 @@ def samld(a):
     ml_s = [tier.score(r) for r in X_te]
     # per laundering type: share of laundering transactions with an alert on an endpoint account
     tmap = {t.id: t for t in tx}
-    per = Counter(); hit = Counter()
+    per = Counter(); hit = Counter(); hit_match = Counter()
     for tid, lt in ltype.items():
         t = tmap[tid]; per[lt] += 1
         if by_acct.get(t.src) or by_acct.get(t.dst):
             hit[lt] += 1
+        exp = EXPECTED.get(lt)
+        if exp and (exp & by_acct.get(t.src, set()) or exp & by_acct.get(t.dst, set())):
+            hit_match[lt] += 1
     rep = {"dataset": "SAML-D (CC BY-NC-SA 4.0, local only)", "rows": len(tx), "accounts": len(ids), "risky_accounts": sum(ys),
            "test_pos_rate": round(sum(y_te) / len(y_te), 4), "rules": {**prf(rule_pred, y_te), "auc": round(auc([float(p) for p in rule_pred], y_te), 4)},
            "ml": {**prf([s >= 0.5 for s in ml_s], y_te), "auc": round(auc(ml_s, y_te), 4)},
-           "rule_recall_by_laundering_type": {k: {"n": per[k], "alerted": round(hit[k] / per[k], 3)} for k in sorted(per)},
+           "rule_recall_by_laundering_type": {k: {"n": per[k], "any_alert_on_endpoint": round(hit[k] / per[k], 3),
+                                                 "matching_scenario": round(hit_match[k] / per[k], 3) if k in EXPECTED else None,
+                                                 "expected": sorted(EXPECTED.get(k, []))} for k in sorted(per)},
            "model_kind": a.kind, "top_features": list(tier.model.importances().items())[:6], "split": "temporal 70/30 by account last activity"}
     return rep
 

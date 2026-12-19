@@ -27,3 +27,21 @@ arguments; every policy change then runs against them.
 ## Run it
 
 `Nyaya().register("kyb", "packs/kyb.yaml")`, or `nyaya serve --pack kyb=packs/kyb.yaml`.
+
+## Requiring RegTech evidence (opt-in)
+
+A pack can demand that high-risk theses rest on the software layer (`src/nyaya_verify/regtech`).
+It is off by default, so built-in packs and certified results are unchanged.
+
+```yaml
+regtech_evidence:
+  required: {high: [regtech.aml]}      # sources that must be present for the thesis subject
+  max_age_days: 30                     # older evidence is stale
+  conflicts:                           # theses the software layer already contradicts
+    - {source: regtech.aml, fact: rt_aml_disposition, equals: alert,
+       predicate: suspicion, value: not_suspicious}
+```
+
+Findings: `svarupa_asiddha/required_evidence_missing` (repair: the agent calls the regtech tool and
+resubmits), `kalatita/required_evidence_stale` (repair), `satpratipaksha/conflicts_with_regtech`
+(escalate). An unknown risk tier is treated as `high`. Detector: `core/detectors/regtech.py`.
