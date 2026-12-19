@@ -19,7 +19,7 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
-from nyaya_verify.features.graph import flow_facts  # noqa: E402
+from nyaya_verify.features.graph import flow_facts
 
 OPS = {"ge": operator.ge, "le": operator.le, "eq": operator.eq, "gt": operator.gt, "lt": operator.lt}
 RULES = yaml.safe_load((Path(__file__).parents[1] / "configs/rulesets/aml_graph_rules.yaml").read_text())["rules"]
