@@ -1,0 +1,39 @@
+# Triage of incoming property and casualty insurance claims to decide whether to refer them to the Special Investigations Unit or fast-track them for payment.
+
+Scope. This document governs the claim fraud suspicion decision for each claim. This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Data used: claim amount usd (float, 0.0..1000000.0) from ClaimsCore; days since policy inception (int, 0.0..3650.0) from PolicyAdmin; fraud model score (float, 0.0..1.0) from FraudScoreEngine; peer amount ratio (float, 0.0..20.0) from ClaimsBenchmarkWarehouse; claim type (enum, values auto_collision/auto_glass/property_water/theft/bodily_injury) from ClaimsCore; reporting channel (enum, values agent_portal/mobile_app/call_center/third_party_attorney) from FNOL_Intake; repair provider status (enum, values in_network/out_of_network/flagged_provider) from ProviderRegistry; watchlist hit (bool) from SIU_WatchlistService; duplicate claim match (bool) from ISO_ClaimSearch.
+
+Decisions. If the finding is siu referral, action: Place payment on hold and refer the claim file to the Special Investigations Unit. If the finding is fast track payment, action: Release the claim to standard straight-through adjudication and payment. If rules of equal precedence disagree, Route to a senior claims adjuster for manual review.
+
+Rules.
+
+EARLY-LARGE-01 (v1, precedence 2) with effect from 2022-09-01. Where days since policy inception is below 60 AND peer amount ratio exceeds 3 AND claim type is one of {theft, property_water}, the alert shall be treated as: siu referral. [A supporting indicator only]
+
+DUP-MATCH-01 (v1, precedence 3) with effect from 2022-01-01; withdrawn on 2025-06-30. Where duplicate claim match is confirmed AND days since policy inception is below 90, the alert shall be treated as: siu referral. [A supporting indicator only]
+
+ATTORNEY-INFLATED-01 (v1, precedence 2) with effect from 2023-05-01. Where reporting channel is third_party_attorney AND claim type is bodily_injury AND peer amount ratio is at least 2.5, the alert shall be treated as: siu referral. [A supporting indicator only]
+
+GLASS-FASTPATH-01 (v1, precedence 5) with effect from 2023-03-01. Where claim type is auto_glass AND claim amount usd does not exceed 2500 AND repair provider status is in_network, the alert shall be treated as: fast track payment. [A conclusive indicator]
+
+ROUTINE-PEER-01 (v1, precedence 2) with effect from 2022-06-01. Where peer amount ratio does not exceed 1.0 AND repair provider status is in_network, the alert shall be treated as: fast track payment. [A supporting indicator only]
+
+DUP-MATCH-01 (v2, precedence 3) with effect from 2025-07-01. Where duplicate claim match is confirmed AND claim amount usd exceeds 5000, the alert shall be treated as: siu referral. [A supporting indicator only]
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+MODEL-HIGH-01 (v1, precedence 3) with effect from 2024-01-15. Where fraud model score is at least 0.8, the alert shall be treated as: siu referral. [A supporting indicator only]
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+CLEAN-PROFILE-01 (v1, precedence 4) with effect from 2022-06-01. Where fraud model score is below 0.15 AND duplicate claim match is not present AND peer amount ratio does not exceed 1.5, the alert shall be treated as: fast track payment. [A conclusive indicator]
+
+WATCHLIST-HIT-01 (v1, precedence 4) with effect from 2021-01-01. Where watchlist hit is confirmed, the alert shall be treated as: siu referral. [A conclusive indicator]
+
+Negative findings. A finding that watchlist hit is absent is valid only if at least 2 name variants were searched in internal_siu_watchlist, NICB_database covering the last 365 days.
+
+Negative findings. A finding that duplicate claim match is absent is valid only if at least 2 name variants were searched in ISO_ClaimSearch, internal_claims_history, carrier_consortium_index covering the last 730 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.

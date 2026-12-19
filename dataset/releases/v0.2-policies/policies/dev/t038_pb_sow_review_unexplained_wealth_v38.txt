@@ -1,0 +1,31 @@
+# Private banking source-of-wealth review that decides whether a client's declared wealth origin is substantiated or must be escalated for enhanced review.
+
+Scope. This document governs the sow concern decision for each customer. Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+Data used: documentation tier (enum, values self_declared/third_party_attested/independently_verified) from DocumentVault; wealth origin (enum, values employment/business_sale/inheritance/investment_returns/real_estate/other) from KYCProfile; jurisdiction risk band (enum, values low/medium/high) from CountryRiskModel; unexplained wealth gap pct (float, 0.0..100.0) from WealthReconciliationModel; sanctions screen hit (bool) from ScreeningEngine; adverse media hit (bool) from AdverseMediaScreen; enforcement record hit (bool) from RegulatoryEnforcementIndex; probate verified (bool) from CourtRecordsFeed; peer wealth percentile (int, 0.0..100.0) from PeerBenchmarkEngine; relationship tenure years (int, 0.0..60.0) from CoreBanking; cash deposits 90d usd (float, 0.0..50000000.0) from CoreBanking; third party funding share pct (float, 0.0..100.0) from PaymentsLedger; pep flag (bool) from ScreeningEngine; prior sow alerts 24m (int, 0.0..20.0) from CaseManagement.
+
+Decisions. If the finding is source unsubstantiated, action: Place a hold on new inflows and open an enhanced source-of-wealth review. If the finding is source substantiated, action: Close the review and record the source of wealth as substantiated. If rules of equal precedence disagree, Refer to the MLRO and the private banking compliance committee for manual determination.
+
+Rules.
+
+SOW-TENURE-06 (v1, precedence 1) with effect from 2023-01-01. Where relationship tenure years is at least 10 AND prior sow alerts 24m does not exceed 0 AND enforcement record hit is not present, the alert shall be treated as: source substantiated. [A supporting indicator only]
+
+SOW-GAP-02 (v1, precedence 3) with effect from 2022-01-01; withdrawn on 2025-03-31. Where unexplained wealth gap pct exceeds 40 AND documentation tier is self_declared, the alert shall be treated as: source unsubstantiated. [A conclusive indicator]
+
+SOW-PEER-04 (v1, precedence 1) with effect from 2023-01-01. Where peer wealth percentile is at least 97 AND third party funding share pct is at least 25, the alert shall be treated as: source unsubstantiated. [A supporting indicator only]
+
+SOW-INH-03 (v1, precedence 3) with effect from 2023-06-01. Where wealth origin is inheritance AND probate verified is confirmed AND sanctions screen hit is not present, the alert shall be treated as: source substantiated. [A conclusive indicator]
+
+SOW-PEPCASH-05 (v1, precedence 1) with effect from 2024-02-01. Where pep flag is confirmed AND cash deposits 90d usd exceeds 250000, the alert shall be treated as: source unsubstantiated. [A supporting indicator only]
+
+SOW-OVR-01 (v1, precedence 5) with effect from 2022-01-01. Where documentation tier is independently_verified AND sanctions screen hit is not present AND adverse media hit is not present, the alert shall be treated as: source substantiated. [A conclusive indicator]
+
+SOW-GAP-02 (v2, precedence 3) with effect from 2025-04-01. Where unexplained wealth gap pct exceeds 30 AND documentation tier is one of {self_declared, third_party_attested} AND jurisdiction risk band is one of {medium, high}, the alert shall be treated as: source unsubstantiated. [A conclusive indicator]
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 3 name variants were searched in GlobalNewsArchive, LocalPressIndex, RegulatoryBulletins covering the last 730 days.
+
+Negative findings. A finding that enforcement record hit is absent is valid only if at least 2 name variants were searched in RegulatoryEnforcementIndex, CourtRecordsFeed covering the last 1825 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.

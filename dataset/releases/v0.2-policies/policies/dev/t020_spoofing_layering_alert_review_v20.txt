@@ -1,0 +1,33 @@
+# Review of order-book spoofing and layering alerts on equity and derivatives trading accounts, balancing cancellation behaviour against legitimate market-making activity.
+
+Scope. This document governs the manipulation suspicion decision for each trading account. This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Data used: cancel to order ratio (float, 0.0..1.0) from order_management_system; avg cancel latency ms (int, 0.0..600000.0) from order_management_system; opposite side fill after cancel (bool) from trade_surveillance_engine; layered price levels (int, 0.0..50.0) from order_book_replay; peer cancel zscore (float, -5.0..15.0) from peer_group_analytics; spoofing model score (float, 0.0..1.0) from surveillance_ml_platform; venue type (enum, values lit_exchange/mtf/dark_pool/otc_broker) from order_routing_log; trader role (enum, values proprietary_desk/market_maker/agency_flow/retail_client) from hr_and_desk_mandate_register; prior spoofing case found (bool) from case_management_system; regulator or exchange inquiry found (bool) from regulatory_correspondence_archive.
+
+Decisions. If the finding is suspicious, action: file suspicious activity report and restrict order entry. If the finding is not suspicious, action: close alert with rationale. If rules of equal precedence disagree, refer to market abuse committee.
+
+Rules.
+
+SPF-001 (v2, precedence 3) with effect from 2025-07-01. Where cancel to order ratio is at least 0.85 AND avg cancel latency ms is below 500 AND opposite side fill after cancel is confirmed, the alert shall be treated as: suspicious. [A conclusive indicator]
+
+SPF-002 (v1, precedence 5) with effect from 2021-01-15. Where trader role is market_maker AND layered price levels does not exceed 2 AND spoofing model score is below 0.3, the alert shall be treated as: not suspicious. [A conclusive indicator]
+
+SPF-004 (v1, precedence 2) with effect from 2023-02-01. Where spoofing model score is at least 0.75 AND venue type is lit_exchange, the alert shall be treated as: suspicious. [A supporting indicator only]
+
+SPF-005 (v1, precedence 3) with effect from 2021-06-01. Where spoofing model score is below 0.2 AND cancel to order ratio is below 0.5, the alert shall be treated as: not suspicious. [A conclusive indicator]
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+SPF-003 (v1, precedence 2) with effect from 2022-05-01. Where peer cancel zscore is at least 3 AND layered price levels is at least 5, the alert shall be treated as: suspicious. [A supporting indicator only]
+
+SPF-001 (v1, precedence 3) with effect from 2020-03-01; withdrawn on 2025-06-30. Where cancel to order ratio is at least 0.9 AND avg cancel latency ms is below 1000 AND opposite side fill after cancel is confirmed, the alert shall be treated as: suspicious. [A conclusive indicator]
+
+SPF-006 (v1, precedence 3) with effect from 2024-01-10. Where prior spoofing case found is confirmed AND opposite side fill after cancel is confirmed AND spoofing model score is at least 0.5, the alert shall be treated as: suspicious. [A conclusive indicator]
+
+Negative findings. A finding that prior spoofing case found is absent is valid only if at least 2 name variants were searched in case_management_system, fiu_watchlist_db covering the last 730 days.
+
+Negative findings. A finding that regulator or exchange inquiry found is absent is valid only if at least 2 name variants were searched in exchange_surveillance_portal, regulator_notice_register, news_archive covering the last 365 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.

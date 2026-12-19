@@ -1,0 +1,35 @@
+# Review of CRS/FATCA self-certification, indicia and offshore-balance signals to decide whether an account should be referred for tax-evasion review.
+
+Scope. This document governs the tax evasion suspicion decision for each account. Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+Data used: account holder type (enum, values individual/entity_passive_nfe/entity_active_nfe/trust) from KYC_Core; self cert status (enum, values valid/missing/expired/contradicted) from CRS_SelfCert_Registry; jurisdiction tier (enum, values standard/elevated/listed) from OECD_Jurisdiction_Feed; us indicia present (bool) from FATCA_Indicia_Engine; tax authority inquiry (bool) from Tax_Authority_Request_Log; adverse media tax hit (bool) from Media_Screening_Hub; offshore balance usd (int, 0.0..50000000.0) from Core_Banking_Ledger; residency change count 12m (int, 0.0..10.0) from Customer_Profile_History; evasion model score (float, 0.0..1.0) from TaxRisk_ML_Scorer; peer deviation zscore (float, -5.0..10.0) from Peer_Cohort_Analytics.
+
+Decisions. If the finding is refer for tax review, action: Open a tax-compliance case and refer the account to the Tax Reporting Officer for CRS/FATCA review. If the finding is no tax concern, action: Close the alert with documented rationale and retain the self-certification evidence. If rules of equal precedence disagree, Escalate to the Head of Tax Compliance for manual adjudication.
+
+Rules.
+
+Under rule TAX-AUTHORITY-INQUIRY (version 1) with effect from 2020-03-01, a conclusive indicator applies: if tax authority inquiry is confirmed, the outcome is refer for tax review; this carries precedence level 4.
+
+Under rule TAX-ACTIVE-NFE-LOWRISK (version 1) with effect from 2023-01-01, a supporting indicator only applies: if account holder type is entity_active_nfe, and evasion model score is below 0.3, and residency change count 12m does not exceed 0, the outcome is no tax concern; this carries precedence level 3.
+
+Under rule TAX-CLEAR-DOCUMENTED (version 1) with effect from 2022-01-01, a conclusive indicator applies: if self cert status is valid, and adverse media tax hit is not present, and tax authority inquiry is not present, the outcome is no tax concern; this carries precedence level 5.
+
+Under rule TAX-SELFCERT-CONTRADICTED (version 1) with effect from 2021-06-01, a conclusive indicator applies: if self cert status is contradicted, and us indicia present is confirmed, the outcome is refer for tax review; this carries precedence level 4.
+
+Under rule TAX-RESIDENCY-CHURN (version 2) with effect from 2025-04-01, a supporting indicator only applies: if residency change count 12m is at least 3, and jurisdiction tier is anything other than standard, the outcome is refer for tax review; this carries precedence level 2.
+
+Under rule TAX-MODEL-PEER-OUTLIER (version 1) with effect from 2024-02-01, a supporting indicator only applies: if evasion model score is at least 0.75, and peer deviation zscore is at least 2.5, the outcome is refer for tax review; this carries precedence level 1.
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Under rule TAX-RESIDENCY-CHURN (version 1) with effect from 2019-09-01; withdrawn on 2025-03-31, a supporting indicator only applies: if residency change count 12m is at least 4, the outcome is refer for tax review; this carries precedence level 2.
+
+Under rule TAX-OFFSHORE-BALANCE-JURIS (version 1) with effect from 2023-01-01, a supporting indicator only applies: if offshore balance usd is at least 250000, and jurisdiction tier is one of {elevated, listed}, the outcome is refer for tax review; this carries precedence level 3.
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+Negative findings. A finding that adverse media tax hit is absent is valid only if at least 3 name variants were searched in World_Check, Internal_Case_DB, Press_Archive covering the last 365 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.

@@ -1,0 +1,33 @@
+PROCEDURE NOTE / t043_hospitality_cash_control_traffickin
+
+Scope. This document governs the trafficking concern decision for each account. Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Data used: distinct deposit locations 7d (int, 0.0..50.0) from core_banking_ledger; structured deposit ratio 30d (float, 0.0..1.0) from cash_transaction_monitor; lodging spend 30d (float, 0.0..50000.0) from card_processor_feed; escort ad phone match (bool) from online_ad_intelligence_vendor; third party atm access (bool) from atm_session_logs; shared address account count (int, 0.0..30.0) from kyc_address_graph; typology model score (float, 0.0..1.0) from trafficking_typology_model; travel spend peer zscore (float, -5.0..10.0) from peer_group_analytics; fiu advisory match (bool) from fiu_advisory_feed; adverse media hit (bool) from global_adverse_media_vendor; employment status (enum, values salaried/self_employed/unemployed/student/unknown) from kyc_profile; dominant channel (enum, values branch/atm/mobile/card_present/wire) from channel_analytics; customer risk tier (enum, values low/medium/high) from customer_risk_rating_engine; verified hospitality merchant (bool) from merchant_onboarding_registry.
+
+Decisions. If the finding is trafficking suspected, action: Open a human-trafficking case, file a SAR within regulatory deadline and refer to the specialist financial-crime unit. If the finding is no trafficking concern, action: Close the alert with documented rationale and apply standard monitoring. If rules of equal precedence disagree, Route to a senior human-trafficking typology analyst for manual review.
+
+RULES (highest precedence first):
+
+- [4] fiu advisory match is confirmed AND shared address account count >= 5 => trafficking suspected (vyapti, eff 2022-01-01, end 2025-06-30)
+
+- [4] fiu advisory match is confirmed AND shared address account count >= 4 AND third party atm access is confirmed => trafficking suspected (vyapti, v2, eff 2025-07-01)
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+- [3] third party atm access is confirmed AND shared address account count >= 6 AND structured deposit ratio 30d >= 0.6 AND distinct deposit locations 7d >= 4 => trafficking suspected (vyapti, eff 2023-05-15)
+
+- [2] verified hospitality merchant is confirmed AND adverse media hit is not present AND fiu advisory match is not present AND typology model score < 0.35 => no trafficking concern (vyapti, eff 2024-01-01)
+
+- [1] lodging spend 30d >= 3500 AND travel spend peer zscore >= 3.0 AND dominant channel in [card_present, atm] => trafficking suspected (indicator, eff 2023-09-01)
+
+- [1] typology model score >= 0.8 AND customer risk tier in [medium, high] AND employment status in [unemployed, student, unknown] => trafficking suspected (indicator, eff 2024-06-01)
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 2 name variants were searched in global_adverse_media_vendor, internal_case_notes covering the last 365 days.
+
+Negative findings. A finding that fiu advisory match is absent is valid only if at least 2 name variants were searched in fiu_advisory_feed, law_enforcement_314a_list, internal_watchlist covering the last 180 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.

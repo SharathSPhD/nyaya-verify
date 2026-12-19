@@ -1,0 +1,41 @@
+PROCEDURE NOTE / t045_cash_intensive_merchant_deposit_pat
+
+Scope. This document governs the suspicion decision for each merchant. Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Data used: cash to declared revenue ratio (float, 0.0..10.0) from revenue_reconciliation_engine; business type (enum, values restaurant/car_wash/laundromat/convenience_store/vending_operator/other) from business_registry_filing; sub threshold deposit count 30d (int, 0.0..100.0) from core_banking_ledger; peer cash deviation zscore (float, -5.0..10.0) from peer_group_analytics; structuring model score (float, 0.0..1.0) from txn_monitoring_ml; third party cash deposit pct (float, 0.0..100.0) from branch_deposit_slips; verified cash logistics contract (bool) from cit_vendor_documents; adverse media hit (bool) from screening_hub; account age months (int, 0.0..600.0) from customer_master; rapid outbound transfer 48h (bool) from payments_gateway.
+
+Decisions. If the finding is suspicious, action: file sar referral. If the finding is not suspicious, action: close alert no action. If rules of equal precedence disagree, route to senior financial crime investigator.
+
+RULES (highest precedence first):
+
+- [5] verified cash logistics contract is confirmed AND cash to declared revenue ratio <= 1.5 AND adverse media hit is not present AND structuring model score < 0.5 => not suspicious (vyapti, eff 2023-09-01)
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+- [4] sub threshold deposit count 30d >= 8 AND structuring model score >= 0.7 => suspicious (vyapti, eff 2022-01-01, end 2025-06-30)
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+- [4] sub threshold deposit count 30d >= 6 AND structuring model score >= 0.75 AND third party cash deposit pct >= 20 => suspicious (vyapti, v2, eff 2025-07-01)
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+- [4] cash to declared revenue ratio > 3.0 AND rapid outbound transfer 48h is confirmed AND third party cash deposit pct >= 30 => suspicious (vyapti, eff 2023-03-15)
+
+- [3] structuring model score < 0.3 AND peer cash deviation zscore < 1.5 AND sub threshold deposit count 30d < 3 => not suspicious (vyapti, eff 2022-06-01)
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+- [3] account age months < 12 AND cash to declared revenue ratio > 2.0 AND third party cash deposit pct >= 25 => suspicious (indicator, eff 2024-01-10)
+
+- [2] peer cash deviation zscore >= 3.0 AND business type in [car_wash, laundromat, vending_operator] => suspicious (indicator, eff 2022-06-01)
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+- [1] adverse media hit is confirmed AND cash to declared revenue ratio > 1.5 => suspicious (indicator, eff 2022-01-01)
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 2 name variants were searched in global_news_db, sanctions_pep_db, internal_case_history covering the last 365 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.

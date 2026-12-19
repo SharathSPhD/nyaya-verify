@@ -1,0 +1,43 @@
+PROCEDURE NOTE / t060_cnp_authorisation_override_by_verif
+
+Scope. This document governs the cnp fraud assessment decision for each payment. Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+Data used: three ds authenticated (bool) from 3DS_ACS_challenge_log; cardholder confirmed in app (bool) from issuer_mobile_push_confirmation; fraud network hit (bool) from consortium_device_and_card_graph; device risk score (int, 0.0..1000.0) from device_fingerprint_engine; velocity attempts 1h (int, 0.0..50.0) from authorisation_switch; billing shipping distance km (int, 0.0..20000.0) from address_geocoding_service; amount vs customer median ratio (float, 0.0..100.0) from behavioural_analytics_peer_baseline; card age days (int, 0.0..5000.0) from card_management_system; ip country mismatch (bool) from geo_ip_service.
+
+Decisions. If the finding is suspected fraud, action: decline authorisation and block card for cnp. If the finding is legitimate, action: approve authorisation. If rules of equal precedence disagree, route to manual fraud review.
+
+RULES (highest precedence first):
+
+- [5] three ds authenticated is confirmed AND cardholder confirmed in app is confirmed => legitimate (vyapti, eff 2023-03-01)
+
+- [5] three ds authenticated is confirmed AND device risk score <= 200 AND fraud network hit is not present => legitimate (vyapti, eff 2024-01-15)
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+- [3] fraud network hit is confirmed AND device risk score >= 700 => suspected fraud (vyapti, eff 2022-06-01)
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+- [3] velocity attempts 1h >= 8 AND three ds authenticated is not present => suspected fraud (vyapti, eff 2021-09-01)
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+- [3] card age days <= 2 AND amount vs customer median ratio >= 15 AND billing shipping distance km >= 1000 => suspected fraud (vyapti, eff 2025-02-10)
+
+- [1] ip country mismatch is confirmed => suspected fraud (indicator, eff 2021-09-01)
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+- [1] device risk score >= 500 => suspected fraud (indicator, eff 2022-06-01)
+
+- [1] amount vs customer median ratio >= 6 => suspected fraud (indicator, eff 2023-03-01)
+
+- [1] billing shipping distance km >= 500 AND card age days <= 14 => suspected fraud (indicator, eff 2024-07-01)
+
+- [1] velocity attempts 1h >= 4 => suspected fraud (indicator, eff 2021-09-01)
+
+Negative findings. A finding that fraud network hit is absent is valid only if at least 2 name variants were searched in consortium_device_and_card_graph, internal_chargeback_db, issuer_fraud_case_db covering the last 90 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.

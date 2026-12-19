@@ -1,0 +1,35 @@
+PROCEDURE NOTE / t041_loan_stacking_rapid_multi_lender_re
+
+Scope. This document governs the stacking risk decision for each customer. Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+Data used: new tradelines 30d (int, 0.0..30.0) from credit_bureau_feed; stacking model score (float, 0.0..1.0) from stacking_ml_scorer; peer velocity ratio (float, 0.0..20.0) from peer_cohort_analytics; consortium hit (bool) from lender_consortium_db; undisclosed obligation found (bool) from bank_statement_aggregator; product type (enum, values personal_loan/bnpl/auto_loan/credit_card) from loan_origination_system; origination channel (enum, values branch/broker/direct_digital/partner_api) from loan_origination_system; customer segment (enum, values new_to_credit/thin_file/established/prime_longstanding) from core_banking_crm.
+
+Decisions. If the finding is stacking suspected, action: hold disbursement and refer to fraud ops. If the finding is no stacking, action: release for standard underwriting. If rules of equal precedence disagree, route to senior credit risk reviewer.
+
+RULES (highest precedence first):
+
+- [5] customer segment = prime_longstanding AND consortium hit is not present AND undisclosed obligation found is not present => no stacking (vyapti, eff 2024-02-01)
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+- [4] consortium hit is confirmed AND undisclosed obligation found is confirmed => stacking suspected (vyapti, eff 2022-06-01)
+
+- [3] new tradelines 30d >= 5 AND stacking model score >= 0.7 => stacking suspected (vyapti, eff 2021-03-01, end 2025-06-30)
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+- [3] new tradelines 30d >= 4 AND stacking model score >= 0.75 AND product type in [personal_loan, bnpl] => stacking suspected (vyapti, v2, eff 2025-07-01)
+
+- [2] peer velocity ratio >= 3.0 AND origination channel in [broker, partner_api] => stacking suspected (indicator, eff 2023-01-15)
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+- [1] stacking model score < 0.2 AND new tradelines 30d <= 1 => no stacking (vyapti, eff 2022-06-01)
+
+Negative findings. A finding that consortium hit is absent is valid only if at least 2 name variants were searched in experian_cb, crif_highmark, internal_los_dedupe covering the last 30 days.
+
+Negative findings. A finding that undisclosed obligation found is absent is valid only if at least 2 name variants were searched in aa_bank_statements, payroll_feed covering the last 45 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.

@@ -1,0 +1,37 @@
+# Triage of buy-now-pay-later checkout applications for first-party and account-takeover fraud using device, identity, velocity, and consortium signals.
+
+Scope. This document governs the fraud suspicion decision for each payment. Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+Data used: device age days (int, 0.0..3650.0) from device_fingerprint_service; order amount usd (float, 0.0..10000.0) from checkout_order_db; account age days (int, 0.0..5000.0) from customer_master; prior bnpl completed loans (int, 0.0..100.0) from loan_servicing_ledger; identity verification level (enum, values none/document/document_biometric) from idv_vendor_report; shipping matches billing (bool) from checkout_order_db; fraud model score (float, 0.0..1.0) from bnpl_fraud_ml_scorer; channel (enum, values web/mobile_app/in_store_qr) from checkout_order_db; merchant risk tier (enum, values low/medium/high) from merchant_underwriting_file; orders last 24h (int, 0.0..50.0) from velocity_counter_service; consortium match found (bool) from fraud_consortium_api; peer velocity percentile (float, 0.0..100.0) from peer_cohort_analytics.
+
+Decisions. If the finding is suspicious, action: decline financing and open investigation case. If the finding is clear, action: approve financing and release order. If rules of equal precedence disagree, route to senior fraud analyst.
+
+Rules.
+
+BNPL-R6-UNVERIFIED-APP-PEER-OUTLIER (v1, precedence 2) with effect from 2025-04-01. Where identity verification level is none AND channel is mobile_app AND peer velocity percentile is at least 95, the alert shall be treated as: suspicious. [A supporting indicator only]
+
+BNPL-R1-CONSORTIUM-HIT (v1, precedence 5) with effect from 2022-03-01. Where consortium match found is confirmed, the alert shall be treated as: suspicious. [A conclusive indicator]
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+BNPL-R2-VERIFIED-SEASONED (v1, precedence 4) with effect from 2023-01-15. Where identity verification level is document_biometric AND prior bnpl completed loans is at least 5 AND fraud model score is below 0.3, the alert shall be treated as: clear. [A conclusive indicator]
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+BNPL-R3-HIGH-MODEL-SCORE (v1, precedence 4) with effect from 2024-06-01. Where fraud model score is at least 0.9 AND order amount usd is at least 150, the alert shall be treated as: suspicious. [A conclusive indicator]
+
+BNPL-R4-NEW-DEVICE-BURST (v1, precedence 3) with effect from 2024-02-10. Where orders last 24h is at least 4 AND device age days does not exceed 1 AND order amount usd is at least 400, the alert shall be treated as: suspicious. [A supporting indicator only]
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+BNPL-R7-QUIET-LOW-SCORE (v1, precedence 1) with effect from 2021-11-01. Where fraud model score does not exceed 0.1 AND account age days is at least 180 AND orders last 24h does not exceed 1, the alert shall be treated as: clear. [A supporting indicator only]
+
+BNPL-R5-ESTABLISHED-LOWRISK (v1, precedence 3) with effect from 2023-09-01. Where account age days is at least 365 AND shipping matches billing is confirmed AND merchant risk tier is low, the alert shall be treated as: clear. [A supporting indicator only]
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Negative findings. A finding that consortium match found is absent is valid only if at least 2 name variants were searched in fraud_consortium_api, internal_blocklist_db, device_graph_service covering the last 90 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.

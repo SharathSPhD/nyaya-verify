@@ -1,0 +1,35 @@
+PROCEDURE NOTE / t036_sar_narrative_eligibility_review_v3
+
+Scope. This document governs the sar eligibility decision for each account. Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Data used: structuring pattern flag (bool) from txn_monitoring_engine; cash deposits 30d total (float, 0.0..5000000.0) from core_banking_ledger; model typology score (float, 0.0..1.0) from typology_ml_scoring_service; peer deviation ratio (float, 0.0..50.0) from peer_group_analytics; adverse media hit (bool) from adverse_media_screening_vendor; documented legitimate source (bool) from kyc_document_repository; customer risk tier (enum, values low/medium/high/pep_high) from customer_risk_rating_system; alert origin (enum, values rule_scenario/model_alert/employee_referral/law_enforcement_request) from case_management_system.
+
+Decisions. If the finding is sar eligible, action: open sar narrative drafting task. If the finding is not sar eligible, action: close alert with documented rationale. If rules of equal precedence disagree, refer to bsa officer for manual determination.
+
+RULES (highest precedence first):
+
+- [5] documented legitimate source is confirmed AND alert origin != law_enforcement_request AND structuring pattern flag is not present => not sar eligible (vyapti, eff 2023-01-01)
+
+Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+- [4] structuring pattern flag is confirmed AND cash deposits 30d total >= 20000 => sar eligible (vyapti, eff 2022-01-01, end 2025-03-31)
+
+- [4] structuring pattern flag is confirmed AND cash deposits 30d total >= 15000 AND customer risk tier != low => sar eligible (vyapti, v2, eff 2025-04-01)
+
+- [4] alert origin = law_enforcement_request AND model typology score >= 0.5 => sar eligible (vyapti, eff 2023-06-01)
+
+- [3] model typology score >= 0.75 AND peer deviation ratio >= 4 => sar eligible (indicator, eff 2024-02-01)
+
+- [3] customer risk tier in [low, medium] AND cash deposits 30d total < 5000 => not sar eligible (indicator, eff 2024-02-01)
+
+- [2] adverse media hit is confirmed AND customer risk tier in [high, pep_high] => sar eligible (indicator, eff 2023-09-01)
+
+- [1] peer deviation ratio < 1.5 AND model typology score < 0.3 AND adverse media hit is not present => not sar eligible (indicator, eff 2023-09-01)
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 2 name variants were searched in adverse_media_screening_vendor, sanctions_watchlist_db, internal_case_history covering the last 365 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.

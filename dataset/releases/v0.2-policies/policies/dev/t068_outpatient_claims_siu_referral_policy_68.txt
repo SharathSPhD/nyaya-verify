@@ -1,0 +1,37 @@
+PROCEDURE NOTE / t068_outpatient_claims_siu_referral_poli
+
+Scope. This document governs the billing fraud suspicion decision for each claim. Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+Data used: claim amount usd (float, 0.0..500000.0) from claims_adjudication_system; peer billing zscore (float, -5.0..15.0) from provider_peer_benchmarking_engine; fraud model score (float, 0.0..1.0) from prepayment_fraud_model; services billed same day (int, 0.0..80.0) from claims_adjudication_system; exclusion list hit (bool) from exclusion_screening_service; provider specialty (enum, values primary_care/radiology/physical_therapy/dme_supplier/behavioral_health/other) from provider_enrollment_registry; enrollment status (enum, values active/provisional/suspended/revoked) from provider_enrollment_registry; documentation review result (enum, values supported/partially_supported/unsupported) from external_medical_record_reviewer.
+
+Decisions. If the finding is suspected fraud, action: suspend payment and refer to siu. If the finding is no fraud concern, action: release claim for payment. If rules of equal precedence disagree, route to senior investigator for manual review.
+
+RULES (highest precedence first):
+
+- [5] exclusion list hit is not present AND documentation review result = supported AND fraud model score < 0.1 AND claim amount usd < 750 => no fraud concern (vyapti, eff 2024-07-01)
+
+- [4] exclusion list hit is confirmed => suspected fraud (vyapti, eff 2022-01-01)
+
+- [4] documentation review result = unsupported AND claim amount usd >= 25000 => suspected fraud (vyapti, eff 2020-01-01, end 2025-06-30)
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+- [4] documentation review result = unsupported AND claim amount usd >= 10000 AND enrollment status in [provisional, suspended, revoked] => suspected fraud (vyapti, v2, eff 2025-07-01)
+
+- [3] peer billing zscore >= 3.0 AND services billed same day >= 24 => suspected fraud (indicator, eff 2023-04-01)
+
+- [3] fraud model score >= 0.8 AND provider specialty in [dme_supplier, physical_therapy, behavioral_health] AND claim amount usd >= 5000 => suspected fraud (indicator, eff 2024-02-01)
+
+- [3] documentation review result = supported AND enrollment status = active AND fraud model score < 0.4 => no fraud concern (vyapti, eff 2023-01-01)
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+- [2] services billed same day >= 30 AND peer billing zscore >= 2.0 => suspected fraud (indicator, eff 2022-09-01)
+
+- [2] provider specialty in [primary_care, radiology] AND peer billing zscore < 0.5 AND fraud model score < 0.3 => no fraud concern (indicator, eff 2023-06-01)
+
+Negative findings. A finding that exclusion list hit is absent is valid only if at least 3 name variants were searched in OIG_LEIE, SAM_gov, state_medicaid_exclusion_list covering the last 30 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.

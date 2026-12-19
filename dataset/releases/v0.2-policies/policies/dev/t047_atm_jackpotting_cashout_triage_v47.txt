@@ -1,0 +1,35 @@
+# Triage of ATM jackpotting (malware or black-box forced dispensing) and coordinated card cash-out alerts, with a maintenance-ticket override that clears legitimate service activity.
+
+Scope. This document governs the cashout suspicion decision for each atm terminal. Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+Data used: malware signature detected (bool) from ATM_EDR_Agent; dispense without host auth (bool) from Switch_Transaction_Log; atm access state (enum, values closed_secure/service_door_open/vault_open/tamper_alarm) from ATM_Sensor_Telemetry; atm location type (enum, values branch_lobby/through_wall/offsite_standalone/retail_in_store) from Asset_Registry; cash out cluster score (float, 0.0..1.0) from Cashout_Ring_Model; distinct atms same bin 1h (int, 0.0..60.0) from Card_Network_Peer_Analytics; maintenance ticket active (bool) from Field_Service_Ticketing; threat intel match (bool) from ISAC_Threat_Feed.
+
+Decisions. If the finding is suspected jackpotting, action: take atm out of service and open fraud case. If the finding is benign activity, action: close alert with note. If rules of equal precedence disagree, route to physical security and fiu senior analyst.
+
+Rules.
+
+Under rule OFFSITE-SPREAD-01 (version 1) with effect from 2023-06-15, a supporting indicator only applies: if atm location type is one of {offsite_standalone, retail_in_store}, and distinct atms same bin 1h is at least 4, the outcome is suspected jackpotting; this carries precedence level 1.
+
+Under rule MAINT-CLEAR-01 (version 1) with effect from 2022-01-10, a conclusive indicator applies: if maintenance ticket active is confirmed, and malware signature detected is not present, and threat intel match is not present, the outcome is benign activity; this carries precedence level 3.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Under rule ACCESS-ANOM-01 (version 1) with effect from 2022-01-10, a supporting indicator only applies: if atm access state is one of {service_door_open, vault_open, tamper_alarm}, and maintenance ticket active is not present, the outcome is suspected jackpotting; this carries precedence level 1.
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Under rule CASHOUT-RING-01 (version 1) with effect from 2023-06-15, a conclusive indicator applies: if cash out cluster score is at least 0.9, and distinct atms same bin 1h is at least 8, the outcome is suspected jackpotting; this carries precedence level 2.
+
+Under rule JACKPOT-DISPENSE-01 (version 2) with effect from 2025-04-01, a conclusive indicator applies: if dispense without host auth is confirmed, and malware signature detected is confirmed, the outcome is suspected jackpotting; this carries precedence level 2.
+
+Under rule JACKPOT-DISPENSE-01 (version 1) with effect from 2021-02-01; withdrawn on 2025-03-31, a conclusive indicator applies: if dispense without host auth is confirmed, and atm access state is one of {service_door_open, tamper_alarm}, the outcome is suspected jackpotting; this carries precedence level 2.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Under rule TI-MATCH-01 (version 1) with effect from 2024-03-01, a supporting indicator only applies: if threat intel match is confirmed, and cash out cluster score is at least 0.6, the outcome is suspected jackpotting; this carries precedence level 1.
+
+Negative findings. A finding that threat intel match is absent is valid only if at least 3 name variants were searched in ISAC_Threat_Feed, Internal_Incident_DB, Card_Network_Alert_Bulletins covering the last 30 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.

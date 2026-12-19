@@ -1,0 +1,47 @@
+# Partner-bank oversight review of fintech program accounts for mule activity, funnel-account behavior and sanctions exposure, with a verified-payroll override for clearing.
+
+Scope. This document governs the suspicion decision for each account. Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+Data used: funding channel (enum, values ach/card_push/wire/rtp/crypto_offramp) from ledger_core; kyc doc status (enum, values verified/expired/mismatch/unverified) from idv_vendor; cash load 30d usd (float, 0.0..5000000.0) from retail_cash_network_feed; distinct funding sources 14d (int, 0.0..200.0) from card_processor; pass through ratio 72h (float, 0.0..1.0) from flow_analytics_model; peer velocity zscore (float, -5.0..20.0) from peer_benchmarking_engine; mule model score (int, 0.0..1000.0) from fraud_ml_platform; sanctions hit confirmed (bool) from screening_hub; adverse media found (bool) from media_screening_vendor; prior sar filed 24m (bool) from case_management; device shared accounts (int, 0.0..50.0) from device_graph; payroll pattern verified (bool) from payroll_provider_api; consortium fraud flag (bool) from consortium_data_exchange.
+
+Decisions. If the finding is suspicious, action: open case and notify sponsor bank bsa officer. If the finding is cleared, action: close alert with rationale logged. If rules of equal precedence disagree, route to partner bank compliance committee.
+
+Rules.
+
+Under rule CLEAR-LOW-RISK-PROFILE (version 1) with effect from 2023-07-01, a conclusive indicator applies: if kyc doc status is verified, and mule model score does not exceed 250, and consortium fraud flag is not present, the outcome is cleared; this carries precedence level 3.
+
+Under rule FUNNEL-PASSTHROUGH (version 2) with effect from 2025-10-01, a supporting indicator only applies: if pass through ratio 72h is at least 0.9, and distinct funding sources 14d is at least 15, and funding channel is one of {card_push, rtp}, the outcome is suspicious; this carries precedence level 3.
+
+Under rule FUNNEL-PASSTHROUGH (version 1) with effect from 2022-02-01; withdrawn on 2025-09-30, a supporting indicator only applies: if pass through ratio 72h is at least 0.85, and distinct funding sources 14d is at least 20, the outcome is suspicious; this carries precedence level 3.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Under rule CASH-LOAD-HIGH-RISK-RAIL (version 1) with effect from 2023-07-01, a supporting indicator only applies: if cash load 30d usd is at least 150000, and funding channel is one of {wire, crypto_offramp}, the outcome is suspicious; this carries precedence level 3.
+
+Under rule MULE-DEVICE-CLUSTER (version 1) with effect from 2023-01-10, a conclusive indicator applies: if mule model score is at least 850, and device shared accounts is at least 5, the outcome is suspicious; this carries precedence level 3.
+
+Under rule MEDIA-PRIOR-SAR (version 1) with effect from 2022-09-01, a supporting indicator only applies: if adverse media found is confirmed, and prior sar filed 24m is confirmed, the outcome is suspicious; this carries precedence level 1.
+
+Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+Under rule CLEAR-LOW-FLOW-FEW-SOURCES (version 1) with effect from 2022-09-01, a supporting indicator only applies: if kyc doc status is verified, and pass through ratio 72h does not exceed 0.3, and distinct funding sources 14d does not exceed 3, the outcome is cleared; this carries precedence level 1.
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+Under rule CLEAR-VERIFIED-PAYROLL (version 1) with effect from 2022-06-15, a conclusive indicator applies: if sanctions hit confirmed is not present, and payroll pattern verified is confirmed, and kyc doc status is verified, the outcome is cleared; this carries precedence level 5.
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+Under rule SANC-CONFIRMED-HIT (version 1) with effect from 2021-03-01, a conclusive indicator applies: if sanctions hit confirmed is confirmed, the outcome is suspicious; this carries precedence level 5.
+
+Under rule CONSORTIUM-KYC-WEAK (version 1) with effect from 2024-04-01, a supporting indicator only applies: if consortium fraud flag is confirmed, and kyc doc status is one of {mismatch, unverified}, the outcome is suspicious; this carries precedence level 3.
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+Negative findings. A finding that adverse media found is absent is valid only if at least 2 name variants were searched in media_screening_vendor, internal_case_db, news_archive_api covering the last 365 days.
+
+Negative findings. A finding that consortium fraud flag is absent is valid only if at least 2 name variants were searched in consortium_data_exchange, partner_bank_watchlist covering the last 180 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.

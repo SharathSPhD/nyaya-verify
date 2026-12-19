@@ -1,0 +1,29 @@
+# Alert review for retail cross-border remittances, focused on structuring across many beneficiaries, high-risk corridors and cash-pickup payouts, with a narrow clearance path for verified payroll remittances.
+
+Scope. This document governs the suspicion decision for each payment. Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+Data used: corridor risk tier (enum, values low/medium/high/prohibited_adjacent) from FATF_corridor_risk_register; remittance amount usd (float, 0.0..1000000.0) from remittance_core_ledger; sends last 7d (int, 0.0..100.0) from remittance_core_ledger; distinct beneficiaries 30d (int, 0.0..200.0) from remittance_core_ledger; beneficiary sanctions match (bool) from sanctions_screening_engine; sender kyc verified (bool) from kyc_case_system; structuring model score (float, 0.0..1.0) from structuring_detection_model; peer deviation ratio (float, 0.0..50.0) from peer_group_analytics; adverse media hit (bool) from adverse_media_aggregator; pays into cash pickup (bool) from payout_network_gateway; sender tenure months (int, 0.0..600.0) from customer_master; employer verified payroll remittance (bool) from employer_attestation_portal.
+
+Decisions. If the finding is suspicious, action: refer for suspicious activity report. If the finding is not suspicious, action: close alert no action. If rules of equal precedence disagree, escalate to senior financial crime analyst.
+
+Rules.
+
+RULE-PAYROLL-CLEAR (v1, precedence 4) with effect from 2021-02-15. Where employer verified payroll remittance is confirmed AND adverse media hit is not present, the alert shall be treated as: not suspicious. [A conclusive indicator]
+
+RULE-STRUCTURING-SPREAD (v2, precedence 3) with effect from 2025-07-01. Where structuring model score is at least 0.7 AND distinct beneficiaries 30d is at least 8, the alert shall be treated as: suspicious. [A supporting indicator only]
+
+RULE-PEER-OUTLIER-CORRIDOR (v1, precedence 2) with effect from 2023-09-01. Where peer deviation ratio is at least 6 AND corridor risk tier is one of {high, prohibited_adjacent}, the alert shall be treated as: suspicious. [A supporting indicator only]
+
+RULE-STRUCTURING-SPREAD (v1, precedence 3) with effect from 2022-03-01; withdrawn on 2025-06-30. Where structuring model score is at least 0.8 AND sends last 7d is at least 5, the alert shall be treated as: suspicious. [A supporting indicator only]
+
+RULE-CASH-PICKUP-NEWSENDER (v1, precedence 2) with effect from 2024-01-10. Where pays into cash pickup is confirmed AND sender tenure months is below 6, the alert shall be treated as: suspicious. [A supporting indicator only]
+
+RULE-SANCTIONS-HIT (v1, precedence 5) with effect from 2019-06-01. Where beneficiary sanctions match is confirmed, the alert shall be treated as: suspicious. [A conclusive indicator]
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 2 name variants were searched in adverse_media_aggregator, internal_case_history_db, regulatory_enforcement_notices covering the last 90 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.

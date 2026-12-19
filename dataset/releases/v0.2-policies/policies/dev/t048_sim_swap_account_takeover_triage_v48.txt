@@ -1,0 +1,47 @@
+# Triage of post-SIM-swap activity on retail banking accounts to decide whether the swap is part of an account takeover or a legitimate customer-initiated change.
+
+Scope. This document governs the sim swap fraud suspicion decision for each account. Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+Data used: hours since sim change (int, 0.0..720.0) from telco_provisioning_api; sim change channel (enum, values retail_store/online_portal/call_center/agent_proxy) from telco_crm; id verification result (enum, values passed_in_person/passed_document/failed/not_performed) from carrier_kyc_attestation; customer tenure months (int, 0.0..600.0) from core_banking; new device enrolled after swap (bool) from mobile_banking_platform; otp sms login after swap (bool) from digital_auth_gateway; new payee added after swap (bool) from payments_hub; outbound pct of balance (float, 0.0..100.0) from payments_hub; device risk score (int, 0.0..1000.0) from device_intelligence_engine; behavioral biometric match (float, 0.0..1.0) from behavioral_biometrics_service; customer confirmed swap via callback (bool) from contact_center_callback_log; txn amount vs peer p95 ratio (float, 0.0..50.0) from peer_analytics_platform; prior fraud report found (bool) from fraud_case_db.
+
+Decisions. If the finding is suspected takeover, action: freeze outbound payments and open fraud case. If the finding is legitimate swap, action: close alert and release monitoring. If rules of equal precedence disagree, route to senior fraud analyst for manual review.
+
+Rules.
+
+SSF-009 (v1, precedence 1) with effect from 2025-01-10. Where id verification result is one of {failed, not_performed} AND otp sms login after swap is confirmed AND customer tenure months is below 12, the alert shall be treated as: suspected takeover. [A supporting indicator only]
+
+SSF-007 (v1, precedence 1) with effect from 2022-08-01. Where customer tenure months is at least 36 AND behavioral biometric match is at least 0.85 AND new payee added after swap is not present, the alert shall be treated as: legitimate swap. [A supporting indicator only]
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+SSF-003 (v1, precedence 4) with effect from 2022-01-15. Where customer confirmed swap via callback is confirmed AND id verification result is one of {passed_in_person, passed_document} AND prior fraud report found is not present, the alert shall be treated as: legitimate swap. [A conclusive indicator]
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+SSF-006 (v1, precedence 2) with effect from 2023-09-01. Where txn amount vs peer p95 ratio is at least 5 AND new payee added after swap is confirmed, the alert shall be treated as: suspected takeover. [A supporting indicator only]
+
+SSF-002 (v2, precedence 2) with effect from 2025-10-01. Where hours since sim change does not exceed 48 AND new device enrolled after swap is confirmed AND device risk score is at least 600, the alert shall be treated as: suspected takeover. [A supporting indicator only]
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+SSF-002 (v1, precedence 2) with effect from 2021-06-01; withdrawn on 2025-09-30. Where hours since sim change does not exceed 72 AND new device enrolled after swap is confirmed, the alert shall be treated as: suspected takeover. [A supporting indicator only]
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+SSF-005 (v1, precedence 3) with effect from 2024-05-01. Where device risk score is at least 750 AND otp sms login after swap is confirmed, the alert shall be treated as: suspected takeover. [A supporting indicator only]
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+SSF-008 (v1, precedence 2) with effect from 2022-08-01. Where sim change channel is retail_store AND id verification result is passed_in_person AND outbound pct of balance is below 20, the alert shall be treated as: legitimate swap. [A supporting indicator only]
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+SSF-001 (v1, precedence 5) with effect from 2023-03-01. Where hours since sim change does not exceed 24 AND new payee added after swap is confirmed AND outbound pct of balance is at least 80, the alert shall be treated as: suspected takeover. [A conclusive indicator]
+
+SSF-004 (v1, precedence 4) with effect from 2024-02-01. Where sim change channel is agent_proxy AND behavioral biometric match is below 0.3 AND hours since sim change does not exceed 48, the alert shall be treated as: suspected takeover. [A conclusive indicator]
+
+Negative findings. A finding that prior fraud report found is absent is valid only if at least 3 name variants were searched in fraud_case_db, consortium_mule_registry, carrier_fraud_exchange covering the last 90 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.

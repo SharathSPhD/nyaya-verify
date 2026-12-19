@@ -1,0 +1,37 @@
+PROCEDURE NOTE / t034_maritime_sanctions_evasion_vessel_r
+
+Scope. This document governs the evasion suspicion decision for each vessel voyage. Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+Data used: ais dark hours 30d (int, 0.0..720.0) from AIS_tracking_provider; sts transfer count 90d (int, 0.0..50.0) from maritime_ops_monitoring; flag changes 24m (int, 0.0..20.0) from ship_registry_database; vessel on sanctions list (bool) from sanctions_screening_engine; beneficial owner sanctioned link score (float, 0.0..1.0) from ownership_network_analytics; declared price deviation pct (float, -100.0..300.0) from commodity_benchmark_peer_pricing; bill of lading discrepancy (bool) from trade_document_review; last port high risk transshipment (bool) from port_call_records; verified pi cover and clean history (bool) from IG_P&I_club_certificate_check; ais spoofing detected (bool) from maritime_behavior_analytics_model.
+
+Decisions. If the finding is suspected evasion, action: Freeze related payments, file sanctions-related SAR, and notify the sanctions officer. If the finding is no evasion concern, action: Close the alert with a documented rationale. If rules of equal precedence disagree, Refer to the sanctions compliance committee for manual review.
+
+RULES (highest precedence first):
+
+- [5] vessel on sanctions list is not present AND verified pi cover and clean history is confirmed AND ais spoofing detected is not present AND ais dark hours 30d < 24 => no evasion concern (vyapti, eff 2024-01-01)
+
+- [3] vessel on sanctions list is confirmed => suspected evasion (vyapti, eff 2021-01-01)
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+- [3] ais dark hours 30d >= 72 AND sts transfer count 90d >= 2 AND flag changes 24m >= 2 => suspected evasion (vyapti, eff 2022-01-01, end 2025-06-30)
+
+- [3] ais dark hours 30d >= 48 AND sts transfer count 90d >= 2 AND ais spoofing detected is confirmed => suspected evasion (vyapti, v2, eff 2025-07-01)
+
+- [3] beneficial owner sanctioned link score >= 0.8 AND bill of lading discrepancy is confirmed => suspected evasion (vyapti, eff 2023-03-15)
+
+- [1] declared price deviation pct >= 25 AND last port high risk transshipment is confirmed => suspected evasion (indicator, eff 2022-06-01)
+
+Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+- [1] flag changes 24m >= 3 AND sts transfer count 90d >= 1 => suspected evasion (indicator, eff 2022-06-01)
+
+- [1] sts transfer count 90d >= 3 AND ais dark hours 30d >= 24 AND last port high risk transshipment is confirmed => suspected evasion (indicator, eff 2024-09-01)
+
+Negative findings. A finding that ais spoofing detected is absent is valid only if at least 2 name variants were searched in AIS_provider_spoofing_feed, satellite_SAR_correlation covering the last 30 days.
+
+Negative findings. A finding that bill of lading discrepancy is absent is valid only if at least 2 name variants were searched in trade_document_registry, customs_declaration_database covering the last 90 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.

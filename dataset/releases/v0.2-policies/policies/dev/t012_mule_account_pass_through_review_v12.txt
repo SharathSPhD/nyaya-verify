@@ -1,0 +1,39 @@
+# Triage of retail deposit accounts for money-mule behaviour using pass-through velocity, device sharing, consortium intelligence and tenure-based exculpatory evidence.
+
+Scope. This document governs the mule status decision for each account. Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Data used: account age days (int, 0.0..7300.0) from core_banking; pass through ratio 48h (float, 0.0..2.0) from txn_monitoring; distinct remitters 7d (int, 0.0..500.0) from txn_monitoring; mule model score (float, 0.0..1.0) from fincrime_ml_platform; device shared accounts (int, 0.0..50.0) from device_intelligence; kyc channel (enum, values branch/online_selfie/agent_assisted/video_kyc) from onboarding_system; payroll credit detected (bool) from payments_hub; peer velocity zscore (float, -5.0..25.0) from peer_group_analytics; linked flagged account found (bool) from case_management; third party mule report found (bool) from consortium_mule_registry.
+
+Decisions. If the finding is mule suspected, action: restrict outbound payments and file internal referral. If the finding is not mule, action: close alert no action. If rules of equal precedence disagree, refer to senior fincrime analyst.
+
+Rules.
+
+CLEAR-LOW-RISK-SIGNALS (v1, precedence 1) with effect from 2023-06-01. Where mule model score is below 0.2 AND pass through ratio 48h is below 0.5, the alert shall be treated as: not mule. [A supporting indicator only]
+
+CLEAR-PAYROLL-PROFILE (v1, precedence 3) with effect from 2023-01-15. Where payroll credit detected is confirmed AND distinct remitters 7d does not exceed 3 AND account age days is at least 180, the alert shall be treated as: not mule. [A conclusive indicator]
+
+MULE-PASSTHRU (v2, precedence 3) with effect from 2025-10-01. Where pass through ratio 48h is at least 0.85 AND distinct remitters 7d is at least 8 AND account age days is below 90, the alert shall be treated as: mule suspected. [A conclusive indicator]
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+MULE-LINKED-DEVICE (v1, precedence 4) with effect from 2023-01-15. Where linked flagged account found is confirmed AND device shared accounts is at least 3, the alert shall be treated as: mule suspected. [A conclusive indicator]
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+CLEAR-ESTABLISHED-OVERRIDE (v1, precedence 5) with effect from 2024-09-01. Where kyc channel is branch AND account age days is at least 730 AND third party mule report found is not present, the alert shall be treated as: not mule. [A conclusive indicator]
+
+MULE-PEER-VELOCITY (v1, precedence 2) with effect from 2024-05-01. Where peer velocity zscore is at least 4 AND account age days is below 60 AND kyc channel is one of {online_selfie, agent_assisted}, the alert shall be treated as: mule suspected. [A supporting indicator only]
+
+MULE-PASSTHRU (v1, precedence 3) with effect from 2022-03-01; withdrawn on 2025-09-30. Where pass through ratio 48h is at least 0.9 AND distinct remitters 7d is at least 10, the alert shall be treated as: mule suspected. [A conclusive indicator]
+
+MULE-MODEL-HIGH (v1, precedence 2) with effect from 2023-06-01. Where mule model score is at least 0.8, the alert shall be treated as: mule suspected. [A supporting indicator only]
+
+MULE-CONSORTIUM-REPORT (v1, precedence 4) with effect from 2024-02-01. Where third party mule report found is confirmed AND mule model score is at least 0.5, the alert shall be treated as: mule suspected. [A conclusive indicator]
+
+Negative findings. A finding that linked flagged account found is absent is valid only if at least 2 name variants were searched in internal_case_db, device_graph, consortium_mule_registry covering the last 90 days.
+
+Negative findings. A finding that third party mule report found is absent is valid only if at least 2 name variants were searched in consortium_mule_registry, law_enforcement_bulletins covering the last 180 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.

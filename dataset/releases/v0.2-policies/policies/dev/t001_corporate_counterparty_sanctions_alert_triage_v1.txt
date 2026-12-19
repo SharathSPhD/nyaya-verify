@@ -1,0 +1,45 @@
+# Triage of sanctions-screening alerts on corporate counterparties, combining list hits, ownership look-through, jurisdiction exposure and name-match quality to decide whether to freeze or close the alert.
+
+Scope. This document governs the sanctions exposure decision for each counterparty. Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+Data used: name match score (float, 0.0..100.0) from fuzzy_name_screening_engine; exact list hit (bool) from consolidated_sanctions_list_feed; designated owner pct (float, 0.0..100.0) from corporate_registry_extracts; jurisdiction risk tier (enum, values comprehensive_sanctions/high/elevated/standard) from country_risk_master; adverse media hit (bool) from adverse_media_aggregator; beneficial owner verified (bool) from kyb_document_vault; sanctioned region revenue share pct (float, 0.0..100.0) from customer_financial_statements; entity age months (int, 0.0..1200.0) from corporate_registry_extracts; peer group deviation zscore (float, -5.0..10.0) from peer_benchmarking_model; alias match count (int, 0.0..50.0) from fuzzy_name_screening_engine; prior false positive clearances (int, 0.0..20.0) from alert_case_management.
+
+Decisions. If the finding is potential match, action: freeze onboarding and refer to sanctions compliance. If the finding is no match, action: close alert as false positive. If rules of equal precedence disagree, escalate to mlro for manual review.
+
+Rules.
+
+Under rule SAN-002 (version 1) with effect from 2022-03-01, a conclusive indicator applies: if jurisdiction risk tier is comprehensive_sanctions, and name match score is at least 85, the outcome is potential match; this carries precedence level 4.
+
+Under rule SAN-009 (version 1) with effect from 2024-01-01, a conclusive indicator applies: if beneficial owner verified is confirmed, and entity age months is at least 60, and name match score is below 60, and sanctioned region revenue share pct is below 5, the outcome is no match; this carries precedence level 2.
+
+Under rule SAN-004 (version 1) with effect from 2022-06-01, a supporting indicator only applies: if name match score is at least 70, and alias match count is at least 2, the outcome is potential match; this carries precedence level 1.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Under rule SAN-008 (version 1) with effect from 2023-05-01, a supporting indicator only applies: if prior false positive clearances is at least 3, and name match score is below 75, and alias match count does not exceed 0, the outcome is no match; this carries precedence level 2.
+
+Under rule SAN-007 (version 1) with effect from 2022-01-01, a conclusive indicator applies: if exact list hit is not present, and name match score is below 40, and adverse media hit is not present, and jurisdiction risk tier is standard, the outcome is no match; this carries precedence level 2.
+
+Under rule SAN-003 (version 1) with effect from 2020-01-01; withdrawn on 2025-06-30, a conclusive indicator applies: if designated owner pct is at least 50, the outcome is potential match; this carries precedence level 3.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Under rule SAN-005 (version 1) with effect from 2023-01-01, a supporting indicator only applies: if sanctioned region revenue share pct is at least 25, and beneficial owner verified is not present, the outcome is potential match; this carries precedence level 1.
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Under rule SAN-001 (version 1) with effect from 2021-01-01, a conclusive indicator applies: if exact list hit is confirmed, the outcome is potential match; this carries precedence level 4.
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Under rule SAN-003 (version 2) with effect from 2025-07-01, a conclusive indicator applies: if designated owner pct is at least 40, and jurisdiction risk tier is one of {comprehensive_sanctions, high}, the outcome is potential match; this carries precedence level 3.
+
+Under rule SAN-006 (version 1) with effect from 2024-02-01, a supporting indicator only applies: if peer group deviation zscore is at least 3, and entity age months is below 12, and jurisdiction risk tier is one of {high, elevated}, the outcome is potential match; this carries precedence level 1.
+
+Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 3 name variants were searched in dow_jones_risk_center, lexisnexis_bridger, internal_case_history covering the last 90 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.

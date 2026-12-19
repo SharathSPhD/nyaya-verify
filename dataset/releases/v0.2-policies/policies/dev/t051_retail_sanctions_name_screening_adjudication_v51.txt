@@ -1,0 +1,35 @@
+# Adjudication of name-screening alerts for retail customers against sanctions lists, balancing true-match confirmation against clearing false positives.
+
+Scope. This document governs the sanctions match decision for each customer. Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Data used: name match score (float, 0.0..100.0) from screening_engine_fuzzy_matcher; dob match (bool) from core_banking_kyc_record; nationality match (bool) from core_banking_kyc_record; national id match (bool) from screening_engine_identifier_compare; list type (enum, values sdn/eu_consolidated/un_consolidated/uk_ofsi/pep_only) from sanctions_list_manager; secondary list hit (bool) from multi_list_rescreen_service; prior adjudication cleared (bool) from case_management_system; customer tenure months (int, 0.0..600.0) from core_banking_customer_master; resides in embargoed jurisdiction (bool) from core_banking_address_register; alias is weak (bool) from sanctions_list_manager; address match score (float, 0.0..1.0) from screening_engine_address_scorer; id document verified (bool) from digital_onboarding_idv; common name cohort clear rate (float, 0.0..1.0) from alert_analytics_peer_cohort; identity affidavit on file (bool) from document_management_system.
+
+Decisions. If the finding is true match, action: Freeze relationship, block transactions and file sanctions report. If the finding is false positive, action: Close alert as false positive and record rationale. If rules of equal precedence disagree, Refer to sanctions compliance officer for manual adjudication.
+
+Rules.
+
+SAN-NAME-HIGH (v1, precedence 3) with effect from 2022-03-01; withdrawn on 2025-06-30. Where name match score is at least 95 AND list type is one of {sdn, un_consolidated, eu_consolidated, uk_ofsi}, the alert shall be treated as: true match. [A conclusive indicator]
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+SAN-CLEARED-OVERRIDE (v1, precedence 5) with effect from 2023-01-01. Where prior adjudication cleared is confirmed AND id document verified is confirmed AND dob match is not present, the alert shall be treated as: false positive. [A conclusive indicator]
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+SAN-NAME-HIGH (v2, precedence 3) with effect from 2025-07-01. Where name match score is at least 92 AND list type is one of {sdn, un_consolidated, eu_consolidated, uk_ofsi} AND nationality match is confirmed, the alert shall be treated as: true match. [A conclusive indicator]
+
+SAN-EXACT-ID (v1, precedence 4) with effect from 2021-06-01. Where national id match is confirmed AND name match score is at least 90, the alert shall be treated as: true match. [A conclusive indicator]
+
+SAN-EMBARGO-RESIDENCE (v1, precedence 1) with effect from 2023-05-01. Where resides in embargoed jurisdiction is confirmed AND name match score is at least 75 AND address match score is at least 0.6, the alert shall be treated as: true match. [A supporting indicator only]
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+SAN-WEAK-ALIAS-PEER (v1, precedence 2) with effect from 2024-02-01. Where alias is weak is confirmed AND common name cohort clear rate is at least 0.9 AND identity affidavit on file is confirmed, the alert shall be treated as: false positive. [A supporting indicator only]
+
+SAN-COMMON-NAME-CLEAR (v1, precedence 2) with effect from 2022-03-01. Where name match score is below 85 AND dob match is not present AND secondary list hit is not present, the alert shall be treated as: false positive. [A conclusive indicator]
+
+Negative findings. A finding that secondary list hit is absent is valid only if at least 3 name variants were searched in ofac_sdn, eu_consolidated, un_consolidated, uk_ofsi covering the last 30 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.

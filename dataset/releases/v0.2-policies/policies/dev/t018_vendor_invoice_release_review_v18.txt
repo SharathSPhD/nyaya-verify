@@ -1,0 +1,31 @@
+PROCEDURE NOTE / t018_vendor_invoice_release_review_v18
+
+Scope. This document governs the invoice fraud suspicion decision for each payment. Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+Data used: bank change days (int, 0.0..3650.0) from ERP_vendor_master; duplicate match score (float, 0.0..1.0) from AP_duplicate_detection_model; goods receipt confirmed (bool) from ERP_three_way_match; invoice amount peer zscore (float, -5.0..15.0) from AP_peer_benchmark_engine; adverse media hit (bool) from adverse_media_vendor_feed; employee vendor link found (bool) from HR_vendor_conflict_screening; vendor age days (int, 0.0..20000.0) from ERP_vendor_master; po match variance pct (float, 0.0..500.0) from ERP_three_way_match.
+
+Decisions. If the finding is suspicious, action: Hold payment and open a procurement fraud investigation. If the finding is cleared, action: Release payment and close the alert. If rules of equal precedence disagree, Route to senior AP fraud analyst for manual review.
+
+RULES (highest precedence first):
+
+- [5] duplicate match score < 0.1 AND po match variance pct <= 0.5 AND vendor age days >= 1825 => cleared (vyapti, eff 2024-01-01)
+
+- [4] employee vendor link found is confirmed AND invoice amount peer zscore > 3 => suspicious (vyapti, eff 2023-06-01)
+
+- [4] goods receipt confirmed is confirmed AND invoice amount peer zscore < 1 AND duplicate match score < 0.3 => cleared (vyapti, eff 2023-06-01)
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+- [3] duplicate match score >= 0.9 => suspicious (vyapti, eff 2021-03-01, end 2025-06-30)
+
+- [3] duplicate match score >= 0.85 AND goods receipt confirmed is not present => suspicious (vyapti, v2, eff 2025-07-01)
+
+- [2] bank change days <= 14 AND vendor age days < 90 AND po match variance pct > 10 => suspicious (indicator, eff 2023-01-01)
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 2 name variants were searched in adverse_media_vendor_feed, sanctions_watchlist_db covering the last 180 days.
+
+Negative findings. A finding that employee vendor link found is absent is valid only if at least 2 name variants were searched in hr_master_records, vendor_address_bank_match_db covering the last 365 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.

@@ -12,8 +12,20 @@ def main(argv=None) -> int:
     p.add_argument("--size", choices=list(SIZES), default="small")
     p.add_argument("--seed", type=int, default=7)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--templates", type=Path, help="directory with dev/test/fresh policy templates: also writes policy documents and outcome histories")
+    p.add_argument("--outcome-splits", default="dev", help="comma list of splits for outcome histories (all splits is ~80 MB)")
+    p.add_argument("--policy-splits", default="dev,test,fresh")
+    p.add_argument("--policies-only", action="store_true", help="skip the transaction data")
     a = p.parse_args(argv)
-    print(json.dumps(generate(a.out, a.size, a.seed)["counts"], indent=2))
+    if not a.policies_only:
+        print(json.dumps(generate(a.out, a.size, a.seed)["counts"], indent=2))
+    if a.templates:
+        from . import outcomes, policy
+        a.out.mkdir(parents=True, exist_ok=True)
+        print(policy.build(a.templates, a.out, tuple(a.policy_splits.split(","))), outcomes.build(a.templates, a.out, tuple(a.outcome_splits.split(","))))
+        if a.policies_only:
+            from .release import write_manifest
+            write_manifest(a.out)
     return 0
 
 
