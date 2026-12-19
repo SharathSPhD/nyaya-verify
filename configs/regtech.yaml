@@ -1,0 +1,41 @@
+# RegTech software + ML tiers (docs/PROCESS_MAP.md, docs/REGTECH_RESEARCH.md). All thresholds are tunable here;
+# none of these numbers is a regulatory standard. Calibrated on finsynth only.
+screening:
+  weights: {jaro_winkler: 0.25, token_set: 0.20, alignment: 0.25, ngram: 0.10, levenshtein: 0.10, phonetic: 0.10}
+  alert_threshold: 0.88
+  review_threshold: 0.75
+  dob_match_bonus: 0.05
+  dob_year_tolerance: 1
+  dob_mismatch_penalty: 0.15
+  country_mismatch_penalty: 0.03
+aml:
+  report_threshold: 10000
+  structuring_band: 0.15
+  structuring_min_count: 3
+  structuring_window_days: 7
+  pass_through_window_hours: 48
+  pass_through_ratio: 0.8
+  fan_min_counterparties: 5
+  fan_window_days: 7
+  velocity_max_count: 30
+  velocity_max_amount: 100000
+  profile_factor: 3.0
+  cycle_max_len: 4
+  chain_min_hops: 3
+fraud:
+  velocity_1h_max: 5
+  velocity_24h_max: 15
+  amount_ratio_warn: 5
+  amount_ratio_high: 15
+  impossible_kmh: 1000
+  shared_device_cards: 3
+  block_score: 0.8
+# ML tier per module. kind: logistic | gbt | anomaly. Models are JSON files written by `nyaya regtech train`.
+ml:
+  models_dir: models/regtech
+  screening: {kind: gbt, rounds: 80}
+  aml:       {kind: gbt, rounds: 80}
+  fraud:     {kind: gbt, rounds: 80}
+  # final = max(rule_signal, ml_score) unless combine: mean
+  combine: max
+  review_at: 0.5

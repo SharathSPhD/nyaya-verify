@@ -3,6 +3,7 @@
   GET  /healthz  /readyz  /metrics (Prometheus)          GET /v1/domains  /v1/schema[/{name}]
   POST /v1/verify/{domain}        {"case":…, "output":{kind,payload,meta}|<raw>, "adapter":…}
   POST /v1/verify/{domain}/batch  {"items":[{case, output, adapter?}, …]}
+  POST /v1/regtech/{screen|aml|fraud}  software+ML tier outputs as evidence (see regtech/api.py)
   GET  /v1/audit/verify           chain integrity of the audit log
   GET  /v1/audit/{case_id}?format=md|json   decision record for one case
 Auth: set NYAYA_API_KEY (or api_key=) and send `Authorization: Bearer <key>` / `X-API-Key`.
@@ -105,6 +106,20 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
             if rid is None:
                 return
             parts = urlparse(self.path).path.strip("/").split("/")
+            if parts[:2] == ["v1", "regtech"] and len(parts) == 3:
+                try:
+                    from .regtech.api import OPS, run
+                    if parts[2] not in OPS:
+                        return self._send(404, {"error": f"use one of {list(OPS)}", "request_id": rid}, rid=rid)
+                    n = int(self.headers.get("Content-Length") or 0)
+                    if n > max_body:
+                        return self._send(413, {"error": "body too large", "request_id": rid}, rid=rid)
+                    out = run(parts[2], json.loads(self.rfile.read(n)))
+                    out["request_id"] = rid
+                    return self._send(200, out, rid=rid)
+                except Exception as e:  # noqa: BLE001 - report to client
+                    nyaya.metrics.error("bad_request")
+                    return self._send(400, {"error": f"{type(e).__name__}: {e}", "request_id": rid}, rid=rid)
             if parts[:2] != ["v1", "verify"] or len(parts) < 3 or parts[2] not in nyaya.domains():
                 return self._send(404, {"error": "use POST /v1/verify/{domain}", "request_id": rid},
                                   rid=rid)
