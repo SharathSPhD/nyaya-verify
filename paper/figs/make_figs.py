@@ -30,3 +30,12 @@ ax.bar(cl,n_,color='#2b6c9e');
 for i,v in enumerate(n_): ax.text(i,v+2,f'{v}/{v}',ha='center',fontsize=7)
 ax.set_ylabel('Oracle-confirmed\nfaults (all flagged)'); ax.set_ylim(0,185)
 plt.tight_layout(); plt.savefig('figs/fig_casrec.pdf'); plt.close()
+# Fig: upadhi comparison
+m=['Nyaya\nupadhi','Opus\njudge','depth-2\ntree','stats\nsubgroup','rule-\ntrace']
+caught=[71,59,60,54,0]; fa=[4,27,3,1,0]
+fig,ax=plt.subplots(figsize=(3.4,2.2)); x=np.arange(5); w=.38
+ax.bar(x-w/2,[100*c/72 for c in caught],w,color='#2b6c9e',label='Faults caught (of 72)')
+ax.bar(x+w/2,[100*f/117 for f in fa],w,color='#d98a2b',label='False alarms (of 117 clean)')
+ax.set_xticks(x); ax.set_xticklabels(m); ax.set_ylabel('%'); ax.set_ylim(0,125)
+ax.legend(frameon=False,fontsize=6.5,loc='upper right',ncol=1)
+plt.tight_layout(); plt.savefig('figs/fig_upadhi.pdf'); plt.close()

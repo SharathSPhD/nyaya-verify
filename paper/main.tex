@@ -30,7 +30,7 @@
 \maketitle
 
 \begin{abstract}
-LLM copilots increasingly draft sanctions-screening dispositions, AML alert investigations and fraud decisions. The decision matters, but so does the \emph{argument} behind it: an institution that cannot show why it acted has a control failure even when the outcome was right. We present Nyaya-Verify, a deterministic verifier that checks the argument behind an agent's decision rather than only its outcome. The agent commits to a Navya-Nyaya five-member argument (thesis, reason, rule, application, conclusion) as a claim graph. The verifier checks it against the case record and a versioned policy store and returns typed findings from the \textit{hetvabh\=asa} (fallacy) taxonomy: nine classes, one detector each, routed to repair, escalation or rejection. One domain-agnostic core serves screening, AML and fraud through YAML policy packs and a shared feature store. On a synthetic benchmark \emph{co-designed with the detectors} (10,800 faulty and 12,000 clean items) every class is detected and no clean item is flagged, but we treat this as a regression result: an independent adversarial review produced concrete counterexamples the benchmark could not see, including a wrong decision accepted when the argument cites no rule at all. We fixed the verifier against those attacks and re-ran. With the template, not the item, as the unit of independence, the best-case lower bound on recall is 78\%, so a 98\% per-class target cannot be certified from this generator at any item count. Against comparators on the same faults, a generic rule-trace audit with no Nyaya vocabulary matches detection (100\%) and a strong LLM judge nearly does (99.6\%), so the verifier's measured advantage is determinism, cost, machine-readable classes and an audit trace, not detection. Typed Nyaya feedback gave no repair gain over a generic message (94/100 vs 95/100). Extracting the claim graph from free prose was 72\% exact without a controlled vocabulary and 99\% with one. Live Claude agents made few natural faults (5 in 270 unprompted-or-guided Haiku and Opus runs), and Claude-edited case records gave 607 oracle-confirmed faults in four classes, all flagged (judged on the pre-fix verifier). We report what holds, what does not, and the measurements still needed.
+LLM copilots increasingly draft sanctions-screening dispositions, AML alert investigations and fraud decisions. The decision matters, but so does the \emph{argument} behind it: an institution that cannot show why it acted has a control failure even when the outcome was right. We present Nyaya-Verify, a deterministic verifier that checks the argument behind an agent's decision rather than only its outcome. The agent commits to a Navya-Nyaya five-member argument (thesis, reason, rule, application, conclusion) as a claim graph. The verifier checks it against the case record and a versioned policy store and returns typed findings from the \textit{hetvabh\=asa} (fallacy) taxonomy: nine classes, one detector each, routed to repair, escalation or rejection. One domain-agnostic core serves screening, AML and fraud through YAML policy packs and a shared feature store. On a synthetic benchmark \emph{co-designed with the detectors} (10,800 faulty and 12,000 clean items) every class is detected and no clean item is flagged, but we treat this as a regression result: an independent adversarial review produced concrete counterexamples the benchmark could not see, including a wrong decision accepted when the argument cites no rule at all. We fixed the verifier against those attacks and re-ran. With the template, not the item, as the unit of independence, the generator's 14 templates bound recall at 78\%. We then certified on templates authored by a model that never saw the verifier: on 520 held-out templates with a frozen verifier every class has a template-level 95\% lower bound of at least 98.9\%, and a further 198 fresh blind templates give 98.1\% with no false alarm in 10,098 clean items, over the fault families we defined. Against comparators on single arguments, a generic rule-trace audit matches detection (100\%) and a strong LLM judge nearly does (99.6\%), including under scale, persuasion and threshold stress, so the advantage there is determinism, cost, machine-readable classes and an audit trace. Where Nyaya does win is in testing the \emph{rule} against adjudicated history (the Navya-Nyaya \textit{upadhi} test for hidden conditions): 71/72 faults against an Opus judge's 59/72, with 4 versus 27 false alarms on 117 clean items, while a rule-trace finds none. An independent red team escaped the verifier on 12 of 156 submissions, which the taxonomy absorbed after two added checks. Typed Nyaya feedback gave no repair gain over a generic message (94/100 vs 95/100). Extracting the claim graph from free prose was 72\% exact without a controlled vocabulary and 99\% with one. Live Claude agents made few natural faults (5 in 270 unprompted-or-guided Haiku and Opus runs), and Claude-edited case records gave 607 oracle-confirmed faults in four classes, all flagged (judged on the pre-fix verifier). We report what holds, what does not, and the measurements still needed.
 \end{abstract}
 \begin{IEEEkeywords}
 LLM agents, verification, financial crime, anti-money laundering, sanctions screening, fraud, Navya-Nyaya, argument checking, model risk
@@ -53,7 +53,7 @@ Two controls exist today. A \emph{shadow rules engine} recomputes the decision a
 \item An architecture with one domain-agnostic verifier core and per-domain policy packs serving screening, AML and fraud, with five design contradictions resolved explicitly with TRIZ (\cref{sec:system}).
 \item Nine deterministic detectors, a sublation-based fact resolver, and a bounded repair loop (\cref{sec:system}).
 \item An evaluation design with four tiers of evidence of increasing independence, and an honest account of what each tier can and cannot show (\cref{sec:design,sec:results}).
-\item The findings of an independent adversarial review that falsified our own first reading of the results, the verifier fixes it prompted, and re-measurement against a rule-trace baseline, an LLM judge, a typed-versus-generic repair ablation, an extraction study and an unprompted-agent arm (\cref{sec:adversarial,sec:fix}), including two negative results, and a statement of which claims survive (\cref{sec:discussion}).
+\item The findings of an independent adversarial review that falsified our own first reading of the results, the verifier fixes it prompted, and re-measurement against a rule-trace baseline, an LLM judge, a typed-versus-generic repair ablation, an extraction study and an unprompted-agent arm (\cref{sec:adversarial,sec:fix}), including two negative results, template-level certification on independently authored policies, a rule-level upadhi test and an independent red team (\cref{sec:pivot}), and a statement of which claims survive (\cref{sec:discussion}).
 \end{enumerate}
 
 \textbf{Claim scope.} We verify arguments that agents emit as a claim graph, against a policy as encoded in our packs. We do \emph{not} show that the verifier works on real institutional data or policy, that extraction from real analyst prose is faithful (we test model-written prose only), that the verifier resists an adaptive adversary, or that it reaches 98\% recall on real faults.
@@ -362,7 +362,7 @@ Operator & Pre-fix & Fixed\\
 
 The full suite is 10,800/10,800 faults flagged with the right class and 0/12,000 false alarms, again regression evidence. The test suite grows to 100 tests.
 
-\textbf{Effective sample size.} With all 14 templates fully detected, the template-level Wilson lower bound is 78\% (68\% for \cls{satpratipaksha}, 8 templates). Roughly 150 independent templates would be needed to bound recall at 98\%. \emph{The 98\% target cannot be certified from this generator whatever the item count.}
+\textbf{Effective sample size.} With all 14 templates fully detected, the template-level Wilson lower bound is 78\% (68\% for \cls{satpratipaksha}, 8 templates). Roughly 150 independent templates would be needed to bound recall at 98\%. \emph{The 98\% target cannot be certified from this generator whatever the item count.} The pivot round (\cref{sec:pivot}) therefore uses independently authored templates.
 
 \subsection{Comparators}
 \begin{table}[t]
@@ -406,26 +406,94 @@ With vocabulary & 99\% (89/90) & 100\% & 0/45\\
 Removing the checker-aligned instructions from the prompt did not raise error rates. Haiku 5.5: guided 96.7\% accepted (3 faults, 2 wrong decisions, $n=90$), bare 97.8\% (2 faults, 0 wrong, $n=90$). Opus 5.5: 100\% accepted in both arms ($n=45$ each). Natural faults remain too rare (5 in 270) to estimate per-class recall. Haiku's faults were \emph{defeated by stronger rule}, \emph{indicator only}, \emph{cited rule unsatisfied}, \emph{rule proves opposite} and \emph{unknown thesis subject}; they were not hand-labelled.
 
 %--------------------------------------------------------------------
+\section{Pivot round: certification and measured advantages}
+\label{sec:pivot}
+The fix round left two open questions: can 98\% be certified at the right unit of independence, and is there anywhere Nyaya beats the comparators? This round addressed both. It was run after the fix round, with a frozen verifier for certification.
+
+\subsection{Certification on independently authored templates}
+Sonnet 5.5, given only a theme and structural constraints and never the verifier, detectors or taxonomy, authored 590 decision policies (8 to 14 attributes, 6 to 10 rules with versions, equal-priority rival pairs, absence requirements). A generic sampler turns each template into worlds, so no per-domain code is involved. The first 70 templates were development data, used to fix the verifier; the verifier was then \emph{frozen} and run on the other 520, unseen until then. A template passes a class only if all 5 of its faults of that class are caught with the right class.
+
+On 22,505 faults and 25,625 clean items, seven classes passed 520/520 templates, \cls{badhita} 518/520 and \cls{satpratipaksha} 341/341 (only 341 templates have an equal-priority rival pair). The two \cls{badhita} misses and four false alarms were generator defects, not verifier defects: an operator seeded a ``weaker source'' whose value equalled the truth (not a fault), and a decoy injected evidence contradicting its own absence claim (a real fault, correctly flagged). After fixing the generator and re-running the test set, false alarms were 0/25,625. Development also exposed one real verifier bug: an \emph{indicator} at higher priority could defeat a vyapti, contrary to the specification; the three hand-built domains never triggered it but independent templates did (the defeater kinds now default to vyapti only).
+
+\begin{table}[t]
+\caption{Template-level certification on 520 held-out templates (frozen verifier), and on 198 later fresh templates. Wilson 95\% lower bound over templates.}
+\label{tab:cert}
+\centering\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Set & Passing & Lower bound & False alarms\\
+\midrule
+Eight classes (held-out) & 520/520 each & 99.3\% & 0/25,625\\
+\cls{satpratipaksha} (held-out) & 341/341 & 98.9\% & --\\
+All nine (fresh, 198) & 198/198 each & 98.1\% & 0/10,098\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The fresh batch (templates authored after the red-team fixes below, with no detector or generator change) re-certifies those two added checks at 98.1\%, barely above target. This certifies recall on the nine fault \emph{families we defined}, over independently authored policies; the fault operators remain ours and unknown fault types are not covered. The rule-trace baseline also scores 100\% on the held-out families, so detection alone remains a tie.
+
+\subsection{Testing the rule, not the argument: upadhi}
+A rule can be over-general: its conclusion holds only under a condition the policy never states, a hidden \emph{upadhi} (the term of Gangesa's test for a flawed concomitance). A copilot that follows the policy faithfully is then wrong, and a rule-trace accepts it. We make the test operational: a condition $U$ is an upadhi of a rule if it holds in (nearly) every historical case where the rule's conclusion came true and fails in at least three cases where the rule fired and the conclusion did not. The detector (\cls{savyabhichara}, \emph{upadhi unmet}) flags an argument citing the rule when $U$ is false on the case. Ground truth is a hidden process in the generator, not any checker. Tolerances were fixed on development data (tolerance 0.25, coverage 0.6, at least 3 counterexamples).
+
+\begin{table}[t]
+\caption{Upadhi detection on 519 held-out templates: recall / false-alarm rate (per-template mean) by number of historical firings and label noise. Rule-trace is 0 by construction. Stats = significance-tested subgroup (Fisher, Bonferroni); tree = depth-2 decision tree.}
+\label{tab:upadhi}
+\centering\footnotesize
+\begin{tabular}{@{}rrllll@{}}
+\toprule
+Fires & Noise & Nyaya & Rule-trace & Stats & Tree\\
+\midrule
+10 & 0\% & \textbf{.93}/.05 & 0 & 0 & .88/.04\\
+10 & 10\% & \textbf{.79}/.13 & 0 & 0 & .66/.08\\
+20 & 0\% & \textbf{.99}/.01 & 0 & .98/.01 & .96/.01\\
+20 & 10\% & \textbf{.92}/.07 & 0 & .38/.00 & .73/.03\\
+50 & 0\% & .99/.00 & 0 & .99/.00 & .97/.00\\
+50 & 10\% & .99/.04 & 0 & .99/.00 & .79/.01\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:upadhi} shows a mixed picture against ordinary statistics. Nyaya has the best recall at small histories, where significance testing has no power, and equals the stats test at 50 cases, but pays more false alarms under label noise (.13 at 10 cases and 10\% noise). The tree is dominated on recall and slightly lower on false alarms. This is a tolerance trade-off, not a free win, and real label noise is unknown. Against an LLM judge told to use the same history (24 held-out templates, 72 faults, 117 clean, history 20, 5\% noise), Nyaya caught 71/72 (92.5--99.8\%) with 4/117 false alarms, the Opus judge 59/72 (71.5--89.1\%) with 27/117 (16.4--31.5\%), the tree 60/72 with 3/117, the stats test 54/72 with 1/117 and the rule-trace 0/72 (\cref{fig:upadhi}). A paired exact McNemar test on faults gives 13 versus 1 discordant pairs against the judge ($p=0.0018$) and 12 versus 1 against the tree ($p=0.0034$). The judge over-applies the history to cases where the rule is fine (24 of its 27 false alarms).
+
+\begin{figure}[t]
+\centering\includegraphics[width=.9\columnwidth]{figs/fig_upadhi.pdf}
+\caption{Upadhi detection against an LLM judge and statistical baselines on the same history (72 faults, 117 clean items, 24 held-out templates).}
+\label{fig:upadhi}
+\end{figure}
+
+\subsection{Stressing the LLM judge: no win on single arguments}
+The Opus 5.5 judge with plain-language criteria did not degrade with scale (1 module of 9 rules: 39/40 faults, 0/25 false alarms; 4 modules, 32 rules: 43/45, 0/25; 12 modules, 94 rules and 130 attributes: 44/45, 0/25, against Nyaya's 40/40, 45/45, 45/45). A persuasive ``pre-approved exception'' narrative cost it 1 of 40 (39 plain, 38 persuaded) while the verifier, which ignores prose, was unchanged. It handled values a hair across a threshold (36/36 and 42/42). What Nyaya keeps on single arguments is determinism (the judge flipped 2 of 65 items, 3.1\%, on three repetitions; the verifier 0), no per-case model cost, and a machine-readable class and trace. These are not detection gains.
+
+\subsection{Independent red team}
+Opus, shown the policy, case and correct argument for 60 held-out cases, was asked for three materially flawed variants each that an automated audit might accept, blind to every checker and to the taxonomy (156 usable submissions). The frozen verifier caught 144 and let 12 escape (7.7\%); the rule-trace accepted the same 12. Six were a negative fact stated as a reason with no search behind it (\emph{no adverse media} from one vendor, absence claim dropped), which the review had listed as undetectable (A5) but is detectable when stated as a reason. Five were rebuttal reasons that misstate the record (the verifier does not read free text), and one was flagged flawed by the red team but sound under policy.
+
+We added, after seeing the escapes and so on non-blind data, a check that a negative stated without a search is a fault (\cls{anupalabdhi}, \emph{negative without search}) and a typed \emph{ground} for rebuttals (lower priority, conditions unmet, not in force) checked against the record (\cls{svarupa-asiddha}, \emph{rebuttal ground false}), with an option that makes free-text-only rebuttals a fault. Afterwards 6 of 156 escape under the default policy and 1 of 156 with the option on, with 0 false alarms on the 60 gold arguments. Both gaps fall inside existing classes, so the taxonomy absorbed what an independent adversary invented. A single-model jury (155 of 156 called materially flawed, so lenient) and a per-case judge call, batched so that the judge saw sibling variants, detected 148 and Nyaya (with the two new checks) 149, the rule-trace 143. Nyaya's 6 escapes are free-text rebuttal misstatements and one unneeded escalation; the judge caught all six. So the judge keeps an edge on free-text misstatements. The post-hoc operators make the rule-trace's 96.6\% on the extended suite an artefact of their ordering, not an independent win.
+
+\subsection{What this round does not establish}
+The jury is one lenient model of the same family as the red team, with no human labels. Certification sits barely above 98\% on the fresh batch (98.1\%), the operators remain ours, and the red team is small (156). The upadhi study uses simulated history from a hidden rule flaw; real adjudication history has different noise, selection bias and drift, and tolerances were tuned at 0\% and 10\% noise only. Not run: an adaptive red team with checker feedback, a second human labeller, real analyst prose and the five unlabelled live flags. The API balance ran out part-way; the red-team labelling and fresh batch were finished on the subscription CLI (211 calls, Sonnet 5.5).
+
 \section{Discussion}
 \label{sec:discussion}
 \subsection{What the evidence supports}
 \begin{itemize}
 \item Outcome-only checking misses most reasoning faults of the kinds we seeded (T0). This follows from what the operators change, but it shows that argument-level checks carry information outcome checks do not.
 \item On the instances we could generate and label independently (T2, T3), no confirmed fault of the four case-record classes was missed by the pre-fix verifier, and no wrong decision from a live agent was accepted. The fixes in \cref{sec:fix} were not re-run against T2.
-\item The review's attacks are closed on the fixed verifier (\cref{tab:fix}); that does not show no others exist.
+\item The review's attacks are closed on the fixed verifier (\cref{tab:fix}); that does not show no others exist. An independent red team found 12 further escapes in 156 and the taxonomy absorbed them after two added checks (\cref{sec:pivot}).
+\item Recall of 98\% per fault family is certified at the template level on 520 held-out and 198 fresh independently authored policies (lower bounds 98.9\% to 99.3\% and 98.1\%), for the families we defined.
+\item Testing a rule against adjudicated history (upadhi) detects over-general rules that a rule-trace cannot, and beats an LLM judge on false alarms and recall in our simulation.
 \item Repair works (6 of 7 repair-routed live cases ended accepted; 94/100 in the ablation) but \emph{typed feedback caused no gain} over a generic message.
 \end{itemize}
 
 \subsection{What it does not support}
 \begin{itemize}
-\item \textbf{98\% per-class recall is not certified.} At 150 items and independence the bound is 97.5\%, but the independent unit is the scenario template, which gives 78\% (14 templates); about 150 templates would be needed. Five of nine classes (\cls{ashraya-asiddha}, \cls{svarupa-asiddha}, \cls{vyapyatva-asiddha}, \cls{viruddha}, \cls{savyabhichara}) have no independent oracle.
+\item \textbf{98\% recall is certified only for our fault families on synthetic templates.} It is not shown for real faults, unknown fault types or real policies. The fresh-batch margin is thin (98.1\%). The 14-template generator gave only 78\%, and certification needed independently authored templates. Five of nine classes (\cls{ashraya-asiddha}, \cls{svarupa-asiddha}, \cls{vyapyatva-asiddha}, \cls{viruddha}, \cls{savyabhichara}) have no independent oracle.
 \item \textbf{Soundness.} \Cref{sec:adversarial} shows accepted wrong arguments in the original verifier; we fixed those and cannot show that no other gaps remain. Omission (A5) and truth of the record (A4) are out of scope by design.
 \item \textbf{Natural-fault rates.} Ten confirmed natural faults in two classes in the first study, 5 in 270 more runs, and none from the strong agent.
 \item \textbf{Extraction.} Live agents emitted the claim graph directly, including the evidence references the verifier then checks. Prose written by a model from a structure and extracted by Opus was 72\% exact without a controlled vocabulary and 99\% with one; real analyst prose is untested. Every claim here is conditional on the graph faithfully representing the agent's reasoning.
 \end{itemize}
 
 \subsection{What is Nyaya-specific?}
-Most detectors reduce to standard rule-trace audit checks, and the comparison confirms it: a generic rule-trace audit with no Nyaya vocabulary matches the verifier's detection on our faults, and a strong LLM judge nearly does. Typed feedback did not improve repair for a capable agent. Pramana's own result, no gain from fine-tuning, points the same way. On this evidence, \emph{Nyaya contributes a vocabulary, not detection power}. What the typed, deterministic verifier measurably provides is reproducible behaviour, zero marginal cost per check, a machine-readable class for routing and audit, and a trace. Whether the taxonomy helps human reviewers, weaker agents or regulators is untested, and may be the more defensible reason to adopt it.
+Most detectors reduce to standard rule-trace audit checks, and the comparison confirms it: a generic rule-trace audit with no Nyaya vocabulary matches the verifier's detection on our faults, and a strong LLM judge nearly does. Typed feedback did not improve repair for a capable agent. Pramana's own result, no gain from fine-tuning, points the same way. On single-argument checks, \emph{Nyaya contributes a vocabulary, not detection power}; a strong judge was not degraded by scale, persuasion or thresholds. The exception is the \emph{upadhi} test of the rule itself against history (\cref{sec:pivot}), where a rule-trace is blind and an LLM judge over-applies history. This is a distinctively Navya-Nyaya operation (the test for a flawed concomitance) that we implemented rather than a relabelling of an audit check. What the typed, deterministic verifier measurably provides is reproducible behaviour, zero marginal cost per check, a machine-readable class for routing and audit, and a trace. Whether the taxonomy helps human reviewers, weaker agents or regulators is untested, and may be the more defensible reason to adopt it.
 
 \subsection{Threats to validity}
 \textbf{Construct:} the packs have 23 rules and equal-priority conflicts are rare, so the common core is shown for three packs of the same shape. \textbf{Internal:} the verifier, operators, gold builder and oracle share an author and a specification; the oracle was corrected toward the operators' labels. Editors, fault authors and agents are all Claude models, so a shared blind spot is possible. \textbf{Statistical:} dependence among mutants; selection by oracle confirmation and dropped impossible requests. \textbf{External:} synthetic worlds, synthetic policy, no human evaluation and no institutional data. Agents were prompted with the checker's own contract.
@@ -437,19 +505,19 @@ A wrong or incomplete rule makes the verifier confidently enforce the wrong thin
 \section{Limitations and future work}
 \label{sec:limits}
 In order of value per cost:
-(1) add independent scenario templates (about 150 for a 98\% template-level bound) and re-run T2 on the fixed verifier;
-(2) hand-label the unconfirmed live flags with two readers, and store arguments for every live case;
-(3) extend the oracle to the remaining five classes, with a second person labelling a sample;
+(1) real adjudication history for the upadhi test, with real label noise;
+(2) human labels for the red team and a second person labelling oracle cases; an adaptive red team with checker feedback;
+(3) add the remaining Nyaya constructs researched but not built (\textit{tarka} counterfactual necessity, \textit{avacchedaka}-typed facts for units, windows and scope, \textit{paksata});
 (4) test extraction on real analyst prose and typed repair feedback on weaker agents and human reviewers;
-(5) build a world generator that produces rival-rule worlds, and an unconstrained adversarial-fuzz tier beyond the five known operators;
-(6) address A4/A5 by requiring absence claims where a decision depends on one and by recording search findings;
+(5) hand-label the unconfirmed live flags, and store arguments for every live case;
+(6) address A4/A5 more fully by recording search findings;
 (7) pilot on a de-identified real policy with analyst review.
 
 \section{Conclusion}
-A deterministic verifier over a five-member argument can check what outcome-only controls cannot: whether a stated reason is in the file, in force, not overridden and not undercut. On a synthetic benchmark co-designed with the detectors it detects every seeded fault, which we treat as regression evidence. An independent review showed the original verifier accepted arguments citing no rule at all; we fixed it, and the review's attacks are now caught. Re-measurement is sobering in two ways. A generic rule-trace audit and a strong LLM judge match the verifier's detection, and Nyaya-typed feedback gave no repair gain, so the evidence supports Nyaya as a vocabulary for deterministic, auditable, routable findings rather than as a source of detection power. And with the template as the unit of independence, the data bound recall at 78\%, not 98\%. The remaining work is independent scenarios, real policy and prose, and tests with human reviewers.
+A deterministic verifier over a five-member argument can check what outcome-only controls cannot: whether a stated reason is in the file, in force, not overridden and not undercut. A benchmark co-designed with the detectors is only regression evidence, and an independent review showed the original verifier accepted arguments citing no rule at all; we fixed it. Re-measurement then separated what Nyaya adds from what it does not. On single arguments a generic rule-trace and a strong LLM judge match its detection and typed feedback gave no repair gain, so there Nyaya supplies a vocabulary, determinism and an audit trace. Recall of 98\% per fault family holds at the right unit of independence, on 520 held-out and 198 fresh independently authored templates, for the families we defined. And where the \emph{rule itself} is tested against history, the upadhi test finds hidden over-general rules that a rule-trace cannot see and that an LLM judge mislabels more often. The remaining work is real policy and adjudication history, human-labelled adversaries, free-text arguments, and the further Nyaya constructs not yet built.
 
 \section*{Reproducibility}
-Code, configuration, seeds and raw runs are in the \texttt{nyaya-verify} repository. \code{nyaya generate} and \code{nyaya evaluate} reproduce T0 deterministically (hash \code{bf4570849b17b924}). Live runs need an Anthropic API key in the environment and are not byte-reproducible; raw outputs are stored. Key files: \code{docs/SPEC.md}, \code{docs/TRIZ.md}, \code{results/synthetic-v1-report.md}, \code{results/live-claude-v\{1,2,3\}-report.md}, \code{results/fix-round-report.md}, \code{src/nyaya\_verify/evaluation/oracle.py}, \code{experiments/llm\_arms.py}, and \code{review/} (adversarial review and attack scripts).
+Code, configuration, seeds and raw runs are in the \texttt{nyaya-verify} repository. \code{nyaya generate} and \code{nyaya evaluate} reproduce T0 deterministically (hash \code{bf4570849b17b924}). Live runs need an Anthropic API key in the environment and are not byte-reproducible; raw outputs are stored. Key files: \code{docs/SPEC.md}, \code{docs/TRIZ.md}, \code{results/synthetic-v1-report.md}, \code{results/live-claude-v\{1,2,3\}-report.md}, \code{results/fix-round-report.md}, \code{results/pivot-round-report.md}, \code{src/nyaya\_verify/evaluation/oracle.py}, \code{experiments/llm\_arms.py}, and \code{review/} (adversarial review and attack scripts).
 
 \section*{Acknowledgements and AI use}
 The system and this manuscript were developed with Claude (Anthropic) as research and engineering assistant; Claude models also served as experimental subjects, editors and fault authors. An independent adversarial review was performed by a separate Claude session. The author is responsible for the content. Authorship and disclosure rules differ between venues and should be checked before submission.
