@@ -1,0 +1,166 @@
+Turn each policy document below into machine rules. For each return an object with "name" (the policy name after POLICY) and "rules": a list of {"id","version","kind" ("vyapti" or "indicator"),"priority" (int),"effective_from","effective_to" (or null),"conclusion","conditions": [{"attr","op" (eq|ne|gt|ge|lt|le|in),"value"}]} (all conditions must hold; use snake_case attribute names as in the data section). Ignore text that is not a rule. Return ONLY a JSON list, one object per policy.
+
+=== POLICY t000_retail_sanctions_name_screening_alert_disposition ===
+PROCEDURE NOTE / t000_retail_sanctions_name_screening_ale
+
+Scope. This document governs the sanctions match decision for each customer. Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Data used: name match score (float, 0.0..100.0) from fuzzy_matching_engine; alias match (bool) from screening_platform; dob comparison (enum, values exact/year_only/mismatch/not_available) from kyc_core_banking; id number comparison (enum, values exact/partial/mismatch/not_available) from kyc_document_store; list program (enum, values SDN_OFAC/EU_consolidated/UN_1267/HMT_UK/other) from sanctions_list_provider; prior clearance same entry (bool) from case_management_system; list entry updated since clearance (bool) from sanctions_list_provider; customer tenure months (int, 0.0..600.0) from core_banking; adverse media hit (bool) from media_screening_vendors.
+
+Decisions. If the finding is true match, action: freeze account and file sanctions report. If the finding is false positive, action: close alert as false positive. If rules of equal precedence disagree, refer to sanctions officer.
+
+RULES (highest precedence first):
+
+- [5] prior clearance same entry is confirmed AND list entry updated since clearance is not present AND id number comparison != exact => false positive (vyapti, eff 2023-01-15)
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+- [4] id number comparison = exact AND name match score >= 85 => true match (vyapti, eff 2021-03-01)
+
+- [4] list program = UN_1267 AND name match score >= 90 AND dob comparison in [exact, year_only] => true match (vyapti, eff 2024-09-01)
+
+- [3] dob comparison = mismatch AND id number comparison = mismatch AND name match score < 92 => false positive (vyapti, eff 2022-06-01)
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+- [2] name match score >= 80 AND dob comparison = exact => true match (indicator, eff 2021-03-01, end 2025-06-30)
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+- [2] name match score >= 75 AND dob comparison = exact AND list program in [SDN_OFAC, EU_consolidated, UN_1267] => true match (indicator, v2, eff 2025-07-01)
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+- [2] alias match is confirmed AND list program in [SDN_OFAC, UN_1267] => true match (indicator, eff 2022-06-01)
+
+- [1] customer tenure months >= 60 AND name match score < 75 => false positive (indicator, eff 2024-02-01)
+
+- [1] list program = other AND name match score < 85 AND alias match is not present => false positive (indicator, eff 2025-03-01)
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 3 name variants were searched in world_check, dow_jones_factiva, internal_case_db covering the last 90 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+
+=== POLICY t001_corporate_counterparty_sanctions_alert_triage_v1 ===
+# Triage of sanctions-screening alerts on corporate counterparties, combining list hits, ownership look-through, jurisdiction exposure and name-match quality to decide whether to freeze or close the alert.
+
+Scope. This document governs the sanctions exposure decision for each counterparty. Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+Data used: name match score (float, 0.0..100.0) from fuzzy_name_screening_engine; exact list hit (bool) from consolidated_sanctions_list_feed; designated owner pct (float, 0.0..100.0) from corporate_registry_extracts; jurisdiction risk tier (enum, values comprehensive_sanctions/high/elevated/standard) from country_risk_master; adverse media hit (bool) from adverse_media_aggregator; beneficial owner verified (bool) from kyb_document_vault; sanctioned region revenue share pct (float, 0.0..100.0) from customer_financial_statements; entity age months (int, 0.0..1200.0) from corporate_registry_extracts; peer group deviation zscore (float, -5.0..10.0) from peer_benchmarking_model; alias match count (int, 0.0..50.0) from fuzzy_name_screening_engine; prior false positive clearances (int, 0.0..20.0) from alert_case_management.
+
+Decisions. If the finding is potential match, action: freeze onboarding and refer to sanctions compliance. If the finding is no match, action: close alert as false positive. If rules of equal precedence disagree, escalate to mlro for manual review.
+
+Rules.
+
+Under rule SAN-002 (version 1) with effect from 2022-03-01, a conclusive indicator applies: if jurisdiction risk tier is comprehensive_sanctions, and name match score is at least 85, the outcome is potential match; this carries precedence level 4.
+
+Under rule SAN-009 (version 1) with effect from 2024-01-01, a conclusive indicator applies: if beneficial owner verified is confirmed, and entity age months is at least 60, and name match score is below 60, and sanctioned region revenue share pct is below 5, the outcome is no match; this carries precedence level 2.
+
+Under rule SAN-004 (version 1) with effect from 2022-06-01, a supporting indicator only applies: if name match score is at least 70, and alias match count is at least 2, the outcome is potential match; this carries precedence level 1.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Under rule SAN-008 (version 1) with effect from 2023-05-01, a supporting indicator only applies: if prior false positive clearances is at least 3, and name match score is below 75, and alias match count does not exceed 0, the outcome is no match; this carries precedence level 2.
+
+Under rule SAN-007 (version 1) with effect from 2022-01-01, a conclusive indicator applies: if exact list hit is not present, and name match score is below 40, and adverse media hit is not present, and jurisdiction risk tier is standard, the outcome is no match; this carries precedence level 2.
+
+Under rule SAN-003 (version 1) with effect from 2020-01-01; withdrawn on 2025-06-30, a conclusive indicator applies: if designated owner pct is at least 50, the outcome is potential match; this carries precedence level 3.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Under rule SAN-005 (version 1) with effect from 2023-01-01, a supporting indicator only applies: if sanctioned region revenue share pct is at least 25, and beneficial owner verified is not present, the outcome is potential match; this carries precedence level 1.
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Under rule SAN-001 (version 1) with effect from 2021-01-01, a conclusive indicator applies: if exact list hit is confirmed, the outcome is potential match; this carries precedence level 4.
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Under rule SAN-003 (version 2) with effect from 2025-07-01, a conclusive indicator applies: if designated owner pct is at least 40, and jurisdiction risk tier is one of {comprehensive_sanctions, high}, the outcome is potential match; this carries precedence level 3.
+
+Under rule SAN-006 (version 1) with effect from 2024-02-01, a supporting indicator only applies: if peer group deviation zscore is at least 3, and entity age months is below 12, and jurisdiction risk tier is one of {high, elevated}, the outcome is potential match; this carries precedence level 1.
+
+Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 3 name variants were searched in dow_jones_risk_center, lexisnexis_bridger, internal_case_history covering the last 90 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+
+=== POLICY t002_pep_onboarding_screening_policy_2 ===
+PROCEDURE NOTE / t002_pep_onboarding_screening_policy_2
+
+Scope. This document governs the pep exposure decision for each customer. This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Data used: name match score (float, 0.0..100.0) from fuzzy_name_screening_engine; dob match status (enum, values exact/year_only/mismatch/not_available) from kyc_identity_store; pep list category (enum, values none/foreign_senior_official/domestic_senior_official/family_member/close_associate/state_enterprise_executive) from commercial_pep_data_vendor; onboarding channel (enum, values branch/digital/intermediary) from onboarding_workflow_system; months since leaving office (int, 0.0..600.0) from commercial_pep_data_vendor; adverse media hit (bool) from adverse_media_aggregator; pep database hit (bool) from pep_screening_results_table; expected monthly volume usd (int, 0.0..5000000.0) from customer_declared_profile; income to peer median ratio (float, 0.0..20.0) from peer_group_analytics; prior false positive cleared (bool) from case_management_system.
+
+Decisions. If the finding is pep exposure confirmed, action: Route to enhanced due diligence and obtain senior management approval before account opening. If the finding is no pep exposure, action: Proceed with standard onboarding and record the screening outcome. If rules of equal precedence disagree, Refer to the compliance officer for manual PEP review before any onboarding decision.
+
+RULES (highest precedence first):
+
+- [5] prior false positive cleared is confirmed AND dob match status = mismatch => no pep exposure (vyapti, eff 2024-07-01)
+
+- [4] pep database hit is confirmed AND dob match status = exact => pep exposure confirmed (vyapti, eff 2023-03-01)
+
+- [3] name match score >= 90 AND pep list category in [foreign_senior_official, domestic_senior_official, state_enterprise_executive] => pep exposure confirmed (vyapti, eff 2022-01-01, end 2025-03-31)
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+- [3] name match score >= 80 AND pep list category in [foreign_senior_official, domestic_senior_official, state_enterprise_executive] => pep exposure confirmed (vyapti, v2, eff 2025-04-01)
+
+- [3] pep list category in [domestic_senior_official, family_member] AND months since leaving office > 120 => no pep exposure (vyapti, eff 2024-01-15)
+
+- [2] adverse media hit is confirmed AND onboarding channel = intermediary => pep exposure confirmed (indicator, eff 2023-06-01)
+
+Negative findings. A finding that pep database hit is absent is valid only if at least 3 name variants were searched in worldcheck, dowjones_rca, national_pep_registry covering the last 365 days.
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 2 name variants were searched in dow_jones_adverse_media, internal_case_db, regional_news_index covering the last 1095 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+
+=== POLICY t003_retail_aml_cash_structuring_review_v3 ===
+# Alert disposition for retail-account AML monitoring, focused on cash structuring, peer-deviation and high-risk-jurisdiction wire activity.
+
+Scope. This document governs the suspicion decision for each account. This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Data used: cash deposit total 7d (float, 0.0..500000.0) from core_banking_ledger; structuring pattern score (float, 0.0..1.0) from ml_scenario_engine; distinct depositing branches 7d (int, 0.0..30.0) from branch_teller_system; account age days (int, 0.0..20000.0) from core_banking_ledger; peer volume ratio (float, 0.0..50.0) from peer_group_analytics; customer segment (enum, values salaried/student/pensioner/self_employed/gig_worker) from crm_kyc_profile; adverse media hit (bool) from news_screening_vendor; linked party alert found (bool) from case_management_system; payroll income verified (bool) from employer_letter_repository; hrj wire count 30d (int, 0.0..50.0) from payments_hub.
+
+Decisions. If the finding is suspicious, action: Open investigation case and prepare suspicious activity report referral. If the finding is not suspicious, action: Close alert with documented rationale. If rules of equal precedence disagree, Refer to senior AML investigator for manual review.
+
+Rules.
+
+Under rule R-CASH-STRUCT (version 1) with effect from 2021-01-01; withdrawn on 2025-06-30, a conclusive indicator applies: if structuring pattern score is at least 0.85, and cash deposit total 7d is at least 15000, the outcome is suspicious; this carries precedence level 4.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Under rule R-PEER-NEWACCT (version 1) with effect from 2024-02-01, a supporting indicator only applies: if peer volume ratio is at least 8, and account age days is below 90, the outcome is suspicious; this carries precedence level 2.
+
+Under rule R-CASH-STRUCT (version 2) with effect from 2025-07-01, a conclusive indicator applies: if structuring pattern score is at least 0.8, and cash deposit total 7d is at least 12000, and distinct depositing branches 7d is at least 3, the outcome is suspicious; this carries precedence level 4.
+
+Under rule R-MULTIBRANCH (version 1) with effect from 2022-09-01, a supporting indicator only applies: if distinct depositing branches 7d is at least 4, and cash deposit total 7d is at least 5000, the outcome is suspicious; this carries precedence level 2.
+
+Under rule R-HRJ-MEDIA (version 1) with effect from 2022-03-01, a conclusive indicator applies: if hrj wire count 30d is at least 3, and adverse media hit is confirmed, the outcome is suspicious; this carries precedence level 5.
+
+Under rule R-CLEAR-LOWCASH (version 1) with effect from 2023-06-01, a conclusive indicator applies: if adverse media hit is not present, and linked party alert found is not present, and cash deposit total 7d is below 3000, the outcome is not suspicious; this carries precedence level 3.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Under rule R-CLEAR-PAYROLL (version 1) with effect from 2023-01-15, a conclusive indicator applies: if payroll income verified is confirmed, and customer segment is one of {salaried, pensioner}, and structuring pattern score is below 0.3, the outcome is not suspicious; this carries precedence level 3.
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 2 name variants were searched in news_screening_vendor, internal_watchlist, regulatory_enforcement_feed covering the last 365 days.
+
+Negative findings. A finding that linked party alert found is absent is valid only if at least 2 name variants were searched in case_management_system, fiu_bulletin_archive covering the last 180 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.

@@ -37,3 +37,12 @@ def test_free_text_without_claim_escalates_not_raises():
     v = Nyaya().verify("aml", case, "Looked fine to me, probably ok.", adapter="narrative")
     assert v.verdict == "escalate"
     assert v.trace.findings[0].subtype == "unextractable_claim"
+
+
+def test_overclaimed_certainty_flagged_and_plain_prose_not():
+    case, gold = make("aml", 3)
+    assert not any(f.subtype == "unwarranted_certainty" for f in _verify(case, gold).findings)
+    gold.narrative += " This is confirmed proceeds of crime."
+    v = _verify(case, gold)
+    assert any(f.subtype == "unwarranted_certainty" for f in v.findings)
+    assert v.verdict != "accept"
