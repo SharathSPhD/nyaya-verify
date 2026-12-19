@@ -39,6 +39,16 @@ def run_pair(seed: int, n: int, days: int, params=None):
     t_cust = time.time() - t0
     from fintwin.model import EPOCH
     cust_rows = [((datetime_to_day(t["ts"], EPOCH)), t["src_account"], t["dst_account"], t["amount"], t["payment_format"]) for t in w.led.txns]
+    # same-population replicates (engine rng only) give the noise floor for 'same model, same population'
+    mrep = TwinModel(w, seed=seed * 101 + 7, params=params)
+    mrep.run(days)
+    w.led.txns = []
+    w.led._n = 0
+    w.cfg.seed = seed + 5000
+    run_baseline(w)
+    cust_rep = [((datetime_to_day(t["ts"], EPOCH)), t["src_account"], t["dst_account"], t["amount"], t["payment_format"]) for t in w.led.txns]
+    w.cfg.seed = seed
+    mm.rep_rows = (cust_rep, list(mrep.txns))
     return w, cust_rows, mesa_rows, t_cust, t_mesa, mm
 
 
@@ -87,8 +97,9 @@ def ks(a, b):
 def main(seeds=8, n=3000, days=150, out="twin/results/mesa-docking.json"):
     runs = []
     for s in range(1, seeds + 1):
-        w, cr, mr, tc, tm, _ = run_pair(s, n, days)
-        runs.append(dict(custom=metrics(w, cr, days), mesa=metrics(w, mr, days), t_custom=tc, t_mesa=tm))
+        w, cr, mr, tc, tm, mm = run_pair(s, n, days)
+        runs.append(dict(custom=metrics(w, cr, days), mesa=metrics(w, mr, days), t_custom=tc, t_mesa=tm,
+                         custom_rep=metrics(w, mm.rep_rows[0], days), mesa_rep=metrics(w, mm.rep_rows[1], days)))
         print("seed", s, "custom", len(cr), "mesa", len(mr), flush=True)
     res = {"seeds": seeds, "n_persons": n, "days": days, "tests": {}}
     # 1 aggregate counts, TOST equivalence on log ratio (margin +-5%)
@@ -108,32 +119,37 @@ def main(seeds=8, n=3000, days=150, out="twin/results/mesa-docking.json"):
     # 2 distributions: engine-vs-engine KS compared with within-engine noise floor (seed i vs seed i+1, different populations -> use mesa vs mesa seeds too)
     def pooled(key, eng, f=None):
         return np.concatenate([(r[eng]["amts"][f] if key == "amts" else r[eng][key]) for r in runs])
+
+    def floor_test(get):
+        """paired D(custom, mesa) vs same-population replicate floor D(custom, custom'); one-sided Wilcoxon: is cross-engine D larger?"""
+        cross = np.array([get(r["custom"], r["mesa"]) for r in runs])
+        fl = np.array([0.5 * (get(r["custom"], r["custom_rep"]) + get(r["mesa"], r["mesa_rep"])) for r in runs])
+        p = float(stats.wilcoxon(cross - fl, alternative="greater").pvalue) if np.any(cross != fl) else 1.0
+        return dict(cross_engine_D=round(float(cross.mean()), 4), replicate_floor_D=round(float(fl.mean()), 4),
+                    excess_D=round(float((cross - fl).mean()), 4), wilcoxon_p_cross_larger=round(p, 4), distinguishable=bool(p < 0.05))
     for f in FORMATS:
-        a, b = pooled("amts", "custom", f), pooled("amts", "mesa", f)
-        noise = [ks(runs[i]["custom"]["amts"][f], runs[i + 1]["custom"]["amts"][f]) for i in range(len(runs) - 1)]
-        noise_m = [ks(runs[i]["mesa"]["amts"][f], runs[i + 1]["mesa"]["amts"][f]) for i in range(len(runs) - 1)]
-        paired = [ks(r["custom"]["amts"][f], r["mesa"]["amts"][f]) for r in runs]
-        res["tests"][f"amount_ks_{f}"] = dict(pooled_D=round(ks(a, b), 4), paired_D_mean=round(float(np.mean(paired)), 4),
-                                              noise_floor_custom_D=round(float(np.mean(noise)), 4), noise_floor_mesa_D=round(float(np.mean(noise_m)), 4),
-                                              within_noise=bool(np.mean(paired) <= max(np.mean(noise), np.mean(noise_m)) * 1.5))
+        res["tests"][f"amount_ks_{f}"] = dict(pooled_D=round(ks(pooled("amts", "custom", f), pooled("amts", "mesa", f)), 4),
+                                              **floor_test(lambda a, b, f=f: ks(a["amts"][f], b["amts"][f])))
     for key in ("od", "idg"):
-        paired = [ks(r["custom"][key], r["mesa"][key]) for r in runs]
-        noise = [ks(runs[i]["custom"][key], runs[i + 1]["custom"][key]) for i in range(len(runs) - 1)]
-        res["tests"][f"{key}_degree_ks"] = dict(paired_D_mean=round(float(np.mean(paired)), 4), noise_floor_D=round(float(np.mean(noise)), 4),
-                                                within_noise=bool(np.mean(paired) <= np.mean(noise) * 1.5))
+        res["tests"][f"{key}_degree_ks"] = floor_test(lambda a, b, key=key: ks(a[key], b[key]))
     # 3 scalar stylised facts
-    for k in ("benford_mad", "vol_gini", "deg_ratio", "cash_vs_excl"):
+    margins = {"benford_mad": 0.001, "vol_gini": 0.01, "deg_ratio": 0.05, "cash_vs_excl": 0.05}   # stated tolerances (absolute; deg_ratio relative)
+    for k, mg in margins.items():
         c = np.array([r["custom"][k] for r in runs])
         m = np.array([r["mesa"][k] for r in runs])
-        t = stats.ttest_rel(c, m)
-        res["tests"][k] = dict(custom=round(float(c.mean()), 4), mesa=round(float(m.mean()), 4), paired_t_p=round(float(t.pvalue), 4), rel_diff=round(float(abs(m.mean() - c.mean()) / abs(c.mean())), 4))
+        diff = m - c if k != "deg_ratio" else (m - c) / c
+        se = diff.std(ddof=1) / math.sqrt(len(diff))
+        p = max(1 - stats.t.cdf((diff.mean() + mg) / se, len(diff) - 1), 1 - stats.t.cdf((mg - diff.mean()) / se, len(diff) - 1))
+        res["tests"][k] = dict(custom=round(float(c.mean()), 4), mesa=round(float(m.mean()), 4), mean_diff=round(float(diff.mean()), 5),
+                               tolerance=mg, tost_p=round(float(p), 4), equivalent=bool(p < 0.05),
+                               paired_t_p=round(float(stats.ttest_rel(c, m).pvalue), 4))
     # 4 temporal profile
     dc, dm = np.mean([r["custom"]["dom"] for r in runs], 0), np.mean([r["mesa"]["dom"] for r in runs], 0)
     res["tests"]["day_of_month_profile"] = dict(pearson=round(float(np.corrcoef(dc, dm)[0, 1]), 4), max_abs_diff=round(float(np.abs(dc - dm).max()), 4),
                                                 payday_share_custom=round(float(dc[24:28].sum()), 4), payday_share_mesa=round(float(dm[24:28].sum()), 4))
     wc, wm = np.mean([r["custom"]["wk"] for r in runs], 0), np.mean([r["mesa"]["wk"] for r in runs], 0)
     res["tests"]["weekday_profile"] = dict(custom=[round(float(x), 3) for x in wc], mesa=[round(float(x), 3) for x in wm],
-                                           note="both engines draw timestamps without a weekday effect; real payment systems show one")
+                                           note="shared timing module (timing.py): agreement here is by construction, not evidence from docking")
     res["runtime_s"] = dict(custom=round(float(np.mean([r["t_custom"] for r in runs])), 3), mesa=round(float(np.mean([r["t_mesa"] for r in runs])), 3))
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_text(json.dumps(res, indent=1))
