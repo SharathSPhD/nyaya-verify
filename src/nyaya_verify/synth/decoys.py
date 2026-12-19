@@ -80,6 +80,9 @@ def escalated_counter(case, arg, pack, rng):
                     and x.satisfied_by(facts) and x.conclusion.predicate == cited.conclusion.predicate]
         if stronger or not _still_only(c2, a2, pack, [r]):
             continue
+        subj = a2.pratijna.subject                 # a decoy must stay sound: injected evidence
+        if any(rec.value(a.subject or subj, a.pratiyogin) for a in a2.absence_claims):
+            continue                               # must not contradict a claimed absence
         a2.nigamana = Nigamana(decision=pack.escalate_decision)
         a2.narrative = "Equal-priority counter-rule holds; escalated for adjudication."
         return c2, a2

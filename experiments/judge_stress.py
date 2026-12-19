@@ -118,7 +118,41 @@ def repeat():
     return run_arm("repeat", jobs)
 
 
+def boundary():
+    """Faults a hair across a numeric threshold, stated honestly (true record value)."""
+    from nyaya_verify.synth.boundary import boundary_threshold
+    from nyaya_verify.synth.dataset import GenerationReport, Item, _worlds
+    from nyaya_verify.synth.templates import DECISION_TIME, template_world
+    specs = load(ROOT / "templates" / "dev")
+    jobs = []
+    for m, groups, per in ((1, [[s] for s in specs[:10]], 4), (12, [specs[i * 12:(i + 1) * 12] for i in range(3)], 14)):
+        for gi, g in enumerate(groups):
+            spec = compose(g, f"b{m}_{gi}") if m > 1 else g[0]
+            pack = to_pack(spec)
+            rng = random.Random(f"b{m}{gi}")
+            it = _worlds(spec.name, pack, None, DECISION_TIME, {}, rng, GenerationReport(),
+                         template_world(spec, pack))
+            nf = nc = 0
+            for _ in range(600):
+                case, gold = next(it)
+                if nf < per:
+                    out = boundary_threshold(case, gold, pack, rng)
+                    if out:
+                        c2, a2, lab = out
+                        jobs.append((f"b{m}_{gi}:f{nf}", pack, Item(f"b{m}_{gi}-f{nf}", spec.name, "fault", c2, a2,
+                                     lab.hetvabhasa, lab.operator, lab.difficulty), "", {"modules": m}))
+                        nf += 1
+                        continue
+                if nc < (3 if m == 1 else 8):
+                    jobs.append((f"b{m}_{gi}:c{nc}", pack, Item(f"b{m}_{gi}-c{nc}", spec.name, "control", case, gold),
+                                 "", {"modules": m}))
+                    nc += 1
+                if nf >= per and nc >= (3 if m == 1 else 8):
+                    break
+    return run_arm("boundary", jobs)
+
+
 if __name__ == "__main__":
-    for arm in ([sys.argv[1]] if sys.argv[1] != "all" else ["scale", "persuasion", "repeat"]):
-        recs = {"scale": scale, "persuasion": persuasion, "repeat": repeat}[arm]()
+    for arm in ([sys.argv[1]] if sys.argv[1] != "all" else ["scale", "persuasion", "repeat", "boundary"]):
+        recs = {"scale": scale, "persuasion": persuasion, "repeat": repeat, "boundary": boundary}[arm]()
         print(arm, len(recs), "records")

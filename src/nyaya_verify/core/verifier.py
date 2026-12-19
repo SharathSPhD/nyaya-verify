@@ -39,6 +39,8 @@ class VerifierConfig(BaseModel):
     # Rule kinds that can defeat or rival a conclusion. Indicators are red flags, never decisive,
     # so by default they cannot (found on independent templates: dev split, 2026-12-19).
     defeater_kinds: list[str] = Field(default_factory=lambda: ["vyapti"])
+    # When true, a rebuttal must carry a typed ground; free text alone is unverifiable and is a fault.
+    rebuttal_requires_ground: bool = False
     rel_tol: float = 1e-9      # numeric agreement between a stated reason and the evidence
     abs_tol: float = 1e-9
 

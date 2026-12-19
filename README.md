@@ -57,3 +57,8 @@ engine that rechecks only the outcome catches 25.1%.
 against the same specification, so the synthetic set confirms the implementation and the necessity
 of each detector (the ablation is diagonal), not real-world recall. The next measurements are real
 Claude copilot outputs and harder operators; see `docs/SPEC.md` §11.
+
+
+## Pivot round (2026-12-19)
+
+See `results/pivot-round-report.md`. Short version: 98% per-class recall is certified at the template level on 520 independently authored held-out policies; Nyaya's measurable advantage over a rule-trace and an LLM judge is testing the *rules* against history (upadhi), not checking a single argument, where an Opus judge is as good. Independent templates live in `templates/`, harnesses in `experiments/`.

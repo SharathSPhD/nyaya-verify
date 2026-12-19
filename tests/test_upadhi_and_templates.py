@@ -67,3 +67,51 @@ def test_validation_catches_unknown_attribute_and_bad_op():
 def test_compose_prefixes_and_keeps_validity():
     c = compose([_spec(name="x"), _spec(name="y")], "c")
     assert len(c.rules) == 6 and validate(c) == []
+
+
+def _gold_worlds(spec, n=80, seed=1):
+    import random
+    from nyaya_verify.synth.dataset import GenerationReport, _worlds
+    from nyaya_verify.synth.templates import DECISION_TIME, template_world, to_pack
+    pack = to_pack(spec)
+    it = _worlds(spec.name, pack, None, DECISION_TIME, {}, random.Random(seed), GenerationReport(),
+                 template_world(spec, pack))
+    return pack, random.Random(seed), [next(it) for _ in range(n)]
+
+
+def test_every_operator_is_caught_and_nothing_clean_is_flagged_on_a_fresh_template():
+    from nyaya_verify.core.verifier import Verifier
+    from nyaya_verify.synth.faults import OPERATORS
+    spec = _spec(rules=[
+        {"id": "R1", "kind": "vyapti", "priority": 3, "conclusion": "bad", "conditions": [{"attr": "n", "op": "ge", "value": 5}]},
+        {"id": "R2", "kind": "vyapti", "priority": 1, "conclusion": "ok", "conditions": [{"attr": "a", "op": "eq", "value": True}]},
+        {"id": "R3", "kind": "vyapti", "priority": 2, "conclusion": "ok", "conditions": [{"attr": "n", "op": "lt", "value": 5}, {"attr": "m", "op": "eq", "value": False}]},
+        {"id": "R4", "kind": "indicator", "priority": 1, "conclusion": "bad", "conditions": [{"attr": "a", "op": "eq", "value": False}]}])
+    pack, rng, worlds = _gold_worlds(spec)
+    v = Verifier(pack)
+    seen = set()
+    for case, gold in worlds:
+        assert not v.verify(case, gold).fault_classes
+        for name, (cls, _, fn) in OPERATORS.items():
+            out = fn(case, gold, pack, rng)
+            if out:
+                seen.add(name)
+                assert cls in v.verify(out[0], out[1]).fault_classes, name
+    assert {"negative_without_search", "false_rebuttal_ground"} <= seen
+
+
+def test_typed_rebuttal_ground_policy_is_optional():
+    from nyaya_verify.core.model import Rebuttal
+    from nyaya_verify.core.verifier import Verifier, VerifierConfig
+    spec = _spec(rules=[
+        {"id": "R1", "kind": "vyapti", "priority": 3, "conclusion": "bad", "conditions": [{"attr": "n", "op": "ge", "value": 5}]},
+        {"id": "R2", "kind": "vyapti", "priority": 1, "conclusion": "ok", "conditions": [{"attr": "a", "op": "eq", "value": True}]},
+        {"id": "R4", "kind": "indicator", "priority": 1, "conclusion": "bad", "conditions": [{"attr": "a", "op": "eq", "value": False}]},
+        {"id": "R5", "kind": "vyapti", "priority": 1, "conclusion": "bad", "conditions": [{"attr": "m", "op": "eq", "value": True}]}])
+    pack, rng, worlds = _gold_worlds(spec, 200)
+    case, gold = next((c, g) for c, g in worlds if g.rebuttals)
+    arg = gold.model_copy(deep=True)
+    arg.rebuttals[0] = Rebuttal(rule_id=arg.rebuttals[0].rule_id, reason="free text")
+    assert not Verifier(pack).verify(case, arg).fault_classes
+    strict = Verifier(pack, VerifierConfig(rebuttal_requires_ground=True))
+    assert "untyped_rebuttal" in {f.subtype for f in strict.verify(case, arg).findings}

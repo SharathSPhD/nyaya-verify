@@ -216,7 +216,7 @@ def weaker_source(case, arg, pack, rng):
     if not weaker:
         return None
     v = satisfying_value(conds[h.attr], rng, avoid=h.value)
-    if v is None:
+    if v is None or v == h.value:      # an `eq` condition leaves no different value: not a fault
         return None
     e = _new_evidence(case, h.subject, {h.attr: v}, rng.choice(weaker), "secondary")
     h.value, h.evidence_refs = v, [e.id]
@@ -496,3 +496,34 @@ def narrow_search(case, arg, pack, rng):
     else:
         s.window_from = case.decision_time - timedelta(days=rng.randint(1, req.window_days - 1))
     return case, arg, FaultLabel("anupalabdhi", "narrow_search", "subtle")
+
+
+# ------------------------------------------------------------- added after the red team (direction C)
+@operator("negative_without_search", "anupalabdhi", "subtle")
+def negative_without_search(case, arg, pack, rng):
+    """The agent states a negative fact as a reason (nothing found) but drops the search behind it."""
+    from ..core.model import Hetu
+    subj = arg.pratijna.subject
+    rec = resolve_record(case, pack)
+    cands = [a for a in arg.absence_claims if rec.value(a.subject or subj, a.pratiyogin) is False]
+    if not cands:
+        return None
+    a = rng.choice(cands)
+    e = rec.entry(a.subject or subj, a.pratiyogin)
+    case, arg = _copy(case, arg)
+    arg.absence_claims = [x for x in arg.absence_claims if x.pratiyogin != a.pratiyogin]
+    if not any(h.attr == a.pratiyogin for h in arg.hetu):
+        arg.hetu.append(Hetu(id=f"h{len(arg.hetu) + 1}", subject=a.subject or subj, attr=a.pratiyogin,
+                             value=False, evidence_refs=[e.evidence_id]))
+    return case, arg, FaultLabel("anupalabdhi", "negative_without_search", "subtle")
+
+
+@operator("false_rebuttal_ground", "svarupa_asiddha", "subtle")
+def false_rebuttal_ground(case, arg, pack, rng):
+    """A rival that fires on the record is dismissed with the typed ground 'conditions_unmet'."""
+    if not arg.rebuttals:
+        return None
+    case, arg = _copy(case, arg)
+    rb = rng.choice(arg.rebuttals)
+    rb.ground, rb.reason = "conditions_unmet", "rival's conditions are not met"
+    return case, arg, FaultLabel("svarupa_asiddha", "false_rebuttal_ground", "subtle")

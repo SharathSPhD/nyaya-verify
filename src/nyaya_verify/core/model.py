@@ -95,6 +95,9 @@ class Nigamana(BaseModel):
 class Rebuttal(BaseModel):
     rule_id: str
     reason: str = ""
+    # Optional typed ground, checkable against the record: lower_priority | conditions_unmet |
+    # not_in_force. Free-text reason stays unverified; a typed ground that is false is a fault.
+    ground: str | None = None
 
 
 class AbsenceClaim(BaseModel):
