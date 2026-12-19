@@ -61,15 +61,33 @@ The LLM in the samples is scripted so runs are offline and free; framework runti
 transport and verifier are real. Each trajectory is: flawed argument, `repair` with typed feedback,
 corrected argument, `accept`, act.
 
-| Framework | Integration | Status |
+| Framework | Integration | Status (run 2026-12-19) |
 |---|---|---|
 | LangGraph | native node + conditional edges (`integrations/langgraph.py`), also over REST | **run end to end, tested** |
 | OpenAI Agents SDK | MCP stdio server on the agent | **run end to end, tested** |
 | AutoGen (AgentChat) | `McpWorkbench` over stdio (needs `mcp<2`, own CI env) | **run end to end, tested** |
-| Claude Agent SDK | MCP server in `ClaudeAgentOptions` | wiring tested; live run needs a signed-in Claude Code CLI, not run here |
-| Claude Code | plugin: MCP server, skill, `/verify` command (`integrations/claude-code`, marketplace at repo root) | manifests validated; not installed in a live Claude Code session here |
-| Nous Hermes Agent | `mcp_servers` entry in `config.yaml` (Hermes has a built-in MCP client) | config only, from Hermes docs; Hermes not run here |
-| CrewAI | via MCP tools (`crewai-tools` MCP adapter) | not attempted |
+| CrewAI 1.15 | `crewai-tools` `MCPServerAdapter` over stdio; Agent/Task/Crew with the verifier as the agent's tool (`examples/agents/crewai_aml.py`) | **run end to end, tested** (scripted LLM): repair, accept, final answer; own CI job |
+| Claude Agent SDK 0.2.200 | MCP server in `ClaudeAgentOptions` (`examples/agents/claude_agent_sdk_aml.py`) | **run live** with a real model on the signed-in Claude Code CLI 2.1.185: its first argument was flawed, got `repair`, fixed it, got `accept` (6 turns, no API key). Opt-in test `NYAYA_LIVE_CLAUDE=1` |
+| Claude Code | plugin: MCP server, skills, `/verify` command (`integrations/claude-code`, marketplace at repo root) | **installed and run**: `plugin marketplace add ./` + `plugin install nyaya-verify@nyaya-verify` succeed; inventory 2 skills + 1 MCP server; `claude mcp list` shows `Connected`; an authenticated session loaded all 5 tools and called `list_domains` |
+| Nous Hermes Agent 0.19 | `mcp_servers` entry in `config.yaml` (Hermes has a built-in MCP client) | **run**: `hermes mcp test` connects and discovers 5 tools; Hermes' own registry then dispatches `verify_decision`: flawed argument `repair`, corrected `accept` (`examples/agents/hermes/hermes_mcp_check.py`, own CI job). Not run with an LLM driving it (no free model); the tool path the model would use is the one exercised |
+
+Tool names differ per host, the server is the same: Hermes `mcp__nyaya_verify__verify_decision`, Claude Code
+plugin `mcp__plugin_nyaya-verify_nyaya-verify__verify_decision` (skill `nyaya-verify:verify-fincrime-decision`,
+command `/nyaya-verify:verify`), Claude Agent SDK `mcp__nyaya__verify_decision` (the name you give the server).
+
+### Reproduce the live checks
+
+```bash
+# Claude Agent SDK (signed-in `claude` CLI; real model; ~2 min)
+pip install claude-agent-sdk && python examples/agents/claude_agent_sdk_aml.py
+# Claude Code plugin, isolated from your own config
+export CLAUDE_CONFIG_DIR=$(mktemp -d) && claude plugin marketplace add ./ \
+  && claude plugin install nyaya-verify@nyaya-verify && claude mcp list
+# Hermes (Python 3.11-3.13): config.yaml from examples/agents/hermes in $HERMES_HOME
+pip install "hermes-agent[mcp]" && hermes mcp test nyaya_verify && python examples/agents/hermes/hermes_mcp_check.py
+# CrewAI
+pip install crewai "crewai-tools[mcp]" && python examples/agents/crewai_aml.py
+```
 
 ## Compatibility notes
 
