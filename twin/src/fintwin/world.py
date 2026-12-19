@@ -36,6 +36,7 @@ class Config:
     monitor: str = "regtech"               # adaptive only: "regtech" (rules) or "live" (the live bank pipeline's LiveMonitor: agent decisions accepted by Nyaya)
     per_bank: bool = False                # adaptive only: each bank runs the monitor on its own customers' transactions, so cross-bank patterns are seen only in part
     variants: bool = False                # opt-in graph-visible evasion variants (split-hop cycles, long-dwell pass-through)
+    attack: dict | None = None            # opt-in attacker strategy for co-evolution: {"weights": {typology: w}, "soph": 0..1, "jitter": 0..1} (typologies drawn by weight; every org gets this sophistication)
 
 
 @dataclass
