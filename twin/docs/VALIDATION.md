@@ -21,3 +21,19 @@ Why this exists: the first twin shipped with a custom engine and a calibration r
 
 ## Verdict on the library question
 Mesa reproduces the custom engine's lawful layer to within plus or minus 5 percent on counts and to a small, in places detectable excess over replicate noise on distributions, at 3 times the cost. It would add dependencies and little else for this layer, so the custom engine stays as the production generator and Mesa stays as the standing reference, run in CI (`tests/test_mesa_docking.py`, extra `fintwin[validation]`). The open scientific gap is not the engine but emergence: making crime adaptive and interacting, which Mesa would host naturally (see ROADMAP).
+Mesa reproduces the custom engine's lawful layer to within sampling noise at 3 times the cost. It would add dependencies and little else for this layer, so the custom engine stays as the production generator and Mesa stays as the standing reference, run in CI (`tests/test_mesa_docking.py`, extra `fintwin[validation]`). The open scientific gap is not the engine but emergence: making crime adaptive and interacting, which Mesa would host naturally (see ROADMAP).
+
+## Addendum: comparison with public AML datasets (`validation/real_compare.py`, `results/real-compare.json`)
+Reference files, downloaded from HuggingFace mirrors and kept local, never committed: SAML-D (LordNR/AMLGraphX-SAML-D, 3M lawful rows used) and PaySim (theman10/paysim, 6.35M lawful rows). **Neither is real bank data**: SAML-D is a simulation built with AML-expert input, PaySim is a simulation derived from one real mobile-money log. Treat them as external references, not ground truth.
+
+| Fact | SAML-D | PaySim | fintwin medium |
+|---|---|---|---|
+| Weekday CV | 0.03 (flat) | 0.41 | 0.19 |
+| Burstiness B | -0.02 (Poisson-like) | not computable (one-shot senders) | 0.08 |
+| Amount log-sigma | 1.41 | 1.81 | 1.81 |
+| Amount tail, Hill exponent (top 5%) | 3.0 | 2.5 | 1.9 |
+| Degree p99/median | 27 | 14 | 5.5 |
+| Degree tail, Hill exponent | 1.5 | 1.9 | 2.8 |
+| Benford MAD | 0.027 | 0.015 | 0.002 |
+
+Reading: (1) SAML-D has no weekday effect and no burstiness, so it cannot validate those two stylised facts; our thresholds rest on the literature, not on these files. (2) **Real gaps found**: the twin's counterparty-degree distribution is much lighter-tailed than both references (p99/median 5.5 against 14 to 27), and its amount tail is heavier (1.9 against 2.5 to 3.0, driven by Pareto business sizes). The twin is also more Benford-conforming than either reference, which is a sign of an over-clean lognormal. (3) Amount levels are not comparable (different currencies, definitions, mixes). These gaps are on the ROADMAP; the release gate's `degree_tail` threshold (p99/median at least 4) is too lenient against these references and should be tightened once the generator is fixed.
