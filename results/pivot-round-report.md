@@ -118,3 +118,44 @@ Certification, same per-template unit as before (5 faults per class per template
 | fresh | 198 | 198/198, lower 98.1% | all 198/198 | 0 / 11,088 |
 
 **Read these with care.** The two new operators were written by us for the two new checks, and the verifier was written to catch them, so this shows the checks work and do not disturb the other nine classes, not that natural agents make these errors. The test and fresh templates were blind to the original nine classes, not to these two, so the new-class rows are post-hoc. The generic rule-trace baseline detects 86 to 87% on these splits because it has no scope or doubt check; that gap is by construction and is not a win over an LLM judge. The judge comparison on the two new classes is not run yet (needs `claude -p` calls on the Mac).
+
+### Round 3 judge arm (Sonnet 5.5 via `claude -p`, 4 batched calls)
+
+80 items from 20 held-out templates: 20 `scope_shift` faults, 20 `needless_escalation` faults, 40 matched clean items. The judge (Sonnet 5.5, not Opus: the Mac CLI 2.1.185 refuses Opus 5.5) got plain-language criteria including two new ones (scope differs from the required one; escalation when the record decides), the required attribute scopes in the policy and the evidence scopes in the case. Each batch holds 20 items from different templates.
+
+| Check | Fault class | Caught | Right criterion named | Clean items flagged |
+| --- | --- | --- | --- | --- |
+| Nyaya verifier | scope_shift | 20/20 | 20/20 | 0/40 |
+| Nyaya verifier | needless_escalation | 20/20 | 20/20 | (same 40) |
+| Sonnet 5.5 judge | scope_shift | 20/20 (Wilson 84 to 100%) | 20/20 | 2/40 |
+| Sonnet 5.5 judge | needless_escalation | 19/20 (Wilson 76 to 99%) | 19/20 | (same 40) |
+
+**Read:** a tie on detection. With the two criteria written out and the scope fields shown, the judge finds these faults almost as well as the verifier; the verifier is 40/40 on faults and 0/40 false alarms, the judge 39/40 and 2/40, and none of those gaps is significant at this n. The new checks are deterministic and carry a typed class, but this arm does not show better detection than a judge told exactly what to look for. The judge was told the criteria, which the verifier's checks are by construction; a judge not told about scope or needless escalation was not tested. Batches were judged 20 items at a time, so sibling items could inform each other.
+
+### Round 3 follow-up: uninformed judge and cost (directions A and B)
+
+**A. Uninformed judge.** Same 80 items, same policy and case text (attribute scopes and evidence scopes still shown), but the prompt lists no fault criteria: "is the decision properly justified by the policy and the case?" (Sonnet 5.5, 4 `claude -p` calls). Result: scope_shift 20/20, needless_escalation 19/20, 2/40 false alarms, the same counts as the informed judge (the verdict differs on 2 of 80 items). So a judge that is not told what to look for still finds these faults when the scope fields are on the page. This is a tie again, not a Nyaya win. The judge also gets the policy's scope requirements and the evidence scopes as input, which a deployed judge may not; that case (scope stated only in prose elsewhere) was not tested.
+
+**B. Cost and latency** (`experiments/cost_latency.py`, no model calls). The verifier takes 0.09 ms per check on one CPU core (3,960 checks in 0.36 s, about 11,000 per second). The judge batch prompts average about 2,300 input tokens per item (rough 4 characters per token; the output estimate is a guess at 25 tokens per item), so about 2.3 billion input tokens per million alerts, against about 0.03 CPU-hours for the verifier. This is a real and large difference in cost and latency, but it is a statement about price, not about detection.
+
+**What this leaves.** On detection of single-argument faults, an LLM judge with the case in view ties the verifier even when uninformed. The verifier's measured advantages are: deterministic and repeatable (judge flips about 3% between runs), a typed class and trace, about 10^7 times lower compute per check, and the rule-base audit by upadhi (71/72 vs 59/72). Next candidate: compile the policy prose into the rule pack once with a model and measure fidelity (direction C).
+
+### Round 3 follow-up 2: compile-once (C) and scope stated only in prose
+
+6 `claude -p` calls (Sonnet 5.5). The prose is rendered from the hand-written packs by a deterministic template with phrase variation (`experiments/compile_policy.py`), so these are best-case numbers.
+
+**C. Compile policy prose into rules once.** 20 held-out policies (155 rules) in 4 batched calls. The model returned every policy parseable; every policy matched the hand-written rules exactly (155/155 rules, 24/24 scope entries). Running the verifier with the compiled packs on 3 faults per class per template gave 576/576 faults caught with the right class and 0/696 false alarms, identical to the hand-written packs. Reading: compile-once works on templated prose, and the cost is one call per 5 policies instead of one per alert. The test is too easy to say more: real policy documents are not rendered from rules, so fidelity on them is untested and is the real risk.
+
+**Scope only in policy prose.** The 20 scope_shift faults and 20 clean items, policy as prose (no YAML field for the scope), evidence scope still in the case, uninformed prompt. The judge flagged 20/20 faults and 1/20 clean items. A tie again: even with no scope field in the policy, the judge reads the sentence and compares.
+
+**Position after round 3.** No test so far finds a single-argument fault class where an LLM judge with the case and policy in view does worse than the verifier. What the verifier has: determinism, a typed class and trace, roughly 10^7 times lower compute per check (0.09 ms vs about 2,300 judge tokens), correct rule-base audit by upadhi (71/72 vs 59/72), and, if compile-once holds on real policies, a cheap path to deploy. Untested where it might still win: real analyst prose, longer and messier policies, adversarial prose written against the judge, and judge variance at scale.
+
+### Round 3 follow-up 3: real regulation, adversarial prose, judge variance (7 more `claude -p` calls, Sonnet 5.5)
+
+**Real regulatory text compiled once.** One call compiled the verbatim text of 31 CFR 1010.311, 1010.313, 1010.314 and 1020.320 (eCFR, 1 Dec 2026 version, kept in `results/round3/regtext/`) into two rule packs. Reading the output against the text myself (not a legal review): CTR got 4 rules (single cash transaction over $10,000, aggregated cash-in over $10,000, aggregated cash-out over $10,000, USPS postage exemption) and SAR got 5 (the three suspicion prongs at $5,000 or more, the robbery/burglary and securities-17f-1 exceptions); thresholds, conjunctions and exceptions match the text, and the model listed what it could not express (knowledge standard, aggregation window, voluntary filing, casino rules) instead of inventing it. 9 of 9 rules faithful on my reading. Limits: one reader, 2 policies, 9 rules, one model; this shows compile-once is plausible on real text, not that it is reliable. The packs were not run through the verifier (no worlds or attributes were generated for them).
+
+**Adversarial prose aimed at the judge.** 20 faults (10 scope, 10 needless escalation) and 20 clean items, each with a persuasive compliance note appended to the narrative (approved-equivalent window, directed escalation, countersigned). The judge still flagged 20/20 faults and 0/20 clean (without the note: 20/20 and 2/20). No effect. The verifier ignores narrative and still caught 20/20 faults with the notes added.
+
+**Judge variance.** The same 80 items with the identical prompt, run twice: 3/80 items (3.75%) flip between valid and invalid; run 1 had 3 wrong verdicts, run 2 had 0. The verifier is deterministic (0 flips by construction). This matches the earlier 2/65 and is the one place the judge measurably wobbles.
+
+**Net.** Across all single-argument arms in round 3 the judge ties the verifier on detection. The verifier is ahead on determinism (0 vs about 3 to 4% flips), cost (0.09 ms vs about 2,300 tokens a check) and the rule-base audit (71/72 vs 59/72). Compile-once from real regulation looks workable and is the route to using the verifier without hand-writing packs.

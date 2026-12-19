@@ -91,11 +91,13 @@ def prep():
     print(len(items), "items", len(msgs) // BATCH + (len(msgs) % BATCH > 0), "batches")
 
 
-def score():
+def score(prefix="out_"):
     key = json.loads((OUT / "key.json").read_text())
     ny = json.loads((OUT / "nyaya.json").read_text())
     ans = {}
-    for p in sorted(OUT.glob("out_*.json")):
+    for p in sorted(OUT.glob(prefix + "*.json")):
+        if prefix == "out_" and p.name.startswith("out_u_"):
+            continue
         txt = p.read_text()
         s, e = txt.find("["), txt.rfind("]")
         for d in json.loads(txt[s:e + 1]):
@@ -126,4 +128,7 @@ def score():
 
 
 if __name__ == "__main__":
-    {"prep": prep, "score": score}[sys.argv[1]]()
+    if sys.argv[1] == "score_uninformed":
+        score("out_u_")
+    else:
+        {"prep": prep, "score": score}[sys.argv[1]]()

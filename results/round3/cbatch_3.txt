@@ -1,0 +1,139 @@
+Turn each policy below into machine rules. For each policy return an object with: "name", "rules": a list of {"id","version","kind" ("vyapti" or "indicator"),"priority" (int),"effective_from","effective_to" (or null),"conclusion" (a finding value),"conditions": [{"attr","op" (eq|ne|gt|ge|lt|le|in),"value"}]} (all conditions of a rule must hold), and "attr_scopes": {attribute: {"window_days": int and/or "unit": lowercase currency}} for attributes the policy says must be measured over a window or currency (else {}). Use only the listed attributes. Return ONLY a JSON list of these objects, one per policy, in order.
+
+=== POLICY t264_cnp_fraud_authorisation_layered_3ds_policy_264 ===
+ATTRIBUTES:
+- order_amount_usd: float in [0.0, 50000.0]
+- ml_fraud_score: float in [0.0, 1.0]
+- three_ds_result: enum values ['authenticated', 'attempted', 'failed', 'not_enrolled', 'not_performed']
+- address_match_level: enum values ['exact', 'partial', 'mismatch']
+- merchant_risk_tier: enum values ['low', 'medium', 'high']
+- attempts_last_hour: int in [0.0, 50.0]
+- amount_vs_peer_ratio: float in [0.0, 100.0]
+- device_blocklist_hit: bool
+- prior_chargeback_found: bool
+- cardholder_confirmed_in_app: bool
+
+POLICY: Authorisation-time decisioning for card-not-present e-commerce payments, combining 3-D Secure outcome, device intelligence, velocity and peer-spend deviation to decide between decline and authorise.
+
+Each case concerns one payment. The question is 'cnp_fraud_assessment', answered 'suspicious' or 'clear'. A finding of 'suspicious' leads to the decision 'decline_and_flag_card', a finding of 'clear' to 'authorise_transaction'. When the record does not settle the question, the analyst escalates with 'route_to_manual_review'.
+
+A conclusive rule, CNP-OVR-01 version 1 (weight 5, in force from 2022-03-01): when cardholder_confirmed_in_app equals true and three_ds_result equals authenticated and device_blocklist_hit is false, the finding is 'clear'. A higher weight overrides a lower one.
+A conclusive rule, CNP-BLK-02 version 1 (weight 4, in force from 2021-06-15): when device_blocklist_hit is true, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, CNP-VEL-03 version 1 (weight 4, in force from 2023-01-10): when attempts_last_hour is at least 6 and three_ds_result is any of failed, not_performed, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, CNP-SCR-04 version 1 (weight 3, in force from 2024-02-01): when ml_fraud_score is at or above 0.85 and order_amount_usd is at or above 300, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, CNP-LOW-05 version 1 (weight 3, in force from 2024-02-01): when ml_fraud_score is at most 0.15 and three_ds_result is one of authenticated, attempted and prior_chargeback_found is false, the finding is 'clear'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CNP-ADR-06 version 1 (weight 2, in force from 2022-09-01): when address_match_level is mismatch and merchant_risk_tier is high, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CNP-PEER-07 version 1 (weight 2, in force from 2023-07-01): when amount_vs_peer_ratio is at least 5 and order_amount_usd is at or above 500, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CNP-CHB-08 version 1 (weight 2, in force from 2020-11-01): when prior_chargeback_found equals true and three_ds_result differs from authenticated, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CNP-REG-09 version 1 (weight 2, in force from 2022-05-01): when address_match_level equals exact and merchant_risk_tier equals low and amount_vs_peer_ratio is at or below 1.5, the finding is 'clear'. A higher weight overrides a lower one.
+
+Measurement scope: order_amount_usd must be stated in USD.
+
+=== POLICY t440_shell_company_ubo_review_p440 ===
+ATTRIBUTES:
+- ubo_identified: bool
+- ownership_layers: int in [1.0, 12.0]
+- nominee_director_count: int in [0.0, 10.0]
+- employee_count: int in [0.0, 5000.0]
+- shared_address_entity_count: int in [0.0, 500.0]
+- registered_in_secrecy_jurisdiction: bool
+- shell_model_score: float in [0.0, 1.0]
+- listed_on_regulated_exchange: bool
+- ubo_registry_match_confirmed: bool
+- adverse_media_hit: bool
+
+POLICY: Beneficial-ownership review of corporate customers to decide whether an entity is likely a shell company used to obscure ultimate owners.
+
+Each case concerns one customer. The question is 'shell_risk', answered 'shell_suspected' or 'not_shell'. A finding of 'shell_suspected' leads to the decision 'restrict_account_and_open_enhanced_due_diligence_case', a finding of 'not_shell' to 'close_ubo_review_with_no_further_action'. When the record does not settle the question, the analyst escalates with 'route_to_senior_compliance_officer_for_manual_review'.
+
+A conclusive rule, SHELL-OPAQUE-STRUCTURE version 1 (weight 3, in force from 2022-01-01): when ubo_identified is false and ownership_layers is at or above 4 and nominee_director_count is at or above 2, the finding is 'shell_suspected'. A higher weight overrides a lower one.
+A conclusive rule, OPERATING-SUBSTANCE version 1 (weight 3, in force from 2022-01-01): when employee_count is at or above 100 and shared_address_entity_count is at most 5, the finding is 'not_shell'. A higher weight overrides a lower one.
+A conclusive rule, LISTED-VERIFIED-OVERRIDE version 1 (weight 4, in force from 2023-06-01): when listed_on_regulated_exchange equals true and ubo_registry_match_confirmed is true, the finding is 'not_shell'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, SECRECY-HIGH-SCORE version 1 (weight 2, in force from 2021-09-01): when registered_in_secrecy_jurisdiction equals true and shell_model_score is at least 0.7, the finding is 'shell_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, ADDRESS-CLUSTER version 1 (weight 1, in force from 2020-01-01 until 2025-03-31): when shared_address_entity_count is at least 25, the finding is 'shell_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, ADDRESS-CLUSTER version 2 (weight 1, in force from 2025-04-01): when shared_address_entity_count is at least 15 and employee_count is below 10, the finding is 'shell_suspected'. A higher weight overrides a lower one.
+
+=== POLICY t567_correspondent_bank_respondent_eligibility_567 ===
+ATTRIBUTES:
+- sanctions_list_match: bool
+- fatf_jurisdiction_status: enum values ['standard', 'increased_monitoring', 'call_for_action']
+- nested_relationships_allowed: bool
+- wolfsberg_csq_current: bool
+- internal_cdd_model_score: int in [0.0, 100.0]
+- monthly_usd_clearing_musd: float in [0.0, 5000.0]
+- peer_volume_ratio: float in [0.0, 20.0]
+- adverse_media_found: bool
+- years_in_relationship: int in [0.0, 40.0]
+
+POLICY: Eligibility review of respondent banks for correspondent USD clearing relationships, combining sanctions, jurisdiction, program quality and volume-versus-peer signals.
+
+Each case concerns one respondent_bank. The question is 'correspondent_eligibility', answered 'eligible' or 'ineligible'. A finding of 'eligible' leads to the decision 'Approve or continue the correspondent relationship under standard periodic review', a finding of 'ineligible' to 'Decline onboarding or initiate restriction and exit of the correspondent relationship'. When the record does not settle the question, the analyst escalates with 'Refer to the Correspondent Banking Due Diligence Committee for manual determination'.
+
+A conclusive rule, CBDD-SANC-01 version 1 (weight 5, in force from 2019-06-01): when sanctions_list_match equals true, the finding is 'ineligible'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CBDD-FATF-02 version 1 (weight 4, in force from 2020-01-15 until 2025-03-31): when fatf_jurisdiction_status equals call_for_action, the finding is 'ineligible'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CBDD-FATF-02 version 2 (weight 4, in force from 2025-04-01): when fatf_jurisdiction_status is any of increased_monitoring, call_for_action and nested_relationships_allowed is true, the finding is 'ineligible'. A higher weight overrides a lower one.
+A conclusive rule, CBDD-PROG-03 version 1 (weight 3, in force from 2022-03-01): when wolfsberg_csq_current is true and internal_cdd_model_score is at or above 75, the finding is 'eligible'. A higher weight overrides a lower one.
+A conclusive rule, CBDD-VOL-04 version 1 (weight 3, in force from 2022-03-01): when monthly_usd_clearing_musd is above 800 and peer_volume_ratio exceeds 4, the finding is 'ineligible'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CBDD-TENURE-05 version 1 (weight 2, in force from 2023-01-01): when years_in_relationship is at least 5 and adverse_media_found equals false, the finding is 'eligible'. A higher weight overrides a lower one.
+
+Measurement scope: monthly_usd_clearing_musd must be stated in USD.
+
+=== POLICY t304_bec_outbound_payment_hold_policy_304 ===
+ATTRIBUTES:
+- beneficiary_bank_change_days_ago: int in [0.0, 3650.0]
+- payment_amount_usd: float in [0.0, 50000000.0]
+- sender_domain_lookalike_score: float in [0.0, 1.0]
+- callback_verification_status: enum values ['verified_known_number', 'not_attempted', 'failed', 'unreachable']
+- reply_to_mismatch: bool
+- first_payment_to_beneficiary: bool
+- amount_vs_peer_median_ratio: float in [0.0, 500.0]
+- consortium_fraud_report_hit: bool
+
+POLICY: Decides whether an outbound vendor payment should be held for suspected business email compromise (BEC) based on beneficiary bank-detail changes, sender spoofing signals, callback verification and consortium fraud intelligence.
+
+Each case concerns one payment. The question is 'bec_suspicion', answered 'suspected_bec' or 'no_bec_indicators'. A finding of 'suspected_bec' leads to the decision 'hold_payment_and_open_case', a finding of 'no_bec_indicators' to 'release_payment'. When the record does not settle the question, the analyst escalates with 'escalate_to_fraud_operations_manager'.
+
+A conclusive rule, BEC-HOLD-01 version 1 (weight 4, in force from 2022-03-01 until 2025-09-30): when beneficiary_bank_change_days_ago is at or below 14 and reply_to_mismatch is true and callback_verification_status is one of not_attempted, failed, unreachable, the finding is 'suspected_bec'. A higher weight overrides a lower one.
+A conclusive rule, BEC-HOLD-01 version 2 (weight 4, in force from 2025-10-01): when beneficiary_bank_change_days_ago is at or below 30 and reply_to_mismatch is true and callback_verification_status is one of not_attempted, failed, unreachable and payment_amount_usd is at least 25000, the finding is 'suspected_bec'. A higher weight overrides a lower one.
+A conclusive rule, BEC-HOLD-02 version 1 (weight 4, in force from 2023-06-15): when consortium_fraud_report_hit equals true and payment_amount_usd is at or above 5000, the finding is 'suspected_bec'. A higher weight overrides a lower one.
+A conclusive rule, BEC-HOLD-03 version 1 (weight 3, in force from 2024-02-01): when sender_domain_lookalike_score is at or above 0.85 and callback_verification_status differs from verified_known_number, the finding is 'suspected_bec'. A higher weight overrides a lower one.
+A conclusive rule, BEC-CLR-02 version 1 (weight 3, in force from 2024-02-01): when beneficiary_bank_change_days_ago exceeds 365 and amount_vs_peer_median_ratio is at most 3 and consortium_fraud_report_hit equals false, the finding is 'no_bec_indicators'. A higher weight overrides a lower one.
+A conclusive rule, BEC-CLR-01 version 1 (weight 5, in force from 2023-01-10): when callback_verification_status equals verified_known_number and consortium_fraud_report_hit equals false and sender_domain_lookalike_score falls under 0.3 and reply_to_mismatch equals false, the finding is 'no_bec_indicators'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BEC-IND-01 version 1 (weight 2, in force from 2023-06-15): when amount_vs_peer_median_ratio is at least 8, the finding is 'suspected_bec'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BEC-IND-02 version 1 (weight 2, in force from 2024-02-01): when first_payment_to_beneficiary is true and beneficiary_bank_change_days_ago is at most 7, the finding is 'suspected_bec'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BEC-IND-03 version 1 (weight 2, in force from 2022-03-01): when reply_to_mismatch equals true and sender_domain_lookalike_score is at or above 0.6, the finding is 'suspected_bec'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BEC-CLR-03 version 1 (weight 2, in force from 2024-02-01): when payment_amount_usd is below 2500 and first_payment_to_beneficiary equals false, the finding is 'no_bec_indicators'. A higher weight overrides a lower one.
+
+Measurement scope: payment_amount_usd must be stated in USD.
+
+=== POLICY t487_merchant_onboarding_high_risk_policy_487 ===
+ATTRIBUTES:
+- mcc_risk_tier: enum values ['low', 'medium', 'high', 'prohibited_adjacent']
+- ownership_transparency: enum values ['fully_verified', 'partially_verified', 'opaque']
+- terminated_merchant_list_match: bool
+- adverse_media_hit: bool
+- projected_monthly_volume_usd: int in [0.0, 5000000.0]
+- peer_chargeback_ratio_multiple: float in [0.0, 20.0]
+- years_in_operation: int in [0.0, 60.0]
+- license_verified_with_regulator: bool
+- website_domain_age_days: int in [0.0, 9000.0]
+- beneficial_owner_pep: bool
+- fraud_model_score: float in [0.0, 1.0]
+- refund_policy_documented: bool
+- sanctions_screen_hit: bool
+- avg_ticket_usd: float in [0.0, 10000.0]
+
+POLICY: Onboarding risk decisioning for high-risk merchants (e.g. card-not-present, high-chargeback verticals) at an acquirer, combining KYB evidence, scheme termination data, and peer comparison.
+
+Each case concerns one merchant. The question is 'merchant_onboarding_risk', answered 'unacceptable_risk' or 'acceptable_risk'. A finding of 'unacceptable_risk' leads to the decision 'decline_onboarding', a finding of 'acceptable_risk' to 'approve_with_standard_monitoring'. When the record does not settle the question, the analyst escalates with 'route_to_merchant_risk_committee'.
+
+A supporting indicator that cannot decide a case alone, MRC-001 version 1 (weight 1, in force from 2022-01-01 until 2025-06-30): when fraud_model_score is at least 0.7, the finding is 'unacceptable_risk'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, MRC-001 version 2 (weight 1, in force from 2025-07-01): when fraud_model_score is at least 0.6 and website_domain_age_days falls under 90, the finding is 'unacceptable_risk'. A higher weight overrides a lower one.
+A conclusive rule, MRC-002 version 1 (weight 2, in force from 2023-03-01): when terminated_merchant_list_match equals true and projected_monthly_volume_usd is at or above 50000, the finding is 'unacceptable_risk'. A higher weight overrides a lower one.
+A conclusive rule, MRC-003 version 1 (weight 2, in force from 2023-03-01): when license_verified_with_regulator is true and years_in_operation is at or above 5 and refund_policy_documented equals true, the finding is 'acceptable_risk'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, MRC-004 version 1 (weight 1, in force from 2022-06-15): when mcc_risk_tier is one of high, prohibited_adjacent and peer_chargeback_ratio_multiple is at least 2.5, the finding is 'unacceptable_risk'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, MRC-005 version 1 (weight 1, in force from 2024-01-01): when beneficial_owner_pep is true and ownership_transparency is any of partially_verified, opaque, the finding is 'unacceptable_risk'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, MRC-006 version 1 (weight 1, in force from 2024-01-01): when adverse_media_hit is false and fraud_model_score falls under 0.2 and avg_ticket_usd is below 150, the finding is 'acceptable_risk'. A higher weight overrides a lower one.
+A conclusive rule, MRC-007 version 1 (weight 3, in force from 2024-09-01): when ownership_transparency is fully_verified and sanctions_screen_hit is false and terminated_merchant_list_match equals false, the finding is 'acceptable_risk'. A higher weight overrides a lower one.
+
+Measurement scope: projected_monthly_volume_usd must be stated in USD; avg_ticket_usd must be stated in USD.
