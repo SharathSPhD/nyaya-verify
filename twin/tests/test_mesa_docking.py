@@ -47,3 +47,11 @@ def test_mesa_model_is_deterministic():
     a = TwinModel(w, seed=5).run(40)
     b = TwinModel(w, seed=5).run(40)
     assert a == b
+
+
+def test_adaptive_crime_shifts_strategy_and_beats_control():
+    import adaptive
+    res = adaptive.main(seeds=6, out="/tmp/adaptive-test.json")
+    a, c = res["summary"]["adaptive"], res["summary"]["control"]
+    assert a["overall_detect"] < c["overall_detect"]
+    assert a["target_share_after"] < a["target_share_before"] / 2      # organisations leave the pattern the monitor started targeting

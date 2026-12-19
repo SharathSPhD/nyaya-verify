@@ -206,3 +206,65 @@ def message_uetr(xml: str) -> str:
         if el.tag.endswith("UETR"):
             return el.text
     raise ValueError("no UETR")
+
+
+# ------------------------------------------------------------------ account statements (camt.053 and MT940)
+def _yymmdd(d: str) -> str:
+    return d[2:4] + d[5:7] + d[8:10]
+
+
+def build_mt940(st: dict, bic: str) -> str:
+    """st: ref, account, seq, ccy, opening, closing, from_date, to_date, entries[{date, amount (signed), ref, text}]. Amounts are in the account currency."""
+    z = ("JPY", "KRW", "HUF")
+    cd = lambda x: "C" if x >= 0 else "D"  # noqa: E731
+    out = [f":20:{st['ref']}", f":25:{st['account']}", f":28C:{st['seq']}/1", f":60F:{cd(st['opening'])}{_yymmdd(st['from_date'])}{st['ccy']}{fmt_amount(abs(st['opening']), st['ccy'], z)}"]
+    for e in st["entries"]:
+        out.append(f":61:{_yymmdd(e['date'])}{cd(e['amount'])}{fmt_amount(abs(e['amount']), st['ccy'], z)}NTRF{e['ref']}")
+        out.append(f":86:{e['text'][:65]}")
+    out.append(f":62F:{cd(st['closing'])}{_yymmdd(st['to_date'])}{st['ccy']}{fmt_amount(abs(st['closing']), st['ccy'], z)}")
+    return "\n".join(out)
+
+
+def parse_mt940(text: str) -> dict:
+    st = {"entries": []}
+    for ln in text.split("\n"):
+        if ln.startswith(":20:"):
+            st["ref"] = ln[4:]
+        elif ln.startswith(":25:"):
+            st["account"] = ln[4:]
+        elif ln.startswith((":60F:", ":62F:")):
+            sign = 1 if ln[5] == "C" else -1
+            ccy, amt = ln[12:15], float(ln[15:].replace(",", "."))
+            st["opening" if ln.startswith(":60F:") else "closing"] = sign * amt
+            st["ccy"] = ccy
+        elif ln.startswith(":61:"):
+            sign = 1 if ln[10] == "C" else -1
+            body = ln[11:]
+            amt = float("".join(ch for ch in body.split("NTRF")[0]).replace(",", "."))
+            st["entries"].append({"amount": sign * amt})
+    return st
+
+
+def build_camt053(st: dict, bic: str) -> str:
+    z = ("JPY", "KRW", "HUF")
+    f = lambda a: f"{abs(a):.0f}" if st["ccy"] in z else f"{abs(a):.2f}"  # noqa: E731
+    cd = lambda x: "CRDT" if x >= 0 else "DBIT"  # noqa: E731
+    bal = lambda code, amt, d: f'<Bal><Tp><CdOrPrtry><Cd>{code}</Cd></CdOrPrtry></Tp><Amt Ccy="{st["ccy"]}">{f(amt)}</Amt><CdtDbtInd>{cd(amt)}</CdtDbtInd><Dt><Dt>{d}</Dt></Dt></Bal>'  # noqa: E731
+    ents = "".join(f'<Ntry><Amt Ccy="{st["ccy"]}">{f(e["amount"])}</Amt><CdtDbtInd>{cd(e["amount"])}</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>{e["date"]}</Dt></BookgDt>'
+                   f'<AcctSvcrRef>{e["ref"]}</AcctSvcrRef><AddtlNtryInf>{_x(e["text"][:60])}</AddtlNtryInf></Ntry>' for e in st["entries"])
+    inner = (f'<BkToCstmrStmt><GrpHdr><MsgId>{st["ref"]}</MsgId><CreDtTm>{st["to_date"]}T23:59:59</CreDtTm></GrpHdr><Stmt><Id>{st["ref"]}</Id>'
+             f'<Acct><Id><Othr><Id>{st["account"]}</Id></Othr></Id><Ccy>{st["ccy"]}</Ccy><Svcr><FinInstnId><BICFI>{bic}</BICFI></FinInstnId></Svcr></Acct>'
+             f'{bal("OPBD", st["opening"], st["from_date"])}{bal("CLBD", st["closing"], st["to_date"])}{ents}</Stmt></BkToCstmrStmt>')
+    return _doc("camt.053.001.08", inner)
+
+
+def parse_camt053(xml: str) -> dict:
+    root = ET.fromstring(xml)
+    ns = {"n": root.tag.split("}")[0][1:]}
+    sg = lambda e: (1 if e.find("n:CdtDbtInd", ns).text == "CRDT" else -1) * float(e.find("n:Amt", ns).text)  # noqa: E731
+    st = {"account": root.find(".//n:Acct/n:Id/n:Othr/n:Id", ns).text, "ccy": root.find(".//n:Acct/n:Ccy", ns).text, "entries": []}
+    for b in root.findall(".//n:Bal", ns):
+        st["opening" if b.find("n:Tp/n:CdOrPrtry/n:Cd", ns).text == "OPBD" else "closing"] = sg(b)
+    for e in root.findall(".//n:Ntry", ns):
+        st["entries"].append({"amount": sg(e)})
+    return st

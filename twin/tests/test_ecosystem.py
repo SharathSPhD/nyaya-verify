@@ -1,4 +1,5 @@
 import re
+from collections import defaultdict
 
 import pytest
 
@@ -154,3 +155,49 @@ def test_app_scam_reports_are_victim_payments_within_cap():
         assert t["label"] == 1 and t["typology"] == "mule_app_scam"
         assert 0 < r["reimbursed_amount"] <= min(t["amount"], reporting.REIMBURSE_CAP_EUR) + 0.01
         assert r["reported_on"] > t["ts"][:10]
+
+
+def test_statements_reconcile_and_returns_move_no_money():
+    from fintwin import messages as M
+    w = build(config_for("tiny", seed=7))
+    assert ecosystem.checks(w)["violations"].get("statement_unreconciled", 0) == 0
+    types = {s["type"] for s in w.eco_statements}
+    assert types == {"camt.053", "MT940"}
+    returned = {r["txn_id"] for r in w.eco_returns}
+    assert returned and all(r["reason_code"] == "AM04" for r in w.eco_returns)
+    entry_refs = {tid for s in w.eco_statements if s["type"] == "MT940" for tid in returned if f"NTRF{tid}" in s["body"]}
+    assert not entry_refs                     # a returned debit never appears as a booked statement entry
+    p = M.parse_mt940(M.build_mt940({"ref": "R", "account": "A", "seq": 1, "ccy": "EUR", "opening": 10.0, "closing": 5.5, "from_date": "2026-01-01", "to_date": "2026-01-30",
+                                     "entries": [{"date": "2026-01-02", "amount": -4.5, "ref": "T1", "text": "x"}]}, "AAAAUS00"))
+    assert p["opening"] + p["entries"][0]["amount"] == p["closing"]
+
+
+def test_ubo_matches_independent_path_enumeration_with_fractional_chains():
+    w = build(config_for("tiny", seed=7))
+    edges = defaultdict(list)
+    for e in w.eco_edges:
+        edges[e["owned"]].append(e)
+    assert any(e["kind"] == "company" and e["share"] < 1.0 for e in w.eco_edges)      # fractional chain stakes exist
+    cust_of = {a["account_id"]: a["customer_id"] for a in w.led.accounts}
+
+    def paths(node, mult):                       # explicit path enumeration, no shared code with the generator
+        for e in edges.get(node, []):
+            if e["kind"] == "person":
+                yield e["owner"], mult * e["share"]
+            else:
+                yield from paths(e["owner"], mult * e["share"])
+    expected = {}
+    for b in w.businesses:
+        cid = cust_of[b.account]
+        tot = defaultdict(float)
+        for p, v in paths(cid, 1.0):
+            tot[p] += v
+        expected[cid] = {p: v for p, v in tot.items() if v > 0.25}
+    got = defaultdict(dict)
+    for r in w.eco_ubo:
+        if r["basis"] == "ownership_gt_25pct":
+            got[r["customer_id"]][r["person_id"]] = r["effective_pct"] / 100
+    for cid, exp in expected.items():
+        assert set(got.get(cid, {})) == set(exp)
+        for p, v in exp.items():
+            assert abs(got[cid][p] - v) < 1e-3
