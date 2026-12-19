@@ -65,6 +65,25 @@ class Store:
         t = d["txn"]
         return {"txn_id": tid, "label": t["label"], "typology": t["typology"], "decoy_type": t["decoy_type"], "scheme": d["scheme"]}
 
+    def cases(self, n=12):
+        """Mission list: accounts with 4+ transactions, half touched by a scheme transaction and half not, shuffled
+        deterministically. Nothing says which is which, so picking a case reveals no ground truth."""
+        import random
+        rng = random.Random(7)
+        hot, cold = [], []
+        for aid, tids in self.by_account.items():
+            if aid not in self.accounts or len(tids) < 4 or len(tids) > 60:
+                continue
+            (hot if any(self.txns[t]["scheme_id"] for t in tids) else cold).append(aid)
+        hot.sort(); cold.sort(); rng.shuffle(hot); rng.shuffle(cold)
+        pick = hot[: n // 2] + cold[: n - n // 2]
+        rng.shuffle(pick)
+        out = []
+        for aid in pick:
+            a = self.accounts[aid]; b = self.banks.get(a["bank_id"], {})
+            out.append({"account_id": aid, "bank_id": a["bank_id"], "country": b.get("country", ""), "n": len(self.by_account[aid])})
+        return {"cases": out}
+
     def flows(self, limit=120):
         """Busiest cross-border country pairs from the twin's own transactions (counts only; no labels)."""
         from collections import Counter

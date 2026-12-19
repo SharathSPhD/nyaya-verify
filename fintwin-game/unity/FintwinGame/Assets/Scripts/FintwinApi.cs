@@ -29,6 +29,13 @@ namespace Fintwin
     [Serializable] public class CoastLine { public float[] p; }
     [Serializable] public class CoastDto { public CoastLine[] lines; }
 
+    [Serializable] public class FlowRow { public string src, dst; public int n; }
+    [Serializable] public class FlowsDto { public FlowRow[] flows; }
+    [Serializable] public class RevealDto { public string txn_id, label, typology, decoy_type; public SchemeRow scheme; }
+
+    [Serializable] public class CaseRow { public string account_id, bank_id, country; public int n; }
+    [Serializable] public class CasesDto { public CaseRow[] cases; }
+
     public class FintwinApi : MonoBehaviour
     {
         public string baseUrl = "http://127.0.0.1:8810";

@@ -5,7 +5,7 @@ from .store import Store
 
 ROUTES = [(r"/game/world", "world"), (r"/game/country/([A-Z]{2})", "country"), (r"/game/bank/(B\d+)", "bank"),
           (r"/game/account/([\w]+)", "account"), (r"/game/txn/(T\d+)", "txn"),
-          (r"/game/flows", "flows"), (r"/game/lane/([\w]+)", "lane"), (r"/game/packet/(T\d+)", "packet"), (r"/game/reveal/(T\d+)", "reveal"), (r"/game/packets/([A-Z]{2})", "packets")]
+          (r"/game/flows", "flows"), (r"/game/cases", "cases"), (r"/game/lane/([\w]+)", "lane"), (r"/game/packet/(T\d+)", "packet"), (r"/game/reveal/(T\d+)", "reveal"), (r"/game/packets/([A-Z]{2})", "packets")]
 
 
 def make_server(release, port=8810):

@@ -23,7 +23,7 @@ for pid in $(lsof -ti tcp:"$PORT" -sTCP:LISTEN 2>/dev/null || true); do
 done
 PY="$HOME/fin1/twin-venv-main/bin/python3.12"; [ -x "$PY" ] || PY=python3
 echo "Release: $REL"
-(cd "$HERE/engine" && PYTHONPATH=. FINTWIN_PORT="$PORT" nohup "$PY" -m fintwin_game.server "$REL" >/tmp/fintwin-engine.log 2>&1 </dev/null &)
+( cd "$HERE/engine" && PYTHONPATH=. FINTWIN_PORT="$PORT" exec nohup "$PY" -m fintwin_game.server "$REL" ) >/tmp/fintwin-engine.log 2>&1 </dev/null &
 for _ in $(seq 1 120); do curl -sf "http://127.0.0.1:$PORT/game/world" >/dev/null 2>&1 && break; sleep 0.5; done
 curl -sf "http://127.0.0.1:$PORT/game/world" >/dev/null || { echo "Engine failed to start; see /tmp/fintwin-engine.log"; exit 1; }
 echo "Engine API ready on :$PORT"
