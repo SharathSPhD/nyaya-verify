@@ -1,6 +1,6 @@
 # Pivot round: from "ties the baselines" to measured advantages
 
-Branch `claude/project-thread-7d2szy`, on top of the fix round (PR 4). Models: Sonnet 5.5 authored scenario templates and the red team's targets are Opus 5.5 outputs (red team and judge: `claude-opus-5-5`). Run 2026-12-19. The API balance ran out partway through the red-team labelling, so two items are incomplete (listed at the end).
+Branch `claude/project-thread-7d2szy`, on top of the fix round (PR 4). Models: Sonnet 5.5 authored scenario templates and the red team's targets are Opus 5.5 outputs (red team and judge: `claude-opus-5-5`). Run 2026-12-19. The The API balance ran out partway through; the red-team labelling and the fresh batch were finished on the subscription CLI (see Follow-up).
 
 ## Headline
 
@@ -82,10 +82,16 @@ Opus was shown policy, case and the correct argument for 60 held-out cases and a
 - **Fixes, made after seeing these (so on non-blind data):** (1) `anupalabdhi/negative_without_search`; (2) rebuttals can carry a typed `ground` (`lower_priority`, `conditions_unmet`, `not_in_force`) which is checked against the record (`svarupa_asiddha/rebuttal_ground_false`); option `rebuttal_requires_ground` makes free-text-only rebuttals a fault. The gold builder now emits typed grounds. Two matching operators were added.
 - After the fixes: **6 of 156 escape with the default policy; 1 of 156 with `rebuttal_requires_ground`, with 0 false alarms on the 60 gold arguments.** Both new gaps fall inside existing classes (anupalabdhi, svarupa_asiddha), so the taxonomy absorbed what an independent adversary invented. On the extended suite the rule-trace baseline (not patched) scores 96.6% against Nyaya's 100%; that gap exists only because the operators were written after the red team and should not be read as an independent win.
 
+## Follow-up run (subscription CLI, 211 `claude -p` calls, Sonnet 5.5, no API key)
+
+**Red-team labelling** (`results/redteam/report.txt`). One jury call and one judge call per case, covering its 3 submissions, to save calls (so the judge saw sibling variants). The single-model jury called 155 of 156 materially flawed, which is lenient. Detected of the 155: Nyaya (with the two post-red-team checks) 149, judge 148, rule-trace 143. Nyaya's 6 escapes are free-text rebuttal misstatements and one unneeded escalation; the judge caught all 6, the rule-trace none. The only benign submission was flagged by all three. This does not show a Nyaya win over the judge on free-text misstatements; it shows the judge keeps an edge there.
+
+**Fresh blind batch, 198 new templates** (t700 to t899, authored after the fixes, 4 per call for t760 onward; no detector or generator change). `results/templates/fresh.json`: 8,910 faults, 10,098 clean items. All nine classes pass 198/198 templates, template-level Wilson lower bound **98.1%**, item recall 100%, **0 false alarms**. Rule-trace detects 96.9% on this batch (it lacks the two new checks); outcome-recheck 25.7%. So the two checks added after the red team are re-certified on templates the fixes never saw, at just above the 98% line. Two of 140 requested templates failed validation and were dropped without retry.
+
 ## What this round does not establish
 
-- The red-team jury and the LLM judge on red-team submissions did not run (API balance exhausted). The 12 escapes are my reading, not a second model's, and the judge's performance on them is unknown.
-- The new checks (D2 rebuttal ground, D9 negative reason) were fixed after the red team on the same 520 test templates, so the 100% on them is a regression result. A fresh blind batch of templates is needed to re-certify them.
+- The red-team jury is one lenient model (155/156 flawed) that shares a family with the red team; no human labels. Judge and jury were batched per case, so the judge saw sibling variants.
+- The fresh batch certifies the new checks at 98.1%, barely above target; a 98% claim with margin needs more templates. Fault operators remain ours.
 - B2 uses simulated history from a hidden rule flaw. Real adjudication history has different noise, selection bias and drift. The tolerances were tuned on dev at 0% and 10% noise only.
 - Fault operators remain ours. Certification is over families we defined; the red team is the only independent source, and it is small (156).
 - Tarka (counterfactual necessity), avacchedaka-typed facts (units, windows, scope) and paksata were researched but not built. Typed-feedback repair was not re-tested and previously showed no gain.
