@@ -53,3 +53,11 @@ def test_fraud_has_decoys_and_fraud():
 def test_decoys_trigger_baseline_rules():
     r = quality.rule_baseline(aml.build(random.Random(1), "small"))
     assert r["decoy_false_alert_rate"] > 0   # hard negatives must not be trivially separable
+
+
+def test_calibration_file_loaded_with_provenance():
+    import json
+    from finsynth import common
+    d = json.loads((__import__("pathlib").Path(common.__file__).parent / "data" / "countries.json").read_text())
+    assert "CC BY 4.0" in d["licence"] and set(d["countries"]) >= {c for t in common.COUNTRIES.values() for c in t}
+    assert len(common._weights("A")) == len(common.COUNTRIES["A"]) and common._weights("A")[0] != 1.0

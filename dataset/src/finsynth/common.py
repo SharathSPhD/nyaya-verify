@@ -52,8 +52,25 @@ def rand_time(rng: random.Random, day: int, business: bool = True) -> float:
     return day + h / 24.0
 
 
+_W: dict[str, list[float]] = {}
+
+
+def _weights(tier: str) -> list[float]:
+    """sqrt(population) weights from calibration/countries.json (GeoNames, CC BY 4.0); falls back to uniform."""
+    if tier not in _W:
+        import json
+        from pathlib import Path
+        p = Path(__file__).resolve().parent / "data" / "countries.json"
+        try:
+            c = json.loads(p.read_text())["countries"]
+            _W[tier] = [c[k]["population"] ** 0.5 for k in COUNTRIES[tier]]
+        except (OSError, KeyError):
+            _W[tier] = [1.0] * len(COUNTRIES[tier])
+    return _W[tier]
+
+
 def tier_country(rng: random.Random, tier: str) -> str:
-    return rng.choice(COUNTRIES[tier])
+    return rng.choices(COUNTRIES[tier], _weights(tier))[0]
 
 
 # Synthetic-only identifiers: reserved/invalid ranges so nothing can collide with a real person or account.
