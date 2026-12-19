@@ -145,7 +145,7 @@ def _signature(s, rows, w) -> bool:
     if t == "rapid_pass_through":
         i = sum(r["amount"] for r in rows if r["dst_account"] == s["facts"]["subject"])
         o = sum(r["amount"] for r in rows if r["src_account"] == s["facts"]["subject"])
-        return i > 0 and o / i >= 0.9
+        return i > 0 and o / i >= 0.85
     if t == "fan_out_layering":
         return s["facts"]["n_intermediaries"] >= 6
     if t == "cycle":

@@ -113,7 +113,7 @@ def build_world(cfg: Config) -> World:
         s = _wchoice(rng, sec_names, sec_w)
         _, cs, mult = SECTORS[s]
         j = js[c]
-        rev = min(lognormal(rng, j.median_monthly_income * mult, 0.8) * rng.paretovariate(1.3), j.median_monthly_income * mult * 400)
+        rev = min(lognormal(rng, j.median_monthly_income * mult, 0.8) * rng.paretovariate(1.3), j.median_monthly_income * mult * 60)
         biz.append(Business(f"BZ{i + 1:05d}", c, names.company_name(rng, j.region), s, rev, cs))
     world.businesses = biz
     biz_by_c: dict[str, list] = {}
