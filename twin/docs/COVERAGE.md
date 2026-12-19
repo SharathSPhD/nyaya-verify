@@ -32,3 +32,7 @@ Everything above the line "Typologies" is checked in the release gate (`ecosyste
 - Rails checks added to the gate: instant-rail limits, SEPA only inside the euro area, no Swift for domestic payments, card rail only for card purchases. Intra-euro-area wires now use SEPA or T2 instead of Swift correspondents.
 - Trade price recall now reports Wilson 95% intervals. The price rule is a robust log-z test on a lognormal fair price, so its recall is partly circular; read it as a pipeline check, not as evidence about real TBML detection.
 - Not changed: tail-gate envelopes remain in-sample (documented in VALIDATION.md), FX, addresses and risk rating still have no external check, and the MT103 name wrapping truncates long names.
+
+## Rails, messages and drill-down API (PR 108)
+- Every transaction now carries a rail (cash uses CASH_ATM or CASH_BRANCH), and every cross-border transaction carries at least one payment message (pacs.008 for SEPA and T2, MT103 or pacs.008 chains for Swift). Both are release-gate checks (`txn_without_rail`, `cross_border_without_message`). Domestic non-cash payments still have a rail but no message (domestic scheme formats are not modelled).
+- Drill-down endpoints: `/v1/countries/{iso2}`, `/v1/banks/{bic}`, `/v1/accounts` (filters country, bank, segment) and `/v1/accounts/{id}`, `/v1/transactions/{id}` and `/v1/transactions/{id}/messages`, `/v1/messages/{id}`. Responses mark ground-truth fields (`label`, `scheme_id`, `typology`) so a game or tester can hide them.

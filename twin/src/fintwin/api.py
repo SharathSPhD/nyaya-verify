@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, views
+from . import __version__, drill, views
 from .release import ReleaseRejected, build, config_for, write_release
 
 FRONTEND = Path(__file__).parent / "frontend" / "index.html"
@@ -143,6 +143,17 @@ def make_handler(runs: Runs, api_key: str | None):
             if m:
                 g = views.scheme_graph(w, m.group(1))
                 return self._send(200 if g else 404, g or {"error": "unknown scheme"})
+            m = re.fullmatch(r"/v1/(countries|banks|accounts|transactions|messages)(?:/([^/]+))?(?:/(messages))?", p)
+            if m:
+                kind, key, sub = m.groups()
+                if kind == "accounts" and not key:
+                    return self._send(200, drill.accounts(w, q.get("country", [None])[0], q.get("bank", [None])[0], q.get("segment", [None])[0], int(q.get("limit", ["50"])[0])))
+                if not key:
+                    return self._send(404, {"error": "id required"})
+                if kind == "transactions" and sub == "messages":
+                    return self._send(200, drill.messages_of(w, key))
+                out = {"countries": drill.country, "banks": drill.bank, "accounts": drill.account, "transactions": drill.transaction, "messages": drill.message}[kind](w, key)
+                return self._send(200 if out else 404, out or {"error": f"unknown {kind[:-1]}"})
             if p == "/v1/vet":
                 return self._send(200, {k: r["report"].get(k) for k in ("accepted", "integrity", "oracle_agreement", "synthetic_identifier_scan",
                                                                          "calibration", "rule_baseline_utility", "rule_baseline_by_evasion", "counts", "open_data", "ecosystem")})
