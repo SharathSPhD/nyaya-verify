@@ -74,7 +74,7 @@ class Nyaya:
     def __init__(self, packs: dict[str, DomainPack | str | Path] | None = None,
                  config: VerifierConfig | dict | None = None, audit: AuditLog | None = None,
                  default_adapter: str = "native", store_payload: bool = False,
-                 metrics: Metrics | None = None):
+                 metrics: Metrics | None = None, plugins: bool = False):
         if packs is None:
             packs = {n: load_builtin(n) for n in builtin_names()}
         self.default_adapter = default_adapter
@@ -88,6 +88,28 @@ class Nyaya:
         self._hooks: list[Callable[[Verification], None]] = []
         for name, p in packs.items():
             self.register(name, p)
+        self.plugin_report = None
+        self._datasets: dict[str, Any] = {}
+        if plugins:
+            self.load_plugins()
+
+    def register_dataset(self, connector) -> None:
+        self._datasets[connector.name] = connector
+
+    def dataset(self, name: str):
+        try:
+            return self._datasets[name]
+        except KeyError:
+            raise KeyError(f"unknown dataset {name!r}; registered: {sorted(self._datasets)}") from None
+
+    def datasets(self) -> list[str]:
+        return sorted(self._datasets)
+
+    def load_plugins(self):
+        """Discover and register installed plugins (entry points); failures are isolated."""
+        from .plugins import load_plugins
+        self.plugin_report = load_plugins(self)
+        return self.plugin_report
 
     # ----- construction -------------------------------------------------------------------
     @classmethod
