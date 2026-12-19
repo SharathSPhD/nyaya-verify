@@ -72,6 +72,8 @@ Open `gap` issues: 24 compile-once misreads exceptions and cross-references on m
 
 Screening: Levenshtein, Jaro-Winkler, token-set, Soundex/Metaphone/Double Metaphone subset, transliteration. AML: structuring, pass-through, fan-in/out, velocity, profile mismatch, round trips, layering chains, PageRank, components, 14 typology candidates (benign clears only with a 0.2 margin over laundering candidates, else review). Fraud: velocity, amount, new device/country, impossible travel, shared-device rings. Evidence ids `RT-SCR`, `RT-AML`, `RT-FRD`, facts prefixed `rt_`; evidence is additive and never changes the verdict of a sound argument (tested).
 
+**Evidence policy and SAML-D rescoring (PR 86).** A pack can now require software-layer evidence (`core/detectors/regtech.py`; an argument that ignores a strong regtech alert becomes a finding). The first SAML-D scoring counted any alert on the endpoint (recall about 100% for every typology), which inflated the result; the corrected table scores the **matching scenario** on the full 9.5M rows (rules P 11.8% R 96.65% AUC 0.893; LightGBM P 29.8% R 98.8% AUC 0.955): Fan_In 99.5%, Cash_Withdrawal 98.6%, Bipartite 98.4%, Deposit-Send 96.8%, Gather-Scatter 98.0%, Scatter-Gather 93.2%, Layered fan-out 92.1%, Layered fan-in 90.2%, Smurfing 45.3%, Behavioural_Change_2 28.7%, Behavioural_Change_1 15.2%, **Cycle 5.5%, Structuring 0%, Over-Invoicing 0%, Single_large 0%**. Reviewer caveats (issue 93): the expected-typology map and rules were written after seeing SAML-D, so SAML-D is no longer blind for them; evidence is trusted by its source label, so agent-submitted evidence needs provenance or fetch-by-verifier to count as a control; case-level scoring was tuned on seed 7; always report PR-AUC and alert-budget precision.
+
 Chain results, scripted agents (`results/chain-*.md`):
 | Release | Stage | Result |
 |---|---|---|
@@ -91,7 +93,7 @@ Reading: the verifier correctly refuses wrong decisions, but the software and ML
 | Throughput | **Measured**: about 7k to 21k per second in-process, about 1k per second REST per replica |
 | Works with the major agent frameworks | **Plumbing verified for 7 hosts; live model runs on Claude Agent SDK, LangGraph, OpenAI Agents, AutoGen (small sample, no bypass)**; CrewAI and Hermes not LLM-driven |
 | Decides most real cases without human input | **No**: pack coverage is the limit (AML 43/250, fraud 17/120 on finsynth) |
-| Software/ML tiers separate decoys from laundering | **No** on the twin; works on SAML-D and PaySim (Data report section 5) |
+| Software/ML tiers separate decoys from laundering | **No** on the twin; strong on SAML-D and PaySim by any-alert, but matching-scenario recall is 0% to 5.5% for Structuring, Cycle, Over-Invoicing (Data report section 5) |
 | gRPC | Not built |
 
 ## 9. Next (priority order, detail in report 04)
