@@ -18,13 +18,14 @@ def _prf(pred: list[int], y: list[int]) -> dict:
 
 
 def train_all(release: str | Path | None = None, out_dir: str | Path | None = None, kinds: dict | None = None,
-              seed: int = 0, max_neg: int = 6000) -> dict:
+              seed: int = 0, max_neg: int = 6000, heldout: str | Path | None = None) -> dict:
     root = Path(release) if release else D.default_release()
-    kinds = {"screening": "gbt", "aml": "gbt", "fraud": "gbt", **(kinds or {})}
+    kinds = {"screening": "gbt", "aml": "gbt", "fraud": "gbt", "aml_case": "gbt", **(kinds or {})}
     rep: dict = {"release": str(root), "seed": seed, "modules": {}}
     sc = Screener(D.load_watchlist(root))
     sets = {"screening": D.screening_training(root, sc)[:2], "aml": D.aml_training(root)[:2],
-            "fraud": D.fraud_training(root)[:2]}
+            "fraud": D.fraud_training(root)[:2],
+            "aml_case": D.aml_case_training(root)[:2]}
     for name, (rows, y) in sets.items():
         if y.count(0) > max_neg:        # keep every positive, cap negatives (deterministic stride)
             step = y.count(0) / max_neg
@@ -45,6 +46,9 @@ def train_all(release: str | Path | None = None, out_dir: str | Path | None = No
         ml = _prf([s >= 0.5 for s in scores], d)
         if name == "screening":
             rule = [r["name_score"] + 0.05 * r["dob_match"] - 0.15 * (r["dob_known"] and not r["dob_match"]) >= sc.cfg.review_threshold for r in c]
+        elif name == "aml_case":
+            from .typology import LAUNDERING, typology_scores
+            rule = [(lambda sc: next(iter(sc)) in LAUNDERING)(typology_scores(r)) for r in c]
         elif name == "aml":
             rule = [any(r[k] for k in r if k.startswith("rule_")) for r in c]
         else:
@@ -57,6 +61,12 @@ def train_all(release: str | Path | None = None, out_dir: str | Path | None = No
             Path(out_dir).mkdir(parents=True, exist_ok=True)
             tier.meta |= {"release": root.name, "seed": seed}
             tier.save(Path(out_dir) / f"{name}.json")
+        if heldout:                     # fresh release (different seed): the honest number
+            h = {"screening": lambda r: D.screening_training(r)[:2], "aml": lambda r: D.aml_training(r)[:2],
+                 "fraud": lambda r: D.fraud_training(r)[:2], "aml_case": lambda r: D.aml_case_training(r)[:2]}[name](Path(heldout))
+            hs = [tier.score(r) for r in h[0]]
+            rep["modules"][name]["heldout"] = {**tier.evaluate(*h), **_prf([x >= 0.5 for x in hs], h[1]),
+                                                 "pos_rate": round(sum(h[1]) / len(h[1]), 4)}
     if out_dir:
         (Path(out_dir) / "metrics.json").write_text(json.dumps(rep, indent=1, sort_keys=True))
     return rep

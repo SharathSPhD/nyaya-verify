@@ -57,6 +57,7 @@ class AMLConfig:
     chain_amount_tolerance: float = 0.15
     chain_window_days: int = 7
     chain_min_amount: float = 1000.0
+    over_invoice_factor: float = 3.0
     ignore_formats: tuple[str, ...] = ("card",)
 
     @classmethod
@@ -206,6 +207,17 @@ class AMLMonitor:
                                  {"monthly_inflow": round(monthly, 2), "declared": inc}))
         return res
 
+    def over_invoicing(self, txns: list[Txn], benchmarks: dict[str, float]) -> list[Alert]:
+        """Trade-based laundering signal: a payment far above the market/benchmark value for the invoiced goods.
+        `benchmarks` maps txn id -> benchmark amount (from invoices, customs or price databases)."""
+        res = []
+        for t in txns:
+            b = benchmarks.get(t.id)
+            if b and t.amount >= self.cfg.over_invoice_factor * b:
+                res.append(Alert("over_invoicing", t.src, min(1.0, 0.5 + t.amount / (self.cfg.over_invoice_factor * b * 4)),
+                                 [t.id], t.ts, t.ts, {"amount": t.amount, "benchmark": b, "ratio": round(t.amount / b, 2)}))
+        return res
+
     # ------------------------------------------------------------------ graph algorithms
     def graph(self, txns: list[Txn]) -> dict[str, dict[str, list[Txn]]]:
         g: dict[str, dict[str, list[Txn]]] = defaultdict(lambda: defaultdict(list))
@@ -317,11 +329,12 @@ class AMLMonitor:
         return sorted(comp.values(), key=lambda s: (-len(s), min(s)))
 
     # ------------------------------------------------------------------ orchestration
-    def analyze(self, txns: list[Txn], monthly_income: dict[str, float] | None = None) -> list[Alert]:
+    def analyze(self, txns: list[Txn], monthly_income: dict[str, float] | None = None,
+                benchmarks: dict[str, float] | None = None) -> list[Alert]:
         tx = self._prep(txns)
         alerts = [*self.structuring(tx), *self.pass_through(tx), *self.fan(tx), *self.velocity(tx),
                   *self.profile_mismatch(tx, monthly_income or {}), *self.round_trips(tx),
-                  *self.layering_chains(tx)]
+                  *self.layering_chains(tx), *self.over_invoicing(tx, benchmarks or {})]
         return sorted(alerts, key=lambda a: (-a.score, a.scenario, a.account))
 
     def account_features(self, txns: list[Txn], account: str, monthly_income: float | None = None) -> dict[str, float]:
