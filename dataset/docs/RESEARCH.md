@@ -36,3 +36,6 @@ Gaps relevant to this project: none of these ship **screening** data, **SAR narr
 - Illicit prevalence is enriched (several %), unlike real life (~0.1%). Documented, as AMLworld does with HI/LI variants.
 - Single currency, simple customer behaviour, no seasonality, no real geography.
 - Narratives are grammar-based.
+
+## 5. ABM libraries (pointer)
+Mesa 3 (Python), Agents.jl (Julia), MASON (Java), NetLogo, Repast are the mainstream open-source options [verified exist via search; none was verified as used for AML data generation in that search]. The ABM digital-twin thread owns the deep review; integration rules are in `ABM_CONTRACT.md`. Public-data calibration policy: `PUBLIC_DATA.md`.
