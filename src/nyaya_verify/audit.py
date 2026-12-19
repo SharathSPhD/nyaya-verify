@@ -62,6 +62,7 @@ def build_record(case: Case, argument: Argument, trace: Trace, pack: DomainPack,
         "rules_cited": cited,
         "evidence_cited": sorted({r for h in argument.hetu for r in h.evidence_refs}),
         "detectors_run": trace.detectors_run,
+        "proofs": [{k: v for k, v in p.items() if k != "certificate"} for p in trace.proofs],
         "sublations": trace.sublations, "mistimed": trace.mistimed, "contested": trace.contested,
     }
     if store_payload:
@@ -158,6 +159,11 @@ def render_markdown(rec: dict) -> str:
         state = ("in force" if r["in_force_at_decision"] else "NOT in force at decision time"
                  ) if r["found"] else "NOT FOUND in pack"
         L.append(f"- {r['rule_id']} v{r['version']} ({r['kind']}, priority {r['priority']}): {state}")
+    if rec.get("proofs"):
+        L += ["", "## Proof arms", ""]
+        L += [f"- {p['checker']} v{p['version']}: "
+              f"{'PROVED' if p['valid'] else 'REFUTED' if p['valid'] is False else 'NO CERTIFICATE'}"
+              f" (certificate {str(p['certificate_digest'])[:12]}) {p['detail']}" for p in rec["proofs"]]
     L += ["", f"Evidence cited: {', '.join(rec['evidence_cited']) or 'none'}", ""]
     if rec.get("hash"):
         L.append(f"Chain: hash `{rec['hash'][:16]}` prev `{rec['prev_hash'][:16]}`"

@@ -5,7 +5,7 @@ import operator
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 Op = Literal["eq", "ne", "gt", "ge", "lt", "le", "in"]
 _OPS = {"eq": operator.eq, "ne": operator.ne, "gt": operator.gt, "ge": operator.ge,
@@ -47,6 +47,12 @@ class Rule(BaseModel):
     conclusion: Conclusion
     when: When
     description: str = ""
+
+    @field_validator("effective_from", "effective_to")
+    @classmethod
+    def _utc(cls, v):
+        from .model import to_naive_utc
+        return to_naive_utc(v)
 
     def in_force(self, t: datetime) -> bool:
         return self.effective_from <= t and (self.effective_to is None or t <= self.effective_to)

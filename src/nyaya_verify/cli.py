@@ -85,6 +85,10 @@ def _nyaya(a):
     n = Nyaya(audit=audit)
     for spec in getattr(a, "pack", None) or []:
         name, _, path = spec.partition("=")
+        reg = os.environ.get("NYAYA_PACK_REGISTRY")
+        if reg and not Path(path).exists():
+            from .registry import PackRegistry
+            path = PackRegistry(reg).load(path)
         n.register(name, path)
     return n
 
@@ -137,12 +141,25 @@ def cmd_pack(a):
         if a.dry_run:
             print(P.COMPILE_PROMPT.format(name=a.name, policy=text))
             return
-        pack, issues, raw = P.compile_policy(text, a.name, P.cli_llm(a.llm_cmd))
+        try:
+            pack, issues, raw = P.compile_policy(text, a.name, P.cli_llm(a.llm_cmd))
+        except (RuntimeError, ValueError, OSError) as e:
+            print(f"compile failed: {e}", file=sys.stderr)
+            sys.exit(2)
         Path(a.out).write_text(raw)
         print(f"compiled {len(pack.rules)} rules -> {a.out}; review before use")
         for i in issues:
             print(i)
         sys.exit(1 if P.has_errors(issues) else 0)
+    if a.pack_cmd == "publish":
+        from .registry import PackRegistry
+        d = PackRegistry(a.registry).publish(a.pack, a.version)
+        print(f"published {a.pack} as version {a.version} digest {d[:8]}; pin with @{a.version}#{d[:8]}")
+        return
+    if a.pack_cmd == "diff":
+        from .registry import diff_yaml
+        print(json.dumps(diff_yaml(a.old, a.new), indent=2))
+        return
     pack = DomainPack.from_yaml(a.pack)
     if a.pack_cmd == "lint":
         feats = None
@@ -255,6 +272,9 @@ def main(argv=None):
     x.add_argument("--negative", default="low_risk")
     x = ps.add_parser("lint"); x.add_argument("pack"); x.add_argument("--features")
     x = ps.add_parser("test"); x.add_argument("pack"); x.add_argument("--examples", required=True)
+    x = ps.add_parser("publish"); x.add_argument("pack"); x.add_argument("--version", required=True)
+    x.add_argument("--registry", default="pack-registry")
+    x = ps.add_parser("diff"); x.add_argument("old"); x.add_argument("new")
     x = ps.add_parser("compile"); x.add_argument("policy"); x.add_argument("--name", required=True)
     x.add_argument("--out", required=True); x.add_argument("--llm-cmd", default="claude -p")
     x.add_argument("--dry-run", action="store_true")
