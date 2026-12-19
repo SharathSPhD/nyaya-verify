@@ -16,8 +16,7 @@ from __future__ import annotations
 import json
 import re
 
-from ..core.model import (AbsenceClaim, Argument, Case, Hetu, Nigamana, Pratijna, Rebuttal,
-                          RuleRef)
+from ..core.model import AbsenceClaim, Argument, Case, Hetu, Nigamana, Pratijna, Rebuttal, RuleRef
 from .base import AgentOutput, register_adapter
 
 _RE = {

@@ -32,7 +32,7 @@ class FeatureStore(BaseModel):
     features: list[FeatureDefinition]
 
     @classmethod
-    def from_yaml(cls, path: str | Path) -> "FeatureStore":
+    def from_yaml(cls, path: str | Path) -> FeatureStore:
         return cls.model_validate(yaml.safe_load(Path(path).read_text()))
 
     def get(self, name: str) -> FeatureDefinition:

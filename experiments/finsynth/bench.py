@@ -5,9 +5,10 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-import bridge as B  # noqa: E402
-from nyaya_verify.core.pack import DomainPack  # noqa: E402
-from nyaya_verify.core.verifier import Verifier, VerifierConfig  # noqa: E402
+import bridge as B
+
+from nyaya_verify.core.pack import DomainPack
+from nyaya_verify.core.verifier import Verifier, VerifierConfig
 
 root = Path(sys.argv[1])
 HERE = Path(__file__).parent

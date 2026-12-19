@@ -169,7 +169,6 @@ def test_mcp_tools_listed_and_callable():
 @needs_release
 def test_regtech_evidence_then_verifier_end_to_end():
     """data (finsynth) -> software+ML tier -> evidence on the case -> agent argument -> verifier."""
-    from datetime import datetime
 
     from nyaya_verify.connectors.finsynth import FinsynthDataset
     from nyaya_verify.sdk import Nyaya

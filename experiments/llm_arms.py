@@ -8,7 +8,6 @@ from __future__ import annotations
 import argparse
 import json
 import random
-import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -16,13 +15,17 @@ from pathlib import Path
 import yaml
 
 from nyaya_verify.adapters.base import AgentOutput
-from nyaya_verify.adapters.claude import (ClaudeBackend, ClaudeCopilot, _case_text, _policy_text,
-                                          extract_json)
+from nyaya_verify.adapters.claude import (
+    ClaudeBackend,
+    ClaudeCopilot,
+    _case_text,
+    _policy_text,
+    extract_json,
+)
 from nyaya_verify.core.model import Argument
-from nyaya_verify.core.verifier import Verifier
 from nyaya_verify.evaluation.stats import wilson
 from nyaya_verify.platform.service import Platform
-from nyaya_verify.synth.dataset import _worlds, GenerationReport, read_jsonl
+from nyaya_verify.synth.dataset import GenerationReport, _worlds, read_jsonl
 from nyaya_verify.synth.gold import build_gold
 
 ROOT = Path(__file__).parents[1]

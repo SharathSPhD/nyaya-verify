@@ -23,6 +23,8 @@ class Quantity:
     value: float
     scope: str = "unspecified"   # in | out | all | cash | noncash | unspecified
     approx: bool = False
+    bound: str | None = None      # "upper" ("under 10,000", "each below"), "lower" ("over 5,000") or None for an exact quote
+    unit: str = "currency"        # "currency" | "percent" | "count"
 
 
 @dataclass
@@ -125,7 +127,15 @@ def check(c: Claims, led: Ledger) -> list[tuple[str, str]]:
     f: list[tuple[str, str]] = []
     for q in c.quantities:
         vals = led.values(q.quantity, q.scope)
-        if q.quantity in ("net", "loss") and q.value <= 100:
+        if q.bound and vals:   # a bound is true when the actual values respect it
+            ok = all(v <= q.value for v in vals) if q.bound == "upper" else all(v >= q.value for v in vals) if q.quantity in ("max", "avg", "sum") else True
+            if not ok and q.quantity in ("max", "sum", "avg"):
+                f.append(("bound_violated", f"{q.quantity} {q.bound} {q.value}"))
+            continue
+        if q.unit == "percent" and q.quantity in ("net", "loss"):
+            vals = led.values("retained_pct", "unspecified")
+            pct = True
+        elif q.quantity in ("net", "loss") and q.value <= 100:
             vals = vals + led.values("retained_pct", "unspecified")   # a loss quoted as a percentage of what came in
             pct = True
         else:

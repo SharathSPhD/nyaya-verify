@@ -8,7 +8,6 @@ import pytest
 from nyaya_verify.plugins import PLUGIN_API, discover, load_plugins
 from nyaya_verify.sdk import Nyaya
 
-
 EX = Path(__file__).parents[1] / "examples" / "aml"
 
 

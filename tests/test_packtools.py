@@ -1,10 +1,15 @@
 import pytest
+import yaml
 
 from nyaya_verify.builtin import builtin_names, load_builtin
 from nyaya_verify.core.pack import DomainPack
-from nyaya_verify.packtools import (compile_policy, has_errors, lint_pack, run_examples,
-                                    scaffold_pack)
-import yaml
+from nyaya_verify.packtools import (
+    compile_policy,
+    has_errors,
+    lint_pack,
+    run_examples,
+    scaffold_pack,
+)
 from tests.helpers import make
 
 

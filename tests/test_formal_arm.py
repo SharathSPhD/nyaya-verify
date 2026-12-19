@@ -1,5 +1,4 @@
 """Formal arm: emission is checked everywhere; the kernel runs only where an antt build is configured."""
-import os
 from pathlib import Path
 
 import pytest

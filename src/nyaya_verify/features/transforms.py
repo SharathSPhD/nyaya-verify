@@ -7,8 +7,9 @@ from __future__ import annotations
 import math
 import re
 import unicodedata
+from collections.abc import Callable
 from datetime import datetime, timedelta
-from typing import Any, Callable
+from typing import Any
 
 Transform = Callable[[dict, dict | None, dict, datetime], Any]
 _T: dict[str, Transform] = {}

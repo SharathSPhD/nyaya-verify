@@ -44,7 +44,14 @@ def cmd_generate(a):
 
 def cmd_evaluate(a):
     from .evaluation import report as R
-    from .evaluation.runner import ablation, compare_baselines, metrics, objectives, pivots, run_items
+    from .evaluation.runner import (
+        ablation,
+        compare_baselines,
+        metrics,
+        objectives,
+        pivots,
+        run_items,
+    )
     from .synth.dataset import read_jsonl
     cfg, plat = _load(a.config)
     items = read_jsonl(Path(a.data))
@@ -266,6 +273,7 @@ def cmd_features(a):
 
 def cmd_regtech(a):
     import json as _j
+
     from .regtech.train import train_all
     release = a.release
     if a.twin_url:                      # pull a release from a running ABM twin (fintwin serve)

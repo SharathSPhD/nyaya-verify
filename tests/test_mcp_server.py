@@ -7,7 +7,7 @@ from pathlib import Path
 
 SRC = Path(__file__).parents[1] / "src"
 EX = Path(__file__).parents[1] / "examples" / "aml"
-read = lambda f: json.loads((EX / f).read_text())  # noqa: E731
+read = lambda f: json.loads((EX / f).read_text())
 
 
 class Rpc:

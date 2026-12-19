@@ -10,12 +10,13 @@ import json
 import random
 from pathlib import Path
 
+from certify import load
+
 from nyaya_verify.core.verifier import Verifier, VerifierConfig
 from nyaya_verify.evaluation.baselines import rule_trace
 from nyaya_verify.evaluation.history_baselines import stat_subgroup, tree
 from nyaya_verify.synth.templates import to_pack
 from nyaya_verify.synth.vyapti_study import build_study
-from certify import load
 
 METHODS = ("nyaya_upadhi", "rule_trace", "stat_subgroup", "tree")
 

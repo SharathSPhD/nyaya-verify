@@ -9,8 +9,9 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-import bridge as B  # noqa: E402
-from nyaya_verify.core.verifier import Verifier, VerifierConfig  # noqa: E402
+import bridge as B
+
+from nyaya_verify.core.verifier import Verifier, VerifierConfig
 
 root, items, outs, md = Path(sys.argv[1]), json.load(open(sys.argv[2])), sys.argv[3:5], sys.argv[5]
 gold = items["gold"]

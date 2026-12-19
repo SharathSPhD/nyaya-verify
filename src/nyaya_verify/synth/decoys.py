@@ -1,13 +1,11 @@
 """Clean decoys (REQ-S5): surface noise that a good verifier must NOT flag."""
 from __future__ import annotations
 
-import random
 from datetime import timedelta
 
 from ..core.facts import resolve_record
-from ..core.model import Argument, Case, Evidence, Hetu, Nigamana, Rebuttal, RuleRef
-from ..core.pack import DomainPack
-from .faults import _copy, _inject_satisfying, _opposing, _still_only, satisfying_value
+from ..core.model import Evidence, Hetu, Nigamana, RuleRef
+from .faults import _copy, _inject_satisfying, _opposing, _still_only
 
 DECOYS = {}
 

@@ -7,8 +7,17 @@ from pathlib import Path
 
 import pytest
 
-from nyaya_verify.core.model import (Argument, Case, Entity, Evidence, Hetu, Nigamana, Pratijna,
-                                     Rebuttal, RuleRef)
+from nyaya_verify.core.model import (
+    Argument,
+    Case,
+    Entity,
+    Evidence,
+    Hetu,
+    Nigamana,
+    Pratijna,
+    Rebuttal,
+    RuleRef,
+)
 from nyaya_verify.core.pack import DomainPack
 from nyaya_verify.core.verifier import Verifier, VerifierConfig
 

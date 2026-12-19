@@ -5,10 +5,10 @@ Worlds are registered by name so new domains plug in without touching the core (
 from __future__ import annotations
 
 import random
+from collections.abc import Callable
 from datetime import datetime, timedelta
-from typing import Callable
 
-from ..core.model import Case, Entity, Evidence, SearchRecord
+from ..core.model import Case, Entity, SearchRecord
 from ..features.store import FeatureStore
 from . import names as N
 

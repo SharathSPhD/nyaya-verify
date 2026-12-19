@@ -1,7 +1,8 @@
 """Detector strategy + registry (REQ-D11): open for extension, closed for modification."""
 from __future__ import annotations
 
-from typing import Callable, Iterable, Protocol
+from collections.abc import Callable, Iterable
+from typing import Protocol
 
 from ..context import VerificationContext
 from ..findings import Finding

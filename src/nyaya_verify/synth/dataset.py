@@ -5,10 +5,10 @@ import hashlib
 import json
 import random
 from collections import Counter
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Iterator
 
 from ..core.findings import HETVABHASA
 from ..core.model import Argument, Case
@@ -41,7 +41,7 @@ class Item:
                 "argument": self.argument.model_dump(mode="json")}
 
     @classmethod
-    def from_json(cls, d: dict) -> "Item":
+    def from_json(cls, d: dict) -> Item:
         return cls(id=d["id"], domain=d["domain"], kind=d["kind"],
                    case=Case.model_validate(d["case"]),
                    argument=Argument.model_validate(d["argument"]),

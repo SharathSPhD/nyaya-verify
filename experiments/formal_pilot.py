@@ -16,9 +16,10 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from certify import build, load  # noqa: E402
-from nyaya_verify.formal import AnttArm, load_config  # noqa: E402
-from nyaya_verify.formal.encode import ts  # noqa: E402
+from certify import build, load
+
+from nyaya_verify.formal import AnttArm, load_config
+from nyaya_verify.formal.encode import ts
 
 ROOT = Path(__file__).parents[1]
 OUT = ROOT / "results" / "formal"
@@ -82,7 +83,7 @@ def gen(args):
         msg = "Pack: " + json.dumps(pack_payload(pack), separators=(",", ":")) + "\nItems: " + json.dumps(
             [payload(it) for it in items], separators=(",", ":"))
         out = claude_p(SYSTEM, msg, model=args.model)
-        m = re.search(r"\{.*\}", out, re.S)
+        m = re.search(r"\{.*\}", out, re.DOTALL)
         raw.update(json.loads(m.group(0)) if m else {})
         print(f"{len(raw)} items so far", flush=True)
     (OUT / "pilot_raw.json").write_text(json.dumps({"model": args.model, "terms": raw}, indent=1))

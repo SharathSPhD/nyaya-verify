@@ -1,13 +1,14 @@
 """Round 3: avacchedaka (scope_mismatch) and paksata (no_doubt_to_resolve)."""
 import json
+import sys
 from pathlib import Path
 
 import pytest
 
-import sys
 sys.path.insert(0, str(Path(__file__).parents[1] / "experiments"))
-import certify as C  # noqa: E402
-from nyaya_verify.core.verifier import Verifier  # noqa: E402
+import certify as C
+
+from nyaya_verify.core.verifier import Verifier
 
 DEV = sorted(Path(__file__).parents[1].joinpath("templates/dev").glob("*.json"))[:12]
 
@@ -34,7 +35,7 @@ def test_unstated_scope_is_not_a_mismatch():
     from nyaya_verify.core.detectors.asiddha import _scope_gap
 
     class Ctx:  # minimal stand-in
-        class pack:  # noqa: N801
+        class pack:
             attr_scopes = {"a_30d": {"window_days": 30}}
     class Ev: scope = {}
     assert _scope_gap(Ctx, "a_30d", Ev) is None

@@ -1,5 +1,4 @@
 """The generic rule-trace comparator (review C1) is independent of the detectors."""
-import itertools
 
 from nyaya_verify.evaluation.baselines import BASELINES, rule_trace
 from tests.test_adversarial import ID_MATCH, PACK, SCR_RIVAL, mk_arg

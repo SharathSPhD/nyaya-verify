@@ -13,11 +13,12 @@ from datetime import timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from certify import build, load  # noqa: E402
-from compile_policy import norm_rule  # noqa: E402
-from nyaya_verify.adapters.claude import _case_text, _policy_text  # noqa: E402
-from nyaya_verify.core.pack import DomainPack  # noqa: E402
-from nyaya_verify.core.verifier import Verifier  # noqa: E402
+from certify import build, load
+from compile_policy import norm_rule
+
+from nyaya_verify.adapters.claude import _case_text, _policy_text
+from nyaya_verify.core.pack import DomainPack
+from nyaya_verify.core.verifier import Verifier
 
 ROOT = Path(__file__).parents[1]
 OUT = ROOT / "results" / "h2h"

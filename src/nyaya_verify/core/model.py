@@ -1,17 +1,16 @@
 """Domain model (SPEC §3). Pure data: no behaviour beyond lookups."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, Literal
 
-from datetime import timezone
-
 from pydantic import BaseModel, Field, field_validator, model_validator
+
 
 def to_naive_utc(v: datetime | None) -> datetime | None:
     """Real feeds carry timezones; the engine compares naive UTC. Normalise at the boundary."""
     if v is not None and v.tzinfo is not None:
-        return v.astimezone(timezone.utc).replace(tzinfo=None)
+        return v.astimezone(UTC).replace(tzinfo=None)
     return v
 
 
