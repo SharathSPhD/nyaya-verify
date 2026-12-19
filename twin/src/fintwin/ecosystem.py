@@ -145,7 +145,6 @@ def build_ownership(w):
         else:                                                 # holding chain, 1 or 2 layers, sometimes offshore
             depth = rng.choice([1, 1, 2])
             tgt = cid
-            share = 1.0
             for d in range(depth):
                 n_le += 1
                 le = f"LE{n_le:07d}"
