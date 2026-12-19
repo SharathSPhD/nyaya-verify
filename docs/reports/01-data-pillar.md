@@ -77,10 +77,10 @@ Done in response to issues 76 and 77:
 | Dataset | Rows | Result with the regtech ML tier |
 |---|---|---|
 | PaySim (6.36M) | 8,213 fraud | rules (drain) P 0.36% R 99.6%; LightGBM P 99.84% R 99.51% AUC 0.9998 |
-| SAML-D (9.5M, 7,897 risky accounts) | test pos rate 2.43% | rules P 11.8% R 96.7% AUC 0.893; LightGBM P 27.5% R 99.98% AUC 0.955; per-typology rule recall about 1.0 |
+| SAML-D (9.5M rows, time-split 50/20/30, PR 101) | test positive rate 0.53% | **Corrected protocol:** rules P 1.8% R 62.7% PR-AUC 0.015; GBT P 9.7% R 62.4% PR-AUC 0.070; LightGBM P 31.8% R 43.2% PR-AUC 0.287 (base rate 0.0053; alert-budget precision at 0.5% flagged 34.4%). **Supersedes** the whole-period figures (LightGBM R 99.98%, P 27.5%, AUC 0.955), which were not time-split and implied a very low threshold |
 | finsynth held-out (seed 11) | 2,000 AML | GBT AUC 0.961, P 0.874 R 0.899 |
 
-Caveat (issue 79): the ML tier is trained on finsynth and evaluated on the twin, both by the same author; SAML-D numbers need a leakage check (account overlap between train and test windows) before they are quoted.
+Issue 79 (leakage): PR 101 replaced the whole-period SAML-D numbers with a time-split protocol (features, labels and rules per window, threshold frozen on validation); the earlier 99.98% recall is superseded and should not be cited. A plus or minus 25% sensitivity run on the SAML-D rule layer moved recall only between 0.577 and 0.593 (precision about 1.3%): the rules are insensitive to their thresholds, which is a statement about stability, not quality. The separate caveat remains that the ML tier trained on finsynth and evaluated on the twin is same-author.
 
 ## 6. Verdict on the data pillar
 

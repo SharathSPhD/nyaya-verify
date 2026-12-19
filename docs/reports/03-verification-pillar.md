@@ -111,7 +111,15 @@ Until 74 is fixed, the graph results are quoted as **"typology attribution given
 
 So the 840/840 does not carry over: most decoys and neighbours are flagged and the typology is usually wrong (two-hop expansion pulls scheme rows into adjacent windows; the rules were written for isolated groups). Next: pivot-specific facts, time-respecting paths with amount continuity, thresholds fit on a development seed only and frozen before a new seed. Per the reviewer (issue 93), the SAML-D or AMLworld account-level test counts only if rules and thresholds are frozen in a commit first, the pre-fix numbers are the headline, and the unlabelled ledger is scanned.
 
-**Taxonomy-blind faults (issue 78, in progress).** `experiments/blind_faults.py` has an LLM that is not told the fault classes write 150 analyst narratives (half as a careless, rushed, over-confident or biased analyst), then one call judges and extracts claims. Prompts and assignment are checked in (`results/blind/`); outputs and the verifier's recall on them are not yet reported.
+**Taxonomy-blind faults (issue 78; `results/blind-faults-v0.1.md`, paper PR 103): the headline independent result.** A model never shown our fault classes wrote analyst narratives for finsynth AML cases (about half as a careless, rushed, over-confident, template-copying or biased analyst); a second call judged each against the ledger and extracted claims. Of 113 narratives with both outputs (62 faulty, 51 clean):
+
+| Arm | Faulty flagged | Clean flagged |
+|---|---|---|
+| Sonnet judge | **62/62** | 0/51 |
+| Nyaya on the extracted typed claims | **36/62** | 0/51 |
+| Naive check of the same claims against the full ledger | 56/62 | 42/51 |
+
+A judge dominates when the fault is outside the taxonomy. The typed claims missed derived arithmetic, wrong direction or account, invented facts (a family loan, a PEP link), biased inference, template text with no specifics, tipping-off advice and wrong KYC dates. The reading: a verifier-first layer plus a judge on the narrative is the complete system, and Nyaya alone is not. **Caveats:** same model family for author and judge; flaws were requested, not natural (about 25 spot-checked, no human annotation); 113 of 150 (22 lost in one author batch, 15 judge answers truncated, not re-run); the Nyaya arm reads claims extracted by the judge in the same call, so extraction and judging are not independent. Together with the red team (12/156 escapes) this is the independent evidence; the near-100% recall figures are by construction.
 
 ## 8. Verdict on the verification pillar
 
@@ -119,10 +127,10 @@ So the 840/840 does not carry over: most decoys and neighbours are flagged and t
 |---|---|
 | Deterministic checker of argument against record and policy; typed findings; routing; audit | **Delivered, well tested** |
 | Recall at 98% per fault class | **Certified only for families we defined**, on synthetic worlds, at template level (lower bound 98.1% to 99.3%) |
-| Beats an LLM judge on detection | **No** (ties or loses on single-argument faults); wins on rule audit, determinism, cost |
+| Beats an LLM judge on detection | **No**: ties on single-argument faults, and **loses on taxonomy-blind faults (36/62 vs 62/62)**; wins on rule audit, determinism, cost |
 | Taxonomy improves repair | **No evidence** (94 vs 95 of 100) |
 | Verifies free-text agents | **Partly**: extraction good only with a controlled vocabulary |
-| Graph typologies detected from raw ledgers | **Weak**: account recall 0.93 but precision 0.56, typology mostly wrong (PR 92); attribution given the scheme only |
+| Graph typologies (all 840/840-style results are typology attribution given the scheme, not detection); detected from raw ledgers | **Weak**: account recall 0.93 but precision 0.56, typology mostly wrong (PR 92); attribution given the scheme only |
 | Works on real institutional data and policy | **Not tested** |
 
 ## 9. Not built or not run
