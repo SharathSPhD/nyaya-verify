@@ -1,5 +1,7 @@
 """Counted `claude -p` wrapper: file-locked call counter, hard cap, no tools, no MCP, no API-key env."""
-import fcntl, os, subprocess
+import fcntl
+import os
+import subprocess
 from pathlib import Path
 
 CAP = 400

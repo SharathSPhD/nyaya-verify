@@ -11,9 +11,9 @@ from __future__ import annotations
 import numpy as np
 from scipy.stats import fisher_exact
 
+from ..core.facts import resolve_record
 from ..core.model import Argument, Case, HistoryCase
 from ..core.pack import DomainPack
-from ..core.facts import resolve_record
 from ..core.upadhi import _candidates
 
 

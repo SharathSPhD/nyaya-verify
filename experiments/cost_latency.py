@@ -1,9 +1,14 @@
 """Direction B: verifier latency per check vs judge tokens per check (no model calls)."""
-import json, time, sys
+import json
+import sys
+import time
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).parent))
 from certify import build, load
+
 from nyaya_verify.core.verifier import Verifier
+
 ROOT = Path(__file__).parents[1]
 specs = load(ROOT / "templates" / "test")[:40]
 n, tot = 0, 0.0

@@ -4,8 +4,16 @@ from datetime import datetime
 import pytest
 
 from nyaya_verify.core.model import (
-    Argument, Case, Entity, Evidence, Hetu, Pratijna, Nigamana, RuleRef, SearchRecord,
-    AbsenceClaim, Rebuttal,
+    AbsenceClaim,
+    Argument,
+    Case,
+    Entity,
+    Evidence,
+    Hetu,
+    Nigamana,
+    Pratijna,
+    RuleRef,
+    SearchRecord,
 )
 from nyaya_verify.core.pack import DomainPack
 

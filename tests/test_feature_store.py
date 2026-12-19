@@ -5,7 +5,6 @@ from pathlib import Path
 import pytest
 
 from nyaya_verify.core.model import Entity
-from nyaya_verify.core.pack import DomainPack
 from nyaya_verify.features.store import FeatureStore
 from nyaya_verify.features.transforms import jaro_winkler, normalise_name
 

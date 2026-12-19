@@ -20,3 +20,8 @@ Rules recall by typology (full period): cycle 373/384, fan-out 827/847, structur
 
 Reading: as a detector the rules layer is weak at SAML-D scale (the rules are typology labellers on isolated schemes, the issue 74 concern); the ML layer is the right detector. Rules remain useful upstream as explanations and as typed features for the agent. Sensitivity of +-25% moves recall, not precision.
 Caveats: LightGBM labels are per-half (account on a laundering txn in that half); the regtech thread has seen SAML-D, so it is not blind for them; no GNN or FlowScope-style baseline yet; GFP/twin-detect Spark runs on finsynth/twin data still running.
+
+## Protocol and definitions (reconciled with review issue 128)
+- LightGBM protocol (headline): account-level aggregates plus per-payment-format counts, 63 leaves, all negatives, train on the first 60% of transactions by time, test on the last 40%, features include the laundering transactions' own amounts and counterparties (detection inside the window). PR-AUC 0.62, ROC-AUC 0.993. The shipped small MLTier on a 50/30 split with 15 leaves and 8,000 sampled negatives gives about 0.29; gap sources measured by the platform thread: model setup +0.10 to +0.16, per-format features +0.05 to +0.10, split +0.03 to +0.05.
+- "Recall by typology" rows are ANY-ALERT recall: an account counts as flagged if any rule fired in any window, whether or not the fired typology matches the labelled scenario. Matching-scenario recall was not computed here (the rules' typology names only partly map to SAML-D's).
+- Prior exposure: the project has seen SAML-D, so this is not a blind result.

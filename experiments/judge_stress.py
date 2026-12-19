@@ -17,11 +17,17 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from certify import build, load  # noqa: E402
-from nyaya_verify.adapters.claude import ClaudeBackend, _case_text, _policy_text, extract_json  # noqa: E402
-from nyaya_verify.core.verifier import Verifier  # noqa: E402
-from nyaya_verify.evaluation.baselines import rule_trace  # noqa: E402
-from nyaya_verify.synth.templates import compose, to_pack  # noqa: E402
+from certify import build, load
+
+from nyaya_verify.adapters.claude import (
+    ClaudeBackend,
+    _case_text,
+    _policy_text,
+    extract_json,
+)
+from nyaya_verify.core.verifier import Verifier
+from nyaya_verify.evaluation.baselines import rule_trace
+from nyaya_verify.synth.templates import compose, to_pack
 
 ROOT = Path(__file__).parents[1]
 OUT = ROOT / "results" / "judge_stress"

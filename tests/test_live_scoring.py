@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "examples" / "agents"))
-from live_agent_common import FINAL, read_audit, score  # noqa: E402
+from live_agent_common import FINAL, read_audit, score
 
 
 def rec(v):

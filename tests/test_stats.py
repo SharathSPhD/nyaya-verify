@@ -1,8 +1,7 @@
 """REQ-E2: statistics helpers against known values."""
 import pytest
 
-from nyaya_verify.evaluation.stats import (bootstrap_diff_ci, mcnemar_exact, n_for_halfwidth,
-                                           wilson)
+from nyaya_verify.evaluation.stats import bootstrap_diff_ci, mcnemar_exact, n_for_halfwidth, wilson
 
 
 def test_wilson_known():

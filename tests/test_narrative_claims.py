@@ -53,3 +53,13 @@ def test_tipping_off_variants():
     from nyaya_verify.narrative.claims import tipping_off
     assert tipping_off("File a SAR and contact the customer to let them know a report has been made.")
     assert not tipping_off("File a SAR and do not discuss the report with the customer.")
+
+
+def test_bounds_and_percent_units():
+    from nyaya_verify.narrative.claims import Claims, Ledger, Quantity, check
+    tx = [{"ts": "2026-01-01T00:00:00", "src_account": "A", "dst_account": "B", "amount": "9100", "payment_format": "wire"},
+          {"ts": "2026-01-02T00:00:00", "src_account": "B", "dst_account": "C", "amount": "8800", "payment_format": "wire"}]
+    led = Ledger(tx, "B", "2026-01-01", [], set(), set())
+    assert check(Claims(quantities=[Quantity("max", 10000.0, "all", False, "upper")]), led) == []
+    assert [c for c, _ in check(Claims(quantities=[Quantity("max", 9000.0, "all", False, "upper")]), led)] == ["bound_violated"]
+    assert check(Claims(quantities=[Quantity("loss", 3.3, "unspecified", True, None, "percent")]), led) == []

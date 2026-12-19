@@ -13,12 +13,13 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from certify import load  # noqa: E402
-from upadhi_eval import boot  # noqa: E402
-from nyaya_verify.core.verifier import Verifier, VerifierConfig  # noqa: E402
-from nyaya_verify.formal import AnttArm, load_config  # noqa: E402
-from nyaya_verify.synth.templates import to_pack  # noqa: E402
-from nyaya_verify.synth.vyapti_study import build_study  # noqa: E402
+from certify import load
+from upadhi_eval import boot
+
+from nyaya_verify.core.verifier import Verifier, VerifierConfig
+from nyaya_verify.formal import AnttArm, load_config
+from nyaya_verify.synth.templates import to_pack
+from nyaya_verify.synth.vyapti_study import build_study
 
 
 def run(specs, n_fire, noise, seed, arm):

@@ -8,10 +8,9 @@ import pytest
 
 from nyaya_verify.core.facts import resolve_record
 from nyaya_verify.core.pack import DomainPack
+from nyaya_verify.synth.dataset import GenerationReport, _worlds
 from nyaya_verify.synth.faults import OPERATORS
 from tests.test_dataset import CFG, FS, T
-from nyaya_verify.synth.dataset import _worlds
-from nyaya_verify.synth.dataset import GenerationReport
 
 ROOT = Path(__file__).parents[1]
 DOMAINS = ["screening", "aml", "fraud"]

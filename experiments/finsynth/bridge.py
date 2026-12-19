@@ -11,8 +11,18 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from nyaya_verify.core.model import (AbsenceClaim, Argument, Case, Entity, Evidence, Hetu, Nigamana,
-                                     Pratijna, RuleRef, SearchRecord)
+from nyaya_verify.core.model import (
+    AbsenceClaim,
+    Argument,
+    Case,
+    Entity,
+    Evidence,
+    Hetu,
+    Nigamana,
+    Pratijna,
+    RuleRef,
+    SearchRecord,
+)
 
 NAIVE_UTC = "%Y-%m-%dT%H:%M:%S"
 
@@ -109,7 +119,7 @@ def screening_argument(rec: dict, case: Case) -> Argument:
                     nigamana=Nigamana(decision=out["disposition"]), narrative=out["narrative"])
 
 
-def aml_pack_for(ledger: "AmlLedger"):
+def aml_pack_for(ledger: AmlLedger):
     """AML pack with one decisive rule per laundering typology present in the ledger (twin has 10)."""
     import yaml
 

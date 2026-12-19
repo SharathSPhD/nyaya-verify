@@ -15,17 +15,23 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from certify import load  # noqa: E402
-from nyaya_verify.adapters.claude import ClaudeBackend, _case_text, _policy_text, extract_json  # noqa: E402
-from nyaya_verify.core.verifier import Verifier  # noqa: E402
-from nyaya_verify.evaluation.history_baselines import stat_subgroup, tree  # noqa: E402
-from nyaya_verify.synth.templates import to_pack  # noqa: E402
-from nyaya_verify.synth.vyapti_study import build_study  # noqa: E402
+from certify import load
+
+from nyaya_verify.adapters.claude import (
+    ClaudeBackend,
+    _case_text,
+    _policy_text,
+    extract_json,
+)
+from nyaya_verify.core.verifier import Verifier
+from nyaya_verify.evaluation.history_baselines import stat_subgroup, tree
+from nyaya_verify.synth.templates import to_pack
+from nyaya_verify.synth.vyapti_study import build_study
 
 ROOT = Path(__file__).parents[1]
 if "MA_ANTHROPIC_API_KEY" not in os.environ:
     os.environ["MA_ANTHROPIC_API_KEY"] = os.environ.get("MA_ANTHROOIC_KEY", "")
-arg = lambda k, d: type(d)(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else d  # noqa: E731
+arg = lambda k, d: type(d)(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else d
 N, FIRE, NOISE = arg("--n_templates", 24), arg("--fire", 20), arg("--noise", 0.05)
 MODEL = arg("--model", "claude-opus-5-5")
 OUT = ROOT / "results" / "upadhi" / f"judge_f{FIRE}_n{NOISE}.jsonl"

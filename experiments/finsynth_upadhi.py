@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from certify import load
+
 from nyaya_verify.core.model import HistoryCase
 from nyaya_verify.core.upadhi import find_upadhi
 from nyaya_verify.synth.templates import to_pack

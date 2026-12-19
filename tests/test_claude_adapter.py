@@ -5,7 +5,11 @@ from datetime import datetime
 from pathlib import Path
 
 from nyaya_verify.adapters.base import AgentOutput
-from nyaya_verify.adapters.claude import ClaudeBackend, ClaudeCopilot, ClaudeExtractorAdapter, extract_json
+from nyaya_verify.adapters.claude import (
+    ClaudeBackend,
+    ClaudeCopilot,
+    extract_json,
+)
 from nyaya_verify.platform.service import Platform
 from nyaya_verify.synth.gold import build_gold
 from nyaya_verify.synth.worlds import get_world

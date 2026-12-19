@@ -11,12 +11,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from judge_round3 import case_text, pick  # noqa: E402
-from compile_policy import prose, jload  # noqa: E402
-from certify import load  # noqa: E402
-from nyaya_verify.core.verifier import Verifier  # noqa: E402
-from nyaya_verify.evaluation.runner import run_items  # noqa: E402
-from nyaya_verify.evaluation.stats import wilson  # noqa: E402
+from certify import load
+from compile_policy import jload, prose
+from judge_round3 import case_text, pick
+
+from nyaya_verify.core.verifier import Verifier
+from nyaya_verify.evaluation.runner import run_items
 
 ROOT = Path(__file__).parents[1]
 OUT = ROOT / "results" / "round3"

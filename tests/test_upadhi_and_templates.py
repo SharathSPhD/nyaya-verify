@@ -71,6 +71,7 @@ def test_compose_prefixes_and_keeps_validity():
 
 def _gold_worlds(spec, n=80, seed=1):
     import random
+
     from nyaya_verify.synth.dataset import GenerationReport, _worlds
     from nyaya_verify.synth.templates import DECISION_TIME, template_world, to_pack
     pack = to_pack(spec)

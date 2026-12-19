@@ -18,6 +18,7 @@ sys.path.insert(0, str(AG))
 def test_langgraph_agent_repairs_then_acts():
     pytest.importorskip("langgraph")
     import langgraph_aml
+
     from nyaya_verify.audit import AuditLog
     from nyaya_verify.sdk import Nyaya
     log = AuditLog()
@@ -31,6 +32,7 @@ def test_langgraph_agent_over_rest():
     import threading
 
     import langgraph_aml
+
     from nyaya_verify.client import NyayaClient
     from nyaya_verify.sdk import Nyaya
     from nyaya_verify.server import make_app
@@ -132,6 +134,7 @@ def test_agents_work_through_finsynth_dataset():
     if not (Path(__file__).parents[1] / "dataset" / "releases" / "v0.1-small").exists():
         pytest.skip("finsynth release not present")
     import dataset_replay
+
     from nyaya_verify.connectors.finsynth import FinsynthDataset
     from nyaya_verify.sdk import Nyaya
     orig = Nyaya.load_plugins

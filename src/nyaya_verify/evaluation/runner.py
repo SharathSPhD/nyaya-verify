@@ -8,8 +8,14 @@ from ..core.findings import HETVABHASA
 from ..core.verifier import Verifier, VerifierConfig
 from ..synth.dataset import Item
 from .baselines import BASELINES
-from .stats import (bootstrap_diff_ci, cluster_bootstrap_mean, cluster_wilson, mcnemar_exact,
-                    n_for_halfwidth, wilson)
+from .stats import (
+    bootstrap_diff_ci,
+    cluster_bootstrap_mean,
+    cluster_wilson,
+    mcnemar_exact,
+    n_for_halfwidth,
+    wilson,
+)
 
 
 @dataclass

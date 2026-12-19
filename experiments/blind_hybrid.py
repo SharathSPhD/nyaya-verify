@@ -60,7 +60,7 @@ def resolve(a, accts):
 
 def claims_of(o, accts):
     return Claims(
-        quantities=[Quantity(q["quantity"], float(q["value"]), q.get("scope", "unspecified"), bool(q.get("approx")))
+        quantities=[Quantity(q["quantity"], float(q["value"]), q.get("scope", "unspecified"), bool(q.get("approx")), q.get("bound") or None, q.get("unit") or "currency")
                     for q in o.get("quantities", []) if q.get("value") is not None],
         accounts_cited=[resolve(a, accts) for a in o.get("accounts_cited", [])],
         direction=[(resolve(a, accts), d) for a, d in o.get("direction", [])],

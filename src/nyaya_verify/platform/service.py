@@ -69,7 +69,7 @@ class Platform:
             self._verifiers[name] = Verifier(pack, vcfg)
 
     @classmethod
-    def from_config(cls, path: str | Path) -> "Platform":
+    def from_config(cls, path: str | Path) -> Platform:
         path = Path(path)
         cfg = PlatformConfig.model_validate(yaml.safe_load(path.read_text()))
         return cls(cfg, path.parent)

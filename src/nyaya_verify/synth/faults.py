@@ -6,9 +6,9 @@ it does not apply to this world. Operators never call the verifier: labels are b
 from __future__ import annotations
 
 import random
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Callable
 
 from ..core.facts import resolve_record
 from ..core.model import Argument, Case, Evidence, Hetu, RuleRef

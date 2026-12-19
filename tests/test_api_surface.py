@@ -12,7 +12,7 @@ from nyaya_verify.sdk import Nyaya
 from nyaya_verify.server import make_app
 
 EX = Path(__file__).parents[1] / "examples" / "aml"
-read = lambda f: json.loads((EX / f).read_text())  # noqa: E731
+read = lambda f: json.loads((EX / f).read_text())
 
 
 @pytest.fixture

@@ -3,13 +3,13 @@ import pytest
 
 pytest.importorskip("mesa")
 pytest.importorskip("fintwin")
-from fintwin.release import build, config_for  # noqa: E402
+from fintwin.release import build, config_for
 
-from nyaya_verify.live.agents import LLMAgent, ScriptedAgent  # noqa: E402
-from nyaya_verify.live.arena import Arena, LiveConfig  # noqa: E402
-from nyaya_verify.live.llm import BudgetExhausted, LLMClient  # noqa: E402
-from nyaya_verify.live.metrics import report  # noqa: E402
-from nyaya_verify.builtin import load_builtin  # noqa: E402
+from nyaya_verify.builtin import load_builtin
+from nyaya_verify.live.agents import LLMAgent, ScriptedAgent
+from nyaya_verify.live.arena import Arena, LiveConfig
+from nyaya_verify.live.llm import BudgetExhausted, LLMClient
+from nyaya_verify.live.metrics import report
 
 
 @pytest.fixture(scope="module")

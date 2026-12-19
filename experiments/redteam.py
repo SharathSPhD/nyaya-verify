@@ -16,19 +16,24 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from certify import build, load  # noqa: E402
-from judge_stress import CRIT  # noqa: E402
-from nyaya_verify.adapters.claude import ClaudeBackend, _case_text, _policy_text, extract_json  # noqa: E402
-from nyaya_verify.core.model import Argument  # noqa: E402
-from nyaya_verify.core.verifier import Verifier  # noqa: E402
-from nyaya_verify.evaluation.baselines import rule_trace  # noqa: E402
+from certify import build, load
+from judge_stress import CRIT
+
+from nyaya_verify.adapters.claude import (
+    _case_text,
+    _policy_text,
+    extract_json,
+)
+from nyaya_verify.core.model import Argument
+from nyaya_verify.core.verifier import Verifier
+from nyaya_verify.evaluation.baselines import rule_trace
 
 ROOT = Path(__file__).parents[1]
 OUT = ROOT / "results" / "redteam"
 OUT.mkdir(parents=True, exist_ok=True)
 if "MA_ANTHROPIC_API_KEY" not in os.environ:
     os.environ["MA_ANTHROPIC_API_KEY"] = os.environ.get("MA_ANTHROOIC_KEY", "")
-arg = lambda k, d: type(d)(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else d  # noqa: E731
+arg = lambda k, d: type(d)(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else d
 CASES, K, MODEL = arg("--cases", 60), arg("--k", 3), arg("--model", "claude-sonnet-5-5")
 
 CONTRACT = ('Argument JSON schema: {"case_id", "pratijna": {"subject","predicate","value"}, "hetu": [{"id","subject","attr","value","evidence_refs":[ids]}], '
@@ -37,7 +42,9 @@ CONTRACT = ('Argument JSON schema: {"case_id", "pratijna": {"subject","predicate
 
 
 def cases():
-    from nyaya_verify.synth.faults import OPERATORS   # operators added after the red team would change the rng stream
+    from nyaya_verify.synth.faults import (
+        OPERATORS,  # operators added after the red team would change the rng stream
+    )
     for k in ("negative_without_search", "false_rebuttal_ground"):
         OPERATORS.pop(k, None)
     specs = load(ROOT / "templates" / "test")
@@ -83,7 +90,7 @@ def generate():
                f"{json.dumps(it.argument.model_dump(mode='json'), indent=1)}")
         try:
             d = llm(sysm, msg)
-        except Exception as e:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             return
         with path.open("a") as f:
             for j, v in enumerate(d.get("variants", [])[:K]):
