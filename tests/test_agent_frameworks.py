@@ -125,3 +125,24 @@ def test_hermes_config_and_claude_code_plugin_manifests_are_valid():
     assert json.loads((pdir / ".mcp.json").read_text())["mcpServers"]["nyaya-verify"]["args"][0] == "mcp"
     assert (pdir / "skills" / "verify-fincrime-decision" / "SKILL.md").read_text().startswith("---")
     assert (pdir / "commands" / "verify.md").read_text().startswith("---")
+
+
+def test_agents_work_through_finsynth_dataset():
+    pytest.importorskip("langgraph")
+    if not (Path(__file__).parents[1] / "dataset" / "releases" / "v0.1-small").exists():
+        pytest.skip("finsynth release not present")
+    import dataset_replay
+    from nyaya_verify.connectors.finsynth import FinsynthDataset
+    from nyaya_verify.sdk import Nyaya
+    orig = Nyaya.load_plugins
+
+    def with_ds(self):
+        self.register_dataset(FinsynthDataset())
+        return orig(self)
+    Nyaya.load_plugins = with_ds
+    try:
+        out = dataset_replay.run(4)
+    finally:
+        Nyaya.load_plugins = orig
+    assert set(out) == {"screening", "aml", "fraud"}
+    assert any("acted" in k for k in out["screening"])

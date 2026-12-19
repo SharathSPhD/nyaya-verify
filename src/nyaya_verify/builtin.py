@@ -22,3 +22,16 @@ def load_builtin(name: str) -> DomainPack:
         if p.exists():
             return DomainPack.from_yaml(p)
     raise KeyError(f"no built-in pack {name!r}; available: {builtin_names()}")
+
+
+_FEATURE_CANDIDATES = [Path(__file__).parent / "domains" / "features.yaml",
+                       Path(__file__).parents[2] / "configs" / "features.yaml"]
+
+
+def builtin_features():
+    """The shared feature catalogue, from the wheel or a source checkout."""
+    from .features.store import FeatureStore
+    for p in _FEATURE_CANDIDATES:
+        if p.exists():
+            return FeatureStore.from_yaml(p)
+    raise FileNotFoundError("features.yaml not found")
