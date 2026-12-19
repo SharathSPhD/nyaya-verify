@@ -26,6 +26,9 @@ class DomainPack(BaseModel):
     escalate_decision: str = "escalate"
     # attribute -> required scope (avacchedaka), e.g. {"cash_30d": {"window_days": 30}}
     attr_scopes: dict[str, dict] = Field(default_factory=dict)
+    # attribute -> absolute numeric tolerance for stated-vs-recorded agreement (e.g. money: 0.01).
+    # Overrides the verifier-wide abs_tol so a loose tolerance on one field cannot mask another.
+    attr_tolerances: dict[str, float] = Field(default_factory=dict)
     # Freshness (avacchedaka in time): evidence older than the limit cannot support a reason.
     # An attribute's limit is max_age_days[attr], else its window_days scope, else the default.
     max_age_days: dict[str, int] = Field(default_factory=dict)
