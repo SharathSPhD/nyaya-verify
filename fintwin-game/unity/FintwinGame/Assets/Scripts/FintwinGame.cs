@@ -219,6 +219,7 @@ namespace Fintwin
             float k = 1f - Mathf.Exp(-5.5f * Time.deltaTime);
             center = Vector3.Lerp(center, tCenter, k); yaw = Mathf.LerpAngle(yaw, tYaw, k); pitch = Mathf.Lerp(pitch, tPitch, k); dist = Mathf.Lerp(dist, tDist, k);
             cam.transform.position = center + Dir(pitch, yaw) * dist;
+            if (Time.unscaledTime < shakeUntil) cam.transform.position += UnityEngine.Random.insideUnitSphere * shakeAmp;
             cam.transform.rotation = Quaternion.LookRotation((center - cam.transform.position).normalized, Vector3.up);
         }
 
@@ -343,6 +344,7 @@ namespace Fintwin
         }
         void UpdateTags()
         {
+            var used = new List<Rect>();
             for (int i = tags.Count - 1; i >= 0; i--)
             {
                 var t = tags[i];
@@ -352,7 +354,12 @@ namespace Fintwin
                 if (vis && t.globe) vis = Vector3.Dot(t.tr.position.normalized, cam.transform.position.normalized) > 0.25f && dist < t.maxDist;
                 if (vis) vis = Vector3.Dot(cam.transform.forward, w - cam.transform.position) > 0;
                 t.lab.style.display = vis ? DisplayStyle.Flex : DisplayStyle.None;
-                if (vis) { var p = P(w); t.lab.style.left = p.x - 30; t.lab.style.top = p.y - 44; }
+                if (vis)
+                {
+                    var p = P(w); float x = p.x - 30, y = p.y - 44, tw = Mathf.Max(60, t.lab.text.Length * 17f), th = 44f;
+                    for (int k = 0; k < 4; k++) { var r = new Rect(x, y, tw, th); bool hit = false; foreach (var u in used) if (u.Overlaps(r)) { hit = true; y = u.yMax + 2; break; } if (!hit) break; }
+                    used.Add(new Rect(x, y, tw, th)); t.lab.style.left = x; t.lab.style.top = y;
+                }
             }
         }
         void DropScene(ref GameObject go, Mode m)
@@ -516,7 +523,7 @@ namespace Fintwin
             DropScene(ref lobbyRoot, Mode.Lobby); var rt = lobbyRoot.transform;
             Prim(PrimitiveType.Cube, rt, LC + new Vector3(0, -0.15f, 0), new Vector3(36, 0.3f, 24), Mat(new Color(0.55f, 0.58f, 0.62f), true, 0.8f));
             var wall = Prim(PrimitiveType.Cube, rt, LC + new Vector3(0, 5, -9), new Vector3(36, 10, 0.5f), Mat(new Color(0.16f, 0.22f, 0.32f), true));
-            var sign = Prim(PrimitiveType.Cube, rt, LC + new Vector3(0, 7.2f, -8.6f), new Vector3(10, 1.6f, 0.2f), Mat(Hdr(Orange, 1.6f))); AddTag(sign.transform, b.bic, Mode.Lobby, 40, Color.white);
+            var sign = Prim(PrimitiveType.Cube, rt, LC + new Vector3(0, 7.2f, -8.6f), new Vector3(10, 1.6f, 0.2f), Mat(Hdr(Orange, 1.6f)));
             Prim(PrimitiveType.Cube, rt, LC + new Vector3(0, 0.6f, -5.2f), new Vector3(30, 1.2f, 1.2f), Mat(new Color(0.3f, 0.2f, 0.12f), true, 0.6f)); // counter
             var shown = d.accounts.Take(8).ToArray();
             for (int i = 0; i < shown.Length; i++)
@@ -647,7 +654,7 @@ namespace Fintwin
                 var rows = new List<VisualElement>();
                 string from = msg != null ? msg.sender_bic : (bics.Length > 0 ? bics[0] : tx.src_country), to = msg != null ? msg.receiver_bic : (bics.Length > 0 ? bics[bics.Length - 1] : tx.dst_country);
                 var dk = new Color(0.18f, 0.12f, 0.06f); rows.Add(Row("F", from, new Color(0.3f, 0.7f, 0.9f), FS, dk)); rows.Add(Row("T", to, new Color(0.3f, 0.9f, 0.6f), FS, dk));
-                rows.Add(Row("$", Money(tx), new Color(1f, 0.8f, 0.3f), FS, dk)); if (d.rail != null && !string.IsNullOrEmpty(d.rail.uetr)) rows.Add(Row("#", d.rail.uetr.Substring(0, Math.Min(13, d.rail.uetr.Length)) + "...", new Color(0.8f, 0.6f, 1f), FSM, dk));
+                rows.Add(Row("$", Money(tx), new Color(1f, 0.8f, 0.3f), FS, dk)); 
                 if (d.rail != null && !string.IsNullOrEmpty(d.rail.rail)) rows.Add(Row("R", d.rail.rail.Replace('_', ' '), new Color(1f, 0.55f, 0.4f), FSM, dk));
                 foreach (var r in rows) { r.style.display = DisplayStyle.None; env.Add(r); }
                 list.Add(env); StartCoroutine(Unfold(rows));
@@ -692,7 +699,7 @@ namespace Fintwin
                 bool truth = rv.label == "1"; lastTruth = truth; bool ok = flag == truth; played++; if (ok) { right++; score += 100; } else score -= 50; done.Add(curTx.txn_id);
                 Debug.Log($"FINTWIN_VERDICT {curTx.txn_id} flag={flag} truth={truth} ok={ok}");
                 list.Add(Sep());
-                var banner = L(ok ? (truth ? "CAUGHT IT +100" : "CORRECT CLEAR +100") : (truth ? "MISSED LAUNDERING -50" : "FALSE ALARM -50"), FSL, ok ? Green : Red, true); list.Add(banner);
+                ok2 = ok; Flash(ok ? Green : Red); var banner = L(ok ? (truth ? "CAUGHT IT +100" : "CORRECT CLEAR +100") : (truth ? "MISSED LAUNDERING -50" : "FALSE ALARM -50"), FSL, ok ? Green : Red, true); list.Add(banner);
                 var rf = ChipRow();
                 if (rv.scheme != null && rv.scheme.red_flags != null) foreach (var f in rv.scheme.red_flags) rf.Add(Chip("! " + Words(f.Replace('_', ' '), 3).ToUpper(), Red, Color.white));
                 if (rv.scheme != null && rv.scheme.kind == "benign_lookalike") rf.Add(Chip("LOOK-ALIKE: LEGIT", Green));
@@ -703,6 +710,13 @@ namespace Fintwin
                 Caption(key); footer.Clear(); footer.Add(B("NEXT PACKET", NextPacket, new Color(0.2f, 0.34f, 0.55f), null, FS)); footer.Add(B("BACK", Back, null, null, FS)); RefreshHud();
             }, e => { verdictDone = false; Err(e); }));
         }
+        void Flash(Color c)
+        {
+            var f = new VisualElement(); Abs(f, 0, 0, 0, 0); f.pickingMode = PickingMode.Ignore; f.style.backgroundColor = new Color(c.r, c.g, c.b, 0.45f); root.Add(f);
+            float t0 = Time.unscaledTime; shakeUntil = t0 + 0.45f; shakeAmp = ok2 ? 0.0f : 0.35f;
+            f.schedule.Execute(() => { float a = 1f - (Time.unscaledTime - t0) / 0.6f; if (a <= 0) f.RemoveFromHierarchy(); else f.style.opacity = a; }).Every(16).Until(() => f.parent == null);
+        }
+        float shakeUntil, shakeAmp; bool ok2;
         VisualElement Sep() { var s = new VisualElement(); s.style.height = 2; s.style.backgroundColor = new Color(1, 1, 1, 0.15f); s.style.marginTop = 6; s.style.marginBottom = 10; s.style.flexShrink = 0; return s; }
 
         void NextPacket()
