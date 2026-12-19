@@ -50,8 +50,12 @@ class SearchRecord(BaseModel):
     window_to: datetime
 
 
+SCHEMA_VERSION = "1.0"
+
+
 class Case(BaseModel):
     """REQ-M2."""
+    schema_version: str = SCHEMA_VERSION
     id: str
     domain: str
     decision_time: datetime
@@ -110,6 +114,7 @@ class AbsenceClaim(BaseModel):
 
 class Argument(BaseModel):
     """REQ-M4: the five-member argument as a claim graph. Narrative is free text."""
+    schema_version: str = SCHEMA_VERSION
     case_id: str
     pratijna: Pratijna
     hetu: list[Hetu]

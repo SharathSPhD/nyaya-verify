@@ -9,6 +9,18 @@ a repair loop or a human escalation. It is deterministic: no model sits inside t
 See [docs/SPEC.md](docs/SPEC.md) for requirements and [docs/TRIZ.md](docs/TRIZ.md) for the design
 contradictions and how they were resolved.
 
+## Plug-and-play (v0.2)
+
+```python
+from nyaya_verify.sdk import Nyaya
+v = Nyaya().verify("aml", case, agent_output, adapter="openai-tools")   # accept | repair | escalate | reject
+```
+
+SDK, versioned JSON schemas, REST service + Docker, adapters (OpenAI-style, Claude Agent SDK /
+Messages, LangGraph, plain JSON), pack lint / test / compile-once, hash-chained audit export, Prometheus
+metrics. Start at [docs/QUICKSTART.md](docs/QUICKSTART.md); then [INTEGRATION](docs/INTEGRATION.md),
+[PACKS](docs/PACKS.md), [AUDIT](docs/AUDIT.md). One runnable example per domain: `examples/run.py`.
+
 ## Platform shape
 
 ```
@@ -39,7 +51,7 @@ pip install -e ".[dev]"            # add ,llm for the Claude copilot
 pytest -q
 nyaya generate --out runs/full/data.jsonl         # seeded-fault benchmark (configs/experiment.yaml)
 nyaya evaluate --data runs/full/data.jsonl --out runs/full   # report.md + metrics.json
-nyaya serve --port 8080                            # HTTP verifier
+nyaya serve --port 8080                            # REST service (see docs/QUICKSTART.md)
 nyaya run-agent --agent aml-claude --n 50 --out runs/live/aml.jsonl   # live Claude copilot
 ```
 

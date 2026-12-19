@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import sys
 from datetime import datetime
@@ -73,11 +74,108 @@ def cmd_verify(a):
     print(plat.verifier(a.domain).verify(case, arg).to_json())
 
 
+def _nyaya(a):
+    from .audit import AuditLog
+    from .sdk import Nyaya
+    key = os.environ.get("NYAYA_AUDIT_KEY")
+    audit = AuditLog(a.audit_log, key) if getattr(a, "audit_log", None) else None
+    if getattr(a, "platform", None):
+        from .platform.service import Platform
+        return Nyaya.from_platform(Platform.from_config(a.platform), audit=audit)
+    n = Nyaya(audit=audit)
+    for spec in getattr(a, "pack", None) or []:
+        name, _, path = spec.partition("=")
+        n.register(name, path)
+    return n
+
+
 def cmd_serve(a):
-    from .platform.service import Platform, make_server
-    srv = make_server(Platform.from_config(a.platform), a.host, a.port)
-    print(f"nyaya-verify platform on http://{a.host}:{a.port}  (POST /verify/<domain>, GET /domains)")
+    from .server import make_app
+    n = _nyaya(a)
+    srv = make_app(n, a.host, a.port)
+    print(f"nyaya-verify on http://{a.host}:{a.port} domains={n.domains()} "
+          f"auth={'on' if os.environ.get('NYAYA_API_KEY') else 'off'} "
+          f"audit={'on' if n.audit_log else 'off'}", flush=True)
     srv.serve_forever()
+
+
+def cmd_check(a):
+    """Verify one agent output file: nyaya check --domain aml --case c.json --output o.json --adapter openai-tools"""
+    from .adapters.base import AgentOutput
+    n = _nyaya(a)
+    raw = json.loads(Path(a.output).read_text())
+    v = n.verify(a.domain, json.loads(Path(a.case).read_text()),
+                 AgentOutput(kind="file", payload=raw, meta={"key": a.key}), a.adapter)
+    print(v.trace.to_json())
+    if a.explain:
+        print(v.feedback(), file=sys.stderr)
+    sys.exit({"accept": 0, "repair": 1, "escalate": 2, "reject": 3}[v.verdict])
+
+
+def cmd_schema(a):
+    from .adapters.frameworks import anthropic_tool, openai_tool
+    from .schema import schemas
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    docs = {**{f"{k}.schema.json": v for k, v in schemas().items()},
+            "tool.openai.json": openai_tool(), "tool.anthropic.json": anthropic_tool()}
+    for fn, d in docs.items():
+        (out / fn).write_text(json.dumps(d, indent=2))
+    print(f"wrote {len(docs)} schema files to {out}")
+
+
+def cmd_pack(a):
+    from . import packtools as P
+    from .core.pack import DomainPack
+    if a.pack_cmd == "new":
+        txt = P.scaffold_pack(a.name, a.predicate, a.positive, a.negative)
+        Path(a.out).write_text(txt)
+        print(f"wrote {a.out}")
+        return
+    if a.pack_cmd == "compile":
+        text = Path(a.policy).read_text()
+        if a.dry_run:
+            print(P.COMPILE_PROMPT.format(name=a.name, policy=text))
+            return
+        pack, issues, raw = P.compile_policy(text, a.name, P.cli_llm(a.llm_cmd))
+        Path(a.out).write_text(raw)
+        print(f"compiled {len(pack.rules)} rules -> {a.out}; review before use")
+        for i in issues:
+            print(i)
+        sys.exit(1 if P.has_errors(issues) else 0)
+    pack = DomainPack.from_yaml(a.pack)
+    if a.pack_cmd == "lint":
+        feats = None
+        if a.features:
+            from .features.store import FeatureStore
+            feats = set(FeatureStore.from_yaml(a.features).names())
+        issues = P.lint_pack(pack, feats)
+        for i in issues:
+            print(i)
+        print(f"{len(pack.rules)} rules; {sum(i.level == 'error' for i in issues)} errors, "
+              f"{sum(i.level == 'warning' for i in issues)} warnings")
+        sys.exit(1 if P.has_errors(issues) else 0)
+    if a.pack_cmd == "test":
+        fails = P.run_examples(pack, P.load_examples(a.examples))
+        for f in fails:
+            print("FAIL", f)
+        print("pass" if not fails else f"{len(fails)} failing")
+        sys.exit(1 if fails else 0)
+
+
+def cmd_audit(a):
+    from .audit import render_markdown, verify_chain
+    recs = [json.loads(x) for x in Path(a.log).read_text().splitlines() if x.strip()]
+    if a.audit_cmd == "verify":
+        r = verify_chain(recs, os.environ.get("NYAYA_AUDIT_KEY"))
+        print(json.dumps({"ok": r.ok, "records": r.records, "error": r.error,
+                          "broken_at": r.broken_at}))
+        sys.exit(0 if r.ok else 1)
+    sel = [r for r in recs if not a.case or r["case_id"] == a.case]
+    if a.format == "md":
+        print("\n---\n".join(render_markdown(r) for r in sel))
+    else:
+        print(json.dumps(sel, indent=2))
 
 
 def cmd_run_agent(a):
@@ -139,8 +237,30 @@ def main(argv=None):
     v.add_argument("--platform", default="configs/platform.yaml"); v.add_argument("--domain", required=True)
     v.add_argument("--case", required=True); v.add_argument("--argument", required=True)
     s = sub.add_parser("serve"); s.set_defaults(fn=cmd_serve)
-    s.add_argument("--platform", default="configs/platform.yaml")
-    s.add_argument("--host", default="127.0.0.1"); s.add_argument("--port", type=int, default=8787)
+    s.add_argument("--platform", help="platform.yaml; default = built-in packs")
+    s.add_argument("--pack", action="append", help="extra domain as name=path/to/pack.yaml")
+    s.add_argument("--audit-log"); s.add_argument("--host", default="127.0.0.1")
+    s.add_argument("--port", type=int, default=8787)
+    c = sub.add_parser("check"); c.set_defaults(fn=cmd_check)
+    c.add_argument("--domain", required=True); c.add_argument("--case", required=True)
+    c.add_argument("--output", required=True); c.add_argument("--adapter", default="json")
+    c.add_argument("--key", default="argument"); c.add_argument("--audit-log")
+    c.add_argument("--pack", action="append"); c.add_argument("--platform")
+    c.add_argument("--explain", action="store_true")
+    sc = sub.add_parser("schema"); sc.set_defaults(fn=cmd_schema); sc.add_argument("--out", default="schemas")
+    pk = sub.add_parser("pack"); pk.set_defaults(fn=cmd_pack)
+    ps = pk.add_subparsers(dest="pack_cmd", required=True)
+    x = ps.add_parser("new"); x.add_argument("name"); x.add_argument("--out", required=True)
+    x.add_argument("--predicate", default="risk"); x.add_argument("--positive", default="high_risk")
+    x.add_argument("--negative", default="low_risk")
+    x = ps.add_parser("lint"); x.add_argument("pack"); x.add_argument("--features")
+    x = ps.add_parser("test"); x.add_argument("pack"); x.add_argument("--examples", required=True)
+    x = ps.add_parser("compile"); x.add_argument("policy"); x.add_argument("--name", required=True)
+    x.add_argument("--out", required=True); x.add_argument("--llm-cmd", default="claude -p")
+    x.add_argument("--dry-run", action="store_true")
+    au = sub.add_parser("audit"); au.set_defaults(fn=cmd_audit)
+    au.add_argument("audit_cmd", choices=["verify", "show"]); au.add_argument("log")
+    au.add_argument("--case"); au.add_argument("--format", choices=["json", "md"], default="md")
     r = sub.add_parser("run-agent"); r.set_defaults(fn=cmd_run_agent)
     r.add_argument("--config", default="configs/experiment.yaml"); r.add_argument("--agent", required=True)
     r.add_argument("--n", type=int, default=20); r.add_argument("--seed", type=int, default=1)

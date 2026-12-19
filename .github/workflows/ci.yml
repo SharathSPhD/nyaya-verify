@@ -1,0 +1,36 @@
+name: ci
+on:
+  push: {branches: [main]}
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy: {matrix: {python: ["3.11", "3.12"]}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ matrix.python }}"}
+      - run: pip install -e ".[dev]"
+      - run: ruff check src/nyaya_verify/{sdk,audit,schema,server,packtools,builtin,observability}.py src/nyaya_verify/adapters/frameworks.py src/nyaya_verify/integrations
+      - run: pytest -q
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install build && python -m build
+      - name: install wheel clean and smoke test (built-in packs ship in the wheel)
+        run: |
+          python -m venv /tmp/v && /tmp/v/bin/pip install dist/*.whl
+          cd /tmp && /tmp/v/bin/python -c "from nyaya_verify.sdk import Nyaya; assert {'aml','fraud','screening'} <= set(Nyaya().domains())"
+          /tmp/v/bin/nyaya pack lint "$(/tmp/v/bin/python -c 'import nyaya_verify,os;print(os.path.join(os.path.dirname(nyaya_verify.__file__),"domains/packs/aml.yaml"))')"
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t nyaya-verify .
+      - run: |
+          docker run -d --name n -p 8787:8787 -e NYAYA_API_KEY=k nyaya-verify
+          for i in $(seq 20); do curl -sf localhost:8787/healthz && break; sleep 1; done
+          curl -sf -H "X-API-Key: k" localhost:8787/v1/domains

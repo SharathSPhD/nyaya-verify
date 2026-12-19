@@ -25,3 +25,12 @@ The fix round showed Nyaya matches a rule-trace and an Opus judge on per-argumen
 | C6 | The verifier must equal a plain rule engine (to be sound) yet differ from it (to add value). Physical contradiction. | **Separation by system level + 13 Other way around**: at the level of one argument against given rules, Nyaya and a rule engine are the same machine. At the level of the rules themselves they differ, because a rule engine takes the rules as true. Test the vyapti against outcome history (upadhi, Gangesa's test) instead of only testing the argument against the vyapti. | `core/upadhi.py`, detector `upadhi` (tier 3), `synth/vyapti_study.py` |
 | C7 | Certifying 98% needs about 190 independent scenarios, but hand-writing scenarios is slow and co-designed with the detectors. | **1 Segmentation + 24 Intermediary + 25 Self-service**: the scenario (template) is the unit; an LLM that never sees the verifier authors templates as data; a generic sampler turns any template into worlds. Dev slice for fixing, frozen verifier, held-out slice for the claim. | `synth/templates.py`, `experiments/author_templates.py`, `experiments/certify.py` |
 | C8 | Operators the project designed cannot reveal faults the project did not imagine. | **13 Other way around + 24 Intermediary**: an independent red team (blind to checkers and taxonomy) invents flaws, a jury labels them, escapes are mapped back to the taxonomy. | `experiments/redteam.py` |
+
+## Round 4 (2026-12-19): platform hardening
+
+| # | Contradiction | Resolution | Built |
+|---|---|---|---|
+| C9 | A stable integration contract vs a taxonomy that keeps evolving. | **15 Dynamics + 10 Preliminary action**: versioned schema, tolerant reader (any `1.x`), additions optional only; schemas exported as artefacts integrators pin. | `schema.py`, `schema_version` fields |
+| C10 | Strict verification vs low-friction adoption (every agent stack emits a different shape). | **24 Intermediary + 6 Universality**: one tool (`submit_argument`) and thin adapters per stack; the agent is not changed. | `adapters/frameworks.py`, `integrations/langgraph.py` |
+| C11 | Complete audit evidence vs no customer data in logs. | **2 Taking out + 1 Segmentation**: log digests and decisions, keep payloads in the bank's store; hash chain proves integrity without holding data. | `audit.py` |
+| C12 | LLM convenience for authoring rules vs determinism in verification. | **10 Preliminary action**: the LLM runs once at authoring time, output is linted and frozen as YAML. | `packtools.compile_policy` |
