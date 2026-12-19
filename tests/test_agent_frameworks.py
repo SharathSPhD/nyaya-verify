@@ -74,6 +74,45 @@ def test_claude_agent_sdk_is_wired_to_the_verifier():
     assert srv["args"][:2] == ["-m", "nyaya_verify.mcp_server"] and "mcp__nyaya__verify_decision" in o.allowed_tools
 
 
+@pytest.mark.skipif(not __import__("os").environ.get("NYAYA_LIVE_CLAUDE"),
+                    reason="live: set NYAYA_LIVE_CLAUDE=1 with a signed-in Claude Code CLI (uses subscription)")
+def test_claude_agent_sdk_live_agent_is_verified_before_acting(tmp_path):
+    pytest.importorskip("claude_agent_sdk")
+    import claude_agent_sdk_aml
+    res = asyncio.run(claude_agent_sdk_aml.run(str(tmp_path / "audit.jsonl"), verbose=False))
+    assert res["verdicts"] and res["verdicts"][-1] == "accept", res
+    assert [json.loads(x)["verdict"] for x in (tmp_path / "audit.jsonl").read_text().splitlines()] == res["verdicts"]
+
+
+def test_crewai_agent_via_mcp_adapter(tmp_path):
+    pytest.importorskip("crewai")
+    pytest.importorskip("crewai_tools")
+    import crewai_aml
+    log = tmp_path / "audit.jsonl"
+    res = crewai_aml.run(str(log))
+    assert "verify_decision" in res["tools"]
+    assert res["verdicts"] == ["repair", "accept"] and res["final"].startswith("VERIFIED")
+    assert [json.loads(x)["verdict"] for x in log.read_text().splitlines()] == ["repair", "accept"]
+
+
+def test_hermes_discovers_and_calls_the_verifier(tmp_path, monkeypatch):
+    """Hermes Agent's own MCP client + tool registry against `nyaya mcp` (no LLM needed)."""
+    pytest.importorskip("tools.mcp_tool")
+    import shutil
+    import subprocess
+    if not shutil.which("nyaya"):
+        pytest.skip("nyaya not on PATH")
+    home = tmp_path / "hermes"
+    home.mkdir()
+    (home / "config.yaml").write_text((AG / "hermes" / "config.yaml").read_text().replace(
+        "/var/lib/nyaya/audit.jsonl", str(tmp_path / "audit.jsonl")))
+    env = {**__import__("os").environ, "HERMES_HOME": str(home)}
+    r = subprocess.run([sys.executable, str(AG / "hermes" / "hermes_mcp_check.py")], env=env,
+                       capture_output=True, text=True, timeout=180)
+    assert r.returncode == 0 and "RESULT: PASS" in r.stdout, r.stdout + r.stderr
+    assert "mcp__nyaya_verify__verify_decision" in r.stdout
+
+
 def test_hermes_config_and_claude_code_plugin_manifests_are_valid():
     import yaml
     cfg = yaml.safe_load((AG / "hermes" / "config.yaml").read_text())
@@ -85,3 +124,4 @@ def test_hermes_config_and_claude_code_plugin_manifests_are_valid():
     assert json.loads((pdir / ".claude-plugin" / "plugin.json").read_text())["name"] == "nyaya-verify"
     assert json.loads((pdir / ".mcp.json").read_text())["mcpServers"]["nyaya-verify"]["args"][0] == "mcp"
     assert (pdir / "skills" / "verify-fincrime-decision" / "SKILL.md").read_text().startswith("---")
+    assert (pdir / "commands" / "verify.md").read_text().startswith("---")

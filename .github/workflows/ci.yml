@@ -25,6 +25,26 @@ jobs:
         run: |
           python -m venv /tmp/ag && /tmp/ag/bin/pip install -e ".[dev]" autogen-agentchat "autogen-ext[mcp]" "mcp<2"
           /tmp/ag/bin/pytest -q tests/test_agent_frameworks.py
+  crewai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: CrewAI and its MCP tool adapter (own environment: heavy, pins its own mcp)
+        run: |
+          pip install -e ".[dev]" crewai "crewai-tools[mcp]"
+          CREWAI_DISABLE_TELEMETRY=true OTEL_SDK_DISABLED=true pytest -q tests/test_agent_frameworks.py -k "crewai"
+  hermes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Hermes Agent's own MCP client discovers and calls the verifier
+        run: |
+          pip install -e ".[dev]" "hermes-agent[mcp]"
+          pytest -q tests/test_agent_frameworks.py -k "hermes"
   package:
     runs-on: ubuntu-latest
     steps:
