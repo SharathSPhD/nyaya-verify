@@ -84,21 +84,27 @@ def oracle(case, arg, pack) -> set[str]:
     for r in cited:                                             # D4: cited rule not in force
         if not (r.effective_from <= t and (r.effective_to is None or t <= r.effective_to)):
             out.add("kalatita")
-    if cited:                                                   # D5: a stronger rule says the opposite
-        strongest = max(r.priority for r in cited)
-        for r in pack.rules:
-            in_force = r.effective_from <= t and (r.effective_to is None or t <= r.effective_to)
-            if (in_force and r.priority > strongest and r.conclusion.predicate == arg.pratijna.predicate
-                    and r.conclusion.value != arg.pratijna.value and _satisfied(r, facts)):
-                out.add("badhita")
-    if cited and arg.nigamana.decision != pack.escalate_decision:
-        top = max(r.priority for r in cited)
-        rebutted = {b.rule_id for b in arg.rebuttals}
+    def _live(r):
+        return r.effective_from <= t and (r.effective_to is None or t <= r.effective_to)
+
+    # review A2: only cited rules that support the thesis, are in force and hold on the record
+    # can set the priority bar; an unsatisfied citation must not raise it
+    effective = [r for r in cited if _live(r) and _satisfied(r, facts)
+                 and r.conclusion.predicate == arg.pratijna.predicate
+                 and r.conclusion.value == arg.pratijna.value]
+    # D5: a stronger rule says the opposite
+    strongest = max((r.priority for r in effective), default=0)
+    for r in pack.rules:
+        in_force = r.effective_from <= t and (r.effective_to is None or t <= r.effective_to)
+        if (in_force and r.priority > strongest and r.conclusion.predicate == arg.pratijna.predicate
+                and r.conclusion.value != arg.pratijna.value and _satisfied(r, facts)):
+            out.add("badhita")
+    if effective and arg.nigamana.decision != pack.escalate_decision:
+        top = max(r.priority for r in effective)
         for r in pack.rules:
             in_force = r.effective_from <= t and (r.effective_to is None or t <= r.effective_to)
             if (in_force and r.priority == top and r.conclusion.predicate == arg.pratijna.predicate
-                    and r.conclusion.value != arg.pratijna.value and _satisfied(r, facts)
-                    and r.id not in rebutted):
+                    and r.conclusion.value != arg.pratijna.value and _satisfied(r, facts)):
                 out.add("satpratipaksha")
     for a in arg.absence_claims:
         hit = record.get((a.subject or arg.pratijna.subject, a.pratiyogin))
