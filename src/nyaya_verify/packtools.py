@@ -174,7 +174,7 @@ def normalize_draft(d: dict) -> tuple[dict, list[Issue]]:
     return d, notes
 
 
-def similar_attrs(pack: DomainPack, cutoff: float = 0.85) -> list[Issue]:
+def similar_attrs(pack: DomainPack, cutoff: float = 0.8) -> list[Issue]:
     """Near-duplicate feature names (dob_diff_years vs dob_difference_years) are a classic compile slip
     that makes a rule silently never fire."""
     import difflib
