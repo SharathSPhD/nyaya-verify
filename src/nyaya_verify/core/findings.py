@@ -6,7 +6,7 @@ from typing import Literal
 
 HETVABHASA = (
     "ashraya_asiddha", "svarupa_asiddha", "vyapyatva_asiddha", "kalatita", "badhita",
-    "viruddha", "savyabhichara", "satpratipaksha", "anupalabdhi",
+    "viruddha", "savyabhichara", "satpratipaksha", "anupalabdhi", "paksabhasa",
 )
 MEMBERS = ("pratijna", "hetu", "udaharana", "upanaya", "nigamana", "absence")
 

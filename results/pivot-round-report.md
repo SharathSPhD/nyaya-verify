@@ -100,3 +100,21 @@ Opus was shown policy, case and the correct argument for 60 held-out cases and a
 ## Reproduce
 
 `pytest` (109 tests). `python experiments/certify.py --templates templates/test --k 5`; `python experiments/upadhi_eval.py --templates templates/test ...`; `python experiments/judge_stress.py all`; `python experiments/judge_upadhi.py`; `python experiments/redteam.py {generate|jury|judge|report}`. Templates in `templates/{dev,test}`; raw model outputs in `results/`. Judge-stress arms used about 4.0M input and 0.5M output tokens; template authoring about 2.6M output tokens.
+
+## Round 3: avacchedaka (scope) and paksata (2026-12-19)
+
+Two ideas became checks, one did not.
+
+- **Avacchedaka (limitor).** Evidence now carries a scope (look-back window, currency). A pack states the scope an attribute needs. A reason that cites evidence whose stated scope differs, with the same value, is `svarupa_asiddha/scope_mismatch`. Evidence that states no scope is treated as unknown, not as a mismatch (a first version flagged it and raised 10 false alarms on the `corroborating_source` decoy in the dev slice; fixed before any held-out run).
+- **Paksata.** Inquiry presupposes doubt. Escalating when the highest-priority in-force rules agree and no deciding fact is contested is the new class `paksabhasa/no_doubt_to_resolve`, routed to repair.
+- **Tarka** (counterfactual necessity) is still the tier-2 `non_load_bearing_reason` warning. It explains which reason carries the conclusion; it detects no fault class the other checks miss, so it is reported as an explanation aid, not a class.
+
+Certification, same per-template unit as before (5 faults per class per template; a template passes only if all 5 are caught with the right class):
+
+| Split | Templates | scope_shift and needless_escalation | Other 9 classes | False alarms |
+| --- | --- | --- | --- | --- |
+| dev | 70 | 70/70, Wilson lower 94.8% | all 70/70 (satpratipaksha 20/20) | 0 / 3,670 |
+| held-out test | 520 | 520/520, lower 99.27% | all unchanged (satpratipaksha 341/341) | 0 / 28,225 |
+| fresh | 198 | 198/198, lower 98.1% | all 198/198 | 0 / 11,088 |
+
+**Read these with care.** The two new operators were written by us for the two new checks, and the verifier was written to catch them, so this shows the checks work and do not disturb the other nine classes, not that natural agents make these errors. The test and fresh templates were blind to the original nine classes, not to these two, so the new-class rows are post-hoc. The generic rule-trace baseline detects 86 to 87% on these splits because it has no scope or doubt check; that gap is by construction and is not a win over an LLM judge. The judge comparison on the two new classes is not run yet (needs `claude -p` calls on the Mac).

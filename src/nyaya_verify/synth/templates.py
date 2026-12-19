@@ -8,6 +8,7 @@ The template, not the individual item, is the honest unit of independence (revie
 from __future__ import annotations
 
 import random
+import re
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
@@ -69,6 +70,20 @@ class TemplateSpec(BaseModel):
         return next((a for a in self.attributes if a.name == name), None)
 
 
+_WIN = re.compile(r"(?:^|_)(\d+)(d|day|days)(?:_|$)")
+_UNIT = re.compile(r"(?:^|_)(usd|eur|gbp)(?:_|$)")
+
+
+def infer_scope(name: str) -> dict:
+    """Avacchedaka implied by an attribute's name: look-back window and currency."""
+    out = {}
+    if (m := _WIN.search(name)):
+        out["window_days"] = int(m.group(1))
+    if (m := _UNIT.search(name)):
+        out["unit"] = m.group(1)
+    return out
+
+
 def to_pack(spec: TemplateSpec) -> DomainPack:
     pred = spec.predicate
     rules = [Rule(id=r.id, version=r.version, kind=r.kind, priority=r.priority,
@@ -79,6 +94,7 @@ def to_pack(spec: TemplateSpec) -> DomainPack:
         name=spec.name, description=spec.theme, predicates={pred.name: pred.values},
         decisions={pred.name: pred.decisions}, pramana_precedence=[
             "pratyaksha", "shabda", "anumana", "upamana"], escalate_decision=pred.escalate,
+        attr_scopes={a.name: sc for a in spec.attributes if (sc := infer_scope(a.name))},
         absence_requirements={a.attr: AbsenceRequirement(
             sources=a.sources, min_variants=a.min_variants, window_days=a.window_days)
             for a in spec.absence}, rules=rules)
@@ -212,7 +228,7 @@ def template_world(spec: TemplateSpec, pack: DomainPack, force: Rule | None = No
         ev = []
         for i, a in enumerate(spec.attributes):
             ev.append(Evidence(id=f"E{i}", subject="S", pramana=a.pramana, source=a.source,
-                               facts={a.name: vals[a.name]},
+                               facts={a.name: vals[a.name]}, scope=infer_scope(a.name),
                                observed_at=t - timedelta(minutes=rng.randint(5, 3000))))
         searches = [SearchRecord(
             id=f"S-{a.attr}", pratiyogin=a.attr, subject="S", sources=list(a.sources),
