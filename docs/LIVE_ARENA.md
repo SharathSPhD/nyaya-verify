@@ -45,10 +45,10 @@ Criminal behaviour is a small learning heuristic, not calibrated; one seed; desk
 | rules+ml+faulty-agent+nyaya | adaptive | 0.024 ± 0.005 | 0.697 ± 0.028 | 102 | 0.891 ± 0.042 | 6.8 ± 3.2 |
 
 ### What the five seeds say
-* **Adaptive crime**: interdiction falls to about 0.02 in every arm; the effect is far outside the intervals.
+* **Adaptive crime**: interdiction falls to about 0.02 in every arm. This is a floor effect of author-written assumptions (org learning rate and epsilon, exit delay, desk capacity), not an empirical finding about real laundering networks. Constant ablations are pending (review issue #128); treat the number as a property of this toy loop.
 * **ML second opinion**: lawful exits 633 to 6.6, SAR precision 0.08 to 0.79, but interdiction falls from 0.38 to 0.12 (the desk stops working most alerts).
-* **Agent driving decisions** (`aml_live`): SAR precision 0.79 to 0.87 and scheme detection 0.63 to 0.68 versus rules+ML. The intervals overlap, so this is suggestive, not established. Interdiction is unchanged (0.117).
-* **Nyaya in the loop** (adaptive runs, simulated faulty agent, 5 seeds): 535 of 535 injected faults flagged, 440 repaired, 0 of 1,405 clean cases flagged. Outcomes with and without the verifier are equal because these faults change arguments, not decisions. A fault class that changes the decision, and a real LLM, are the test that can show the verifier changing outcomes.
+* **Agent driving decisions** (`aml_live`): SAR precision 0.79 to 0.87 and scheme detection 0.63 to 0.68 versus rules+ML. The intervals overlap, so this is NOT a finding; do not cite it as a gain. Interdiction is unchanged (0.117).
+* **Nyaya in the loop** (adaptive runs, simulated faulty agent, 5 seeds): 535 of 535 injected faults flagged, 440 repaired, 0 of 1,405 clean cases flagged. This is circular: the project's own simulated-fault agent injects them using the same fault taxonomy the verifier checks, so it shows the loop is wired, not verifier performance. Do not cite it as detection recall. Outcomes with and without the verifier are equal because these faults change arguments, not decisions. A fault class that changes the decision, and a real LLM, are the test that can show the verifier changing outcomes.
 * **Agent errors the verifier cannot see**: the scripted agent closed 71 alerts on laundering accounts across the five adaptive runs (internally valid arguments, wrong conclusion), out of 2,065 cases. Verification checks consistency with policy and evidence, not truth.
 
 ### Live LLM arm
