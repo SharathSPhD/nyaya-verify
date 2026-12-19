@@ -1,0 +1,39 @@
+# Screening unsecured credit applications for first-party fraud, meaning income misstatement, undisclosed debt loading and bust-out intent by a real applicant, before limits are granted.
+
+Scope. This document governs the first party fraud suspicion decision for each application. Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Data used: income overstatement ratio (float, 0.0..10.0) from los_income_verification_engine; application channel (enum, values branch/online/broker/dealer_portal) from loan_origination_system; identity verification level (enum, values knowledge_based/document_only/document_biometric/manual_review_cleared) from identity_proofing_platform; declared employment verified (bool) from employer_verification_vendor; bust out model score (float, 0.0..1.0) from fraud_scoring_service; consortium fraud match (bool) from industry_consortium_db; undisclosed open tradelines (int, 0.0..30.0) from credit_bureau_report; limit request vs peer median (float, 0.0..20.0) from portfolio_peer_analytics.
+
+Decisions. If the finding is refer fraud, action: Hold application, decline credit extension and refer to first-party fraud investigations. If the finding is clear, action: Release to standard underwriting with no fraud hold. If rules of equal precedence disagree, Route to senior fraud analyst for manual review.
+
+Rules.
+
+Under rule FPF-INTERMEDIARY-LIMIT (version 1) with effect from 2022-06-01, a supporting indicator only applies: if application channel is one of {broker, dealer_portal}, and limit request vs peer median is at least 4.0, and identity verification level is one of {knowledge_based, document_only}, the outcome is refer fraud; this carries precedence level 1.
+
+Under rule FPF-INCOME-OVERSTATE (version 2) with effect from 2025-07-01, a conclusive indicator applies: if income overstatement ratio is at least 1.6, and declared employment verified is not present, and undisclosed open tradelines is at least 3, the outcome is refer fraud; this carries precedence level 3.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Under rule FPF-CONSORTIUM-HIT (version 1) with effect from 2022-01-15, a conclusive indicator applies: if consortium fraud match is confirmed, the outcome is refer fraud; this carries precedence level 4.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Under rule FPF-BIOMETRIC-LOW-RISK (version 1) with effect from 2023-05-01, a conclusive indicator applies: if identity verification level is document_biometric, and bust out model score is below 0.3, and consortium fraud match is not present, the outcome is clear; this carries precedence level 3.
+
+Under rule FPF-BUSTOUT-MODEL (version 1) with effect from 2023-09-01, a supporting indicator only applies: if bust out model score is at least 0.7, and limit request vs peer median is at least 3.0, the outcome is refer fraud; this carries precedence level 2.
+
+Under rule FPF-INCOME-OVERSTATE (version 1) with effect from 2021-03-01; withdrawn on 2025-06-30, a conclusive indicator applies: if income overstatement ratio is at least 2.0, and declared employment verified is not present, the outcome is refer fraud; this carries precedence level 3.
+
+Under rule FPF-BRANCH-MODEST-LIMIT (version 1) with effect from 2022-06-01, a supporting indicator only applies: if application channel is branch, and declared employment verified is confirmed, and limit request vs peer median does not exceed 1.5, the outcome is clear; this carries precedence level 1.
+
+Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+Under rule FPF-VERIFIED-CLEAR (version 1) with effect from 2024-01-01, a conclusive indicator applies: if identity verification level is manual_review_cleared, and consortium fraud match is not present, and declared employment verified is confirmed, and bust out model score is below 0.5, the outcome is clear; this carries precedence level 5.
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+Negative findings. A finding that consortium fraud match is absent is valid only if at least 3 name variants were searched in industry_consortium_db, internal_fraud_case_db, bureau_alert_file covering the last 90 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.

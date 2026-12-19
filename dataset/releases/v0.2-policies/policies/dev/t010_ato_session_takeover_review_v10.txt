@@ -1,0 +1,37 @@
+PROCEDURE NOTE / t010_ato_session_takeover_review_v10
+
+Scope. This document governs the account takeover status decision for each account. Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+Data used: device is new (bool) from device_fingerprint_db; failed login count 1h (int, 0.0..100.0) from auth_gateway_logs; session risk score (int, 0.0..100.0) from behavioral_biometrics_model; geo velocity kmh (float, 0.0..3000.0) from ip_geolocation_service; credential leak match (bool) from breach_intel_feed; customer callback verified (bool) from contact_center_crm; transfer to peer ratio (float, 0.0..200.0) from peer_group_analytics; channel (enum, values mobile_app/web/call_center/api) from auth_gateway_logs; contact change type (enum, values none/phone/email/address) from customer_profile_audit_log.
+
+Decisions. If the finding is takeover suspected, action: freeze session and force reauthentication. If the finding is legitimate activity, action: release alert no action. If rules of equal precedence disagree, route to fraud ops tier2.
+
+RULES (highest precedence first):
+
+- [5] geo velocity kmh > 900 AND device is new is confirmed => takeover suspected (vyapti, eff 2023-03-01)
+
+- [5] failed login count 1h >= 10 AND credential leak match is confirmed => takeover suspected (vyapti, eff 2024-01-15)
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+- [3] session risk score >= 75 => takeover suspected (indicator, eff 2022-06-01)
+
+- [3] contact change type in [phone, email, address] AND device is new is confirmed => takeover suspected (indicator, eff 2021-05-01, end 2025-09-30)
+
+- [3] contact change type in [phone, email] AND session risk score >= 60 => takeover suspected (indicator, v2, eff 2025-10-01)
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+- [3] customer callback verified is confirmed AND credential leak match is not present => legitimate activity (vyapti, eff 2022-06-01)
+
+- [1] transfer to peer ratio > 5 AND channel in [web, api] => takeover suspected (indicator, eff 2024-08-01)
+
+- [1] device is new is not present AND session risk score <= 20 => legitimate activity (indicator, eff 2023-02-01)
+
+- [1] failed login count 1h = 0 AND transfer to peer ratio <= 1.5 => legitimate activity (indicator, eff 2023-02-01)
+
+Negative findings. A finding that credential leak match is absent is valid only if at least 2 name variants were searched in breach_intel_feed, dark_web_monitor, internal_fraud_db covering the last 30 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.

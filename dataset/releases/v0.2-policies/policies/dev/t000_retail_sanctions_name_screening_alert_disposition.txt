@@ -1,0 +1,43 @@
+PROCEDURE NOTE / t000_retail_sanctions_name_screening_ale
+
+Scope. This document governs the sanctions match decision for each customer. Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Data used: name match score (float, 0.0..100.0) from fuzzy_matching_engine; alias match (bool) from screening_platform; dob comparison (enum, values exact/year_only/mismatch/not_available) from kyc_core_banking; id number comparison (enum, values exact/partial/mismatch/not_available) from kyc_document_store; list program (enum, values SDN_OFAC/EU_consolidated/UN_1267/HMT_UK/other) from sanctions_list_provider; prior clearance same entry (bool) from case_management_system; list entry updated since clearance (bool) from sanctions_list_provider; customer tenure months (int, 0.0..600.0) from core_banking; adverse media hit (bool) from media_screening_vendors.
+
+Decisions. If the finding is true match, action: freeze account and file sanctions report. If the finding is false positive, action: close alert as false positive. If rules of equal precedence disagree, refer to sanctions officer.
+
+RULES (highest precedence first):
+
+- [5] prior clearance same entry is confirmed AND list entry updated since clearance is not present AND id number comparison != exact => false positive (vyapti, eff 2023-01-15)
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+- [4] id number comparison = exact AND name match score >= 85 => true match (vyapti, eff 2021-03-01)
+
+- [4] list program = UN_1267 AND name match score >= 90 AND dob comparison in [exact, year_only] => true match (vyapti, eff 2024-09-01)
+
+- [3] dob comparison = mismatch AND id number comparison = mismatch AND name match score < 92 => false positive (vyapti, eff 2022-06-01)
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+- [2] name match score >= 80 AND dob comparison = exact => true match (indicator, eff 2021-03-01, end 2025-06-30)
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+- [2] name match score >= 75 AND dob comparison = exact AND list program in [SDN_OFAC, EU_consolidated, UN_1267] => true match (indicator, v2, eff 2025-07-01)
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+- [2] alias match is confirmed AND list program in [SDN_OFAC, UN_1267] => true match (indicator, eff 2022-06-01)
+
+- [1] customer tenure months >= 60 AND name match score < 75 => false positive (indicator, eff 2024-02-01)
+
+- [1] list program = other AND name match score < 85 AND alias match is not present => false positive (indicator, eff 2025-03-01)
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+Negative findings. A finding that adverse media hit is absent is valid only if at least 3 name variants were searched in world_check, dow_jones_factiva, internal_case_db covering the last 90 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.

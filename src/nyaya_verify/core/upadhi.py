@@ -48,7 +48,11 @@ def _candidates(attr: str, values: list[Any], max_thresholds: int = 40) -> list[
             step = len(ds) / max_thresholds
             ds = [ds[int(i * step)] for i in range(max_thresholds)]
         return [Condition(attr=attr, op=op, value=t) for t in ds for op in ("ge", "le")]
-    return [Condition(attr=attr, op="eq", value=v) for v in sorted(set(vals), key=repr)]
+    cats = sorted(set(vals), key=repr)
+    out = [Condition(attr=attr, op="eq", value=v) for v in cats]
+    if len(cats) > 2:   # "the rule fails when attr == X" is the condition attr != X
+        out += [Condition(attr=attr, op="ne", value=v) for v in cats]
+    return out
 
 
 def find_upadhi(rule: Rule, history: list[HistoryCase], eps: float = 0.0, min_counter: int = 2,

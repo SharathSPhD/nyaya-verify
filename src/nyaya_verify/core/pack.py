@@ -33,6 +33,9 @@ class DomainPack(BaseModel):
     # An attribute's limit is max_age_days[attr], else its window_days scope, else the default.
     max_age_days: dict[str, int] = Field(default_factory=dict)
     default_max_age_days: int | None = None
+    # Narrative certainty (config-driven lexicon, regexes): a filing rests on suspicion, so prose that
+    # asserts proven wrongdoing overclaims what the evidence supports. Empty = check off.
+    certainty_markers: list[str] = Field(default_factory=list)
     # Allowed risk tiers. An unknown tier fails closed to the strictest checking and is reported.
     risk_tiers: list[str] = Field(default_factory=lambda: ["standard", "high"])
 

@@ -1,0 +1,35 @@
+# Review of alerts on e-wallet top-ups that may be structured, mule-funded, or rapidly cashed out, with a verified-payroll override to clear legitimate salary-style funding.
+
+Scope. This document governs the topup abuse suspicion decision for each account. Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Data used: topups 24h (int, 0.0..200.0) from wallet_ledger; distinct funding instruments 7d (int, 0.0..50.0) from payment_vault; topup to withdrawal minutes (int, 0.0..10080.0) from wallet_ledger; device sharing account count (int, 0.0..100.0) from device_graph; mule network score (float, 0.0..1.0) from graph_ml_mule_model; funding channel (enum, values card/bank_transfer/cash_agent/voucher/crypto_onramp) from payment_gateway; peer volume ratio (float, 0.0..100.0) from peer_cohort_engine; employer payroll verified (bool) from payroll_provider_attestation; watchlist hit (bool) from screening_service.
+
+Decisions. If the finding is suspicious, action: Hold wallet top-ups and open a topup-abuse investigation case. If the finding is not suspicious, action: Close the alert with no further action. If rules of equal precedence disagree, Route to senior fraud analyst for manual review.
+
+Rules.
+
+TOPUP-IND-CRYPTO-BURST (v1, precedence 2) with effect from 2024-09-01. Where funding channel is crypto_onramp AND topups 24h is at least 10, the alert shall be treated as: suspicious. [A supporting indicator only]
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+TOPUP-POS-STRUCTURED-CASHOUT (v1, precedence 3) with effect from 2023-06-15. Where distinct funding instruments 7d is at least 8 AND topup to withdrawal minutes does not exceed 15 AND device sharing account count is at least 5, the alert shall be treated as: suspicious. [A conclusive indicator]
+
+TOPUP-IND-PAYROLL-NORMAL (v1, precedence 2) with effect from 2024-03-01. Where employer payroll verified is confirmed AND peer volume ratio does not exceed 2, the alert shall be treated as: not suspicious. [A supporting indicator only]
+
+TOPUP-IND-MULE-OUTLIER (v1, precedence 2) with effect from 2025-01-10. Where mule network score is at least 0.75 AND peer volume ratio is at least 5, the alert shall be treated as: suspicious. [A supporting indicator only]
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+TOPUP-NEG-PAYROLL-OVERRIDE (v1, precedence 4) with effect from 2024-03-01. Where employer payroll verified is confirmed AND mule network score is below 0.3 AND funding channel is one of {bank_transfer, card}, the alert shall be treated as: not suspicious. [A conclusive indicator]
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+TOPUP-NEG-ROUTINE-PEER (v1, precedence 3) with effect from 2023-06-15. Where peer volume ratio does not exceed 1.5 AND mule network score is below 0.2 AND topups 24h does not exceed 5, the alert shall be treated as: not suspicious. [A conclusive indicator]
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Negative findings. A finding that watchlist hit is absent is valid only if at least 2 name variants were searched in sanctions_list, internal_watchlist, adverse_media_db covering the last 90 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.

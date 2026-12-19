@@ -1,0 +1,31 @@
+PROCEDURE NOTE / t049_bec_outbound_payment_hold_policy_v4
+
+Scope. This document governs the bec risk decision for each payment. All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+Data used: payment amount usd (float, 0.0..50000000.0) from payments_gateway; beneficiary account age days (int, 0.0..3650.0) from vendor_master_db; bank details changed recently (bool) from vendor_master_audit_log; amount vs vendor median ratio (float, 0.0..1000.0) from peer_payment_analytics; lookalike domain score (float, 0.0..1.0) from email_security_model; reply to mismatch (bool) from mail_gateway_headers; callback verified (bool) from callback_verification_tool; urgency language flag (bool) from nlp_email_classifier; change request channel (enum, values email/portal/phone/in_person/none) from vendor_master_audit_log; vendor prior payments count (int, 0.0..5000.0) from accounts_payable_ledger; mule network hit (bool) from consortium_mule_registry; domain threat intel hit (bool) from external_threat_intel_feed; executive impersonation flag (bool) from nlp_email_classifier.
+
+Decisions. If the finding is hold payment, action: Place the payment on hold and perform out-of-band callback to the payee using the number on file. If the finding is release payment, action: Release the payment for normal settlement. If rules of equal precedence disagree, Escalate to a fraud investigations analyst for manual review.
+
+RULES (highest precedence first):
+
+- [5] mule network hit is confirmed AND callback verified is not present => hold payment (vyapti, eff 2023-01-01)
+
+- [4] callback verified is confirmed AND beneficiary account age days >= 180 AND lookalike domain score < 0.3 => release payment (vyapti, eff 2024-02-01)
+
+- [4] bank details changed recently is confirmed AND amount vs vendor median ratio > 5 AND change request channel = email => hold payment (vyapti, eff 2022-03-01, end 2025-09-30)
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+- [4] bank details changed recently is confirmed AND amount vs vendor median ratio > 3 AND change request channel in [email, phone] => hold payment (vyapti, v2, eff 2025-10-01)
+
+- [2] lookalike domain score >= 0.75 AND reply to mismatch is confirmed AND executive impersonation flag is confirmed => hold payment (indicator, eff 2024-06-01)
+
+- [1] vendor prior payments count >= 24 AND amount vs vendor median ratio <= 1.5 AND payment amount usd <= 50000 => release payment (indicator, eff 2025-01-15)
+
+Negative findings. A finding that mule network hit is absent is valid only if at least 2 name variants were searched in consortium_mule_registry, internal_case_db covering the last 90 days.
+
+Negative findings. A finding that domain threat intel hit is absent is valid only if at least 2 name variants were searched in external_threat_intel_feed, brand_protection_db, internal_case_db covering the last 30 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.

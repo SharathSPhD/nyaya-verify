@@ -11,7 +11,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "${{ matrix.python }}"}
       - run: pip install -e ".[dev]"
-      - run: ruff check src/nyaya_verify/{sdk,audit,schema,server,packtools,builtin,observability,plugins,openapi,client,mcp_server,datasets}.py src/nyaya_verify/connectors/fintwin.py src/nyaya_verify/adapters/frameworks.py src/nyaya_verify/integrations
+      - run: ruff check src/nyaya_verify/{sdk,audit,schema,server,packtools,builtin,observability,plugins,openapi,client,mcp_server,datasets}.py src/nyaya_verify/connectors/fintwin.py src/nyaya_verify/adapters/frameworks.py src/nyaya_verify/integrations src/nyaya_verify/regtech
       - run: pytest -q
   frameworks:
     runs-on: ubuntu-latest
@@ -78,6 +78,10 @@ jobs:
         run: |
           finsynth --size small --seed 7 --out /tmp/fresh >/dev/null
           diff <(python -c "import json;print(json.dumps(json.load(open('/tmp/fresh/MANIFEST.json')),sort_keys=True))") <(python -c "import json;print(json.dumps(json.load(open('dataset/releases/v0.1-small/MANIFEST.json')),sort_keys=True))")
+      - name: policy and outcome generation is deterministic
+        run: |
+          for d in a b; do finsynth --policies-only --templates templates --policy-splits dev --outcome-splits dev --out /tmp/pol_$d >/dev/null; done
+          diff /tmp/pol_a/MANIFEST.json /tmp/pol_b/MANIFEST.json
   twin:
     runs-on: ubuntu-latest
     steps:

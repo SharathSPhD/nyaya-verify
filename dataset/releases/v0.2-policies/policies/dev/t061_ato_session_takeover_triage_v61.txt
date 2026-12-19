@@ -1,0 +1,41 @@
+# Triage of digital-banking session alerts to decide whether a customer account has been taken over by a third party, combining credential, device, network and peer-behaviour signals with customer confirmation.
+
+Scope. This document governs the takeover risk decision for each account. All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+Data used: new device login (bool) from device_fingerprint_service; password reset last 24h (bool) from identity_platform; failed logins 1h (int, 0.0..500.0) from auth_event_logs; ip risk score (float, 0.0..1.0) from ip_reputation_model; outbound amount peer zscore (float, -5.0..15.0) from peer_group_analytics; customer confirmed activity (bool) from contact_center_callback_notes; login channel (enum, values mobile_app/web/call_center/api_partner) from auth_event_logs; account segment (enum, values retail/premium/small_business) from crm_core; credential leak hit (bool) from threat_intel_aggregator.
+
+Decisions. If the finding is likely ato, action: freeze account and force credential reset. If the finding is not ato, action: close alert no action. If rules of equal precedence disagree, route to fraud ops tier2.
+
+Rules.
+
+ATO-IND-05 (v1, precedence 1) with effect from 2021-04-01. Where new device login is confirmed AND ip risk score is at least 0.6, the alert shall be treated as: likely ato. [A supporting indicator only]
+
+ATO-NEG-OVR-01 (v1, precedence 5) with effect from 2024-02-01. Where customer confirmed activity is confirmed AND login channel is one of {mobile_app, web} AND ip risk score is below 0.9, the alert shall be treated as: not ato. [A conclusive indicator]
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+ATO-IND-08 (v1, precedence 1) with effect from 2022-03-05. Where login channel is call_center AND ip risk score is below 0.3, the alert shall be treated as: not ato. [A supporting indicator only]
+
+ATO-NEG-04 (v1, precedence 3) with effect from 2023-01-10. Where new device login is not present AND ip risk score is below 0.2 AND failed logins 1h does not exceed 2, the alert shall be treated as: not ato. [A conclusive indicator]
+
+ATO-IND-06 (v1, precedence 1) with effect from 2021-04-01. Where password reset last 24h is confirmed AND login channel is one of {api_partner, web}, the alert shall be treated as: likely ato. [A supporting indicator only]
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+ATO-POS-03 (v1, precedence 3) with effect from 2022-09-01. Where failed logins 1h is at least 25 AND ip risk score is at least 0.8 AND credential leak hit is confirmed, the alert shall be treated as: likely ato. [A conclusive indicator]
+
+ATO-IND-09 (v1, precedence 1) with effect from 2024-08-12. Where outbound amount peer zscore is below 1.0 AND account segment is one of {retail, small_business} AND failed logins 1h does not exceed 1, the alert shall be treated as: not ato. [A supporting indicator only]
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+ATO-IND-07 (v1, precedence 1) with effect from 2025-01-20. Where outbound amount peer zscore is at least 2.5 AND account segment is premium, the alert shall be treated as: likely ato. [A supporting indicator only]
+
+ATO-POS-02 (v1, precedence 3) with effect from 2023-06-15. Where new device login is confirmed AND password reset last 24h is confirmed AND outbound amount peer zscore is at least 3.0, the alert shall be treated as: likely ato. [A conclusive indicator]
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+Negative findings. A finding that credential leak hit is absent is valid only if at least 2 name variants were searched in breach_corpus_feed, darkweb_monitoring, internal_threat_intel covering the last 30 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.

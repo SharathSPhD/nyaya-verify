@@ -1,0 +1,43 @@
+# Authorisation-time fraud decisioning for card-not-present e-commerce payments, combining strong-authentication evidence, compromise listings, velocity and behavioural red flags.
+
+Scope. This document governs the fraud suspicion decision for each payment. Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+Data used: fraud model score (int, 0.0..1000.0) from CNP-RiskModel-v4; three ds authenticated (bool) from 3DS-Access-Control-Server; cardholder confirmed via app (bool) from Issuer-Mobile-Push-Log; billing shipping mismatch (bool) from Order-Management-System; card first use days (int, 0.0..3650.0) from Card-Lifecycle-DB; attempts last hour (int, 0.0..100.0) from Auth-Gateway-Velocity-Counter; device seen on account before (bool) from Device-Fingerprint-Store; ip country differs from billing (bool) from IP-Geolocation-Service; order amount gbp (float, 0.0..50000.0) from Auth-Gateway; amount vs peer median ratio (float, 0.0..100.0) from Peer-Cohort-Analytics; merchant chargeback rate pct (float, 0.0..20.0) from Card-Scheme-Merchant-Monitoring-Report; compromised card listing found (bool) from Compromise-Intelligence-Aggregator; email age days (int, 0.0..5000.0) from Email-Reputation-Vendor.
+
+Decisions. If the finding is suspected fraud, action: Decline authorisation and place card on temporary hold pending analyst review. If the finding is likely genuine, action: Approve authorisation. If rules of equal precedence disagree, Route to manual fraud analyst for step-up verification before deciding.
+
+Rules.
+
+Under rule CNP-BLK-001 (version 1) with effect from 2022-06-15, a conclusive indicator applies: if compromised card listing found is confirmed, the outcome is suspected fraud; this carries precedence level 3.
+
+Under rule CNP-IND-002 (version 1) with effect from 2023-05-01, a supporting indicator only applies: if amount vs peer median ratio is at least 8, and card first use days does not exceed 3, the outcome is suspected fraud; this carries precedence level 1.
+
+Under rule CNP-IND-003 (version 1) with effect from 2024-04-01, a supporting indicator only applies: if merchant chargeback rate pct is at least 1.5, and email age days is below 30, the outcome is suspected fraud; this carries precedence level 1.
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+Under rule CNP-3DS-001 (version 2) with effect from 2025-10-01, a conclusive indicator applies: if three ds authenticated is confirmed, and fraud model score is below 500, and order amount gbp is below 1500, the outcome is likely genuine; this carries precedence level 2.
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+Under rule CNP-3DS-001 (version 1) with effect from 2021-03-01; withdrawn on 2025-09-30, a conclusive indicator applies: if three ds authenticated is confirmed, and fraud model score is below 600, the outcome is likely genuine; this carries precedence level 2.
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+Under rule CNP-IND-001 (version 1) with effect from 2022-06-15, a supporting indicator only applies: if billing shipping mismatch is confirmed, and ip country differs from billing is confirmed, the outcome is suspected fraud; this carries precedence level 1.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Under rule CNP-MDL-001 (version 1) with effect from 2024-01-10, a conclusive indicator applies: if fraud model score is at least 920, and three ds authenticated is not present, the outcome is suspected fraud; this carries precedence level 3.
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+Under rule CNP-VEL-001 (version 1) with effect from 2022-06-15, a conclusive indicator applies: if attempts last hour is at least 6, and fraud model score is at least 800, the outcome is suspected fraud; this carries precedence level 3.
+
+Under rule CNP-CLR-001 (version 1) with effect from 2023-02-01, a conclusive indicator applies: if cardholder confirmed via app is confirmed, and device seen on account before is confirmed, and compromised card listing found is not present, the outcome is likely genuine; this carries precedence level 4.
+
+Negative findings. A finding that compromised card listing found is absent is valid only if at least 2 name variants were searched in scheme_compromise_feed, issuer_consortium_db, dark_web_monitor covering the last 90 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.

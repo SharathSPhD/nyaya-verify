@@ -1,0 +1,37 @@
+PROCEDURE NOTE / t035_third_country_transshipment_sanctio
+
+Scope. This document governs the sanctions evasion risk decision for each payment. Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Data used: destination country class (enum, values transshipment_hub/sanctioned_adjacent/standard/low_risk) from payment_messaging_gateway; goods category (enum, values dual_use_machinery/controlled_electronics/bulk_commodity/consumer_general/services) from trade_finance_customs_documents; counterparty ownership status (enum, values no_listed_interest/minority_listed_interest/majority_listed_interest/undetermined) from corporate_registry_kyb_provider; payment amount usd (int, 0.0..50000000.0) from core_payments_ledger; counterparty age days (int, 0.0..20000.0) from kyb_onboarding_system; route deviation score (float, 0.0..1.0) from peer_corridor_analytics; verified end user license (bool) from export_license_repository; name screening hit any variant (bool) from sanctions_screening_engine.
+
+Decisions. If the finding is suspicious, action: hold payment and file sanctions report. If the finding is not suspicious, action: close alert no action. If rules of equal precedence disagree, refer to sanctions compliance officer.
+
+RULES (highest precedence first):
+
+- [5] verified end user license is confirmed AND counterparty ownership status = no_listed_interest AND name screening hit any variant is not present => not suspicious (vyapti, eff 2024-01-01)
+
+Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+- [4] counterparty ownership status = majority_listed_interest AND destination country class in [transshipment_hub, sanctioned_adjacent] => suspicious (vyapti, eff 2023-06-01)
+
+- [3] goods category in [dual_use_machinery, controlled_electronics] AND destination country class = transshipment_hub AND verified end user license is not present => suspicious (vyapti, eff 2023-06-01)
+
+- [3] destination country class = low_risk AND counterparty ownership status = no_listed_interest AND payment amount usd < 25000 => not suspicious (vyapti, eff 2023-06-01)
+
+- [3] counterparty ownership status = undetermined AND destination country class in [transshipment_hub, sanctioned_adjacent] AND counterparty age days < 365 => suspicious (indicator, eff 2024-03-01)
+
+- [2] route deviation score >= 0.7 AND counterparty age days < 90 => suspicious (indicator, eff 2022-03-01, end 2025-06-30)
+
+- [2] route deviation score >= 0.6 AND counterparty age days < 180 AND payment amount usd >= 250000 => suspicious (indicator, v2, eff 2025-07-01)
+
+- [2] counterparty ownership status = minority_listed_interest AND payment amount usd >= 100000 => suspicious (indicator, eff 2023-06-01)
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+- [2] goods category = consumer_general AND counterparty age days >= 730 AND route deviation score <= 0.2 => not suspicious (indicator, eff 2023-06-01)
+
+Negative findings. A finding that name screening hit any variant is absent is valid only if at least 4 name variants were searched in OFAC_SDN, EU_consolidated_list, UK_OFSI_list, UN_security_council_list covering the last 90 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.

@@ -1,0 +1,45 @@
+PROCEDURE NOTE / t055_msb_agent_network_alert_review_55
+
+Scope. This document governs the suspicion decision for each merchant. Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+Data used: msb license status (enum, values active/lapsed/unregistered) from FinCEN_MSB_Registry_Sync; agent tier (enum, values principal/sub_agent/franchise_operator) from MSB_Onboarding_System; cash volume 30d usd (float, 0.0..10000000.0) from Core_Transaction_Ledger; sub threshold txn count 14d (int, 0.0..500.0) from Core_Transaction_Ledger; high risk corridor share pct (float, 0.0..100.0) from Payments_Corridor_Mart; peer volume zscore (float, -5.0..20.0) from MSB_Peer_Benchmarking_Engine; anomaly model score (float, 0.0..1.0) from TM_Anomaly_Model_v4; prior sar count 12m (int, 0.0..20.0) from Case_Management_System; sanctions screen hit (bool) from Sanctions_Screening_Gateway; adverse media found (bool) from Adverse_Media_Vendor; related party watchlist hit (bool) from Internal_Watchlist_Service; duplicate of closed case (bool) from Case_Management_System; documented source of funds (bool) from KYC_Document_Vault; third party payer ratio pct (float, 0.0..100.0) from Payer_Linkage_Analytics.
+
+Decisions. If the finding is suspicious, action: open investigation and prepare SAR. If the finding is no suspicion, action: close alert with documented rationale. If rules of equal precedence disagree, refer to BSA officer.
+
+RULES (highest precedence first):
+
+- [5] duplicate of closed case is confirmed AND sanctions screen hit is not present => no suspicion (vyapti, eff 2023-03-01)
+
+- [4] sanctions screen hit is confirmed => suspicious (vyapti, eff 2022-01-01)
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+- [4] msb license status = unregistered AND cash volume 30d usd > 50000 => suspicious (vyapti, eff 2020-01-01, end 2025-06-30)
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+- [4] msb license status = unregistered AND cash volume 30d usd > 10000 => suspicious (vyapti, v2, eff 2025-07-01)
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+- [3] prior sar count 12m >= 2 AND related party watchlist hit is confirmed => suspicious (vyapti, eff 2021-06-15)
+
+- [3] sub threshold txn count 14d >= 12 AND high risk corridor share pct >= 30 => suspicious (indicator, eff 2022-09-01)
+
+Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+- [2] peer volume zscore >= 3.5 AND anomaly model score >= 0.8 => suspicious (indicator, eff 2024-01-10)
+
+- [2] documented source of funds is confirmed AND adverse media found is not present => no suspicion (indicator, eff 2024-01-10)
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+- [1] third party payer ratio pct >= 40 AND agent tier in [sub_agent, franchise_operator] => suspicious (indicator, eff 2023-05-01)
+
+Negative findings. A finding that adverse media found is absent is valid only if at least 3 name variants were searched in Adverse_Media_Vendor, Internal_Case_Notes, Regulatory_Press_Feed covering the last 365 days.
+
+Negative findings. A finding that related party watchlist hit is absent is valid only if at least 2 name variants were searched in Internal_Watchlist_Service, Section_314b_Exchange covering the last 730 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.

@@ -204,7 +204,7 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
 <header class="top"><div class="wrap">
   <div class="kicker">Nyaya Verify · plain-language guide</div>
   <h1>How do you check an AI agent's reasoning, not just its answer?</h1>
-  <p class="lede">Banks now let AI agents help decide whether a payment alert is a sanctioned person, a money-laundering pattern or a fraud. A correct decision backed by a broken argument is still a risk. This page shows how a verifier built on an old Indian school of logic checks the argument, and what the test results prove so far. It also lists the holes an independent reviewer found, which have since been fixed, and what extra tests showed about whether the Nyaya part adds value.</p>
+  <p class="lede">Banks now let AI agents help decide whether a payment alert is a sanctioned person, a money-laundering pattern or a fraud. A correct decision backed by a broken argument is still a risk. This page shows how a verifier built on an old Indian school of logic checks the argument, and what the test results prove so far. It also lists the holes an independent reviewer found, which have since been fixed, what extra tests showed about whether the Nyaya part adds value, and how the verifier now plugs into agent tools.</p>
   <div class="modes" role="group" aria-label="Choose how you want it explained">
     <span class="lbl">Explain it for</span>
     <button type="button" class="mode" data-mode="kid" aria-pressed="false">a 10-year-old</button>
@@ -215,14 +215,16 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
     <div class="card" style="border-left:4px solid var(--ok)"><div class="panel-h"><span>Shown so far (19 Dec 2026)</span></div>
       <ul class="limits" style="font-size:.93rem">
         <li>No miss and no false alarm across 520 held-out and 198 fresh independently written policies, so the 98% per-class target is met at template level.</li>
-        <li>Auditing a rule against past cases catches flawed rules that a plain rule-by-rule check and an Opus judge miss.</li>
+        <li>Auditing a rule against past cases catches flawed rules that a plain rule-by-rule check and an Opus judge miss, and found 346 of 350 hidden conditions planted in the new dataset's held-out histories with 0 false alarms (simulated histories).</li>
         <li>The reviewer's worst holes are fixed.</li>
-        <li>Two further checks (scope of evidence, no doubt to resolve) pass every held-out and fresh policy with no false alarms, though those tests were not blind to them.</li></ul></div>
+        <li>Two further checks (scope of evidence, no doubt to resolve) pass every held-out and fresh policy with no false alarms, though those tests were not blind to them.</li>
+        <li>A formal proof checker (antt) entered as a rival and tied on detection. The verifier runs inside LangGraph, CrewAI, the OpenAI Agents SDK, AutoGen, Hermes, the Claude Agent SDK and Claude Code, and an open synthetic dataset exists.</li></ul></div>
     <div class="card" style="border-left:4px solid var(--repair)"><div class="panel-h"><span>Not shown</span></div>
       <ul class="limits" style="font-size:.93rem">
         <li>Better detection than a plain rule check or an Opus judge on a single argument. They tie.</li>
         <li>Better repair from Nyaya-typed feedback.</li>
-        <li>Fault types nobody thought of, real analyst prose, real case history.</li></ul></div>
+        <li>Fault types nobody thought of, real analyst prose, real case history.</li>
+        <li>That a model-driven agent behaves well in every framework: most framework runs used a scripted model.</li></ul></div>
   </div>
   <nav class="toc" aria-label="Sections">
     <a href="#why">1 · Right answer, wrong reason</a>
@@ -234,7 +236,9 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
     <a href="#confidence">7 · How sure is "sure"?</a>
     <a href="#review">8 · Holes found, and fixed</a>
     <a href="#helps">9 · Where Nyaya wins and ties</a>
-    <a href="#limits">10 · What is not shown</a>
+    <a href="#antt">10 · A proof checker as rival</a>
+    <a href="#platform">11 · Plugging it into agents, and the data</a>
+    <a href="#limits">12 · What is not shown</a>
   </nav>
 </div></header>
 
@@ -581,8 +585,74 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
   <p class="small" style="margin-top:12px">Sources: results/fix-round-report.md §3 to §6 (PR #4); results/pivot-round-report.md §B and §C (PR #5). Both open. Models claude-opus-5-5, claude-sonnet-5-5 and claude-haiku-5-5, run 19 Dec 2026.</p>
 </section>
 
-<section id="limits">
+<section id="antt">
   <div class="sec-n">10</div>
+  <h2>A formal proof checker enters as a rival</h2>
+  <div class="col"><p>If Nyaya's value is a trustworthy check, why not use the strictest kind of checker there is: a proof assistant, the same sort of software mathematicians use to verify theorems? The project built exactly that as a rival arm, using <em>antt</em>, a proof assistant for type theory written in Rust and built around the Lean style. The audit logic is written once as a small antt program. For each decision, a translator only turns the case and the argument into data and states one theorem per check. The proof kernel accepts a theorem only if it really evaluates to true, so a refused theorem is a refuted claim, and a pass comes with a certificate.</p></div>
+  <div class="kid kid-box"><b class="k">For a 10-year-old</b>We tried a super-strict maths robot as a second teacher. It marks work by writing a proof that cannot be faked, and if the proof does not work, the answer is wrong. On spotting mistakes it scored the same as our teacher. But when old marked homework has a few wrong marks in it, the maths robot gets upset about nearly every rule, because one wrong example is enough to break a proof.</div>
+  <div class="card" style="margin-top:14px">
+    <p class="panel-h"><span>Held-out test: 520 policies, 25,105 faults, 28,225 clean items</span><span>share of faults detected</span></p>
+    <div class="scroll"><table>
+      <thead><tr><th>Fault class</th><th>Nyaya</th><th>Generic rule-trace</th><th>antt proof arm</th><th>antt names the right class</th></tr></thead>
+      <tbody>
+      <tr><td>Five classes (ashraya, vyapyatva, kalatita, viruddha, savyabhichara)</td><td>100%</td><td>100%</td><td>100%</td><td>100%</td></tr>
+      <tr><td>svarupa-asiddha</td><td>100%</td><td>93.4%</td><td>100%</td><td>100%</td></tr>
+      <tr><td>anupalabdhi</td><td>100%</td><td>75.2%</td><td>100%</td><td>100%</td></tr>
+      <tr><td>paksabhasa</td><td>100%</td><td>0%</td><td>100%</td><td>100%</td></tr>
+      <tr><td>badhita</td><td>100%</td><td>100%</td><td>100%</td><td>57.9%</td></tr>
+      <tr><td>satpratipaksha</td><td>100%</td><td>100%</td><td>100%</td><td>82.6%</td></tr>
+      <tr><td><b>False alarms</b></td><td>0 / 28,225</td><td>0</td><td>0</td><td></td></tr>
+      </tbody></table></div>
+    <p class="small" style="margin:8px 0 0">Ten classes in all. Nyaya versus antt: 0 discordant faults. The generic rule-trace falls short only where it has no scope, search or doubt check.</p>
+  </div>
+  <div class="note"><strong>Reading it honestly:</strong> a tie on detection, as expected. The antt checker encodes the same fault families, so agreement is built in. What antt adds is a kernel-checked certificate and a checker whose rules are a small readable program. It was tuned on the development set (its first run missed 22 faults of two kinds, which were then encoded) and run once on the held-out set. It names the right class less often than Nyaya because its audits are not isolated: a stronger rival rule also trips the badhita and satpratipaksha theorems.</div>
+  <h3 style="margin:26px 0 8px">Where the two differ: auditing a rule against noisy history</h3>
+  <div class="col"><p>antt reads a rule as a universal statement, so one counterexample refutes it. Nyaya's upadhi test looks for a hidden condition and tolerates some wrong labels. Pick a history size and label noise to compare on 40 held-out policies.</p></div>
+  <div class="card">
+    <div class="chips" id="aopt" role="group" aria-label="History and noise"></div>
+    <div id="abars"></div>
+    <p class="small" id="anote" style="margin:8px 0 0"></p>
+  </div>
+  <div class="expert x-box"><b class="k">For experts</b>The checker is <code>Nyaya.antt</code>: record resolution (pramana, recency, id tie-break), rule satisfaction, priority conflicts, search adequacy, scope limiters, typed rebuttal grounds and paksata. A compiler (<code>encode.py</code>, <code>emit.py</code>) only serialises data and emits <code>thm_&lt;class&gt; : c_&lt;class&gt; C A ≡ true</code> proved by <code>refl</code>. It plugs in as a <code>ProofArm</code>: a pass returns a certificate (digest of the checked statement, kernel build id, theorems accepted), a refusal rejects, and an antt error returns no verdict and escalates. Cost: 16 ms per item (4 threads, cold cache, 820 s for 53,330 items); Nyaya's own latency was not measured side by side with it. A pilot let Sonnet 5.5 write the data terms for 40 items with the checker and theorems fixed: 29 type-checked and all 29 matched the deterministic encoder, with 0 false alarms on 12 clean; the other 11 were refused by the kernel and so fail closed. n = 40, one run, written by subagents of one session. antt is tested on x86-64 only and the second kernel recheck was not run. Upadhi, 20 cases, 10% noise: Nyaya recall 0.91 and false alarm 0.08, antt strict recall 1.00 and false alarm 0.95.</div>
+  <p class="small" style="margin-top:10px">Source: results/formal/formal-arm-report.md (PR #36, merged).</p>
+</section>
+
+<section id="platform">
+  <div class="sec-n">11</div>
+  <h2>Plugging it into agents, and an open dataset</h2>
+  <div class="col"><p>A verifier nobody can connect is a research toy. The project turned it into a platform: one tool, <span class="mono">verify_decision</span>, that an agent in almost any framework can call. The agent sends its five-part argument. It acts only on <em>accept</em>, fixes the argument on <em>repair</em> using the typed feedback, and hands over to a person on <em>escalate</em> or <em>reject</em>.</p></div>
+  <div class="kid kid-box"><b class="k">For a 10-year-old</b>The strict teacher got a phone number. Any robot helper can call it before doing something important and ask, "Is my working okay?" If not, the teacher tells it what to fix.</div>
+  <div class="chips" id="fwchips" role="group" aria-label="Choose an agent framework"></div>
+  <div class="card" id="fwbody" aria-live="polite"></div>
+  <div class="expert x-box"><b class="k">For experts: surfaces and contracts</b>The REST API <code>/v1</code> has an OpenAPI 3.1 document and a typed client. <code>nyaya mcp</code> is a dependency-free stdio MCP server with tools <code>verify_decision</code>, <code>list_domains</code>, <code>list_rules</code>, <code>get_schema</code> and <code>audit_record</code>. The SDK exposes <code>Nyaya.guard</code>, with a native LangGraph node. Verifications are written to a hash-chained audit trail. Plugin groups: <code>adapters</code>, <code>detectors</code>, <code>packs</code>, <code>sinks</code>, <code>datasets</code>. A plugin that fails or needs a newer API is skipped and reported, never fatal. Wire documents carry <code>schema_version</code> and changes inside <code>/v1</code> are additive. Packs deploy by digest pin. gRPC is not built. Typical uses: inline guard in the agent, out-of-band batch review feeding QA sampling and regulator evidence, and policy owners shipping a new domain as a YAML pack with no agent changes.</div>
+  <h3 style="margin:26px 0 8px">An open synthetic fincrime dataset</h3>
+  <div class="col"><p><em>finsynth</em> generates and publishes synthetic screening, anti-money-laundering and fraud data with planted typologies, look-alike decoys and seeded faults in agent write-ups. Code is MIT and data is CC BY 4.0. No real person or institution is modelled, and the project's own datasheet says it is not a substitute for production data. A connector feeds it to the verifier. The first honest finding was about coverage, not detection:</p></div>
+  <div class="card">
+    <p class="panel-h"><span>Can the built-in rule pack justify the dataset's own correct decision?</span><span>v0.1-small</span></p>
+    <div id="fscov"></div>
+    <p class="small" style="margin:8px 0 0">Screening 690 agree, 47 disagree, 80 undecidable of 817. AML 43 agree, 7 disagree, 200 undecidable of 250. Fraud 17 agree and 103 undecidable of 120. Missing typology rules and missing payee or reset data explain most gaps, and gaps were filed as issues.</p>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Through the platform</h3>
+      <p style="margin:6px 0;font-size:.93rem">After a bridge rebuilds each case's evidence from the raw ledger and turns each agent claim into a reason, the verifier accepted all 1,067 clean controls and flagged nearly every seeded fault class at 100%. A numeric tolerance tuned for money once hid a 0.01 change in a name-similarity score (72.5% detection on one class); per-attribute tolerances fixed it.</p></div>
+    <div class="card"><h3>What it misses</h3>
+      <p style="margin:6px 0;font-size:.93rem">Overclaiming certainty in the wording ("clearly laundering") was missed 40 of 40, because it is language, not a claim about a record. In the first connector run, claim-level AML faults such as wrong amounts were not scored because the catalogue had no feature to check them. The later bridge rebuilds that evidence from the ledger.</p></div>
+  </div>
+  <h3 style="margin:26px 0 8px">The rule audit on the dataset's histories</h3>
+  <div class="col"><p>finsynth also ships outcome histories in which the dataset's authors secretly plant a hidden condition under which a stated rule fails, the same kind of flaw the upadhi audit hunts. The audit was scored on whether it flagged the right pair of rule and hidden attribute.</p></div>
+  <div class="card">
+    <p class="panel-h"><span>Hidden conditions found</span><span>template is the unit</span></p>
+    <div id="fsup"></div>
+    <p class="small" style="margin:8px 0 0">Development 33/33 (tuned on; it was 24/33 before a fix for "fails when an attribute is not X"). Held-out test 260/263 and fresh 86/87, together <b>346 of 350</b>. Clean controls flagged: 0 of 257 and 0 of 111. The dataset's own reference finder recovers 325 of 350 on the same held-out sets.</p>
+  </div>
+  <div class="kid kid-box"><b class="k">For a 10-year-old</b>The dataset hid secret "this rule only works if..." notes inside old case files. The strict teacher found almost all of them and never made one up when there was nothing hidden. The dataset's own detective found fewer.</div>
+  <div class="expert x-box"><b class="k">For experts</b>Settings: eps 0.05, min_counter 5. The fix added <code>ne</code> candidates for categoricals with more than two values, made on development data, so test and fresh are held out for it. Caveats: histories are simulated with 2% label noise; the finder is told which rule decided each case; a rule with several versions counts as flagged if any version is; plants are single conditions, which is exactly what the search covers, so conjunctions and interactions are untested. Source: results/finsynth-upadhi-v0.2.md (PR #41, merged).</div>
+  <div class="note warn"><strong>Read with care:</strong> the bridge makes claim-versus-record faults easy to catch by design, so the 100% shows the path from dataset to verdict works end to end, not real-world recall. Most framework runs used a scripted model, so they show the plumbing and the repair loop work, not that a free-running agent behaves well. The dataset is synthetic.</div>
+  <p class="small">Sources: docs/ECOSYSTEM.md (PRs #13, #21, #22, #29); results/finsynth-v0.1-platform-eval.md and finsynth-v0.1-platform.md; dataset/README.md (PRs #25, #26, #34, #35). All merged on 19 Dec 2026.</p>
+</section>
+
+<section id="limits">
+  <div class="sec-n">12</div>
   <h2>What is not shown yet</h2>
   <div class="col">
     <ul class="limits">
@@ -594,7 +664,10 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
       <li><strong>The independent checker covers four of nine classes.</strong> The other five (<span class="mono">viruddha, svarupa, savyabhichara, ashraya, vyapyatva</span>) were tested on synthetic and Claude-written faults only. The checker was also written by the same author as the verifier, and one early draft agreed with only 231 of 907 overridden-evidence labels until clauses were added from the spec. Independence is in the code, not in authorship.</li>
       <li><strong>The worlds are generated.</strong> Policies are now written by another AI and are richer than the first three packs, but they are still synthetic. Real bank policy and real adjudication history are longer, messier, biased and drift.</li>
       <li><strong>Round 3 checks are post-hoc.</strong> Scope and no-doubt were certified on policies that were blind to the earlier nine classes but not to them, against operators written for them. The judge comparison is a tie (verifier 40/40 and 0 false alarms, Sonnet judge 39/40 and 2), and the judge was told the criteria. Tarka stays an explanation aid, not a detector.</li>
-      <li><strong>The upadhi win is simulated.</strong> It depends on case history with a known hidden flaw and tuned tolerances, and a depth-2 decision tree is competitive. It has not been tried on real adjudicated cases.</li>
+      <li><strong>The proof arm ties, by design.</strong> antt encodes the same families, was tuned on development data, was tested on x86-64 only, and its Claude-written statements were piloted on 40 items.</li>
+      <li><strong>Framework integrations are mostly plumbing tests.</strong> LangGraph, the OpenAI Agents SDK, AutoGen and CrewAI ran with a scripted model. Hermes exercised the tool path without a model driving it. Only the Claude Agent SDK run used a live model, once, with a flawed first argument that was repaired.</li>
+      <li><strong>The dataset is synthetic and the packs cover little of it.</strong> The AML and fraud packs justified 17% and 14% of the dataset's correct decisions, and wording faults such as overclaimed certainty are not caught.</li>
+      <li><strong>The upadhi win is simulated.</strong> It depends on case history with a known hidden flaw and tuned tolerances, and a depth-2 decision tree is competitive. The dataset test also uses simulated, single-condition plants and tells the finder which rule decided each case. It has not been tried on real adjudicated cases or on conjunctions.</li>
       <li><strong>It checks reasoning against the record, not the record against reality.</strong> If the case file itself is wrong, a perfectly consistent argument passes.</li>
       <li><strong>No real bank data and no analyst study.</strong> Nothing here measures analyst workload, repair-loop usefulness or cost in production.</li>
     </ul>
@@ -604,7 +677,7 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
 
 </main>
 <footer><div class="wrap">
-  Built from <a href="https://github.com/SharathSPhD/nyaya-verify">SharathSPhD/nyaya-verify</a>: docs/SPEC.md, docs/TRIZ.md, results/ reports, and open PR #1 (live Claude evaluation). Review findings from open PR #3, fix-round results from open PR #4, pivot-round results from open PR #5, round 3 from open PR #8 and its judge, cost and compile-once arms from open PR #10. Numbers are as reported there on 19 Dec 2026.
+  Built from <a href="https://github.com/SharathSPhD/nyaya-verify">SharathSPhD/nyaya-verify</a>: docs/SPEC.md, docs/TRIZ.md, results/ reports, and open PR #1 (live Claude evaluation). Findings and results from the project's merged pull requests, including #3 (review), #4 (fix round), #5 and #8 (pivot and round 3), #10, #22 and #29 (platform), #35 (dataset) and #36 (antt arm) and #41 (dataset rule audit). The numbers are as reported there on 19 Dec 2026. Numbers are as reported there on 19 Dec 2026.
 </div></footer>
 
 <script>
@@ -844,6 +917,48 @@ var PIPE=[
   }
   C.forEach(function(c){var b=el("button","chip",c.n);b.type="button";b.dataset.k=c.k;b.addEventListener("click",function(){sel=c.k;render()});$("ucand").appendChild(b)});
   render();
+})();
+
+/* ---------- antt upadhi toggle ---------- */
+(function(){
+  var D={"10-0":[0.96,0.07,1.00,0.66],"10-10":[0.84,0.15,1.00,0.86],"20-0":[0.97,0.01,1.00,0.66],"20-10":[0.91,0.08,1.00,0.95]};
+  var opts=[["10 cases, clean labels","10-0"],["10 cases, 10% wrong labels","10-10"],["20 cases, clean labels","20-0"],["20 cases, 10% wrong labels","20-10"]];
+  var cur="20-10";
+  function r(){
+    var d=D[cur];
+    function pct(x){return Math.round(x*100)+"%"}
+    $("abars").innerHTML="";
+    var rows=[["Nyaya: flawed rules caught",d[0]],["antt strict: flawed rules caught",d[2]],["Nyaya: false alarms on sound rules",d[1]],["antt strict: false alarms on sound rules",d[3]]];
+    var h="";rows.forEach(function(x,i){h+='<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:.9rem"><span>'+x[0]+'</span><b>'+pct(x[1])+'</b></div><div class="bar'+(i>=2&&x[1]>0.5?' warn':'')+'" role="img" aria-label="'+x[0]+' '+pct(x[1])+'"><i style="width:'+Math.round(x[1]*100)+'%"></i></div></div>'});
+    $("abars").innerHTML=h;
+    $("anote").textContent="antt catches every flawed rule but also condemns almost every sound rule that has any wrong-labelled counterexample, and it condemns the rule rather than the cases where it fails. Nyaya's hidden-condition test localises the failure and tolerates noise. Per-policy means over 40 held-out policies, simulated history.";
+    Array.prototype.forEach.call($("aopt").children,function(b){b.setAttribute("aria-pressed",b.dataset.k===cur?"true":"false")});
+  }
+  opts.forEach(function(o){var b=el("button","chip",o[0]);b.type="button";b.dataset.k=o[1];b.addEventListener("click",function(){cur=o[1];r()});$("aopt").appendChild(b)});
+  r();
+})();
+
+/* ---------- frameworks + finsynth ---------- */
+(function(){
+  var FW=[
+   ["LangGraph","Native node with conditional edges, also over REST.","Run end to end and tested (scripted model).","ok"],
+   ["OpenAI Agents SDK","MCP stdio server attached to the agent.","Run end to end and tested (scripted model).","ok"],
+   ["AutoGen","MCP workbench over stdio. Needs MCP v1, so it has its own CI environment.","Run end to end and tested (scripted model).","ok"],
+   ["CrewAI","MCP adapter: agent, task and crew with the verifier as the agent's tool.","Run end to end and tested with a scripted model: repair, accept, final answer.","ok"],
+   ["Claude Agent SDK","MCP server in the agent options.","Run live with a real model on a signed-in Claude Code CLI: its first argument was flawed, it got repair, fixed it and got accept (6 turns).","ok"],
+   ["Claude Code","A plugin with the MCP server, two skills and a /verify command.","Installed and run: the marketplace add and plugin install succeed, the server shows Connected, and an authenticated session loaded all 5 tools and called list_domains.","ok"],
+   ["Nous Hermes Agent","An mcp_servers entry in its config; Hermes has a built-in MCP client.","The test connects and discovers 5 tools, and Hermes' own registry dispatched verify_decision (flawed argument repair, corrected accept). No model drove it, because no free model was available.","repair"]
+  ];
+  var sel=0;
+  function show(){
+    var f=FW[sel];
+    $("fwbody").innerHTML='<h3 style="margin-bottom:6px">'+f[0]+'</h3><p style="margin:0 0 8px"><b>How:</b> '+f[1]+'</p><p style="margin:0"><span class="tag '+f[3]+'">'+(f[3]==="ok"?"RUN":"PARTLY RUN")+'</span> '+f[2]+'</p>';
+    Array.prototype.forEach.call($("fwchips").children,function(b,i){b.setAttribute("aria-pressed",i===sel?"true":"false")});
+  }
+  FW.forEach(function(f,i){var b=el("button","chip",f[0]);b.type="button";b.addEventListener("click",function(){sel=i;show()});$("fwchips").appendChild(b)});
+  show();
+  bars("fsup",[["Nyaya upadhi audit","346 / 350",98.9],["Dataset's reference finder","325 / 350",92.9]]);
+bars("fscov",[["Screening: pack agrees with gold","690 / 817",84.5],["AML: pack agrees with gold","43 / 250",17.2],["Fraud: pack agrees with gold","17 / 120",14.2]]);
 })();
 
 /* ---------- bars ---------- */

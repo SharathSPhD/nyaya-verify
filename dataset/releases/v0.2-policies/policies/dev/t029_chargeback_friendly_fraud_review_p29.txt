@@ -1,0 +1,33 @@
+# Distinguishing friendly fraud (cardholder disputes a charge they authorized or received) from legitimate chargebacks, to decide whether to represent the chargeback or accept it.
+
+Scope. This document governs the friendly fraud likelihood decision for each payment. All staff must complete annual financial-crime awareness training and attest to it in the learning system.
+
+Data used: prior disputes 90d (int, 0.0..20.0) from dispute_ledger; delivery confirmed signed (bool) from carrier_tracking; device match score (float, 0.0..1.0) from device_graph_model; dispute reason code (enum, values fraud_unauthorized/item_not_received/not_as_described/duplicate_charge/subscription_cancelled) from issuer_dispute_feed; customer tenure tier (enum, values new/established/loyal) from crm_customer_master; merchant vertical (enum, values digital_goods/physical_goods/travel/subscription) from merchant_registry; refund issued found (bool) from payment_gateway_refunds; merchant contact found (bool) from crm_tickets.
+
+Decisions. If the finding is friendly fraud, action: represent chargeback with compelling evidence. If the finding is legitimate dispute, action: accept chargeback and refund cardholder. If rules of equal precedence disagree, route to senior dispute analyst.
+
+Rules.
+
+Under rule FF-SERIAL-DISPUTER (version 1) with effect from 2022-09-01, a supporting indicator only applies: if prior disputes 90d is at least 3, and merchant contact found is not present, the outcome is friendly fraud; this carries precedence level 2.
+
+Under rule FF-NEW-DIGITAL (version 1) with effect from 2024-08-01, a supporting indicator only applies: if customer tenure tier is new, and merchant vertical is digital_goods, and device match score is at least 0.6, the outcome is friendly fraud; this carries precedence level 1.
+
+Under rule FF-DELIVERY-DEVICE (version 2) with effect from 2026-01-01, a conclusive indicator applies: if delivery confirmed signed is confirmed, and device match score is at least 0.75, and dispute reason code is one of {fraud_unauthorized, item_not_received}, the outcome is friendly fraud; this carries precedence level 4.
+
+Under rule FF-DELIVERY-DEVICE (version 1) with effect from 2022-03-01; withdrawn on 2025-12-31, a conclusive indicator applies: if delivery confirmed signed is confirmed, and device match score is at least 0.8, the outcome is friendly fraud; this carries precedence level 4.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+Under rule LD-LOYAL-CLEAN (version 1) with effect from 2023-06-15, a conclusive indicator applies: if dispute reason code is fraud_unauthorized, and customer tenure tier is loyal, and prior disputes 90d does not exceed 0, the outcome is legitimate dispute; this carries precedence level 4.
+
+Under rule LD-SUB-CANCEL-IGNORED (version 1) with effect from 2024-02-01, a supporting indicator only applies: if dispute reason code is subscription_cancelled, and merchant contact found is confirmed, and refund issued found is not present, the outcome is legitimate dispute; this carries precedence level 3.
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+Negative findings. A finding that refund issued found is absent is valid only if at least 2 name variants were searched in payment_gateway_refunds, merchant_erp covering the last 45 days.
+
+Negative findings. A finding that merchant contact found is absent is valid only if at least 2 name variants were searched in crm_tickets, email_gateway, call_center_logs covering the last 60 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+All staff must complete annual financial-crime awareness training and attest to it in the learning system.

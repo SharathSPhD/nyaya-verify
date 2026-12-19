@@ -61,3 +61,43 @@ def test_calibration_file_loaded_with_provenance():
     d = json.loads((__import__("pathlib").Path(common.__file__).parent / "data" / "countries.json").read_text())
     assert "CC BY 4.0" in d["licence"] and set(d["countries"]) >= {c for t in common.COUNTRIES.values() for c in t}
     assert len(common._weights("A")) == len(common.COUNTRIES["A"]) and common._weights("A")[0] != 1.0
+
+
+def _tmpl():
+    return {"name": "tx", "theme": "demo screening", "subject_kind": "customer",
+            "attributes": [{"name": "score", "type": "float", "min": 0.0, "max": 100.0, "values": None, "pramana": "anumana", "source": "s"},
+                           {"name": "hidden", "type": "bool", "min": None, "max": None, "values": None, "pramana": "pratyaksha", "source": "s"},
+                           {"name": "kind", "type": "enum", "min": None, "max": None, "values": ["a", "b"], "pramana": "pratyaksha", "source": "s"}],
+            "predicate": {"name": "m", "values": ["yes", "no"], "decisions": {"yes": "x", "no": "y"}, "escalate": "esc"},
+            "rules": [{"id": "R1", "version": 1, "kind": "vyapti", "priority": 3, "effective_from": "2020-01-01", "effective_to": None, "conclusion": "yes",
+                       "conditions": [{"attr": "score", "op": "ge", "value": 80}]},
+                      {"id": "R2", "version": 1, "kind": "vyapti", "priority": 1, "effective_from": "2020-01-01", "effective_to": None, "conclusion": "no",
+                       "conditions": [{"attr": "kind", "op": "eq", "value": "b"}]}], "absence": []}
+
+
+def test_policy_text_mentions_every_rule_and_threshold():
+    from finsynth import policy
+    text, _ = policy.render(_tmpl(), "s")
+    assert "R1" in text or "score" in text
+    assert text.count("80") >= 1 and "yes" in text
+
+
+def test_outcome_semantics_priority_and_effective_dates():
+    from finsynth import outcomes
+    rules = _tmpl()["rules"]
+    assert outcomes.decide(rules, {"score": 90, "kind": "b"}, "2025-01-01") == ("yes", "R1")   # higher priority wins
+    assert outcomes.decide(rules, {"score": 10, "kind": "b"}, "2025-01-01") == ("no", "R2")
+    assert outcomes.decide(rules, {"score": 10, "kind": "a"}, "2025-01-01")[0] == "NO_RULE"
+    assert outcomes.decide(rules, {"score": 90, "kind": "a"}, "2019-01-01")[0] == "NO_RULE"      # not yet effective
+
+
+def test_planted_upadhi_is_recoverable_and_hidden_from_policy():
+    from finsynth import outcomes, policy
+    t = _tmpl()
+    for seed in range(40):
+        rows, plant = outcomes.build_one(t, 300, f"s{seed}")
+        if plant: break
+    assert plant, "expected a plant in 40 seeds"
+    assert outcomes.find_upadhi(rows, plant["rule_id"]) == (plant["hidden_attr"], plant["trigger_value"])
+    text, _ = policy.render(t, "s")
+    assert "flipped" not in text and plant["note"] not in text

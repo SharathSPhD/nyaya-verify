@@ -1,0 +1,29 @@
+# Onboarding-stage detection of synthetic identities, using device-sharing rings, SSN issuance anomalies, thin authorized-user-only files and address clustering, with a verified-clean override that clears cases.
+
+Scope. This document governs the synthetic identity suspicion decision for each customer. Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+Data used: synthetic model score (float, 0.0..1.0) from synthetic_id_ml_scorer; bureau file age months (int, 0.0..600.0) from credit_bureau_header_feed; ssn issuance lag years (int, 0.0..80.0) from ssn_verification_vendor; au tradeline only (bool) from credit_bureau_tradeline_feed; device identity count 30d (int, 0.0..100.0) from device_intelligence_platform; document check result (enum, values pass/pass_with_warning/fail/not_performed) from idv_document_vendor; consortium conflict found (bool) from consortium_identity_exchange; address peer density ratio (float, 0.0..50.0) from address_clustering_analytics.
+
+Decisions. If the finding is suspected synthetic, action: decline application and open sar review. If the finding is likely genuine, action: proceed with standard onboarding. If rules of equal precedence disagree, route to fraud investigations tier2.
+
+Rules.
+
+Under rule SYN-SSNLAG-ADDRCLUSTER (version 1) with effect from 2022-09-01, a conclusive indicator applies: if ssn issuance lag years is at least 20, and address peer density ratio is at least 5.0, and document check result is one of {fail, pass_with_warning}, the outcome is suspected synthetic; this carries precedence level 3.
+
+Under rule GEN-SEASONED-CLEAN-FILE (version 1) with effect from 2023-02-01, a conclusive indicator applies: if bureau file age months is at least 84, and document check result is pass, and consortium conflict found is not present, and synthetic model score is below 0.3, the outcome is likely genuine; this carries precedence level 3.
+
+Under rule SYN-THINFILE-AU (version 2) with effect from 2025-07-01, a supporting indicator only applies: if au tradeline only is confirmed, and bureau file age months is below 36, and ssn issuance lag years is at least 16, and address peer density ratio is at least 3.0, the outcome is suspected synthetic; this carries precedence level 1.
+
+Under rule GEN-VERIFIED-OVERRIDE (version 1) with effect from 2024-01-01, a conclusive indicator applies: if document check result is pass, and consortium conflict found is not present, and synthetic model score is below 0.15, and device identity count 30d does not exceed 1, the outcome is likely genuine; this carries precedence level 5.
+
+This procedure is reviewed at least annually by the second line of defence and whenever a regulatory change requires it.
+
+Under rule SYN-THINFILE-AU (version 1) with effect from 2021-03-01; withdrawn on 2025-06-30, a supporting indicator only applies: if au tradeline only is confirmed, and bureau file age months is below 24, and ssn issuance lag years is at least 18, the outcome is suspected synthetic; this carries precedence level 1.
+
+Under rule SYN-DEVICE-RING (version 1) with effect from 2022-09-01, a conclusive indicator applies: if device identity count 30d is at least 5, and synthetic model score is at least 0.75, the outcome is suspected synthetic; this carries precedence level 4.
+
+Negative findings. A finding that consortium conflict found is absent is valid only if at least 3 name variants were searched in consortium_identity_exchange, bureau_header_db, internal_case_history covering the last 180 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.

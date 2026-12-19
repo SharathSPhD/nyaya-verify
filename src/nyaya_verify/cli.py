@@ -264,6 +264,13 @@ def cmd_features(a):
     print(json.dumps(Platform.from_config(a.platform).feature_reuse(), indent=2))
 
 
+def cmd_regtech(a):
+    import json as _j
+    from .regtech.train import train_all
+    rep = train_all(a.release, a.out, seed=a.seed)
+    print(_j.dumps(rep, indent=1))
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="nyaya", description=__doc__)
     sub = p.add_subparsers(required=True)
@@ -314,6 +321,8 @@ def main(argv=None):
     r.add_argument("--config", default="configs/experiment.yaml"); r.add_argument("--agent", required=True)
     r.add_argument("--n", type=int, default=20); r.add_argument("--seed", type=int, default=1)
     r.add_argument("--out", default="runs/agents")
+    rg = sub.add_parser("regtech", help="train/evaluate the RegTech ML tiers on a finsynth release")
+    rg.set_defaults(fn=cmd_regtech); rg.add_argument("--release"); rg.add_argument("--out"); rg.add_argument("--seed", type=int, default=0)
     f = sub.add_parser("features"); f.set_defaults(fn=cmd_features)
     f.add_argument("--platform", default="configs/platform.yaml")
     a = p.parse_args(argv)

@@ -33,6 +33,23 @@ TOOLS = [
          "case": {**_OBJ, "description": "Case document (schema: get_schema name=case)"},
          "argument": {**_OBJ, "description": "Argument document (schema: get_schema name=argument)"},
          "adapter": {"type": "string", "description": "optional; default 'json'"}}}},
+    {"name": "regtech_screen",
+     "description": ("Sanctions/PEP name screening (fuzzy, phonetic, transliteration-aware). Returns hits with "
+                     "component scores, a disposition and Evidence documents to attach to your case BEFORE "
+                     "calling verify_decision."),
+     "inputSchema": {"type": "object", "required": ["name"], "properties": {
+         "name": {"type": "string"}, "dob": {"type": "string"}, "country": {"type": "string"},
+         "watchlist": {"type": "array", "description": "optional inline entries; default is the server's list"}}}},
+    {"name": "regtech_aml",
+     "description": ("AML transaction monitoring for one account: structuring, pass-through, fan-in/out, "
+                     "velocity, round-trips, layering chains, plus ML score. Returns alerts with txn ids and Evidence."),
+     "inputSchema": {"type": "object", "required": ["account", "transactions"], "properties": {
+         "account": {"type": "string"}, "monthly_income": {"type": "number"},
+         "transactions": {"type": "array", "description": "{id,ts,src,dst,amount,fmt}"}}}},
+    {"name": "regtech_fraud",
+     "description": "Fraud rules (velocity, amount, device, geo) plus ML score for one event given history.",
+     "inputSchema": {"type": "object", "required": ["event"], "properties": {
+         "event": {**_OBJ}, "history": {"type": "array"}, "avg_ticket": {"type": "number"}}}},
     {"name": "list_domains", "description": "Domains this verifier can check.",
      "inputSchema": {**_OBJ, "properties": {}}},
     {"name": "list_rules",
@@ -65,6 +82,9 @@ class McpServer:
                               "reject": "do not act; the argument is unsound, escalate to a human"
                               }[v.verdict]
             return d
+        if name.startswith("regtech_"):
+            from .regtech.api import run
+            return run(name[len("regtech_"):], a)
         if name == "list_domains":
             return {"domains": self.n.domains()}
         if name == "list_rules":

@@ -57,6 +57,10 @@ def generate(out: Path, size: str = "small", seed: int = 7) -> dict:
               "amounts": quality.amount_summary(led), "rule_baseline_utility": quality.rule_baseline(led),
               "oracle_agreement": {"outputs_checked": len(ao) + len(so), "oracle_disagrees_with_label": mism}}
     (out / "quality_report.json").write_text(json.dumps(report, indent=2, sort_keys=True))
+    write_manifest(out)
+    return report
+
+
+def write_manifest(out: Path) -> None:
     files = sorted(p for p in out.rglob("*") if p.is_file() and p.name != "MANIFEST.json")
     (out / "MANIFEST.json").write_text(json.dumps({"files": {str(p.relative_to(out)): {"sha256": _sha(p), "bytes": p.stat().st_size} for p in files}}, indent=2, sort_keys=True))
-    return report

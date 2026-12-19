@@ -1,0 +1,31 @@
+PROCEDURE NOTE / t037_ctr_structuring_cash_band_review_v3
+
+Scope. This document governs the structuring suspicion decision for each account. Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+Data used: cash deposits 7d count (int, 0.0..100.0) from core_banking_ledger; cash total 7d usd (float, 0.0..2000000.0) from core_banking_ledger; max single cash txn usd (float, 0.0..500000.0) from core_banking_ledger; band deposits 30d count (int, 0.0..60.0) from txn_monitoring_engine; distinct branches 7d (int, 0.0..20.0) from branch_teller_system; customer segment (enum, values retail/cash_intensive_business/nonprofit/government_entity) from kyc_profile; deposit channel (enum, values branch_teller/atm/armored_courier/third_party_depositor) from channel_gateway; ctr exemption status (enum, values none/phase_I_bank_exempt/phase_II_nonlisted_business_exempt) from ctr_exemption_registry; pattern model score (float, 0.0..1.0) from structuring_ml_model; peer cash ratio (float, 0.0..50.0) from peer_group_analytics; teller evasion remark (bool) from teller_incident_notes; linked party alert found (bool) from entity_link_search; documented cash business explanation (bool) from edd_document_vault.
+
+Decisions. If the finding is structuring suspected, action: Open SAR investigation case and place account on enhanced cash monitoring. If the finding is no structuring concern, action: Close alert with documented rationale and no SAR referral. If rules of equal precedence disagree, Route to BSA Officer for manual determination.
+
+RULES (highest precedence first):
+
+- [5] ctr exemption status in [phase_I_bank_exempt, phase_II_nonlisted_business_exempt] AND documented cash business explanation is confirmed AND linked party alert found is not present => no structuring concern (vyapti, eff 2022-01-01)
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+- [3] band deposits 30d count >= 4 AND cash total 7d usd >= 10000 => structuring suspected (vyapti, eff 2021-01-01, end 2025-03-31)
+
+Exceptions require written approval from the Head of Financial Crime Compliance and are logged in the exceptions register.
+
+- [3] band deposits 30d count >= 3 AND distinct branches 7d >= 2 AND cash total 7d usd >= 10000 => structuring suspected (vyapti, v2, eff 2025-04-01)
+
+- [3] cash deposits 7d count >= 5 AND max single cash txn usd < 10000 AND deposit channel in [branch_teller, third_party_depositor] => structuring suspected (vyapti, eff 2022-06-01)
+
+- [1] pattern model score >= 0.8 AND peer cash ratio >= 3.0 => structuring suspected (indicator, eff 2023-02-01)
+
+- [1] teller evasion remark is confirmed AND max single cash txn usd < 10000 => structuring suspected (indicator, eff 2022-06-01)
+
+Negative findings. A finding that linked party alert found is absent is valid only if at least 3 name variants were searched in case_management, fincen_314b_matches, adverse_media_vendor covering the last 365 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.

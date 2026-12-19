@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 
 from ..context import VerificationContext
 from ..findings import Finding
@@ -49,6 +50,12 @@ class SvarupaAsiddha:
     name = "svarupa_asiddha"
 
     def detect(self, ctx: VerificationContext):
+        for pat in ctx.pack.certainty_markers:   # wording check: a blunt lexicon, off unless the pack sets it
+            m = re.search(pat, ctx.argument.narrative, re.IGNORECASE)
+            if m:
+                yield Finding(self.name, "unwarranted_certainty", "nigamana",
+                              f"narrative asserts certainty the evidence cannot support: {m.group(0)!r}", ())
+                break
         ids = ctx.case.entity_ids()
         rt, at = getattr(ctx.config, "rel_tol", 1e-9), getattr(ctx.config, "abs_tol", 1e-9)
         for h in ctx.argument.hetu:

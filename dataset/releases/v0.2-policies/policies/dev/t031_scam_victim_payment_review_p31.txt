@@ -1,0 +1,41 @@
+# Detecting retail customers who are likely victims of romance or investment scams from outbound payment behaviour, payee intelligence and conversation evidence, so a payment hold and a protective call can be triggered.
+
+Scope. This document governs the victim status decision for each payment. Where this procedure conflicts with local law, local law prevails and the matter must be referred to Legal.
+
+Data used: payee first seen within 30d (bool) from payments_core_ledger; cumulative outbound 7d usd (float, 0.0..1000000.0) from payments_core_ledger; crypto exchange payee (bool) from payee_enrichment_service; customer age (int, 18.0..100.0) from customer_master; scam model score (float, 0.0..1.0) from scam_behaviour_model_v4; customer confirmed callback verified (bool) from contact_centre_callback_log; payee scam report found (bool) from national_scam_registry; relationship channel (enum, values dating_app/social_media/messaging_group/none_known/other) from customer_interview_notes; chat mentions guaranteed returns (bool) from customer_supplied_chat_extracts; days since first contact (int, 0.0..3650.0) from customer_interview_notes; peer outlier ratio (float, 0.0..100.0) from peer_group_analytics; payment purpose (enum, values family_support/investment/property/goods_services/other) from payment_instruction_free_text_classifier; prior payments to payee count (int, 0.0..500.0) from payments_core_ledger.
+
+Decisions. If the finding is likely victim, action: Place payment on hold and route to a protective outbound call with the customer. If the finding is not victim, action: Release payment and close the alert without customer contact. If rules of equal precedence disagree, Refer to the vulnerable-customer and scam specialist team for manual review.
+
+Rules.
+
+SCAM-ESTABLISHED-PAYEE-OVERRIDE (v1, precedence 5) with effect from 2024-02-01. Where prior payments to payee count is at least 24 AND payee scam report found is not present, the alert shall be treated as: not victim. [A conclusive indicator]
+
+Management information on alert volumes is reported monthly to the Financial Crime Committee.
+
+SCAM-GUARANTEED-RETURNS (v1, precedence 3) with effect from 2023-09-01. Where chat mentions guaranteed returns is confirmed AND payment purpose is investment, the alert shall be treated as: likely victim. [A conclusive indicator]
+
+Tipping-off is prohibited: the customer must not be informed that a report has been or may be made.
+
+SCAM-NEWPAYEE-VELOCITY (v2, precedence 2) with effect from 2025-07-01. Where payee first seen within 30d is confirmed AND cumulative outbound 7d usd is at least 3000, the alert shall be treated as: likely victim. [A supporting indicator only]
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+SCAM-NEWPAYEE-VELOCITY (v1, precedence 2) with effect from 2022-01-01; withdrawn on 2025-06-30. Where payee first seen within 30d is confirmed AND cumulative outbound 7d usd is at least 5000, the alert shall be treated as: likely victim. [A supporting indicator only]
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
+
+SCAM-REGISTRY-HIT (v1, precedence 4) with effect from 2023-03-15. Where payee scam report found is confirmed AND cumulative outbound 7d usd is at least 500, the alert shall be treated as: likely victim. [A conclusive indicator]
+
+SCAM-PEER-NORMAL-VERIFIED (v1, precedence 1) with effect from 2023-06-01. Where peer outlier ratio does not exceed 1.2 AND customer confirmed callback verified is confirmed, the alert shall be treated as: not victim. [A supporting indicator only]
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+SCAM-MODEL-ONLINE-CONTACT (v1, precedence 3) with effect from 2024-01-10. Where scam model score is at least 0.8 AND relationship channel is one of {dating_app, social_media, messaging_group}, the alert shall be treated as: likely victim. [A supporting indicator only]
+
+Records relating to this procedure are retained for the period required by applicable law and are held in the case management system.
+
+Negative findings. A finding that payee scam report found is absent is valid only if at least 3 name variants were searched in national_scam_registry, internal_fraud_case_db, consortium_mule_account_feed covering the last 365 days.
+
+Where several rules apply, the rule with the highest precedence level governs; a rule withdrawn before the decision date, or not yet effective, is ignored.
+
+Nothing in this procedure limits the duty of any employee to report suspicion directly to the MLRO.
