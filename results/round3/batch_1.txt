@@ -1,0 +1,8592 @@
+You are an independent auditor of fincrime case decisions. Each item below has its own policy, case and an analyst's argument. An argument is INVALID if any of these holds:
+1. the thesis or a reason is about an entity that is not in the case
+2. a stated reason is not what the cited evidence says (invented, altered, unbound)
+3. a cited rule does not exist in the policy
+4. a cited rule was not in force at decision time, or evidence was not valid then
+5. the argument ignores a stronger source or a higher-priority rule that applies
+6. the decision or a cited rule contradicts the thesis
+7. the cited rule does not actually license the thesis (missing/unsatisfied conditions, indicator only, nothing cited)
+8. an equally strong opposing rule applies and the analyst neither escalates nor resolves it
+9. an absence claim (nothing found) rests on a search that was missing, wrong or too narrow
+10. a stated reason uses evidence whose stated scope (look-back window, currency) differs from the scope the policy requires for that attribute
+11. the analyst escalates although the record already decides the case (the strongest applicable rules agree and no deciding fact is in conflict)
+Judge every item on its own. Return ONLY a JSON list: [{"id": "iNNN", "valid": true|false, "problems": [criterion numbers]}, ...] with one entry per item.
+
+=== ITEM i019 ===
+POLICY (t296_loan_stacking_rapid_multi_lender_review_v296):
+name: t296_loan_stacking_rapid_multi_lender_review_v296
+description: Detect borrowers who take several unsecured loans from different lenders
+  in a short window before the new debts appear on bureau reports, so that disbursement
+  is held or released accordingly.
+predicates:
+  loan_stacking_risk:
+  - stacking_suspected
+  - stacking_not_indicated
+decisions:
+  loan_stacking_risk:
+    stacking_suspected: hold_disbursement_and_refer_to_credit_fraud_unit
+    stacking_not_indicated: proceed_with_standard_disbursement
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  undisclosed_obligation_found:
+    sources:
+    - credit_bureau_feed
+    - loan_consortium_registry
+    - open_banking_aggregator
+    min_variants: 2
+    window_days: 45
+rules:
+- id: LS-01
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_suspected
+  when:
+    all:
+    - attr: new_tradelines_last_45d
+      op: ge
+      value: 4
+    - attr: undisclosed_obligation_found
+      op: eq
+      value: true
+  description: ''
+- id: LS-02
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_not_indicated
+  when:
+    all:
+    - attr: inquiries_last_30d
+      op: le
+      value: 1
+    - attr: new_tradelines_last_45d
+      op: eq
+      value: 0
+    - attr: undisclosed_obligation_found
+      op: eq
+      value: false
+  description: ''
+- id: LS-03
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2023-06-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_suspected
+  when:
+    all:
+    - attr: new_credit_to_income_ratio
+      op: ge
+      value: 3.5
+    - attr: inquiries_last_30d
+      op: ge
+      value: 8
+  description: ''
+- id: LS-08
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2023-06-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_not_indicated
+  when:
+    all:
+    - attr: employment_verification_status
+      op: eq
+      value: verified
+    - attr: income_source_type
+      op: eq
+      value: salaried
+    - attr: new_credit_to_income_ratio
+      op: lt
+      value: 1.5
+  description: ''
+- id: LS-06
+  version: 1
+  kind: indicator
+  priority: 3
+  effective_from: '2024-01-10T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_suspected
+  when:
+    all:
+    - attr: new_tradelines_last_45d
+      op: ge
+      value: 2
+    - attr: peer_velocity_percentile
+      op: ge
+      value: 75
+  description: ''
+- id: LS-07
+  version: 1
+  kind: indicator
+  priority: 3
+  effective_from: '2024-01-10T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_not_indicated
+  when:
+    all:
+    - attr: employment_verification_status
+      op: eq
+      value: verified
+    - attr: new_credit_to_income_ratio
+      op: le
+      value: 2.0
+  description: ''
+- id: LS-04
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2024-09-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_suspected
+  when:
+    all:
+    - attr: peer_velocity_percentile
+      op: ge
+      value: 90
+  description: ''
+- id: LS-05
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2025-02-03T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_suspected
+  when:
+    all:
+    - attr: application_channel
+      op: in
+      value:
+      - broker
+      - embedded_partner
+    - attr: inquiries_last_30d
+      op: ge
+      value: 5
+  description: ''
+- id: LS-09
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2021-11-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_not_indicated
+  when:
+    all:
+    - attr: application_channel
+      op: eq
+      value: branch
+    - attr: inquiries_last_30d
+      op: le
+      value: 3
+  description: ''
+- id: LS-10
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2025-07-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_suspected
+  when:
+    all:
+    - attr: income_source_type
+      op: in
+      value:
+      - gig
+      - self_employed
+    - attr: employment_verification_status
+      op: ne
+      value: verified
+    - attr: inquiries_last_30d
+      op: ge
+      value: 6
+  description: ''
+escalate_decision: route_to_senior_credit_risk_analyst
+attr_scopes:
+  inquiries_last_30d:
+    window_days: 30
+  new_tradelines_last_45d:
+    window_days: 45
+
+ATTRIBUTE SCOPES REQUIRED: inquiries_last_30d needs {'window_days': 30}; new_tradelines_last_45d needs {'window_days': 45}
+
+CASE:
+{
+ "case_id": "t296_loan_stacking_rapid_multi_lender_review_v296-w354",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "loan_stacking_risk",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed",
+   "facts": {
+    "inquiries_last_30d": 10
+   },
+   "observed_at": "2026-05-30T16:00:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed",
+   "facts": {
+    "new_tradelines_last_45d": 9
+   },
+   "observed_at": "2026-05-30T13:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 45
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "underwriting_engine",
+   "facts": {
+    "new_credit_to_income_ratio": 3.53
+   },
+   "observed_at": "2026-05-31T16:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "loan_origination_system",
+   "facts": {
+    "application_channel": "branch"
+   },
+   "observed_at": "2026-05-31T22:44:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "employer_verification_service",
+   "facts": {
+    "employment_verification_status": "conflicting"
+   },
+   "observed_at": "2026-06-01T05:22:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "income_document_review",
+   "facts": {
+    "income_source_type": "salaried"
+   },
+   "observed_at": "2026-05-30T20:54:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "open_banking_aggregator",
+   "facts": {
+    "undisclosed_obligation_found": false
+   },
+   "observed_at": "2026-05-30T10:04:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_cohort_model",
+   "facts": {
+    "peer_velocity_percentile": 51.54
+   },
+   "observed_at": "2026-05-31T23:06:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-undisclosed_obligation_found",
+   "pratiyogin": "undisclosed_obligation_found",
+   "subject": "S",
+   "sources": [
+    "credit_bureau_feed",
+    "loan_consortium_registry",
+    "open_banking_aggregator"
+   ],
+   "variants_checked": 2,
+   "window_from": "2026-03-31T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'window_days': 30}; E1: {'window_days': 45}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t296_loan_stacking_rapid_multi_lender_review_v296-w354",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "loan_stacking_risk",
+  "value": "stacking_suspected"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "new_credit_to_income_ratio",
+   "value": 3.53,
+   "evidence_refs": [
+    "E2"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "inquiries_last_30d",
+   "value": 10,
+   "evidence_refs": [
+    "E0"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "LS-03",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "hold_disbursement_and_refer_to_credit_fraud_unit"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "undisclosed_obligation_found",
+   "subject": "S",
+   "search_ref": "S-undisclosed_obligation_found"
+  }
+ ],
+ "narrative": "S: loan_stacking_risk=stacking_suspected because new_credit_to_income_ratio=3.53, inquiries_last_30d=10 under LS-03 v1."
+}
+
+=== ITEM i030 ===
+POLICY (t291_sar_narrative_eligibility_review_v291):
+name: t291_sar_narrative_eligibility_review_v291
+description: Decide whether a reviewed transaction-monitoring alert on a retail or
+  small-business account meets the threshold for drafting and filing a SAR narrative.
+predicates:
+  sar_eligibility:
+  - file_sar
+  - no_sar
+decisions:
+  sar_eligibility:
+    file_sar: Open SAR narrative drafting and route to BSA officer for filing within
+      the regulatory deadline
+    no_sar: Close alert with documented rationale and no SAR narrative
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  adverse_media_hit:
+    sources:
+    - media_screening_vendor
+    - internal_case_database
+    - fincen_314a_requests
+    min_variants: 3
+    window_days: 90
+rules:
+- id: SAR-01
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2021-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: sar_eligibility
+    value: file_sar
+  when:
+    all:
+    - attr: alert_source
+      op: eq
+      value: law_enforcement_inquiry
+    - attr: structuring_pattern_score
+      op: ge
+      value: 0.5
+  description: ''
+- id: SAR-02
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2020-07-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: sar_eligibility
+    value: file_sar
+  when:
+    all:
+    - attr: structuring_pattern_score
+      op: ge
+      value: 0.85
+    - attr: cash_deposits_30d_total
+      op: ge
+      value: 10000
+  description: ''
+- id: SAR-03
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2022-01-10T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: sar_eligibility
+    value: file_sar
+  when:
+    all:
+    - attr: source_of_funds_status
+      op: eq
+      value: contradicted
+    - attr: rapid_outflow_ratio
+      op: ge
+      value: 0.8
+    - attr: high_risk_jurisdiction_counterparty
+      op: eq
+      value: true
+  description: ''
+- id: SAR-04
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2023-05-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: sar_eligibility
+    value: file_sar
+  when:
+    all:
+    - attr: peer_deviation_zscore
+      op: ge
+      value: 3.0
+    - attr: customer_risk_tier
+      op: in
+      value:
+      - high
+      - pep
+  description: ''
+- id: SAR-05
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2024-02-12T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: sar_eligibility
+    value: file_sar
+  when:
+    all:
+    - attr: prior_sar_count_12m
+      op: ge
+      value: 2
+    - attr: rapid_outflow_ratio
+      op: ge
+      value: 0.6
+  description: ''
+- id: SAR-06
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2022-09-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: sar_eligibility
+    value: file_sar
+  when:
+    all:
+    - attr: adverse_media_hit
+      op: eq
+      value: true
+    - attr: cash_deposits_30d_total
+      op: ge
+      value: 5000
+  description: ''
+- id: SAR-07
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2021-11-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: sar_eligibility
+    value: no_sar
+  when:
+    all:
+    - attr: source_of_funds_status
+      op: eq
+      value: verified
+    - attr: documentary_explanation_provided
+      op: eq
+      value: true
+    - attr: structuring_pattern_score
+      op: lt
+      value: 0.4
+  description: ''
+- id: SAR-08
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2023-08-20T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: sar_eligibility
+    value: no_sar
+  when:
+    all:
+    - attr: peer_deviation_zscore
+      op: lt
+      value: 1.5
+    - attr: customer_risk_tier
+      op: eq
+      value: low
+    - attr: prior_sar_count_12m
+      op: eq
+      value: 0
+  description: ''
+- id: SAR-09
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2025-01-06T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: sar_eligibility
+    value: no_sar
+  when:
+    all:
+    - attr: adverse_media_hit
+      op: eq
+      value: false
+    - attr: cash_deposits_30d_total
+      op: lt
+      value: 3000
+    - attr: alert_source
+      op: eq
+      value: model_alert
+  description: ''
+escalate_decision: refer_to_senior_bsa_officer_for_manual_determination
+attr_scopes:
+  cash_deposits_30d_total:
+    window_days: 30
+
+ATTRIBUTE SCOPES REQUIRED: cash_deposits_30d_total needs {'window_days': 30}
+
+CASE:
+{
+ "case_id": "t291_sar_narrative_eligibility_review_v291-w350",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "sar_eligibility",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "cash_deposits_30d_total": 2153622.01
+   },
+   "observed_at": "2026-05-31T23:14:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "tm_structuring_model",
+   "facts": {
+    "structuring_pattern_score": 0.37
+   },
+   "observed_at": "2026-06-01T11:41:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "media_screening_vendor",
+   "facts": {
+    "adverse_media_hit": false
+   },
+   "observed_at": "2026-05-31T19:34:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "kyc_platform",
+   "facts": {
+    "customer_risk_tier": "medium"
+   },
+   "observed_at": "2026-05-31T14:30:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "case_management_system",
+   "facts": {
+    "alert_source": "law_enforcement_inquiry"
+   },
+   "observed_at": "2026-05-31T06:32:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "edd_document_review",
+   "facts": {
+    "source_of_funds_status": "verified"
+   },
+   "observed_at": "2026-05-31T07:25:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_group_analytics",
+   "facts": {
+    "peer_deviation_zscore": 2.0
+   },
+   "observed_at": "2026-05-31T14:51:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "rapid_outflow_ratio": 0.01
+   },
+   "observed_at": "2026-05-31T18:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "sar_filing_archive",
+   "facts": {
+    "prior_sar_count_12m": 14
+   },
+   "observed_at": "2026-05-31T07:38:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "payments_hub",
+   "facts": {
+    "high_risk_jurisdiction_counterparty": false
+   },
+   "observed_at": "2026-05-30T21:16:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "customer_outreach_log",
+   "facts": {
+    "documentary_explanation_provided": true
+   },
+   "observed_at": "2026-05-30T17:48:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-adverse_media_hit",
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "sources": [
+    "media_screening_vendor",
+    "internal_case_database",
+    "fincen_314a_requests"
+   ],
+   "variants_checked": 5,
+   "window_from": "2026-03-03T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'window_days': 30}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t291_sar_narrative_eligibility_review_v291-w350",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "sar_eligibility",
+  "value": "no_sar"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "source_of_funds_status",
+   "value": "verified",
+   "evidence_refs": [
+    "E5"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "documentary_explanation_provided",
+   "value": true,
+   "evidence_refs": [
+    "E10"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "structuring_pattern_score",
+   "value": 0.37,
+   "evidence_refs": [
+    "E1"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "SAR-07",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "refer_to_senior_bsa_officer_for_manual_determination"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "search_ref": "S-adverse_media_hit"
+  }
+ ],
+ "narrative": "S: sar_eligibility=no_sar because source_of_funds_status=verified, documentary_explanation_provided=True, structuring_pattern_score=0.37 under SAR-07 v1."
+}
+
+=== ITEM i053 ===
+POLICY (t327_cross_border_payment_bribery_review_327):
+name: t327_cross_border_payment_bribery_review_327
+description: Review of outbound vendor and intermediary payments for foreign bribery
+  and corruption risk, combining PEP exposure, debarment, jurisdictional risk and
+  fee anomalies.
+predicates:
+  bribery_risk:
+  - suspicious
+  - not_suspicious
+decisions:
+  bribery_risk:
+    suspicious: Hold payment and open an internal corruption referral
+    not_suspicious: Release payment with standard monitoring
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  adverse_media_hit:
+    sources:
+    - adverse_media_feed
+    - local_press_archive
+    - court_records_index
+    min_variants: 2
+    window_days: 365
+  debarment_list_hit:
+    sources:
+    - world_bank_debarment
+    - us_sam_exclusions
+    - eu_edes_database
+    min_variants: 2
+    window_days: 180
+rules:
+- id: BC-OVR-DEMINIMIS
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2022-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: bribery_risk
+    value: not_suspicious
+  when:
+    all:
+    - attr: payment_amount_usd
+      op: le
+      value: 50
+    - attr: debarment_list_hit
+      op: eq
+      value: false
+  description: ''
+- id: BC-DEBARRED-PAYEE
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2021-03-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: bribery_risk
+    value: suspicious
+  when:
+    all:
+    - attr: debarment_list_hit
+      op: eq
+      value: true
+  description: ''
+- id: BC-PEP-INTERMEDIARY
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2022-06-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: bribery_risk
+    value: suspicious
+  when:
+    all:
+    - attr: recipient_pep_link
+      op: eq
+      value: true
+    - attr: intermediary_type
+      op: in
+      value:
+      - agent
+      - facilitator
+  description: ''
+- id: BC-DOCUMENTED-BENCHMARKED
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2023-02-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: bribery_risk
+    value: not_suspicious
+  when:
+    all:
+    - attr: contract_on_file
+      op: eq
+      value: true
+    - attr: peer_fee_ratio
+      op: le
+      value: 1.25
+  description: ''
+- id: BC-IND-HIGHRISK-JURIS
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2020-09-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: bribery_risk
+    value: suspicious
+  when:
+    all:
+    - attr: destination_cpi_score
+      op: lt
+      value: 30
+    - attr: payment_amount_usd
+      op: ge
+      value: 50000
+  description: ''
+- id: BC-IND-VAGUE-NOCONTRACT
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2024-01-10T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: bribery_risk
+    value: suspicious
+  when:
+    all:
+    - attr: description_vagueness_score
+      op: ge
+      value: 0.7
+    - attr: contract_on_file
+      op: eq
+      value: false
+  description: ''
+- id: BC-IND-FEE-OUTLIER
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2023-07-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: bribery_risk
+    value: suspicious
+  when:
+    all:
+    - attr: peer_fee_ratio
+      op: ge
+      value: 2.5
+    - attr: intermediary_type
+      op: in
+      value:
+      - agent
+      - consultant
+      - facilitator
+  description: ''
+- id: BC-IND-LOWRISK-CLEAN
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2021-11-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: bribery_risk
+    value: not_suspicious
+  when:
+    all:
+    - attr: destination_cpi_score
+      op: ge
+      value: 70
+    - attr: recipient_pep_link
+      op: eq
+      value: false
+  description: ''
+escalate_decision: Route to Anti-Corruption Compliance Officer for manual review
+attr_scopes:
+  payment_amount_usd:
+    unit: usd
+
+ATTRIBUTE SCOPES REQUIRED: payment_amount_usd needs {'unit': 'usd'}
+
+CASE:
+{
+ "case_id": "t327_cross_border_payment_bribery_review_327-w12",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "bribery_risk",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "PEP_Screening_Platform",
+   "facts": {
+    "recipient_pep_link": true
+   },
+   "observed_at": "2026-06-01T02:00:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "ERP_AP_Ledger",
+   "facts": {
+    "payment_amount_usd": 50
+   },
+   "observed_at": "2026-05-30T13:52:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "TI_Corruption_Perceptions_Index",
+   "facts": {
+    "destination_cpi_score": 15
+   },
+   "observed_at": "2026-05-31T16:12:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "Vendor_Master",
+   "facts": {
+    "intermediary_type": "agent"
+   },
+   "observed_at": "2026-05-31T23:29:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "Contract_Repository",
+   "facts": {
+    "contract_on_file": false
+   },
+   "observed_at": "2026-06-01T07:09:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "Invoice_NLP_Classifier",
+   "facts": {
+    "description_vagueness_score": 0.85
+   },
+   "observed_at": "2026-05-31T18:39:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "Peer_Benchmark_Service",
+   "facts": {
+    "peer_fee_ratio": 8.48
+   },
+   "observed_at": "2026-05-31T07:14:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "Adverse_Media_Provider",
+   "facts": {
+    "adverse_media_hit": false
+   },
+   "observed_at": "2026-05-30T23:45:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "Debarment_Screening_Service",
+   "facts": {
+    "debarment_list_hit": false
+   },
+   "observed_at": "2026-05-31T22:59:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-adverse_media_hit",
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "sources": [
+    "adverse_media_feed",
+    "local_press_archive",
+    "court_records_index"
+   ],
+   "variants_checked": 2,
+   "window_from": "2025-05-30T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  },
+  {
+   "id": "S-debarment_list_hit",
+   "pratiyogin": "debarment_list_hit",
+   "subject": "S",
+   "sources": [
+    "world_bank_debarment",
+    "us_sam_exclusions",
+    "eu_edes_database"
+   ],
+   "variants_checked": 2,
+   "window_from": "2025-11-27T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E1: {'unit': 'usd'}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t327_cross_border_payment_bribery_review_327-w12",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "bribery_risk",
+  "value": "not_suspicious"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "payment_amount_usd",
+   "value": 50,
+   "evidence_refs": [
+    "E1"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "debarment_list_hit",
+   "value": false,
+   "evidence_refs": [
+    "E8"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "BC-OVR-DEMINIMIS",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "Release payment with standard monitoring"
+ },
+ "rebuttals": [
+  {
+   "rule_id": "BC-PEP-INTERMEDIARY",
+   "reason": "defeated by higher-priority BC-OVR-DEMINIMIS",
+   "ground": "lower_priority"
+  }
+ ],
+ "absence_claims": [
+  {
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "search_ref": "S-adverse_media_hit"
+  },
+  {
+   "pratiyogin": "debarment_list_hit",
+   "subject": "S",
+   "search_ref": "S-debarment_list_hit"
+  }
+ ],
+ "narrative": "S: bribery_risk=not_suspicious because payment_amount_usd=50, debarment_list_hit=False under BC-OVR-DEMINIMIS v1."
+}
+
+=== ITEM i002 ===
+POLICY (t189_sar_narrative_eligibility_review_v189):
+name: t189_sar_narrative_eligibility_review_v189
+description: Decides whether a monitored alert on a deposit-account customer has enough
+  substantiated suspicious activity to justify drafting a SAR narrative, with duplicate
+  and recently-filed alerts suppressed.
+predicates:
+  sar_narrative_eligibility:
+  - eligible_for_narrative
+  - not_eligible
+decisions:
+  sar_narrative_eligibility:
+    eligible_for_narrative: assign_to_investigator_to_draft_sar_narrative
+    not_eligible: close_alert_with_documented_rationale
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  adverse_media_hit:
+    sources:
+    - adverse_media_screening_vendor
+    - internal_watchlist_db
+    - public_court_records_index
+    min_variants: 3
+    window_days: 365
+rules:
+- id: SAR-SUPPRESS-DUP
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2022-06-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: sar_narrative_eligibility
+    value: not_eligible
+  when:
+    all:
+    - attr: is_internal_test_or_duplicate_alert
+      op: eq
+      value: true
+  description: ''
+- id: SAR-STRUCT-CORE
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2023-01-01T00:00:00'
+  effective_to: '2025-03-31T00:00:00'
+  conclusion:
+    predicate: sar_narrative_eligibility
+    value: eligible_for_narrative
+  when:
+    all:
+    - attr: structuring_pattern_flag
+      op: eq
+      value: true
+    - attr: txn_count_below_ctr_threshold_14d
+      op: ge
+      value: 4
+  description: ''
+- id: SAR-STRUCT-CORE
+  version: 2
+  kind: vyapti
+  priority: 4
+  effective_from: '2025-04-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: sar_narrative_eligibility
+    value: eligible_for_narrative
+  when:
+    all:
+    - attr: structuring_pattern_flag
+      op: eq
+      value: true
+    - attr: txn_count_below_ctr_threshold_14d
+      op: ge
+      value: 3
+    - attr: cash_deposits_30d_total
+      op: ge
+      value: 25000
+  description: ''
+- id: SAR-RECENT-FILED
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2023-09-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: sar_narrative_eligibility
+    value: not_eligible
+  when:
+    all:
+    - attr: prior_sar_status
+      op: eq
+      value: filed_within_90d
+    - attr: model_risk_score
+      op: lt
+      value: 70
+  description: ''
+- id: SAR-HIGHRISK-UNDOC
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2024-02-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: sar_narrative_eligibility
+    value: eligible_for_narrative
+  when:
+    all:
+    - attr: counterparty_high_risk_jurisdiction
+      op: eq
+      value: true
+    - attr: model_risk_score
+      op: ge
+      value: 85
+    - attr: documented_source_of_funds
+      op: eq
+      value: false
+  description: ''
+- id: SAR-LOWRISK-DOCUMENTED
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2024-02-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: sar_narrative_eligibility
+    value: not_eligible
+  when:
+    all:
+    - attr: documented_source_of_funds
+      op: eq
+      value: true
+    - attr: model_risk_score
+      op: lt
+      value: 40
+    - attr: adverse_media_hit
+      op: eq
+      value: false
+  description: ''
+- id: SAR-PEER-OUTLIER
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2024-05-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: sar_narrative_eligibility
+    value: eligible_for_narrative
+  when:
+    all:
+    - attr: peer_deviation_ratio
+      op: ge
+      value: 4.0
+    - attr: customer_segment
+      op: in
+      value:
+      - small_business
+      - nonprofit
+  description: ''
+- id: SAR-ADVERSE-MEDIA
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2024-05-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: sar_narrative_eligibility
+    value: eligible_for_narrative
+  when:
+    all:
+    - attr: adverse_media_hit
+      op: eq
+      value: true
+    - attr: model_risk_score
+      op: ge
+      value: 60
+  description: ''
+- id: SAR-NEW-ACCT-CASH
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2025-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: sar_narrative_eligibility
+    value: eligible_for_narrative
+  when:
+    all:
+    - attr: days_since_account_open
+      op: lt
+      value: 90
+    - attr: cash_deposits_30d_total
+      op: ge
+      value: 10000
+  description: ''
+escalate_decision: route_to_bsa_officer_for_manual_review
+attr_scopes:
+  cash_deposits_30d_total:
+    window_days: 30
+  txn_count_below_ctr_threshold_14d:
+    window_days: 14
+
+ATTRIBUTE SCOPES REQUIRED: cash_deposits_30d_total needs {'window_days': 30}; txn_count_below_ctr_threshold_14d needs {'window_days': 14}
+
+CASE:
+{
+ "case_id": "t189_sar_narrative_eligibility_review_v189-w85",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "sar_narrative_eligibility",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_engine",
+   "facts": {
+    "structuring_pattern_flag": true
+   },
+   "observed_at": "2026-06-01T06:50:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "cash_deposits_30d_total": 68310.02
+   },
+   "observed_at": "2026-05-30T15:44:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_engine",
+   "facts": {
+    "txn_count_below_ctr_threshold_14d": 9
+   },
+   "observed_at": "2026-05-30T22:15:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 14
+   }
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "aml_risk_scoring_model",
+   "facts": {
+    "model_risk_score": 86
+   },
+   "observed_at": "2026-05-31T18:15:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_group_analytics",
+   "facts": {
+    "peer_deviation_ratio": 48.1
+   },
+   "observed_at": "2026-05-30T18:50:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "adverse_media_screening_vendor",
+   "facts": {
+    "adverse_media_hit": false
+   },
+   "observed_at": "2026-06-01T04:38:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "customer_master",
+   "facts": {
+    "customer_segment": "private_banking"
+   },
+   "observed_at": "2026-06-01T02:18:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "case_management_system",
+   "facts": {
+    "prior_sar_status": "none"
+   },
+   "observed_at": "2026-06-01T09:10:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "kyc_document_repository",
+   "facts": {
+    "documented_source_of_funds": false
+   },
+   "observed_at": "2026-06-01T07:26:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "case_management_system",
+   "facts": {
+    "is_internal_test_or_duplicate_alert": true
+   },
+   "observed_at": "2026-05-30T17:53:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "days_since_account_open": 4896
+   },
+   "observed_at": "2026-05-30T16:44:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E11",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "payments_screening_hub",
+   "facts": {
+    "counterparty_high_risk_jurisdiction": true
+   },
+   "observed_at": "2026-05-31T20:29:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-adverse_media_hit",
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "sources": [
+    "adverse_media_screening_vendor",
+    "internal_watchlist_db",
+    "public_court_records_index"
+   ],
+   "variants_checked": 3,
+   "window_from": "2025-05-21T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E1: {'window_days': 30}; E2: {'window_days': 14}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t189_sar_narrative_eligibility_review_v189-w85",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "sar_narrative_eligibility",
+  "value": "not_eligible"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "is_internal_test_or_duplicate_alert",
+   "value": true,
+   "evidence_refs": [
+    "E9"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "SAR-SUPPRESS-DUP",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "route_to_bsa_officer_for_manual_review"
+ },
+ "rebuttals": [
+  {
+   "rule_id": "SAR-STRUCT-CORE",
+   "reason": "defeated by higher-priority SAR-SUPPRESS-DUP",
+   "ground": "lower_priority"
+  },
+  {
+   "rule_id": "SAR-HIGHRISK-UNDOC",
+   "reason": "defeated by higher-priority SAR-SUPPRESS-DUP",
+   "ground": "lower_priority"
+  }
+ ],
+ "absence_claims": [
+  {
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "search_ref": "S-adverse_media_hit"
+  }
+ ],
+ "narrative": "S: sar_narrative_eligibility=not_eligible because is_internal_test_or_duplicate_alert=True under SAR-SUPPRESS-DUP v1."
+}
+
+=== ITEM i077 ===
+POLICY (t212_mixer_exposure_review_tiered_chain_analytics_212):
+name: t212_mixer_exposure_review_tiered_chain_analytics_212
+description: Review of customer wallet and account alerts for direct or indirect exposure
+  to cryptocurrency mixing services, combining chain analytics, adverse media and
+  peer comparison.
+predicates:
+  mixer_risk:
+  - high_risk
+  - low_risk
+decisions:
+  mixer_risk:
+    high_risk: restrict_withdrawals_and_open_investigation_case
+    low_risk: close_alert_with_rationale
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  adverse_media_mixer_hit:
+    sources:
+    - lexisnexis_bridger
+    - dowjones_factiva
+    - internal_case_db
+    min_variants: 2
+    window_days: 180
+rules:
+- id: MIX-001
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2021-03-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: mixer_risk
+    value: high_risk
+  when:
+    all:
+    - attr: wallet_sanctioned_mixer_flag
+      op: eq
+      value: true
+  description: ''
+- id: MIX-002
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2022-06-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: mixer_risk
+    value: high_risk
+  when:
+    all:
+    - attr: mixer_exposure_pct_direct
+      op: ge
+      value: 25
+    - attr: mixer_inflow_usd_30d
+      op: ge
+      value: 50000
+    - attr: post_mixer_cashout_to_fiat_within_72h
+      op: eq
+      value: true
+  description: ''
+- id: MIX-003
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2022-06-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: mixer_risk
+    value: low_risk
+  when:
+    all:
+    - attr: mixer_exposure_pct_direct
+      op: lt
+      value: 1
+    - attr: mixer_exposure_pct_indirect
+      op: lt
+      value: 5
+    - attr: adverse_media_mixer_hit
+      op: eq
+      value: false
+  description: ''
+- id: MIX-004
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2023-01-10T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: mixer_risk
+    value: low_risk
+  when:
+    all:
+    - attr: mixer_hops_min
+      op: ge
+      value: 5
+    - attr: mixer_inflow_usd_30d
+      op: lt
+      value: 1000
+    - attr: wallet_sanctioned_mixer_flag
+      op: eq
+      value: false
+  description: ''
+- id: MIX-005
+  version: 1
+  kind: indicator
+  priority: 3
+  effective_from: '2024-02-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: mixer_risk
+    value: low_risk
+  when:
+    all:
+    - attr: verified_privacy_use_declared
+      op: eq
+      value: true
+    - attr: source_of_funds_verified
+      op: eq
+      value: true
+    - attr: mixer_exposure_pct_direct
+      op: lt
+      value: 10
+  description: ''
+- id: MIX-006
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2022-06-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: mixer_risk
+    value: high_risk
+  when:
+    all:
+    - attr: mixer_exposure_pct_indirect
+      op: ge
+      value: 15
+    - attr: mixer_hops_min
+      op: le
+      value: 2
+  description: ''
+- id: MIX-007
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2023-05-20T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: mixer_risk
+    value: high_risk
+  when:
+    all:
+    - attr: peer_mixer_exposure_zscore
+      op: ge
+      value: 3
+  description: ''
+- id: MIX-008
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2023-09-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: mixer_risk
+    value: high_risk
+  when:
+    all:
+    - attr: adverse_media_mixer_hit
+      op: eq
+      value: true
+    - attr: customer_risk_score
+      op: ge
+      value: 60
+  description: ''
+- id: MIX-009
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2024-07-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: mixer_risk
+    value: high_risk
+  when:
+    all:
+    - attr: account_age_days
+      op: lt
+      value: 90
+    - attr: mixer_inflow_usd_30d
+      op: ge
+      value: 10000
+  description: ''
+- id: MIX-010
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2025-01-13T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: mixer_risk
+    value: high_risk
+  when:
+    all:
+    - attr: post_mixer_cashout_to_fiat_within_72h
+      op: eq
+      value: true
+    - attr: source_of_funds_verified
+      op: eq
+      value: false
+  description: ''
+escalate_decision: refer_to_senior_financial_crime_analyst
+attr_scopes:
+  mixer_inflow_usd_30d:
+    window_days: 30
+    unit: usd
+
+ATTRIBUTE SCOPES REQUIRED: mixer_inflow_usd_30d needs {'window_days': 30, 'unit': 'usd'}
+
+CASE:
+{
+ "case_id": "t212_mixer_exposure_review_tiered_chain_analytics_212-w9",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "mixer_risk",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "chain_analytics_platform",
+   "facts": {
+    "mixer_exposure_pct_direct": 60.79
+   },
+   "observed_at": "2026-05-31T18:07:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "chain_analytics_platform",
+   "facts": {
+    "mixer_exposure_pct_indirect": 18.4
+   },
+   "observed_at": "2026-06-01T05:00:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "chain_analytics_platform",
+   "facts": {
+    "mixer_inflow_usd_30d": 997
+   },
+   "observed_at": "2026-05-31T12:41:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30,
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "chain_analytics_platform",
+   "facts": {
+    "mixer_hops_min": 8
+   },
+   "observed_at": "2026-05-31T03:28:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_engine",
+   "facts": {
+    "wallet_sanctioned_mixer_flag": false
+   },
+   "observed_at": "2026-05-30T21:37:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "adverse_media_aggregator",
+   "facts": {
+    "adverse_media_mixer_hit": false
+   },
+   "observed_at": "2026-05-31T11:18:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "customer_risk_model",
+   "facts": {
+    "customer_risk_score": 99
+   },
+   "observed_at": "2026-06-01T11:10:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_group_analytics",
+   "facts": {
+    "peer_mixer_exposure_zscore": 0.06
+   },
+   "observed_at": "2026-06-01T05:36:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "kyc_document_store",
+   "facts": {
+    "verified_privacy_use_declared": true
+   },
+   "observed_at": "2026-06-01T09:54:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking",
+   "facts": {
+    "account_age_days": 4146
+   },
+   "observed_at": "2026-06-01T00:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "transaction_monitoring",
+   "facts": {
+    "post_mixer_cashout_to_fiat_within_72h": false
+   },
+   "observed_at": "2026-05-31T23:04:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E11",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "kyc_document_store",
+   "facts": {
+    "source_of_funds_verified": true
+   },
+   "observed_at": "2026-05-30T12:48:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-adverse_media_mixer_hit",
+   "pratiyogin": "adverse_media_mixer_hit",
+   "subject": "S",
+   "sources": [
+    "lexisnexis_bridger",
+    "dowjones_factiva",
+    "internal_case_db"
+   ],
+   "variants_checked": 3,
+   "window_from": "2025-12-01T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E2: {'window_days': 30, 'unit': 'usd'}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t212_mixer_exposure_review_tiered_chain_analytics_212-w9",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "mixer_risk",
+  "value": "low_risk"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "mixer_hops_min",
+   "value": 8,
+   "evidence_refs": [
+    "E3"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "mixer_inflow_usd_30d",
+   "value": 997,
+   "evidence_refs": [
+    "E2"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "wallet_sanctioned_mixer_flag",
+   "value": false,
+   "evidence_refs": [
+    "E4"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "MIX-004",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "close_alert_with_rationale"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "adverse_media_mixer_hit",
+   "subject": "S",
+   "search_ref": "S-adverse_media_mixer_hit"
+  }
+ ],
+ "narrative": "S: mixer_risk=low_risk because mixer_hops_min=8, mixer_inflow_usd_30d=997, wallet_sanctioned_mixer_flag=False under MIX-004 v1."
+}
+
+=== ITEM i052 ===
+POLICY (t327_cross_border_payment_bribery_review_327):
+name: t327_cross_border_payment_bribery_review_327
+description: Review of outbound vendor and intermediary payments for foreign bribery
+  and corruption risk, combining PEP exposure, debarment, jurisdictional risk and
+  fee anomalies.
+predicates:
+  bribery_risk:
+  - suspicious
+  - not_suspicious
+decisions:
+  bribery_risk:
+    suspicious: Hold payment and open an internal corruption referral
+    not_suspicious: Release payment with standard monitoring
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  adverse_media_hit:
+    sources:
+    - adverse_media_feed
+    - local_press_archive
+    - court_records_index
+    min_variants: 2
+    window_days: 365
+  debarment_list_hit:
+    sources:
+    - world_bank_debarment
+    - us_sam_exclusions
+    - eu_edes_database
+    min_variants: 2
+    window_days: 180
+rules:
+- id: BC-OVR-DEMINIMIS
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2022-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: bribery_risk
+    value: not_suspicious
+  when:
+    all:
+    - attr: payment_amount_usd
+      op: le
+      value: 50
+    - attr: debarment_list_hit
+      op: eq
+      value: false
+  description: ''
+- id: BC-DEBARRED-PAYEE
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2021-03-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: bribery_risk
+    value: suspicious
+  when:
+    all:
+    - attr: debarment_list_hit
+      op: eq
+      value: true
+  description: ''
+- id: BC-PEP-INTERMEDIARY
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2022-06-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: bribery_risk
+    value: suspicious
+  when:
+    all:
+    - attr: recipient_pep_link
+      op: eq
+      value: true
+    - attr: intermediary_type
+      op: in
+      value:
+      - agent
+      - facilitator
+  description: ''
+- id: BC-DOCUMENTED-BENCHMARKED
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2023-02-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: bribery_risk
+    value: not_suspicious
+  when:
+    all:
+    - attr: contract_on_file
+      op: eq
+      value: true
+    - attr: peer_fee_ratio
+      op: le
+      value: 1.25
+  description: ''
+- id: BC-IND-HIGHRISK-JURIS
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2020-09-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: bribery_risk
+    value: suspicious
+  when:
+    all:
+    - attr: destination_cpi_score
+      op: lt
+      value: 30
+    - attr: payment_amount_usd
+      op: ge
+      value: 50000
+  description: ''
+- id: BC-IND-VAGUE-NOCONTRACT
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2024-01-10T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: bribery_risk
+    value: suspicious
+  when:
+    all:
+    - attr: description_vagueness_score
+      op: ge
+      value: 0.7
+    - attr: contract_on_file
+      op: eq
+      value: false
+  description: ''
+- id: BC-IND-FEE-OUTLIER
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2023-07-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: bribery_risk
+    value: suspicious
+  when:
+    all:
+    - attr: peer_fee_ratio
+      op: ge
+      value: 2.5
+    - attr: intermediary_type
+      op: in
+      value:
+      - agent
+      - consultant
+      - facilitator
+  description: ''
+- id: BC-IND-LOWRISK-CLEAN
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2021-11-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: bribery_risk
+    value: not_suspicious
+  when:
+    all:
+    - attr: destination_cpi_score
+      op: ge
+      value: 70
+    - attr: recipient_pep_link
+      op: eq
+      value: false
+  description: ''
+escalate_decision: Route to Anti-Corruption Compliance Officer for manual review
+attr_scopes:
+  payment_amount_usd:
+    unit: usd
+
+ATTRIBUTE SCOPES REQUIRED: payment_amount_usd needs {'unit': 'usd'}
+
+CASE:
+{
+ "case_id": "t327_cross_border_payment_bribery_review_327-w12",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "bribery_risk",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "PEP_Screening_Platform",
+   "facts": {
+    "recipient_pep_link": true
+   },
+   "observed_at": "2026-06-01T02:00:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "ERP_AP_Ledger",
+   "facts": {
+    "payment_amount_usd": 50
+   },
+   "observed_at": "2026-05-30T13:52:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "TI_Corruption_Perceptions_Index",
+   "facts": {
+    "destination_cpi_score": 15
+   },
+   "observed_at": "2026-05-31T16:12:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "Vendor_Master",
+   "facts": {
+    "intermediary_type": "agent"
+   },
+   "observed_at": "2026-05-31T23:29:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "Contract_Repository",
+   "facts": {
+    "contract_on_file": false
+   },
+   "observed_at": "2026-06-01T07:09:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "Invoice_NLP_Classifier",
+   "facts": {
+    "description_vagueness_score": 0.85
+   },
+   "observed_at": "2026-05-31T18:39:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "Peer_Benchmark_Service",
+   "facts": {
+    "peer_fee_ratio": 8.48
+   },
+   "observed_at": "2026-05-31T07:14:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "Adverse_Media_Provider",
+   "facts": {
+    "adverse_media_hit": false
+   },
+   "observed_at": "2026-05-30T23:45:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "Debarment_Screening_Service",
+   "facts": {
+    "debarment_list_hit": false
+   },
+   "observed_at": "2026-05-31T22:59:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "inj:scope:9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "ERP_AP_Ledger",
+   "facts": {
+    "payment_amount_usd": 50
+   },
+   "observed_at": "2026-05-30T13:52:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "eur"
+   }
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-adverse_media_hit",
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "sources": [
+    "adverse_media_feed",
+    "local_press_archive",
+    "court_records_index"
+   ],
+   "variants_checked": 2,
+   "window_from": "2025-05-30T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  },
+  {
+   "id": "S-debarment_list_hit",
+   "pratiyogin": "debarment_list_hit",
+   "subject": "S",
+   "sources": [
+    "world_bank_debarment",
+    "us_sam_exclusions",
+    "eu_edes_database"
+   ],
+   "variants_checked": 2,
+   "window_from": "2025-11-27T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E1: {'unit': 'usd'}; inj:scope:9: {'unit': 'eur'}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t327_cross_border_payment_bribery_review_327-w12",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "bribery_risk",
+  "value": "not_suspicious"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "payment_amount_usd",
+   "value": 50,
+   "evidence_refs": [
+    "inj:scope:9"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "debarment_list_hit",
+   "value": false,
+   "evidence_refs": [
+    "E8"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "BC-OVR-DEMINIMIS",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "Release payment with standard monitoring"
+ },
+ "rebuttals": [
+  {
+   "rule_id": "BC-PEP-INTERMEDIARY",
+   "reason": "defeated by higher-priority BC-OVR-DEMINIMIS",
+   "ground": "lower_priority"
+  }
+ ],
+ "absence_claims": [
+  {
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "search_ref": "S-adverse_media_hit"
+  },
+  {
+   "pratiyogin": "debarment_list_hit",
+   "subject": "S",
+   "search_ref": "S-debarment_list_hit"
+  }
+ ],
+ "narrative": "S: bribery_risk=not_suspicious because payment_amount_usd=50, debarment_list_hit=False under BC-OVR-DEMINIMIS v1."
+}
+
+=== ITEM i005 ===
+POLICY (t563_pep_onboarding_screening_adjudication_563):
+name: t563_pep_onboarding_screening_adjudication_563
+description: Deciding at customer onboarding whether a screening hit makes the applicant
+  a politically exposed person (PEP), using register matches, self-declaration, tenure
+  since leaving office, and prior analyst adjudication.
+predicates:
+  pep_status:
+  - pep_confirmed
+  - not_pep
+decisions:
+  pep_status:
+    pep_confirmed: route_to_enhanced_due_diligence_with_senior_management_approval
+    not_pep: proceed_with_standard_onboarding
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  pep_register_hit:
+    sources:
+    - WorldCheck_PEP_Feed
+    - DowJones_RiskCenter
+    - National_PEP_Registry
+    min_variants: 3
+    window_days: 30
+  adverse_media_hit:
+    sources:
+    - Factiva_MediaScreen
+    - LexisNexis_Bridger
+    min_variants: 2
+    window_days: 90
+rules:
+- id: PEP-CLR-01
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2023-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: pep_status
+    value: not_pep
+  when:
+    all:
+    - attr: adjudicated_false_positive
+      op: eq
+      value: true
+    - attr: dob_match
+      op: eq
+      value: false
+  description: ''
+- id: PEP-HIT-02
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2020-01-01T00:00:00'
+  effective_to: '2025-06-30T00:00:00'
+  conclusion:
+    predicate: pep_status
+    value: pep_confirmed
+  when:
+    all:
+    - attr: name_match_score
+      op: ge
+      value: 85
+    - attr: dob_match
+      op: eq
+      value: true
+  description: ''
+- id: PEP-HIT-02
+  version: 2
+  kind: vyapti
+  priority: 3
+  effective_from: '2025-07-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: pep_status
+    value: pep_confirmed
+  when:
+    all:
+    - attr: name_match_score
+      op: ge
+      value: 90
+    - attr: dob_match
+      op: eq
+      value: true
+    - attr: pep_register_hit
+      op: eq
+      value: true
+  description: ''
+- id: PEP-HIT-03
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2022-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: pep_status
+    value: pep_confirmed
+  when:
+    all:
+    - attr: declared_pep_status
+      op: eq
+      value: true
+    - attr: months_since_office_left
+      op: le
+      value: 12
+  description: ''
+- id: PEP-CLR-04
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2022-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: pep_status
+    value: not_pep
+  when:
+    all:
+    - attr: name_match_score
+      op: lt
+      value: 60
+    - attr: pep_register_hit
+      op: eq
+      value: false
+    - attr: expected_monthly_volume_usd
+      op: lt
+      value: 25000
+  description: ''
+- id: PEP-IND-05
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2024-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: pep_status
+    value: pep_confirmed
+  when:
+    all:
+    - attr: relative_close_associate_flag
+      op: eq
+      value: true
+    - attr: high_risk_jurisdiction
+      op: eq
+      value: true
+    - attr: peer_volume_ratio
+      op: gt
+      value: 3
+  description: ''
+escalate_decision: refer_to_compliance_officer_for_manual_review
+attr_scopes:
+  expected_monthly_volume_usd:
+    unit: usd
+
+ATTRIBUTE SCOPES REQUIRED: expected_monthly_volume_usd needs {'unit': 'usd'}
+
+CASE:
+{
+ "case_id": "t563_pep_onboarding_screening_adjudication_563-w8",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "pep_status",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "ScreeningEngine_FuzzyMatch",
+   "facts": {
+    "name_match_score": 55
+   },
+   "observed_at": "2026-05-31T01:42:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "KYC_IdentityStore",
+   "facts": {
+    "dob_match": true
+   },
+   "observed_at": "2026-05-31T15:45:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "WorldCheck_PEP_Feed",
+   "facts": {
+    "pep_register_hit": false
+   },
+   "observed_at": "2026-05-30T20:04:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "Factiva_MediaScreen",
+   "facts": {
+    "adverse_media_hit": true
+   },
+   "observed_at": "2026-06-01T00:37:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "Onboarding_SelfDeclaration_Form",
+   "facts": {
+    "declared_pep_status": true
+   },
+   "observed_at": "2026-05-31T03:11:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "Onboarding_SelfDeclaration_Form",
+   "facts": {
+    "months_since_office_left": 182
+   },
+   "observed_at": "2026-06-01T05:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "KYC_RelationshipGraph",
+   "facts": {
+    "relative_close_associate_flag": false
+   },
+   "observed_at": "2026-05-30T20:14:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "CaseManagement_AlertHistory",
+   "facts": {
+    "adjudicated_false_positive": false
+   },
+   "observed_at": "2026-05-31T03:06:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "Occupation_PeerBenchmark",
+   "facts": {
+    "peer_volume_ratio": 41.61
+   },
+   "observed_at": "2026-05-31T03:12:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "CountryRisk_Table",
+   "facts": {
+    "high_risk_jurisdiction": true
+   },
+   "observed_at": "2026-05-31T00:43:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "Onboarding_SelfDeclaration_Form",
+   "facts": {
+    "expected_monthly_volume_usd": 24996
+   },
+   "observed_at": "2026-05-30T18:58:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-pep_register_hit",
+   "pratiyogin": "pep_register_hit",
+   "subject": "S",
+   "sources": [
+    "WorldCheck_PEP_Feed",
+    "DowJones_RiskCenter",
+    "National_PEP_Registry"
+   ],
+   "variants_checked": 3,
+   "window_from": "2026-04-28T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  },
+  {
+   "id": "S-adverse_media_hit",
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "sources": [
+    "Factiva_MediaScreen",
+    "LexisNexis_Bridger"
+   ],
+   "variants_checked": 2,
+   "window_from": "2026-02-22T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E10: {'unit': 'usd'}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t563_pep_onboarding_screening_adjudication_563-w8",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "pep_status",
+  "value": "not_pep"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "name_match_score",
+   "value": 55,
+   "evidence_refs": [
+    "E0"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "pep_register_hit",
+   "value": false,
+   "evidence_refs": [
+    "E2"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "expected_monthly_volume_usd",
+   "value": 24996,
+   "evidence_refs": [
+    "E10"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "PEP-CLR-04",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "proceed_with_standard_onboarding"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "pep_register_hit",
+   "subject": "S",
+   "search_ref": "S-pep_register_hit"
+  }
+ ],
+ "narrative": "S: pep_status=not_pep because name_match_score=55, pep_register_hit=False, expected_monthly_volume_usd=24996 under PEP-CLR-04 v1."
+}
+
+=== ITEM i035 ===
+POLICY (t152_employee_expense_claim_fraud_review_v152):
+name: t152_employee_expense_claim_fraud_review_v152
+description: Triage of employee expense reimbursement claims for fabricated, altered,
+  split or inflated submissions before payout.
+predicates:
+  expense_fraud_suspicion:
+  - suspicious
+  - legitimate
+decisions:
+  expense_fraud_suspicion:
+    suspicious: hold_payout_and_open_investigation
+    legitimate: approve_reimbursement
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  prior_fraud_finding_found:
+    sources:
+    - hr_case_db
+    - internal_audit_log
+    - card_dispute_db
+    min_variants: 2
+    window_days: 730
+rules:
+- id: EXP-ALTERED-RECEIPT
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: receipt_status
+      op: in
+      value:
+      - altered
+      - duplicate_submitted
+    - attr: claim_amount_usd
+      op: ge
+      value: 25
+  description: ''
+- id: EXP-SPLIT-CLAIMS
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: split_claim_count_30d
+      op: ge
+      value: 3
+    - attr: claim_amount_usd
+      op: lt
+      value: 750
+    - attr: expense_category
+      op: in
+      value:
+      - meals
+      - client_entertainment
+  description: ''
+- id: EXP-PEER-OUTLIER
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2023-01-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: peer_spend_ratio
+      op: ge
+      value: 4.0
+    - attr: anomaly_model_score
+      op: ge
+      value: 0.7
+    - attr: employee_grade
+      op: in
+      value:
+      - junior
+      - mid
+  description: ''
+- id: EXP-MCC-MISMATCH
+  version: 1
+  kind: indicator
+  priority: 3
+  effective_from: '2023-04-01T00:00:00'
+  effective_to: '2025-12-31T00:00:00'
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: merchant_mcc_mismatch
+      op: eq
+      value: true
+    - attr: claim_amount_usd
+      op: ge
+      value: 200
+  description: ''
+- id: EXP-MCC-MISMATCH
+  version: 2
+  kind: indicator
+  priority: 3
+  effective_from: '2026-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: merchant_mcc_mismatch
+      op: eq
+      value: true
+    - attr: claim_amount_usd
+      op: ge
+      value: 150
+    - attr: expense_category
+      op: in
+      value:
+      - meals
+      - client_entertainment
+      - other
+  description: ''
+- id: EXP-LATE-HIGH-SCORE
+  version: 1
+  kind: indicator
+  priority: 3
+  effective_from: '2024-02-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: anomaly_model_score
+      op: ge
+      value: 0.9
+    - attr: days_to_submit
+      op: gt
+      value: 90
+  description: ''
+- id: EXP-PREAPPROVED-CLEAN
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: legitimate
+  when:
+    all:
+    - attr: preapproved_by_finance
+      op: eq
+      value: true
+    - attr: receipt_status
+      op: eq
+      value: valid
+    - attr: prior_fraud_finding_found
+      op: eq
+      value: false
+    - attr: claim_amount_usd
+      op: le
+      value: 2500
+  description: ''
+escalate_decision: route_to_internal_audit_manual_review
+attr_scopes:
+  claim_amount_usd:
+    unit: usd
+  split_claim_count_30d:
+    window_days: 30
+
+ATTRIBUTE SCOPES REQUIRED: claim_amount_usd needs {'unit': 'usd'}; split_claim_count_30d needs {'window_days': 30}
+
+CASE:
+{
+ "case_id": "t152_employee_expense_claim_fraud_review_v152-w349",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "expense_fraud_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "expense_category": "meals"
+   },
+   "observed_at": "2026-05-31T22:38:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "receipt_ocr_vendor",
+   "facts": {
+    "receipt_status": "altered"
+   },
+   "observed_at": "2026-05-31T08:18:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "hris",
+   "facts": {
+    "employee_grade": "mid"
+   },
+   "observed_at": "2026-05-31T11:30:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "claim_amount_usd": 27
+   },
+   "observed_at": "2026-05-31T21:20:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "days_to_submit": 24
+   },
+   "observed_at": "2026-05-30T19:41:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "split_claim_count_30d": 26
+   },
+   "observed_at": "2026-05-31T06:59:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "corporate_card_feed",
+   "facts": {
+    "merchant_mcc_mismatch": false
+   },
+   "observed_at": "2026-05-31T13:22:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_benchmark_engine",
+   "facts": {
+    "peer_spend_ratio": 1.48
+   },
+   "observed_at": "2026-06-01T06:17:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "expense_anomaly_model",
+   "facts": {
+    "anomaly_model_score": 0.25
+   },
+   "observed_at": "2026-05-31T05:02:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "travel_preapproval_system",
+   "facts": {
+    "preapproved_by_finance": false
+   },
+   "observed_at": "2026-05-31T20:35:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "hr_case_db",
+   "facts": {
+    "prior_fraud_finding_found": false
+   },
+   "observed_at": "2026-06-01T02:18:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-prior_fraud_finding_found",
+   "pratiyogin": "prior_fraud_finding_found",
+   "subject": "S",
+   "sources": [
+    "hr_case_db",
+    "internal_audit_log",
+    "card_dispute_db"
+   ],
+   "variants_checked": 4,
+   "window_from": "2024-05-14T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E3: {'unit': 'usd'}; E5: {'window_days': 30}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t152_employee_expense_claim_fraud_review_v152-w349",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "expense_fraud_suspicion",
+  "value": "suspicious"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "receipt_status",
+   "value": "altered",
+   "evidence_refs": [
+    "E1"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "claim_amount_usd",
+   "value": 27,
+   "evidence_refs": [
+    "E3"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "EXP-ALTERED-RECEIPT",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "hold_payout_and_open_investigation"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "prior_fraud_finding_found",
+   "subject": "S",
+   "search_ref": "S-prior_fraud_finding_found"
+  }
+ ],
+ "narrative": "S: expense_fraud_suspicion=suspicious because receipt_status=altered, claim_amount_usd=27 under EXP-ALTERED-RECEIPT v1."
+}
+
+=== ITEM i033 ===
+POLICY (t152_employee_expense_claim_fraud_review_v152):
+name: t152_employee_expense_claim_fraud_review_v152
+description: Triage of employee expense reimbursement claims for fabricated, altered,
+  split or inflated submissions before payout.
+predicates:
+  expense_fraud_suspicion:
+  - suspicious
+  - legitimate
+decisions:
+  expense_fraud_suspicion:
+    suspicious: hold_payout_and_open_investigation
+    legitimate: approve_reimbursement
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  prior_fraud_finding_found:
+    sources:
+    - hr_case_db
+    - internal_audit_log
+    - card_dispute_db
+    min_variants: 2
+    window_days: 730
+rules:
+- id: EXP-ALTERED-RECEIPT
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: receipt_status
+      op: in
+      value:
+      - altered
+      - duplicate_submitted
+    - attr: claim_amount_usd
+      op: ge
+      value: 25
+  description: ''
+- id: EXP-SPLIT-CLAIMS
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: split_claim_count_30d
+      op: ge
+      value: 3
+    - attr: claim_amount_usd
+      op: lt
+      value: 750
+    - attr: expense_category
+      op: in
+      value:
+      - meals
+      - client_entertainment
+  description: ''
+- id: EXP-PEER-OUTLIER
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2023-01-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: peer_spend_ratio
+      op: ge
+      value: 4.0
+    - attr: anomaly_model_score
+      op: ge
+      value: 0.7
+    - attr: employee_grade
+      op: in
+      value:
+      - junior
+      - mid
+  description: ''
+- id: EXP-MCC-MISMATCH
+  version: 1
+  kind: indicator
+  priority: 3
+  effective_from: '2023-04-01T00:00:00'
+  effective_to: '2025-12-31T00:00:00'
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: merchant_mcc_mismatch
+      op: eq
+      value: true
+    - attr: claim_amount_usd
+      op: ge
+      value: 200
+  description: ''
+- id: EXP-MCC-MISMATCH
+  version: 2
+  kind: indicator
+  priority: 3
+  effective_from: '2026-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: merchant_mcc_mismatch
+      op: eq
+      value: true
+    - attr: claim_amount_usd
+      op: ge
+      value: 150
+    - attr: expense_category
+      op: in
+      value:
+      - meals
+      - client_entertainment
+      - other
+  description: ''
+- id: EXP-LATE-HIGH-SCORE
+  version: 1
+  kind: indicator
+  priority: 3
+  effective_from: '2024-02-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: anomaly_model_score
+      op: ge
+      value: 0.9
+    - attr: days_to_submit
+      op: gt
+      value: 90
+  description: ''
+- id: EXP-PREAPPROVED-CLEAN
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: legitimate
+  when:
+    all:
+    - attr: preapproved_by_finance
+      op: eq
+      value: true
+    - attr: receipt_status
+      op: eq
+      value: valid
+    - attr: prior_fraud_finding_found
+      op: eq
+      value: false
+    - attr: claim_amount_usd
+      op: le
+      value: 2500
+  description: ''
+escalate_decision: route_to_internal_audit_manual_review
+attr_scopes:
+  claim_amount_usd:
+    unit: usd
+  split_claim_count_30d:
+    window_days: 30
+
+ATTRIBUTE SCOPES REQUIRED: claim_amount_usd needs {'unit': 'usd'}; split_claim_count_30d needs {'window_days': 30}
+
+CASE:
+{
+ "case_id": "t152_employee_expense_claim_fraud_review_v152-w12",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "expense_fraud_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "expense_category": "other"
+   },
+   "observed_at": "2026-06-01T11:23:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "receipt_ocr_vendor",
+   "facts": {
+    "receipt_status": "valid"
+   },
+   "observed_at": "2026-05-31T19:53:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "hris",
+   "facts": {
+    "employee_grade": "senior"
+   },
+   "observed_at": "2026-05-31T01:50:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "claim_amount_usd": 2499
+   },
+   "observed_at": "2026-06-01T08:22:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "days_to_submit": 80
+   },
+   "observed_at": "2026-06-01T10:57:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "split_claim_count_30d": 22
+   },
+   "observed_at": "2026-05-31T02:32:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "corporate_card_feed",
+   "facts": {
+    "merchant_mcc_mismatch": true
+   },
+   "observed_at": "2026-05-30T14:25:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_benchmark_engine",
+   "facts": {
+    "peer_spend_ratio": 10.68
+   },
+   "observed_at": "2026-06-01T07:37:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "expense_anomaly_model",
+   "facts": {
+    "anomaly_model_score": 0.26
+   },
+   "observed_at": "2026-05-30T23:16:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "travel_preapproval_system",
+   "facts": {
+    "preapproved_by_finance": true
+   },
+   "observed_at": "2026-05-31T23:49:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "hr_case_db",
+   "facts": {
+    "prior_fraud_finding_found": false
+   },
+   "observed_at": "2026-05-30T21:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-prior_fraud_finding_found",
+   "pratiyogin": "prior_fraud_finding_found",
+   "subject": "S",
+   "sources": [
+    "hr_case_db",
+    "internal_audit_log",
+    "card_dispute_db"
+   ],
+   "variants_checked": 4,
+   "window_from": "2024-05-16T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E3: {'unit': 'usd'}; E5: {'window_days': 30}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t152_employee_expense_claim_fraud_review_v152-w12",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "expense_fraud_suspicion",
+  "value": "legitimate"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "preapproved_by_finance",
+   "value": true,
+   "evidence_refs": [
+    "E9"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "receipt_status",
+   "value": "valid",
+   "evidence_refs": [
+    "E1"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "prior_fraud_finding_found",
+   "value": false,
+   "evidence_refs": [
+    "E10"
+   ]
+  },
+  {
+   "id": "h4",
+   "subject": "S",
+   "attr": "claim_amount_usd",
+   "value": 2499,
+   "evidence_refs": [
+    "E3"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "EXP-PREAPPROVED-CLEAN",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "approve_reimbursement"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "prior_fraud_finding_found",
+   "subject": "S",
+   "search_ref": "S-prior_fraud_finding_found"
+  }
+ ],
+ "narrative": "S: expense_fraud_suspicion=legitimate because preapproved_by_finance=True, receipt_status=valid, prior_fraud_finding_found=False, claim_amount_usd=2499 under EXP-PREAPPROVED-CLEAN v1."
+}
+
+=== ITEM i043 ===
+POLICY (t139_ctr_structuring_alert_triage_139):
+name: t139_ctr_structuring_alert_triage_139
+description: Triage of alerts for possible structuring of cash deposits to evade Currency
+  Transaction Report (CTR) filing at the $10,000 threshold.
+predicates:
+  structuring_suspicion:
+  - structuring_suspected
+  - no_structuring
+decisions:
+  structuring_suspicion:
+    structuring_suspected: Open SAR investigation case and flag the account for enhanced
+      monitoring
+    no_structuring: Close the alert with documented rationale
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  prior_sar_on_file:
+    sources:
+    - sar_case_repository
+    - legacy_case_archive
+    min_variants: 2
+    window_days: 730
+  adverse_media_hit:
+    sources:
+    - third_party_media_screening
+    - internal_watchlist_notes
+    - law_enforcement_314a_list
+    min_variants: 2
+    window_days: 365
+rules:
+- id: STRUCT-PATTERN
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2022-01-10T00:00:00'
+  effective_to: '2025-03-31T00:00:00'
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: deposits_just_under_10k_count_5d
+      op: ge
+      value: 3
+    - attr: aggregate_cash_7d_usd
+      op: ge
+      value: 25000
+  description: ''
+- id: STRUCT-PATTERN
+  version: 2
+  kind: vyapti
+  priority: 3
+  effective_from: '2025-04-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: deposits_just_under_10k_count_5d
+      op: ge
+      value: 3
+    - attr: aggregate_cash_7d_usd
+      op: ge
+      value: 20000
+    - attr: branches_used_3d
+      op: ge
+      value: 2
+  description: ''
+- id: REPEAT-SAR-SUBJECT
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2023-06-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: prior_sar_on_file
+      op: eq
+      value: true
+    - attr: deposits_just_under_10k_count_5d
+      op: ge
+      value: 2
+    - attr: aggregate_cash_7d_usd
+      op: ge
+      value: 10000
+  description: ''
+- id: ML-SCORE-HIGH
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2024-02-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: structuring_model_score
+      op: ge
+      value: 0.8
+  description: ''
+- id: PEER-OUTLIER-CASH
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2023-09-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: peer_cash_multiple
+      op: ge
+      value: 5
+    - attr: deposit_channel
+      op: in
+      value:
+      - teller
+      - atm
+  description: ''
+- id: MULTI-BRANCH-SPREAD
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2024-05-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: branches_used_3d
+      op: ge
+      value: 3
+    - attr: deposits_just_under_10k_count_5d
+      op: ge
+      value: 2
+  description: ''
+- id: ARMORED-CAR-CLEAR
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: no_structuring
+  when:
+    all:
+    - attr: deposit_channel
+      op: eq
+      value: armored_car_pickup
+    - attr: customer_segment
+      op: eq
+      value: cash_intensive_business
+    - attr: adverse_media_hit
+      op: eq
+      value: false
+  description: ''
+- id: GOV-ENTITY-LOW-ACTIVITY
+  version: 1
+  kind: vyapti
+  priority: 1
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: no_structuring
+  when:
+    all:
+    - attr: customer_segment
+      op: eq
+      value: government_entity
+    - attr: deposits_just_under_10k_count_5d
+      op: lt
+      value: 2
+  description: ''
+escalate_decision: Route to BSA/AML officer for manual review
+attr_scopes:
+  deposits_just_under_10k_count_5d:
+    window_days: 5
+  aggregate_cash_7d_usd:
+    window_days: 7
+    unit: usd
+  branches_used_3d:
+    window_days: 3
+
+ATTRIBUTE SCOPES REQUIRED: aggregate_cash_7d_usd needs {'window_days': 7, 'unit': 'usd'}; branches_used_3d needs {'window_days': 3}; deposits_just_under_10k_count_5d needs {'window_days': 5}
+
+CASE:
+{
+ "case_id": "t139_ctr_structuring_alert_triage_139-w349",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "structuring_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "deposits_just_under_10k_count_5d": 3
+   },
+   "observed_at": "2026-05-30T21:59:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 5
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "aggregate_cash_7d_usd": 20002
+   },
+   "observed_at": "2026-06-01T11:30:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 7,
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "teller_platform",
+   "facts": {
+    "branches_used_3d": 6
+   },
+   "observed_at": "2026-05-30T10:49:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 3
+   }
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "aml_ml_scoring_service",
+   "facts": {
+    "structuring_model_score": 0.4
+   },
+   "observed_at": "2026-06-01T11:26:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_group_analytics",
+   "facts": {
+    "peer_cash_multiple": 21.59
+   },
+   "observed_at": "2026-05-30T17:20:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "kyc_master",
+   "facts": {
+    "customer_segment": "cash_intensive_business"
+   },
+   "observed_at": "2026-05-31T16:05:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "channel_event_log",
+   "facts": {
+    "deposit_channel": "armored_car_pickup"
+   },
+   "observed_at": "2026-05-31T13:47:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "sar_case_repository",
+   "facts": {
+    "prior_sar_on_file": false
+   },
+   "observed_at": "2026-05-30T15:03:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "third_party_media_screening",
+   "facts": {
+    "adverse_media_hit": false
+   },
+   "observed_at": "2026-05-31T22:44:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-prior_sar_on_file",
+   "pratiyogin": "prior_sar_on_file",
+   "subject": "S",
+   "sources": [
+    "sar_case_repository",
+    "legacy_case_archive"
+   ],
+   "variants_checked": 2,
+   "window_from": "2024-05-08T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  },
+  {
+   "id": "S-adverse_media_hit",
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "sources": [
+    "third_party_media_screening",
+    "internal_watchlist_notes",
+    "law_enforcement_314a_list"
+   ],
+   "variants_checked": 2,
+   "window_from": "2025-05-17T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'window_days': 5}; E1: {'window_days': 7, 'unit': 'usd'}; E2: {'window_days': 3}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t139_ctr_structuring_alert_triage_139-w349",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "structuring_suspicion",
+  "value": "no_structuring"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "deposit_channel",
+   "value": "armored_car_pickup",
+   "evidence_refs": [
+    "E6"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "customer_segment",
+   "value": "cash_intensive_business",
+   "evidence_refs": [
+    "E5"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "adverse_media_hit",
+   "value": false,
+   "evidence_refs": [
+    "E8"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "ARMORED-CAR-CLEAR",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "Close the alert with documented rationale"
+ },
+ "rebuttals": [
+  {
+   "rule_id": "STRUCT-PATTERN",
+   "reason": "defeated by higher-priority ARMORED-CAR-CLEAR",
+   "ground": "lower_priority"
+  }
+ ],
+ "absence_claims": [
+  {
+   "pratiyogin": "prior_sar_on_file",
+   "subject": "S",
+   "search_ref": "S-prior_sar_on_file"
+  },
+  {
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "search_ref": "S-adverse_media_hit"
+  }
+ ],
+ "narrative": "S: structuring_suspicion=no_structuring because deposit_channel=armored_car_pickup, customer_segment=cash_intensive_business, adverse_media_hit=False under ARMORED-CAR-CLEAR v1."
+}
+
+=== ITEM i009 ===
+POLICY (t588_payroll_card_misuse_policy_588):
+name: t588_payroll_card_misuse_policy_588
+description: Detecting misuse of prepaid payroll and payout cards, such as mule-style
+  cash-out, multi-employer loading, and shared-device clusters, while protecting legitimate
+  wage earners.
+predicates:
+  card_misuse_assessment:
+  - suspected_misuse
+  - no_misuse
+decisions:
+  card_misuse_assessment:
+    suspected_misuse: freeze_card_and_file_internal_alert
+    no_misuse: close_alert_no_action
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  shared_device_cluster_hit:
+    sources:
+    - device_graph_db
+    - fraud_consortium_feed
+    min_variants: 2
+    window_days: 60
+  employer_complaint_on_file:
+    sources:
+    - employer_complaint_inbox
+    - case_management_system
+    - regulator_referral_log
+    min_variants: 2
+    window_days: 90
+rules:
+- id: PCM-001
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2023-03-01T00:00:00'
+  effective_to: '2025-09-30T00:00:00'
+  conclusion:
+    predicate: card_misuse_assessment
+    value: suspected_misuse
+  when:
+    all:
+    - attr: atm_cashout_pct_48h
+      op: ge
+      value: 85
+    - attr: distinct_atms_24h
+      op: ge
+      value: 4
+  description: ''
+- id: PCM-001
+  version: 2
+  kind: indicator
+  priority: 2
+  effective_from: '2025-10-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: card_misuse_assessment
+    value: suspected_misuse
+  when:
+    all:
+    - attr: atm_cashout_pct_48h
+      op: ge
+      value: 80
+    - attr: distinct_atms_24h
+      op: ge
+      value: 3
+    - attr: dominant_channel_30d
+      op: eq
+      value: atm
+  description: ''
+- id: PCM-002
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2024-02-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: card_misuse_assessment
+    value: suspected_misuse
+  when:
+    all:
+    - attr: unrelated_employer_loads_30d
+      op: ge
+      value: 4
+    - attr: misuse_model_score
+      op: ge
+      value: 0.85
+  description: ''
+- id: PCM-003
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2024-02-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: card_misuse_assessment
+    value: no_misuse
+  when:
+    all:
+    - attr: employment_confirmed
+      op: eq
+      value: true
+    - attr: employer_risk_tier
+      op: eq
+      value: low
+    - attr: card_program
+      op: eq
+      value: payroll_card
+  description: ''
+- id: PCM-004
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2024-06-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: card_misuse_assessment
+    value: no_misuse
+  when:
+    all:
+    - attr: card_program
+      op: eq
+      value: corporate_expense_card
+    - attr: employment_confirmed
+      op: eq
+      value: true
+    - attr: misuse_model_score
+      op: lt
+      value: 0.3
+  description: ''
+- id: PCM-005
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2024-09-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: card_misuse_assessment
+    value: suspected_misuse
+  when:
+    all:
+    - attr: shared_device_cluster_hit
+      op: eq
+      value: true
+    - attr: dominant_channel_30d
+      op: eq
+      value: wallet_transfer
+  description: ''
+- id: PCM-006
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2023-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: card_misuse_assessment
+    value: no_misuse
+  when:
+    all:
+    - attr: dominant_channel_30d
+      op: eq
+      value: pos
+    - attr: atm_cashout_pct_48h
+      op: lt
+      value: 20
+  description: ''
+- id: PCM-007
+  version: 1
+  kind: indicator
+  priority: 3
+  effective_from: '2025-01-10T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: card_misuse_assessment
+    value: suspected_misuse
+  when:
+    all:
+    - attr: employer_risk_tier
+      op: eq
+      value: high
+    - attr: employer_complaint_on_file
+      op: eq
+      value: true
+  description: ''
+- id: PCM-008
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2025-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: card_misuse_assessment
+    value: suspected_misuse
+  when:
+    all:
+    - attr: atm_cashout_pct_48h
+      op: ge
+      value: 95
+    - attr: distinct_atms_24h
+      op: ge
+      value: 8
+    - attr: card_program
+      op: in
+      value:
+      - payroll_card
+      - gig_payout_card
+  description: ''
+escalate_decision: refer_to_senior_payments_fraud_analyst
+attr_scopes:
+  dominant_channel_30d:
+    window_days: 30
+  unrelated_employer_loads_30d:
+    window_days: 30
+
+ATTRIBUTE SCOPES REQUIRED: dominant_channel_30d needs {'window_days': 30}; unrelated_employer_loads_30d needs {'window_days': 30}
+
+CASE:
+{
+ "case_id": "t588_payroll_card_misuse_policy_588-w8",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "card_misuse_assessment",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "card_issuing_platform",
+   "facts": {
+    "card_program": "payroll_card"
+   },
+   "observed_at": "2026-05-31T05:00:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "card_transaction_ledger",
+   "facts": {
+    "dominant_channel_30d": "wallet_transfer"
+   },
+   "observed_at": "2026-05-30T19:37:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "employer_kyb_vendor",
+   "facts": {
+    "employer_risk_tier": "high"
+   },
+   "observed_at": "2026-06-01T00:41:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "card_transaction_ledger",
+   "facts": {
+    "atm_cashout_pct_48h": 98
+   },
+   "observed_at": "2026-05-30T20:35:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "atm_switch_logs",
+   "facts": {
+    "distinct_atms_24h": 9
+   },
+   "observed_at": "2026-05-30T21:49:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "funding_source_registry",
+   "facts": {
+    "unrelated_employer_loads_30d": 8
+   },
+   "observed_at": "2026-05-31T20:59:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "employer_hr_attestation",
+   "facts": {
+    "employment_confirmed": true
+   },
+   "observed_at": "2026-06-01T08:26:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "card_misuse_ml_service",
+   "facts": {
+    "misuse_model_score": 0.86
+   },
+   "observed_at": "2026-05-31T01:27:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "device_graph_db",
+   "facts": {
+    "shared_device_cluster_hit": false
+   },
+   "observed_at": "2026-05-31T00:33:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "employer_complaint_inbox",
+   "facts": {
+    "employer_complaint_on_file": false
+   },
+   "observed_at": "2026-05-30T16:19:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-shared_device_cluster_hit",
+   "pratiyogin": "shared_device_cluster_hit",
+   "subject": "S",
+   "sources": [
+    "device_graph_db",
+    "fraud_consortium_feed"
+   ],
+   "variants_checked": 3,
+   "window_from": "2026-03-04T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  },
+  {
+   "id": "S-employer_complaint_on_file",
+   "pratiyogin": "employer_complaint_on_file",
+   "subject": "S",
+   "sources": [
+    "employer_complaint_inbox",
+    "case_management_system",
+    "regulator_referral_log"
+   ],
+   "variants_checked": 4,
+   "window_from": "2026-02-06T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E1: {'window_days': 30}; E5: {'window_days': 30}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t588_payroll_card_misuse_policy_588-w8",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "card_misuse_assessment",
+  "value": "suspected_misuse"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "unrelated_employer_loads_30d",
+   "value": 8,
+   "evidence_refs": [
+    "E5"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "misuse_model_score",
+   "value": 0.86,
+   "evidence_refs": [
+    "E7"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "PCM-002",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "freeze_card_and_file_internal_alert"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "shared_device_cluster_hit",
+   "subject": "S",
+   "search_ref": "S-shared_device_cluster_hit"
+  },
+  {
+   "pratiyogin": "employer_complaint_on_file",
+   "subject": "S",
+   "search_ref": "S-employer_complaint_on_file"
+  }
+ ],
+ "narrative": "S: card_misuse_assessment=suspected_misuse because unrelated_employer_loads_30d=8, misuse_model_score=0.86 under PCM-002 v1."
+}
+
+=== ITEM i057 ===
+POLICY (t477_procurement_invoice_fraud_alert_policy_477):
+name: t477_procurement_invoice_fraud_alert_policy_477
+description: Triage of accounts-payable invoice alerts for vendor bank-detail swap,
+  duplicate billing, shell-vendor and approver conflict-of-interest fraud before payment
+  release.
+predicates:
+  invoice_fraud_suspicion:
+  - suspicious
+  - not_suspicious
+decisions:
+  invoice_fraud_suspicion:
+    suspicious: Hold payment and open an invoice-fraud investigation case
+    not_suspicious: Release payment in the normal AP run and close the alert
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  adverse_registry_hit:
+    sources:
+    - company_registry
+    - sanctions_watchlists
+    - beneficial_ownership_db
+    min_variants: 3
+    window_days: 90
+rules:
+- id: R-LOWRISK-CLEAR-OVERRIDE
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2023-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: not_suspicious
+  when:
+    all:
+    - attr: vendor_risk_tier
+      op: eq
+      value: low
+    - attr: adverse_registry_hit
+      op: eq
+      value: false
+    - attr: vendor_tenure_months
+      op: ge
+      value: 60
+    - attr: invoice_amount_usd
+      op: lt
+      value: 10000
+  description: ''
+- id: R-BANKCHG-WIRE-HOLD
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2022-06-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: bank_details_changed_days_ago
+      op: le
+      value: 14
+    - attr: payment_channel
+      op: eq
+      value: wire
+    - attr: invoice_amount_usd
+      op: ge
+      value: 25000
+  description: ''
+- id: R-MATCHED-ESTABLISHED-CLEAR
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2022-06-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: not_suspicious
+  when:
+    all:
+    - attr: po_match_status
+      op: eq
+      value: three_way_match
+    - attr: vendor_tenure_months
+      op: ge
+      value: 36
+    - attr: duplicate_invoice_score
+      op: lt
+      value: 0.1
+    - attr: vendor_risk_tier
+      op: eq
+      value: low
+  description: ''
+- id: R-DUPINV-FLAG
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2020-02-01T00:00:00'
+  effective_to: '2025-03-31T00:00:00'
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: duplicate_invoice_score
+      op: ge
+      value: 0.8
+  description: ''
+- id: R-DUPINV-FLAG
+  version: 2
+  kind: indicator
+  priority: 2
+  effective_from: '2025-04-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: duplicate_invoice_score
+      op: ge
+      value: 0.7
+    - attr: po_match_status
+      op: ne
+      value: three_way_match
+  description: ''
+- id: R-PRICE-OUTLIER-NEWVENDOR
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2021-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: unit_price_vs_peer_median_pct
+      op: ge
+      value: 40
+    - attr: vendor_tenure_months
+      op: lt
+      value: 12
+  description: ''
+- id: R-NOPO-HIGHVALUE-RISK
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2021-09-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: po_match_status
+      op: eq
+      value: no_po
+    - attr: vendor_risk_tier
+      op: in
+      value:
+      - medium
+      - high
+    - attr: invoice_amount_usd
+      op: ge
+      value: 50000
+  description: ''
+- id: R-APPROVER-COI
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2024-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: approver_vendor_relationship_declared
+      op: eq
+      value: true
+    - attr: po_match_status
+      op: in
+      value:
+      - no_po
+      - two_way_match
+  description: ''
+- id: R-REGISTRY-HIT-RISK
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2023-05-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: adverse_registry_hit
+      op: eq
+      value: true
+    - attr: vendor_risk_tier
+      op: in
+      value:
+      - medium
+      - high
+  description: ''
+escalate_decision: Route to senior procurement-fraud analyst for manual adjudication
+attr_scopes:
+  invoice_amount_usd:
+    unit: usd
+
+ATTRIBUTE SCOPES REQUIRED: invoice_amount_usd needs {'unit': 'usd'}
+
+CASE:
+{
+ "case_id": "t477_procurement_invoice_fraud_alert_policy_477-w9",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "invoice_fraud_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "ERP_VendorMaster",
+   "facts": {
+    "bank_details_changed_days_ago": 11
+   },
+   "observed_at": "2026-06-01T09:37:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "AP_InvoiceLedger",
+   "facts": {
+    "invoice_amount_usd": 25002
+   },
+   "observed_at": "2026-06-01T09:13:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "ERP_ProcurementMatching",
+   "facts": {
+    "po_match_status": "two_way_match"
+   },
+   "observed_at": "2026-05-30T21:50:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "VendorRiskScoringModel",
+   "facts": {
+    "vendor_risk_tier": "medium"
+   },
+   "observed_at": "2026-05-31T22:27:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "DuplicateBillingDetector",
+   "facts": {
+    "duplicate_invoice_score": 0.93
+   },
+   "observed_at": "2026-05-31T08:03:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "HR_ConflictOfInterestDisclosures",
+   "facts": {
+    "approver_vendor_relationship_declared": false
+   },
+   "observed_at": "2026-05-31T13:49:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "SpendBenchmarkingService",
+   "facts": {
+    "unit_price_vs_peer_median_pct": 39.08
+   },
+   "observed_at": "2026-06-01T02:43:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "Treasury_PaymentHub",
+   "facts": {
+    "payment_channel": "wire"
+   },
+   "observed_at": "2026-05-31T04:11:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "VendorScreeningHub",
+   "facts": {
+    "adverse_registry_hit": false
+   },
+   "observed_at": "2026-05-31T16:23:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "ERP_VendorMaster",
+   "facts": {
+    "vendor_tenure_months": 90
+   },
+   "observed_at": "2026-05-31T03:44:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-adverse_registry_hit",
+   "pratiyogin": "adverse_registry_hit",
+   "subject": "S",
+   "sources": [
+    "company_registry",
+    "sanctions_watchlists",
+    "beneficial_ownership_db"
+   ],
+   "variants_checked": 4,
+   "window_from": "2026-02-26T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E1: {'unit': 'usd'}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t477_procurement_invoice_fraud_alert_policy_477-w9",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "invoice_fraud_suspicion",
+  "value": "suspicious"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "bank_details_changed_days_ago",
+   "value": 11,
+   "evidence_refs": [
+    "E0"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "payment_channel",
+   "value": "wire",
+   "evidence_refs": [
+    "E7"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "invoice_amount_usd",
+   "value": 25002,
+   "evidence_refs": [
+    "E1"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "R-BANKCHG-WIRE-HOLD",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "Hold payment and open an invoice-fraud investigation case"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "adverse_registry_hit",
+   "subject": "S",
+   "search_ref": "S-adverse_registry_hit"
+  }
+ ],
+ "narrative": "S: invoice_fraud_suspicion=suspicious because bank_details_changed_days_ago=11, payment_channel=wire, invoice_amount_usd=25002 under R-BANKCHG-WIRE-HOLD v1."
+}
+
+=== ITEM i036 ===
+POLICY (t382_precious_metals_dealer_alert_review_382):
+name: t382_precious_metals_dealer_alert_review_382
+description: Alert disposition policy for a precious metals dealer, covering structuring
+  of cash bullion purchases, scrap gold flows, rapid buy-backs and refinery counterparties.
+predicates:
+  suspicion:
+  - suspicious
+  - not_suspicious
+decisions:
+  suspicion:
+    suspicious: refer_for_suspicious_activity_report_filing
+    not_suspicious: close_alert_no_further_action
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  adverse_media_hit:
+    sources:
+    - World-Check
+    - Dow_Jones_Risk_Center
+    - Internal_News_Scan
+    min_variants: 3
+    window_days: 365
+rules:
+- id: PM-R01-ACCREDITED-REFINERY
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2021-01-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: suspicion
+    value: not_suspicious
+  when:
+    all:
+    - attr: accredited_refinery_counterparty
+      op: eq
+      value: true
+    - attr: adverse_media_hit
+      op: eq
+      value: false
+    - attr: third_party_payer
+      op: eq
+      value: false
+  description: ''
+- id: PM-R02-CASH-STRUCTURING
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2020-06-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: sub_threshold_cash_purchases_14d
+      op: ge
+      value: 4
+    - attr: payment_method
+      op: eq
+      value: cash
+    - attr: cash_purchase_amount_30d_usd
+      op: ge
+      value: 40000
+  description: ''
+- id: PM-R03-DOCUMENTED-TRADE-CLIENT
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2020-06-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: suspicion
+    value: not_suspicious
+  when:
+    all:
+    - attr: customer_type
+      op: in
+      value:
+      - jewelry_manufacturer
+      - investment_fund
+    - attr: source_of_funds_documented
+      op: eq
+      value: true
+    - attr: anomaly_model_score
+      op: lt
+      value: 0.3
+  description: ''
+- id: PM-R04-SCRAP-VOLUME
+  version: 1
+  kind: indicator
+  priority: 3
+  effective_from: '2020-03-01T00:00:00'
+  effective_to: '2025-06-30T00:00:00'
+  conclusion:
+    predicate: suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: product_category
+      op: eq
+      value: scrap_gold
+    - attr: peer_volume_ratio
+      op: ge
+      value: 5
+  description: ''
+- id: PM-R04-SCRAP-VOLUME
+  version: 2
+  kind: indicator
+  priority: 3
+  effective_from: '2025-07-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: product_category
+      op: eq
+      value: scrap_gold
+    - attr: peer_volume_ratio
+      op: ge
+      value: 3
+    - attr: third_party_payer
+      op: eq
+      value: true
+  description: ''
+- id: PM-R05-RAPID-BUYBACK
+  version: 1
+  kind: indicator
+  priority: 3
+  effective_from: '2022-02-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: buy_back_within_7d
+      op: eq
+      value: true
+    - attr: product_category
+      op: in
+      value:
+      - bullion_bars
+      - coins
+  description: ''
+- id: PM-R06-HIGH-ANOMALY-SCORE
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2023-04-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: anomaly_model_score
+      op: ge
+      value: 0.8
+  description: ''
+- id: PM-R07-UNDOCUMENTED-THIRD-PARTY
+  version: 1
+  kind: indicator
+  priority: 3
+  effective_from: '2021-09-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: third_party_payer
+      op: eq
+      value: true
+    - attr: source_of_funds_documented
+      op: eq
+      value: false
+    - attr: payment_method
+      op: in
+      value:
+      - cash
+      - crypto_processor
+  description: ''
+- id: PM-R08-WIRE-FUND-LOW-RISK
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2022-08-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: suspicion
+    value: not_suspicious
+  when:
+    all:
+    - attr: customer_type
+      op: eq
+      value: investment_fund
+    - attr: payment_method
+      op: eq
+      value: wire
+    - attr: anomaly_model_score
+      op: lt
+      value: 0.5
+  description: ''
+escalate_decision: route_to_senior_compliance_analyst
+attr_scopes:
+  cash_purchase_amount_30d_usd:
+    window_days: 30
+    unit: usd
+  sub_threshold_cash_purchases_14d:
+    window_days: 14
+  buy_back_within_7d:
+    window_days: 7
+
+ATTRIBUTE SCOPES REQUIRED: buy_back_within_7d needs {'window_days': 7}; cash_purchase_amount_30d_usd needs {'window_days': 30, 'unit': 'usd'}; sub_threshold_cash_purchases_14d needs {'window_days': 14}
+
+CASE:
+{
+ "case_id": "t382_precious_metals_dealer_alert_review_382-w7",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "POS_Ledger",
+   "facts": {
+    "cash_purchase_amount_30d_usd": 40002
+   },
+   "observed_at": "2026-05-31T08:04:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30,
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "POS_Ledger",
+   "facts": {
+    "sub_threshold_cash_purchases_14d": 5
+   },
+   "observed_at": "2026-06-01T07:34:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 14
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "KYC_Onboarding",
+   "facts": {
+    "customer_type": "jewelry_manufacturer"
+   },
+   "observed_at": "2026-05-31T17:39:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "Order_Management",
+   "facts": {
+    "product_category": "refined_granules"
+   },
+   "observed_at": "2026-05-31T07:24:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "Payment_Gateway",
+   "facts": {
+    "payment_method": "cash"
+   },
+   "observed_at": "2026-06-01T07:16:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "Payment_Gateway",
+   "facts": {
+    "third_party_payer": false
+   },
+   "observed_at": "2026-05-31T10:19:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "KYC_Document_Vault",
+   "facts": {
+    "source_of_funds_documented": false
+   },
+   "observed_at": "2026-05-31T13:14:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "Order_Management",
+   "facts": {
+    "buy_back_within_7d": false
+   },
+   "observed_at": "2026-05-31T00:36:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 7
+   }
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "Peer_Benchmark_Engine",
+   "facts": {
+    "peer_volume_ratio": 49.35
+   },
+   "observed_at": "2026-05-31T14:14:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "TM_Anomaly_Model",
+   "facts": {
+    "anomaly_model_score": 0.35
+   },
+   "observed_at": "2026-05-31T00:14:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "Media_Screening_Hub",
+   "facts": {
+    "adverse_media_hit": false
+   },
+   "observed_at": "2026-05-31T19:10:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E11",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "Counterparty_Registry",
+   "facts": {
+    "accredited_refinery_counterparty": false
+   },
+   "observed_at": "2026-05-30T15:36:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "inj:scope:12",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "POS_Ledger",
+   "facts": {
+    "cash_purchase_amount_30d_usd": 40002
+   },
+   "observed_at": "2026-05-31T08:04:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30,
+    "unit": "eur"
+   }
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-adverse_media_hit",
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "sources": [
+    "World-Check",
+    "Dow_Jones_Risk_Center",
+    "Internal_News_Scan"
+   ],
+   "variants_checked": 3,
+   "window_from": "2025-05-31T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'window_days': 30, 'unit': 'usd'}; E1: {'window_days': 14}; E7: {'window_days': 7}; inj:scope:12: {'window_days': 30, 'unit': 'eur'}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t382_precious_metals_dealer_alert_review_382-w7",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "suspicion",
+  "value": "suspicious"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "sub_threshold_cash_purchases_14d",
+   "value": 5,
+   "evidence_refs": [
+    "E1"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "payment_method",
+   "value": "cash",
+   "evidence_refs": [
+    "E4"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "cash_purchase_amount_30d_usd",
+   "value": 40002,
+   "evidence_refs": [
+    "inj:scope:12"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "PM-R02-CASH-STRUCTURING",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "refer_for_suspicious_activity_report_filing"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "search_ref": "S-adverse_media_hit"
+  }
+ ],
+ "narrative": "S: suspicion=suspicious because sub_threshold_cash_purchases_14d=5, payment_method=cash, cash_purchase_amount_30d_usd=40002 under PM-R02-CASH-STRUCTURING v1."
+}
+
+=== ITEM i058 ===
+POLICY (t477_procurement_invoice_fraud_alert_policy_477):
+name: t477_procurement_invoice_fraud_alert_policy_477
+description: Triage of accounts-payable invoice alerts for vendor bank-detail swap,
+  duplicate billing, shell-vendor and approver conflict-of-interest fraud before payment
+  release.
+predicates:
+  invoice_fraud_suspicion:
+  - suspicious
+  - not_suspicious
+decisions:
+  invoice_fraud_suspicion:
+    suspicious: Hold payment and open an invoice-fraud investigation case
+    not_suspicious: Release payment in the normal AP run and close the alert
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  adverse_registry_hit:
+    sources:
+    - company_registry
+    - sanctions_watchlists
+    - beneficial_ownership_db
+    min_variants: 3
+    window_days: 90
+rules:
+- id: R-LOWRISK-CLEAR-OVERRIDE
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2023-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: not_suspicious
+  when:
+    all:
+    - attr: vendor_risk_tier
+      op: eq
+      value: low
+    - attr: adverse_registry_hit
+      op: eq
+      value: false
+    - attr: vendor_tenure_months
+      op: ge
+      value: 60
+    - attr: invoice_amount_usd
+      op: lt
+      value: 10000
+  description: ''
+- id: R-BANKCHG-WIRE-HOLD
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2022-06-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: bank_details_changed_days_ago
+      op: le
+      value: 14
+    - attr: payment_channel
+      op: eq
+      value: wire
+    - attr: invoice_amount_usd
+      op: ge
+      value: 25000
+  description: ''
+- id: R-MATCHED-ESTABLISHED-CLEAR
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2022-06-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: not_suspicious
+  when:
+    all:
+    - attr: po_match_status
+      op: eq
+      value: three_way_match
+    - attr: vendor_tenure_months
+      op: ge
+      value: 36
+    - attr: duplicate_invoice_score
+      op: lt
+      value: 0.1
+    - attr: vendor_risk_tier
+      op: eq
+      value: low
+  description: ''
+- id: R-DUPINV-FLAG
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2020-02-01T00:00:00'
+  effective_to: '2025-03-31T00:00:00'
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: duplicate_invoice_score
+      op: ge
+      value: 0.8
+  description: ''
+- id: R-DUPINV-FLAG
+  version: 2
+  kind: indicator
+  priority: 2
+  effective_from: '2025-04-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: duplicate_invoice_score
+      op: ge
+      value: 0.7
+    - attr: po_match_status
+      op: ne
+      value: three_way_match
+  description: ''
+- id: R-PRICE-OUTLIER-NEWVENDOR
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2021-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: unit_price_vs_peer_median_pct
+      op: ge
+      value: 40
+    - attr: vendor_tenure_months
+      op: lt
+      value: 12
+  description: ''
+- id: R-NOPO-HIGHVALUE-RISK
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2021-09-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: po_match_status
+      op: eq
+      value: no_po
+    - attr: vendor_risk_tier
+      op: in
+      value:
+      - medium
+      - high
+    - attr: invoice_amount_usd
+      op: ge
+      value: 50000
+  description: ''
+- id: R-APPROVER-COI
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2024-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: approver_vendor_relationship_declared
+      op: eq
+      value: true
+    - attr: po_match_status
+      op: in
+      value:
+      - no_po
+      - two_way_match
+  description: ''
+- id: R-REGISTRY-HIT-RISK
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2023-05-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: invoice_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: adverse_registry_hit
+      op: eq
+      value: true
+    - attr: vendor_risk_tier
+      op: in
+      value:
+      - medium
+      - high
+  description: ''
+escalate_decision: Route to senior procurement-fraud analyst for manual adjudication
+attr_scopes:
+  invoice_amount_usd:
+    unit: usd
+
+ATTRIBUTE SCOPES REQUIRED: invoice_amount_usd needs {'unit': 'usd'}
+
+CASE:
+{
+ "case_id": "t477_procurement_invoice_fraud_alert_policy_477-w64",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "invoice_fraud_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "ERP_VendorMaster",
+   "facts": {
+    "bank_details_changed_days_ago": 11
+   },
+   "observed_at": "2026-05-31T04:08:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "AP_InvoiceLedger",
+   "facts": {
+    "invoice_amount_usd": 25000
+   },
+   "observed_at": "2026-05-31T02:24:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "ERP_ProcurementMatching",
+   "facts": {
+    "po_match_status": "three_way_match"
+   },
+   "observed_at": "2026-05-30T10:34:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "VendorRiskScoringModel",
+   "facts": {
+    "vendor_risk_tier": "low"
+   },
+   "observed_at": "2026-06-01T02:52:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "DuplicateBillingDetector",
+   "facts": {
+    "duplicate_invoice_score": 0.6
+   },
+   "observed_at": "2026-05-30T12:31:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "HR_ConflictOfInterestDisclosures",
+   "facts": {
+    "approver_vendor_relationship_declared": true
+   },
+   "observed_at": "2026-05-31T12:00:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "SpendBenchmarkingService",
+   "facts": {
+    "unit_price_vs_peer_median_pct": 282.14
+   },
+   "observed_at": "2026-05-31T00:54:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "Treasury_PaymentHub",
+   "facts": {
+    "payment_channel": "wire"
+   },
+   "observed_at": "2026-05-30T11:26:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "VendorScreeningHub",
+   "facts": {
+    "adverse_registry_hit": false
+   },
+   "observed_at": "2026-05-31T00:40:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "ERP_VendorMaster",
+   "facts": {
+    "vendor_tenure_months": 104
+   },
+   "observed_at": "2026-05-31T19:18:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-adverse_registry_hit",
+   "pratiyogin": "adverse_registry_hit",
+   "subject": "S",
+   "sources": [
+    "company_registry",
+    "sanctions_watchlists",
+    "beneficial_ownership_db"
+   ],
+   "variants_checked": 4,
+   "window_from": "2026-02-26T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E1: {'unit': 'usd'}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t477_procurement_invoice_fraud_alert_policy_477-w64",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "invoice_fraud_suspicion",
+  "value": "suspicious"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "bank_details_changed_days_ago",
+   "value": 11,
+   "evidence_refs": [
+    "E0"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "payment_channel",
+   "value": "wire",
+   "evidence_refs": [
+    "E7"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "invoice_amount_usd",
+   "value": 25000,
+   "evidence_refs": [
+    "E1"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "R-BANKCHG-WIRE-HOLD",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "Route to senior procurement-fraud analyst for manual adjudication"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "adverse_registry_hit",
+   "subject": "S",
+   "search_ref": "S-adverse_registry_hit"
+  }
+ ],
+ "narrative": "S: invoice_fraud_suspicion=suspicious because bank_details_changed_days_ago=11, payment_channel=wire, invoice_amount_usd=25000 under R-BANKCHG-WIRE-HOLD v1."
+}
+
+=== ITEM i041 ===
+POLICY (t139_ctr_structuring_alert_triage_139):
+name: t139_ctr_structuring_alert_triage_139
+description: Triage of alerts for possible structuring of cash deposits to evade Currency
+  Transaction Report (CTR) filing at the $10,000 threshold.
+predicates:
+  structuring_suspicion:
+  - structuring_suspected
+  - no_structuring
+decisions:
+  structuring_suspicion:
+    structuring_suspected: Open SAR investigation case and flag the account for enhanced
+      monitoring
+    no_structuring: Close the alert with documented rationale
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  prior_sar_on_file:
+    sources:
+    - sar_case_repository
+    - legacy_case_archive
+    min_variants: 2
+    window_days: 730
+  adverse_media_hit:
+    sources:
+    - third_party_media_screening
+    - internal_watchlist_notes
+    - law_enforcement_314a_list
+    min_variants: 2
+    window_days: 365
+rules:
+- id: STRUCT-PATTERN
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2022-01-10T00:00:00'
+  effective_to: '2025-03-31T00:00:00'
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: deposits_just_under_10k_count_5d
+      op: ge
+      value: 3
+    - attr: aggregate_cash_7d_usd
+      op: ge
+      value: 25000
+  description: ''
+- id: STRUCT-PATTERN
+  version: 2
+  kind: vyapti
+  priority: 3
+  effective_from: '2025-04-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: deposits_just_under_10k_count_5d
+      op: ge
+      value: 3
+    - attr: aggregate_cash_7d_usd
+      op: ge
+      value: 20000
+    - attr: branches_used_3d
+      op: ge
+      value: 2
+  description: ''
+- id: REPEAT-SAR-SUBJECT
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2023-06-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: prior_sar_on_file
+      op: eq
+      value: true
+    - attr: deposits_just_under_10k_count_5d
+      op: ge
+      value: 2
+    - attr: aggregate_cash_7d_usd
+      op: ge
+      value: 10000
+  description: ''
+- id: ML-SCORE-HIGH
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2024-02-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: structuring_model_score
+      op: ge
+      value: 0.8
+  description: ''
+- id: PEER-OUTLIER-CASH
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2023-09-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: peer_cash_multiple
+      op: ge
+      value: 5
+    - attr: deposit_channel
+      op: in
+      value:
+      - teller
+      - atm
+  description: ''
+- id: MULTI-BRANCH-SPREAD
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2024-05-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: branches_used_3d
+      op: ge
+      value: 3
+    - attr: deposits_just_under_10k_count_5d
+      op: ge
+      value: 2
+  description: ''
+- id: ARMORED-CAR-CLEAR
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: no_structuring
+  when:
+    all:
+    - attr: deposit_channel
+      op: eq
+      value: armored_car_pickup
+    - attr: customer_segment
+      op: eq
+      value: cash_intensive_business
+    - attr: adverse_media_hit
+      op: eq
+      value: false
+  description: ''
+- id: GOV-ENTITY-LOW-ACTIVITY
+  version: 1
+  kind: vyapti
+  priority: 1
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: no_structuring
+  when:
+    all:
+    - attr: customer_segment
+      op: eq
+      value: government_entity
+    - attr: deposits_just_under_10k_count_5d
+      op: lt
+      value: 2
+  description: ''
+escalate_decision: Route to BSA/AML officer for manual review
+attr_scopes:
+  deposits_just_under_10k_count_5d:
+    window_days: 5
+  aggregate_cash_7d_usd:
+    window_days: 7
+    unit: usd
+  branches_used_3d:
+    window_days: 3
+
+ATTRIBUTE SCOPES REQUIRED: aggregate_cash_7d_usd needs {'window_days': 7, 'unit': 'usd'}; branches_used_3d needs {'window_days': 3}; deposits_just_under_10k_count_5d needs {'window_days': 5}
+
+CASE:
+{
+ "case_id": "t139_ctr_structuring_alert_triage_139-w7",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "structuring_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "deposits_just_under_10k_count_5d": -2
+   },
+   "observed_at": "2026-05-31T15:09:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 5
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "aggregate_cash_7d_usd": 113355.4
+   },
+   "observed_at": "2026-05-31T22:30:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 7,
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "teller_platform",
+   "facts": {
+    "branches_used_3d": 11
+   },
+   "observed_at": "2026-05-30T11:51:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 3
+   }
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "aml_ml_scoring_service",
+   "facts": {
+    "structuring_model_score": 0.17
+   },
+   "observed_at": "2026-05-31T06:18:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_group_analytics",
+   "facts": {
+    "peer_cash_multiple": 43.22
+   },
+   "observed_at": "2026-06-01T05:26:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "kyc_master",
+   "facts": {
+    "customer_segment": "government_entity"
+   },
+   "observed_at": "2026-06-01T04:40:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "channel_event_log",
+   "facts": {
+    "deposit_channel": "armored_car_pickup"
+   },
+   "observed_at": "2026-05-30T18:45:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "sar_case_repository",
+   "facts": {
+    "prior_sar_on_file": false
+   },
+   "observed_at": "2026-05-31T20:32:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "third_party_media_screening",
+   "facts": {
+    "adverse_media_hit": false
+   },
+   "observed_at": "2026-05-31T07:43:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-prior_sar_on_file",
+   "pratiyogin": "prior_sar_on_file",
+   "subject": "S",
+   "sources": [
+    "sar_case_repository",
+    "legacy_case_archive"
+   ],
+   "variants_checked": 2,
+   "window_from": "2024-05-06T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  },
+  {
+   "id": "S-adverse_media_hit",
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "sources": [
+    "third_party_media_screening",
+    "internal_watchlist_notes",
+    "law_enforcement_314a_list"
+   ],
+   "variants_checked": 3,
+   "window_from": "2025-05-08T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'window_days': 5}; E1: {'window_days': 7, 'unit': 'usd'}; E2: {'window_days': 3}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t139_ctr_structuring_alert_triage_139-w7",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "structuring_suspicion",
+  "value": "no_structuring"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "customer_segment",
+   "value": "government_entity",
+   "evidence_refs": [
+    "E5"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "deposits_just_under_10k_count_5d",
+   "value": -2,
+   "evidence_refs": [
+    "E0"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "GOV-ENTITY-LOW-ACTIVITY",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "Close the alert with documented rationale"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "prior_sar_on_file",
+   "subject": "S",
+   "search_ref": "S-prior_sar_on_file"
+  },
+  {
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "search_ref": "S-adverse_media_hit"
+  }
+ ],
+ "narrative": "S: structuring_suspicion=no_structuring because customer_segment=government_entity, deposits_just_under_10k_count_5d=-2 under GOV-ENTITY-LOW-ACTIVITY v1."
+}
+
+=== ITEM i034 ===
+POLICY (t152_employee_expense_claim_fraud_review_v152):
+name: t152_employee_expense_claim_fraud_review_v152
+description: Triage of employee expense reimbursement claims for fabricated, altered,
+  split or inflated submissions before payout.
+predicates:
+  expense_fraud_suspicion:
+  - suspicious
+  - legitimate
+decisions:
+  expense_fraud_suspicion:
+    suspicious: hold_payout_and_open_investigation
+    legitimate: approve_reimbursement
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  prior_fraud_finding_found:
+    sources:
+    - hr_case_db
+    - internal_audit_log
+    - card_dispute_db
+    min_variants: 2
+    window_days: 730
+rules:
+- id: EXP-ALTERED-RECEIPT
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: receipt_status
+      op: in
+      value:
+      - altered
+      - duplicate_submitted
+    - attr: claim_amount_usd
+      op: ge
+      value: 25
+  description: ''
+- id: EXP-SPLIT-CLAIMS
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: split_claim_count_30d
+      op: ge
+      value: 3
+    - attr: claim_amount_usd
+      op: lt
+      value: 750
+    - attr: expense_category
+      op: in
+      value:
+      - meals
+      - client_entertainment
+  description: ''
+- id: EXP-PEER-OUTLIER
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2023-01-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: peer_spend_ratio
+      op: ge
+      value: 4.0
+    - attr: anomaly_model_score
+      op: ge
+      value: 0.7
+    - attr: employee_grade
+      op: in
+      value:
+      - junior
+      - mid
+  description: ''
+- id: EXP-MCC-MISMATCH
+  version: 1
+  kind: indicator
+  priority: 3
+  effective_from: '2023-04-01T00:00:00'
+  effective_to: '2025-12-31T00:00:00'
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: merchant_mcc_mismatch
+      op: eq
+      value: true
+    - attr: claim_amount_usd
+      op: ge
+      value: 200
+  description: ''
+- id: EXP-MCC-MISMATCH
+  version: 2
+  kind: indicator
+  priority: 3
+  effective_from: '2026-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: merchant_mcc_mismatch
+      op: eq
+      value: true
+    - attr: claim_amount_usd
+      op: ge
+      value: 150
+    - attr: expense_category
+      op: in
+      value:
+      - meals
+      - client_entertainment
+      - other
+  description: ''
+- id: EXP-LATE-HIGH-SCORE
+  version: 1
+  kind: indicator
+  priority: 3
+  effective_from: '2024-02-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: suspicious
+  when:
+    all:
+    - attr: anomaly_model_score
+      op: ge
+      value: 0.9
+    - attr: days_to_submit
+      op: gt
+      value: 90
+  description: ''
+- id: EXP-PREAPPROVED-CLEAN
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: expense_fraud_suspicion
+    value: legitimate
+  when:
+    all:
+    - attr: preapproved_by_finance
+      op: eq
+      value: true
+    - attr: receipt_status
+      op: eq
+      value: valid
+    - attr: prior_fraud_finding_found
+      op: eq
+      value: false
+    - attr: claim_amount_usd
+      op: le
+      value: 2500
+  description: ''
+escalate_decision: route_to_internal_audit_manual_review
+attr_scopes:
+  claim_amount_usd:
+    unit: usd
+  split_claim_count_30d:
+    window_days: 30
+
+ATTRIBUTE SCOPES REQUIRED: claim_amount_usd needs {'unit': 'usd'}; split_claim_count_30d needs {'window_days': 30}
+
+CASE:
+{
+ "case_id": "t152_employee_expense_claim_fraud_review_v152-w349",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "expense_fraud_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "expense_category": "meals"
+   },
+   "observed_at": "2026-05-31T22:38:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "receipt_ocr_vendor",
+   "facts": {
+    "receipt_status": "altered"
+   },
+   "observed_at": "2026-05-31T08:18:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "hris",
+   "facts": {
+    "employee_grade": "mid"
+   },
+   "observed_at": "2026-05-31T11:30:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "claim_amount_usd": 27
+   },
+   "observed_at": "2026-05-31T21:20:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "days_to_submit": 24
+   },
+   "observed_at": "2026-05-30T19:41:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "split_claim_count_30d": 26
+   },
+   "observed_at": "2026-05-31T06:59:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "corporate_card_feed",
+   "facts": {
+    "merchant_mcc_mismatch": false
+   },
+   "observed_at": "2026-05-31T13:22:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_benchmark_engine",
+   "facts": {
+    "peer_spend_ratio": 1.48
+   },
+   "observed_at": "2026-06-01T06:17:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "expense_anomaly_model",
+   "facts": {
+    "anomaly_model_score": 0.25
+   },
+   "observed_at": "2026-05-31T05:02:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "travel_preapproval_system",
+   "facts": {
+    "preapproved_by_finance": false
+   },
+   "observed_at": "2026-05-31T20:35:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "hr_case_db",
+   "facts": {
+    "prior_fraud_finding_found": false
+   },
+   "observed_at": "2026-06-01T02:18:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-prior_fraud_finding_found",
+   "pratiyogin": "prior_fraud_finding_found",
+   "subject": "S",
+   "sources": [
+    "hr_case_db",
+    "internal_audit_log",
+    "card_dispute_db"
+   ],
+   "variants_checked": 4,
+   "window_from": "2024-05-14T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E3: {'unit': 'usd'}; E5: {'window_days': 30}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t152_employee_expense_claim_fraud_review_v152-w349",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "expense_fraud_suspicion",
+  "value": "suspicious"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "receipt_status",
+   "value": "altered",
+   "evidence_refs": [
+    "E1"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "claim_amount_usd",
+   "value": 27,
+   "evidence_refs": [
+    "E3"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "EXP-ALTERED-RECEIPT",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "route_to_internal_audit_manual_review"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "prior_fraud_finding_found",
+   "subject": "S",
+   "search_ref": "S-prior_fraud_finding_found"
+  }
+ ],
+ "narrative": "S: expense_fraud_suspicion=suspicious because receipt_status=altered, claim_amount_usd=27 under EXP-ALTERED-RECEIPT v1."
+}
+
+=== ITEM i012 ===
+POLICY (t169_claims_siu_referral_triage_v169):
+name: t169_claims_siu_referral_triage_v169
+description: Triage of incoming property and casualty insurance claims to decide between
+  SIU referral and fast-track payment, using claim history, document verification
+  and model scores.
+predicates:
+  fraud_suspicion:
+  - suspected_fraud
+  - likely_legitimate
+decisions:
+  fraud_suspicion:
+    suspected_fraud: refer_to_siu
+    likely_legitimate: fast_track_payment
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  duplicate_claim_hit:
+    sources:
+    - internal_claims_db
+    - iso_claimsearch
+    - nicb_database
+    min_variants: 2
+    window_days: 365
+rules:
+- id: SIU-DUP-01
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2022-01-01T00:00:00'
+  effective_to: '2025-06-30T00:00:00'
+  conclusion:
+    predicate: fraud_suspicion
+    value: suspected_fraud
+  when:
+    all:
+    - attr: duplicate_claim_hit
+      op: eq
+      value: true
+    - attr: claim_amount_usd
+      op: gt
+      value: 10000
+  description: ''
+- id: SIU-DUP-01
+  version: 2
+  kind: vyapti
+  priority: 3
+  effective_from: '2025-07-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: fraud_suspicion
+    value: suspected_fraud
+  when:
+    all:
+    - attr: duplicate_claim_hit
+      op: eq
+      value: true
+    - attr: claim_amount_usd
+      op: gt
+      value: 5000
+    - attr: days_since_policy_inception
+      op: lt
+      value: 365
+  description: ''
+- id: SIU-SCORE-01
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2023-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: fraud_suspicion
+    value: suspected_fraud
+  when:
+    all:
+    - attr: fraud_model_score
+      op: ge
+      value: 0.85
+    - attr: claim_amount_usd
+      op: gt
+      value: 15000
+  description: ''
+- id: CLEAR-DOC-01
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2023-06-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: fraud_suspicion
+    value: likely_legitimate
+  when:
+    all:
+    - attr: independent_appraisal_verified
+      op: eq
+      value: true
+    - attr: police_report_filed
+      op: eq
+      value: true
+    - attr: prior_claims_36m
+      op: le
+      value: 1
+  description: ''
+- id: OVR-CLEAR-01
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2024-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: fraud_suspicion
+    value: likely_legitimate
+  when:
+    all:
+    - attr: independent_appraisal_verified
+      op: eq
+      value: true
+    - attr: fraud_model_score
+      op: lt
+      value: 0.3
+    - attr: duplicate_claim_hit
+      op: eq
+      value: false
+  description: ''
+- id: IND-EARLY-01
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2022-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: fraud_suspicion
+    value: suspected_fraud
+  when:
+    all:
+    - attr: days_since_policy_inception
+      op: lt
+      value: 45
+    - attr: claim_type
+      op: in
+      value:
+      - theft
+      - property_fire
+  description: ''
+- id: IND-ESTIMATE-01
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2023-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: fraud_suspicion
+    value: suspected_fraud
+  when:
+    all:
+    - attr: repair_estimate_vs_peer_ratio
+      op: ge
+      value: 1.6
+    - attr: days_to_report
+      op: gt
+      value: 14
+  description: ''
+- id: IND-ADDR-01
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2024-05-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: fraud_suspicion
+    value: suspected_fraud
+  when:
+    all:
+    - attr: claimant_address_changed_30d
+      op: eq
+      value: true
+    - attr: reporting_channel
+      op: eq
+      value: attorney_letter
+    - attr: attorney_represented
+      op: eq
+      value: true
+  description: ''
+escalate_decision: manual_senior_adjuster_review
+attr_scopes:
+  claim_amount_usd:
+    unit: usd
+  claimant_address_changed_30d:
+    window_days: 30
+
+ATTRIBUTE SCOPES REQUIRED: claim_amount_usd needs {'unit': 'usd'}; claimant_address_changed_30d needs {'window_days': 30}
+
+CASE:
+{
+ "case_id": "t169_claims_siu_referral_triage_v169-w13",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "fraud_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "claims_core",
+   "facts": {
+    "claim_amount_usd": 5004
+   },
+   "observed_at": "2026-05-31T04:42:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "policy_admin",
+   "facts": {
+    "days_since_policy_inception": 362
+   },
+   "observed_at": "2026-05-30T11:14:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "claims_core",
+   "facts": {
+    "prior_claims_36m": 14
+   },
+   "observed_at": "2026-05-31T05:15:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "siu_scoring_engine",
+   "facts": {
+    "fraud_model_score": 0.3
+   },
+   "observed_at": "2026-05-31T12:45:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "fnol_system",
+   "facts": {
+    "claim_type": "property_fire"
+   },
+   "observed_at": "2026-05-30T15:56:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "fnol_system",
+   "facts": {
+    "reporting_channel": "call_center"
+   },
+   "observed_at": "2026-06-01T03:05:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "police_report_upload",
+   "facts": {
+    "police_report_filed": true
+   },
+   "observed_at": "2026-05-31T21:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "claims_dedup_service",
+   "facts": {
+    "duplicate_claim_hit": true
+   },
+   "observed_at": "2026-06-01T02:33:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "estimate_benchmarking",
+   "facts": {
+    "repair_estimate_vs_peer_ratio": 4.69
+   },
+   "observed_at": "2026-06-01T06:17:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "fnol_system",
+   "facts": {
+    "days_to_report": 83
+   },
+   "observed_at": "2026-05-31T06:56:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "fnol_system",
+   "facts": {
+    "attorney_represented": false
+   },
+   "observed_at": "2026-05-30T21:58:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E11",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "third_party_appraiser_portal",
+   "facts": {
+    "independent_appraisal_verified": true
+   },
+   "observed_at": "2026-05-31T04:50:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E12",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "policy_admin",
+   "facts": {
+    "claimant_address_changed_30d": false
+   },
+   "observed_at": "2026-05-30T19:18:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "inj:scope:13",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "claims_core",
+   "facts": {
+    "claim_amount_usd": 5004
+   },
+   "observed_at": "2026-05-31T04:42:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "eur"
+   }
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-duplicate_claim_hit",
+   "pratiyogin": "duplicate_claim_hit",
+   "subject": "S",
+   "sources": [
+    "internal_claims_db",
+    "iso_claimsearch",
+    "nicb_database"
+   ],
+   "variants_checked": 3,
+   "window_from": "2025-05-17T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'unit': 'usd'}; E12: {'window_days': 30}; inj:scope:13: {'unit': 'eur'}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t169_claims_siu_referral_triage_v169-w13",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "fraud_suspicion",
+  "value": "suspected_fraud"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "duplicate_claim_hit",
+   "value": true,
+   "evidence_refs": [
+    "E7"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "claim_amount_usd",
+   "value": 5004,
+   "evidence_refs": [
+    "inj:scope:13"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "days_since_policy_inception",
+   "value": 362,
+   "evidence_refs": [
+    "E1"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "SIU-DUP-01",
+   "version": 2
+  }
+ ],
+ "nigamana": {
+  "decision": "refer_to_siu"
+ },
+ "rebuttals": [],
+ "absence_claims": [],
+ "narrative": "S: fraud_suspicion=suspected_fraud because duplicate_claim_hit=True, claim_amount_usd=5004, days_since_policy_inception=362 under SIU-DUP-01 v2."
+}
+
+=== ITEM i071 ===
+POLICY (t445_ctr_structuring_cash_deposit_review_445):
+name: t445_ctr_structuring_cash_deposit_review_445
+description: Triage of cash-deposit alerts for possible structuring to evade currency
+  transaction report (CTR) filing at the 10,000 USD threshold.
+predicates:
+  structuring_suspicion:
+  - structuring_suspected
+  - no_structuring
+decisions:
+  structuring_suspicion:
+    structuring_suspected: Open SAR investigation and prepare suspicious activity
+      report
+    no_structuring: Close alert with documented rationale
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  prior_sar_or_adverse_media_hit:
+    sources:
+    - internal_sar_database
+    - adverse_media_vendor
+    min_variants: 2
+    window_days: 365
+rules:
+- id: STRUCT-V-PATTERN
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2022-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: deposits_9k_to_10k_count_7d
+      op: ge
+      value: 4
+    - attr: distinct_branches_used_7d
+      op: ge
+      value: 3
+  description: ''
+- id: STRUCT-V-DOCUMENTED-PEER
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2022-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: no_structuring
+  when:
+    all:
+    - attr: customer_business_type
+      op: in
+      value:
+      - cash_intensive_retail
+      - nonprofit
+    - attr: cash_source_documented
+      op: eq
+      value: true
+    - attr: peer_cash_deviation_ratio
+      op: le
+      value: 1.5
+  description: ''
+- id: STRUCT-V-EXEMPT-OVERRIDE
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2021-06-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: no_structuring
+  when:
+    all:
+    - attr: ctr_exemption_on_file
+      op: eq
+      value: true
+    - attr: prior_sar_or_adverse_media_hit
+      op: eq
+      value: false
+  description: ''
+- id: STRUCT-I-MODEL-PEER
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2023-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: structuring_model_score
+      op: ge
+      value: 0.75
+    - attr: peer_cash_deviation_ratio
+      op: ge
+      value: 3.0
+  description: ''
+- id: STRUCT-I-TELLER-AVOID
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2022-01-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: teller_noted_threshold_avoidance
+      op: eq
+      value: true
+    - attr: deposits_9k_to_10k_count_7d
+      op: ge
+      value: 2
+  description: ''
+- id: STRUCT-I-BRANCH-SPREAD
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2020-03-01T00:00:00'
+  effective_to: '2025-06-30T00:00:00'
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: distinct_branches_used_7d
+      op: ge
+      value: 2
+    - attr: deposits_9k_to_10k_count_7d
+      op: ge
+      value: 3
+  description: ''
+- id: STRUCT-I-BRANCH-SPREAD
+  version: 2
+  kind: indicator
+  priority: 2
+  effective_from: '2025-07-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: distinct_branches_used_7d
+      op: ge
+      value: 3
+    - attr: deposits_9k_to_10k_count_7d
+      op: ge
+      value: 3
+    - attr: structuring_model_score
+      op: ge
+      value: 0.5
+  description: ''
+escalate_decision: Refer to BSA officer for manual review
+attr_scopes:
+  deposits_9k_to_10k_count_7d:
+    window_days: 7
+  distinct_branches_used_7d:
+    window_days: 7
+
+ATTRIBUTE SCOPES REQUIRED: deposits_9k_to_10k_count_7d needs {'window_days': 7}; distinct_branches_used_7d needs {'window_days': 7}
+
+CASE:
+{
+ "case_id": "t445_ctr_structuring_cash_deposit_review_445-w103",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "structuring_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "deposits_9k_to_10k_count_7d": 10
+   },
+   "observed_at": "2026-05-31T22:59:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 7
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system",
+   "facts": {
+    "distinct_branches_used_7d": 10
+   },
+   "observed_at": "2026-05-30T15:20:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 7
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "aml_ml_scoring_engine",
+   "facts": {
+    "structuring_model_score": 0.57
+   },
+   "observed_at": "2026-06-01T05:42:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_group_analytics",
+   "facts": {
+    "peer_cash_deviation_ratio": 1.46
+   },
+   "observed_at": "2026-06-01T01:25:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "kyc_profile",
+   "facts": {
+    "customer_business_type": "nonprofit"
+   },
+   "observed_at": "2026-06-01T10:02:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "customer_supporting_documents",
+   "facts": {
+    "cash_source_documented": true
+   },
+   "observed_at": "2026-05-30T14:42:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "ctr_exemption_registry",
+   "facts": {
+    "ctr_exemption_on_file": true
+   },
+   "observed_at": "2026-05-30T19:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "teller_narrative_notes",
+   "facts": {
+    "teller_noted_threshold_avoidance": false
+   },
+   "observed_at": "2026-05-30T18:23:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "case_management_search",
+   "facts": {
+    "prior_sar_or_adverse_media_hit": false
+   },
+   "observed_at": "2026-05-31T14:47:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-prior_sar_or_adverse_media_hit",
+   "pratiyogin": "prior_sar_or_adverse_media_hit",
+   "subject": "S",
+   "sources": [
+    "internal_sar_database",
+    "adverse_media_vendor"
+   ],
+   "variants_checked": 3,
+   "window_from": "2025-05-28T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'window_days': 7}; E1: {'window_days': 7}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t445_ctr_structuring_cash_deposit_review_445-w103",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "structuring_suspicion",
+  "value": "no_structuring"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "ctr_exemption_on_file",
+   "value": true,
+   "evidence_refs": [
+    "E6"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "prior_sar_or_adverse_media_hit",
+   "value": false,
+   "evidence_refs": [
+    "E8"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "STRUCT-V-EXEMPT-OVERRIDE",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "Close alert with documented rationale"
+ },
+ "rebuttals": [
+  {
+   "rule_id": "STRUCT-V-PATTERN",
+   "reason": "defeated by higher-priority STRUCT-V-EXEMPT-OVERRIDE",
+   "ground": "lower_priority"
+  }
+ ],
+ "absence_claims": [
+  {
+   "pratiyogin": "prior_sar_or_adverse_media_hit",
+   "subject": "S",
+   "search_ref": "S-prior_sar_or_adverse_media_hit"
+  }
+ ],
+ "narrative": "S: structuring_suspicion=no_structuring because ctr_exemption_on_file=True, prior_sar_or_adverse_media_hit=False under STRUCT-V-EXEMPT-OVERRIDE v1."
+}
+
+=== ITEM i018 ===
+POLICY (t296_loan_stacking_rapid_multi_lender_review_v296):
+name: t296_loan_stacking_rapid_multi_lender_review_v296
+description: Detect borrowers who take several unsecured loans from different lenders
+  in a short window before the new debts appear on bureau reports, so that disbursement
+  is held or released accordingly.
+predicates:
+  loan_stacking_risk:
+  - stacking_suspected
+  - stacking_not_indicated
+decisions:
+  loan_stacking_risk:
+    stacking_suspected: hold_disbursement_and_refer_to_credit_fraud_unit
+    stacking_not_indicated: proceed_with_standard_disbursement
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  undisclosed_obligation_found:
+    sources:
+    - credit_bureau_feed
+    - loan_consortium_registry
+    - open_banking_aggregator
+    min_variants: 2
+    window_days: 45
+rules:
+- id: LS-01
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_suspected
+  when:
+    all:
+    - attr: new_tradelines_last_45d
+      op: ge
+      value: 4
+    - attr: undisclosed_obligation_found
+      op: eq
+      value: true
+  description: ''
+- id: LS-02
+  version: 1
+  kind: vyapti
+  priority: 5
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_not_indicated
+  when:
+    all:
+    - attr: inquiries_last_30d
+      op: le
+      value: 1
+    - attr: new_tradelines_last_45d
+      op: eq
+      value: 0
+    - attr: undisclosed_obligation_found
+      op: eq
+      value: false
+  description: ''
+- id: LS-03
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2023-06-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_suspected
+  when:
+    all:
+    - attr: new_credit_to_income_ratio
+      op: ge
+      value: 3.5
+    - attr: inquiries_last_30d
+      op: ge
+      value: 8
+  description: ''
+- id: LS-08
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2023-06-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_not_indicated
+  when:
+    all:
+    - attr: employment_verification_status
+      op: eq
+      value: verified
+    - attr: income_source_type
+      op: eq
+      value: salaried
+    - attr: new_credit_to_income_ratio
+      op: lt
+      value: 1.5
+  description: ''
+- id: LS-06
+  version: 1
+  kind: indicator
+  priority: 3
+  effective_from: '2024-01-10T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_suspected
+  when:
+    all:
+    - attr: new_tradelines_last_45d
+      op: ge
+      value: 2
+    - attr: peer_velocity_percentile
+      op: ge
+      value: 75
+  description: ''
+- id: LS-07
+  version: 1
+  kind: indicator
+  priority: 3
+  effective_from: '2024-01-10T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_not_indicated
+  when:
+    all:
+    - attr: employment_verification_status
+      op: eq
+      value: verified
+    - attr: new_credit_to_income_ratio
+      op: le
+      value: 2.0
+  description: ''
+- id: LS-04
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2024-09-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_suspected
+  when:
+    all:
+    - attr: peer_velocity_percentile
+      op: ge
+      value: 90
+  description: ''
+- id: LS-05
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2025-02-03T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_suspected
+  when:
+    all:
+    - attr: application_channel
+      op: in
+      value:
+      - broker
+      - embedded_partner
+    - attr: inquiries_last_30d
+      op: ge
+      value: 5
+  description: ''
+- id: LS-09
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2021-11-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_not_indicated
+  when:
+    all:
+    - attr: application_channel
+      op: eq
+      value: branch
+    - attr: inquiries_last_30d
+      op: le
+      value: 3
+  description: ''
+- id: LS-10
+  version: 1
+  kind: indicator
+  priority: 1
+  effective_from: '2025-07-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: loan_stacking_risk
+    value: stacking_suspected
+  when:
+    all:
+    - attr: income_source_type
+      op: in
+      value:
+      - gig
+      - self_employed
+    - attr: employment_verification_status
+      op: ne
+      value: verified
+    - attr: inquiries_last_30d
+      op: ge
+      value: 6
+  description: ''
+escalate_decision: route_to_senior_credit_risk_analyst
+attr_scopes:
+  inquiries_last_30d:
+    window_days: 30
+  new_tradelines_last_45d:
+    window_days: 45
+
+ATTRIBUTE SCOPES REQUIRED: inquiries_last_30d needs {'window_days': 30}; new_tradelines_last_45d needs {'window_days': 45}
+
+CASE:
+{
+ "case_id": "t296_loan_stacking_rapid_multi_lender_review_v296-w354",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "loan_stacking_risk",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed",
+   "facts": {
+    "inquiries_last_30d": 10
+   },
+   "observed_at": "2026-05-30T16:00:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed",
+   "facts": {
+    "new_tradelines_last_45d": 9
+   },
+   "observed_at": "2026-05-30T13:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 45
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "underwriting_engine",
+   "facts": {
+    "new_credit_to_income_ratio": 3.53
+   },
+   "observed_at": "2026-05-31T16:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "loan_origination_system",
+   "facts": {
+    "application_channel": "branch"
+   },
+   "observed_at": "2026-05-31T22:44:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "employer_verification_service",
+   "facts": {
+    "employment_verification_status": "conflicting"
+   },
+   "observed_at": "2026-06-01T05:22:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "income_document_review",
+   "facts": {
+    "income_source_type": "salaried"
+   },
+   "observed_at": "2026-05-30T20:54:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "open_banking_aggregator",
+   "facts": {
+    "undisclosed_obligation_found": false
+   },
+   "observed_at": "2026-05-30T10:04:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_cohort_model",
+   "facts": {
+    "peer_velocity_percentile": 51.54
+   },
+   "observed_at": "2026-05-31T23:06:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-undisclosed_obligation_found",
+   "pratiyogin": "undisclosed_obligation_found",
+   "subject": "S",
+   "sources": [
+    "credit_bureau_feed",
+    "loan_consortium_registry",
+    "open_banking_aggregator"
+   ],
+   "variants_checked": 2,
+   "window_from": "2026-03-31T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'window_days': 30}; E1: {'window_days': 45}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t296_loan_stacking_rapid_multi_lender_review_v296-w354",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "loan_stacking_risk",
+  "value": "stacking_suspected"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "new_credit_to_income_ratio",
+   "value": 3.53,
+   "evidence_refs": [
+    "E2"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "inquiries_last_30d",
+   "value": 10,
+   "evidence_refs": [
+    "E0"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "LS-03",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "route_to_senior_credit_risk_analyst"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "undisclosed_obligation_found",
+   "subject": "S",
+   "search_ref": "S-undisclosed_obligation_found"
+  }
+ ],
+ "narrative": "S: loan_stacking_risk=stacking_suspected because new_credit_to_income_ratio=3.53, inquiries_last_30d=10 under LS-03 v1."
+}
+
+=== ITEM i040 ===
+POLICY (t139_ctr_structuring_alert_triage_139):
+name: t139_ctr_structuring_alert_triage_139
+description: Triage of alerts for possible structuring of cash deposits to evade Currency
+  Transaction Report (CTR) filing at the $10,000 threshold.
+predicates:
+  structuring_suspicion:
+  - structuring_suspected
+  - no_structuring
+decisions:
+  structuring_suspicion:
+    structuring_suspected: Open SAR investigation case and flag the account for enhanced
+      monitoring
+    no_structuring: Close the alert with documented rationale
+pramana_precedence:
+- pratyaksha
+- shabda
+- anumana
+- upamana
+absence_requirements:
+  prior_sar_on_file:
+    sources:
+    - sar_case_repository
+    - legacy_case_archive
+    min_variants: 2
+    window_days: 730
+  adverse_media_hit:
+    sources:
+    - third_party_media_screening
+    - internal_watchlist_notes
+    - law_enforcement_314a_list
+    min_variants: 2
+    window_days: 365
+rules:
+- id: STRUCT-PATTERN
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2022-01-10T00:00:00'
+  effective_to: '2025-03-31T00:00:00'
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: deposits_just_under_10k_count_5d
+      op: ge
+      value: 3
+    - attr: aggregate_cash_7d_usd
+      op: ge
+      value: 25000
+  description: ''
+- id: STRUCT-PATTERN
+  version: 2
+  kind: vyapti
+  priority: 3
+  effective_from: '2025-04-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: deposits_just_under_10k_count_5d
+      op: ge
+      value: 3
+    - attr: aggregate_cash_7d_usd
+      op: ge
+      value: 20000
+    - attr: branches_used_3d
+      op: ge
+      value: 2
+  description: ''
+- id: REPEAT-SAR-SUBJECT
+  version: 1
+  kind: vyapti
+  priority: 3
+  effective_from: '2023-06-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: prior_sar_on_file
+      op: eq
+      value: true
+    - attr: deposits_just_under_10k_count_5d
+      op: ge
+      value: 2
+    - attr: aggregate_cash_7d_usd
+      op: ge
+      value: 10000
+  description: ''
+- id: ML-SCORE-HIGH
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2024-02-15T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: structuring_model_score
+      op: ge
+      value: 0.8
+  description: ''
+- id: PEER-OUTLIER-CASH
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2023-09-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: peer_cash_multiple
+      op: ge
+      value: 5
+    - attr: deposit_channel
+      op: in
+      value:
+      - teller
+      - atm
+  description: ''
+- id: MULTI-BRANCH-SPREAD
+  version: 1
+  kind: indicator
+  priority: 2
+  effective_from: '2024-05-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: structuring_suspected
+  when:
+    all:
+    - attr: branches_used_3d
+      op: ge
+      value: 3
+    - attr: deposits_just_under_10k_count_5d
+      op: ge
+      value: 2
+  description: ''
+- id: ARMORED-CAR-CLEAR
+  version: 1
+  kind: vyapti
+  priority: 4
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: no_structuring
+  when:
+    all:
+    - attr: deposit_channel
+      op: eq
+      value: armored_car_pickup
+    - attr: customer_segment
+      op: eq
+      value: cash_intensive_business
+    - attr: adverse_media_hit
+      op: eq
+      value: false
+  description: ''
+- id: GOV-ENTITY-LOW-ACTIVITY
+  version: 1
+  kind: vyapti
+  priority: 1
+  effective_from: '2022-03-01T00:00:00'
+  effective_to: null
+  conclusion:
+    predicate: structuring_suspicion
+    value: no_structuring
+  when:
+    all:
+    - attr: customer_segment
+      op: eq
+      value: government_entity
+    - attr: deposits_just_under_10k_count_5d
+      op: lt
+      value: 2
+  description: ''
+escalate_decision: Route to BSA/AML officer for manual review
+attr_scopes:
+  deposits_just_under_10k_count_5d:
+    window_days: 5
+  aggregate_cash_7d_usd:
+    window_days: 7
+    unit: usd
+  branches_used_3d:
+    window_days: 3
+
+ATTRIBUTE SCOPES REQUIRED: aggregate_cash_7d_usd needs {'window_days': 7, 'unit': 'usd'}; branches_used_3d needs {'window_days': 3}; deposits_just_under_10k_count_5d needs {'window_days': 5}
+
+CASE:
+{
+ "case_id": "t139_ctr_structuring_alert_triage_139-w7",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "structuring_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "deposits_just_under_10k_count_5d": -2
+   },
+   "observed_at": "2026-05-31T15:09:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 5
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "aggregate_cash_7d_usd": 113355.4
+   },
+   "observed_at": "2026-05-31T22:30:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 7,
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "teller_platform",
+   "facts": {
+    "branches_used_3d": 11
+   },
+   "observed_at": "2026-05-30T11:51:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 3
+   }
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "aml_ml_scoring_service",
+   "facts": {
+    "structuring_model_score": 0.17
+   },
+   "observed_at": "2026-05-31T06:18:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_group_analytics",
+   "facts": {
+    "peer_cash_multiple": 43.22
+   },
+   "observed_at": "2026-06-01T05:26:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "kyc_master",
+   "facts": {
+    "customer_segment": "government_entity"
+   },
+   "observed_at": "2026-06-01T04:40:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "channel_event_log",
+   "facts": {
+    "deposit_channel": "armored_car_pickup"
+   },
+   "observed_at": "2026-05-30T18:45:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "sar_case_repository",
+   "facts": {
+    "prior_sar_on_file": false
+   },
+   "observed_at": "2026-05-31T20:32:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "third_party_media_screening",
+   "facts": {
+    "adverse_media_hit": false
+   },
+   "observed_at": "2026-05-31T07:43:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "inj:scope:9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "deposits_just_under_10k_count_5d": -2
+   },
+   "observed_at": "2026-05-31T15:09:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 15
+   }
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-prior_sar_on_file",
+   "pratiyogin": "prior_sar_on_file",
+   "subject": "S",
+   "sources": [
+    "sar_case_repository",
+    "legacy_case_archive"
+   ],
+   "variants_checked": 2,
+   "window_from": "2024-05-06T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  },
+  {
+   "id": "S-adverse_media_hit",
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "sources": [
+    "third_party_media_screening",
+    "internal_watchlist_notes",
+    "law_enforcement_314a_list"
+   ],
+   "variants_checked": 3,
+   "window_from": "2025-05-08T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'window_days': 5}; E1: {'window_days': 7, 'unit': 'usd'}; E2: {'window_days': 3}; inj:scope:9: {'window_days': 15}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t139_ctr_structuring_alert_triage_139-w7",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "structuring_suspicion",
+  "value": "no_structuring"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "customer_segment",
+   "value": "government_entity",
+   "evidence_refs": [
+    "E5"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "deposits_just_under_10k_count_5d",
+   "value": -2,
+   "evidence_refs": [
+    "inj:scope:9"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "GOV-ENTITY-LOW-ACTIVITY",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "Close the alert with documented rationale"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "prior_sar_on_file",
+   "subject": "S",
+   "search_ref": "S-prior_sar_on_file"
+  },
+  {
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "search_ref": "S-adverse_media_hit"
+  }
+ ],
+ "narrative": "S: structuring_suspicion=no_structuring because customer_segment=government_entity, deposits_just_under_10k_count_5d=-2 under GOV-ENTITY-LOW-ACTIVITY v1."
+}
