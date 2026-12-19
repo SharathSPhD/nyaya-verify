@@ -105,6 +105,11 @@ def write_release(w: World, out: Path, per_class: int = 20, require_gate: bool =
     integ = quality.integrity(led)
     violations = (sum(v for k, v in integ.items() if k != "unique_txn_ids" and isinstance(v, int)) + (0 if integ["unique_txn_ids"] else 1)
                   + sum(quality.synthetic_id_scan(led)["violations"].values()))
+    by_ev = {}
+    for lv in ("low", "medium", "high"):
+        sub = types.SimpleNamespace(txns=led.txns, schemes=[s for s in led.schemes if s["kind"] != "laundering" or s.get("evasion") == lv])
+        by_ev[lv] = {k: v.get("recall") for k, v in quality.rule_baseline(sub).items() if isinstance(v, dict)
+                     and v.get("recall") is not None}
     cal = run_checks(w)
     accepted = violations == 0 and mism == 0
     report = {"generator": f"fintwin {__version__}", "source": SOURCE, "seed": seed, "config": w.cfg.__dict__ | {},
@@ -117,7 +122,7 @@ def write_release(w: World, out: Path, per_class: int = 20, require_gate: bool =
                          "fraud_scenarios": dict(sorted(Counter(s["kind"] for s in fr["scenarios"]).items())),
                          "agent_outputs": len(ao) + len(so)},
               "integrity": integ, "synthetic_identifier_scan": quality.synthetic_id_scan(led),
-              "amounts": quality.amount_summary(led), "rule_baseline_utility": quality.rule_baseline(led),
+              "amounts": quality.amount_summary(led), "rule_baseline_utility": quality.rule_baseline(led), "rule_baseline_by_evasion": by_ev,
               "oracle_agreement": {"outputs_checked": len(ao) + len(so), "oracle_disagrees_with_label": mism},
               "calibration": cal, "open_data": w.provenance}
     (out / "quality_report.json").write_text(json.dumps(report, indent=2, sort_keys=True, default=str))

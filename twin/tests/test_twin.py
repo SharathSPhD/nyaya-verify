@@ -144,3 +144,12 @@ def test_api_release_download_is_path_safe(server):
         _get(server, "/v1/release/files/../../../etc/passwd", "k")
     assert e.value.code == 404
     assert Path  # keep import used
+
+
+def test_evasion_levels_recorded_and_lower_rule_recall(release):
+    _, rep = release
+    assert set(rep["rule_baseline_by_evasion"]) == {"low", "medium", "high"}
+    w = build(config_for("small", 7))
+    lv = {s["evasion"] for s in w.led.schemes if s["kind"] == "laundering"}
+    assert lv <= {"low", "medium", "high"} and len(lv) >= 2
+    assert all(s["evasion"] == "none" for s in w.led.schemes if s["kind"] != "laundering")

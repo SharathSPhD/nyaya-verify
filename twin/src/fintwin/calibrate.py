@@ -138,7 +138,8 @@ def _signature(s, rows, w) -> bool:
     t = s["typology"]
     cs = [w.acct_country.get(a) for a in s["accounts"]]
     if t == "structuring":
-        return sum(1 for r in rows if r["payment_format"] == "cash_deposit" and 0.85 * THRESHOLD <= r["amount"] < THRESHOLD) >= 3
+        dep = [r["amount"] for r in rows if r["payment_format"] == "cash_deposit"]
+        return len(dep) >= 3 and max(dep) < THRESHOLD and sum(dep) > 2 * THRESHOLD and any(r["payment_format"] == "wire" for r in rows)
     if t == "smurfing_fan_in":
         return len({r["src_account"] for r in rows if r["dst_account"] == s["facts"]["subject"]}) >= 8
     if t == "rapid_pass_through":

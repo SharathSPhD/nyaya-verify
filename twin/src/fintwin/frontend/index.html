@@ -61,6 +61,7 @@ pre{white-space:pre-wrap;background:var(--panel);padding:12px;border:1px solid v
     <div class="row"><label for="l-sch">Active schemes at day</label><input type="checkbox" id="l-sch" checked></div>
     <h2>Jurisdiction tier</h2>
     <div class="small"><span class="sw" style="background:var(--a)"></span>A lower modelled exposure<br><span class="sw" style="background:var(--b)"></span>B medium<br><span class="sw" style="background:var(--c)"></span>C higher</div>
+    <h2>Graph legend</h2><div class="small"><span class="sw" style="background:#5eead4"></span>subject <span class="sw" style="background:#fb7185"></span>beneficiary <span class="sw" style="background:#fbbf24"></span>shell <span class="sw" style="background:#9aa7c7"></span>other</div>
     <p class="small">Tier is a modelling construct computed from public indicators (OFAC list density, financial exclusion, internet access, trade-hub status). It is not a statement about any country's real compliance record.</p>
     <h2>Typologies</h2><ul class="list" id="typ"></ul>
   </aside>
@@ -140,6 +141,9 @@ async function vetView(){const v=await api(`/v1/vet?run=${S.run}`),b=$("#vetbody
   const p=document.createElement("p");p.textContent=`Release gate: ${v.accepted?"ACCEPTED":"REJECTED"} · integrity violations ${Object.entries(v.integrity).filter(([k,x])=>k!=="unique_txn_ids"&&x).length} · oracle disagreements ${v.oracle_agreement.oracle_disagrees_with_label} of ${v.oracle_agreement.outputs_checked} outputs · calibration ${v.calibration.passed}/${v.calibration.total} checks pass`;b.append(p);
   const t=document.createElement("table");t.innerHTML="<tr><th>Check</th><th>Value</th><th>Target</th><th>Source</th><th></th></tr>";
   v.calibration.checks.forEach(c=>{const r=t.insertRow();[c.name,typeof c.value==="object"?Object.entries(c.value).map(([k,x])=>k+" "+x).join(", "):c.value,c.target,c.source+(c.note?" · "+c.note:"")].forEach(x=>r.insertCell().textContent=x);const e=r.insertCell();e.textContent=c.pass?"pass":"FAIL";e.className=c.pass?"pass":"fail"});b.append(t);
+  const e=v.rule_baseline_by_evasion;if(e){const h3=document.createElement("h2");h3.textContent="Rule-baseline recall by evasion level (higher sophistication stays under simple rules)";b.append(h3);
+    const t3=document.createElement("table");t3.innerHTML="<tr><th>Typology</th><th>low</th><th>medium</th><th>high</th></tr>";
+    [...new Set(Object.values(e).flatMap(x=>Object.keys(x)))].forEach(k=>{const r=t3.insertRow();r.insertCell().textContent=k;["low","medium","high"].forEach(l=>r.insertCell().textContent=e[l]?.[k]??"n/a")});b.append(t3)}
   const h=document.createElement("h2");h.textContent="Rule-baseline recall by typology (finsynth)";b.append(h);const t2=document.createElement("table");t2.innerHTML="<tr><th>Typology</th><th>Schemes</th><th>Recall</th></tr>";
   Object.entries(v.rule_baseline_utility).forEach(([k,x])=>{const r=t2.insertRow();r.insertCell().textContent=k;r.insertCell().textContent=x.schemes??"";r.insertCell().textContent=x.recall??x});b.append(t2)}
 async function govView(){const g=await api("/v1/governance");$("#govbody").textContent=g.text||"(governance document not bundled)"}
