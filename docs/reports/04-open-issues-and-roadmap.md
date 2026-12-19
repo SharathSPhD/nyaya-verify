@@ -12,13 +12,14 @@ Status as of 2026-12-19. Source of truth is the GitHub issue list (labels `revie
 ## Open review issues (independent reviewer, all open)
 | # | Sev | Pillar | Finding | Required to close |
 |---|---|---|---|---|
-| 74 | critical | Verification, Data | Graph-rule results use gold `scheme_id` to isolate schemes | detect schemes from the unlabelled ledger; report account/transaction-level P/R vs an established graph baseline |
-| 75 | high | Verification | "Held-out" graph runs share the generator and were patched on their own misses | a third unseen seed and an external benchmark (SAML-D, AMLworld) with rules frozen first |
-| 76 | high | Data | Twin calibration 10/10 is largely tautological | calibration against statistics the generator does not load; stylised-fact tests (heavy tails, inter-event times, degree distribution) |
-| 77 | high | Data | Custom ABM not validated against Mesa; laundering is scripted injection | Mesa 3 slice, docking (KS tests), sensitivity analysis, ODD; state plainly that schemes are scripted |
-| 78 | high | Verification, Data | Fault recall is by construction (structured-field perturbations, shared phrase list) | LLM-written natural faults at scale, natural-language-only claims, red-team escapes (12/156) as headline |
-| 79 | medium | Platform, Data | ML tier trained on finsynth, evaluated on twin, same author; SAML-D leakage unchecked | split by account and time; cross-author benchmark |
+| 74 | critical | Verification, Data | Graph-rule results use gold `scheme_id` to isolate schemes | PR 92 reworded claims and measured unlabelled-ledger detection (account recall 0.93, precision 0.56, typology mostly wrong). Open: better scheme discovery; account-level test vs an established graph baseline |
+| 75 | high | Verification | "Held-out" graph runs share the generator and were patched on their own misses | PRs 91 and 92 label results pre-fix vs development and "unseen, not independent". Open: SAML-D or AMLworld account-level run with rules frozen in a commit first |
+| 76 | high | Data | Twin calibration 10/10 is largely tautological | PRs 88 and 90 relabelled parameter-recovery checks and compared with SAML-D and PaySim. Open: degree tail 3 to 5 times too light, Benford too clean, burstiness and weekday in-sample, gate `degree_tail >= 4` too loose |
+| 77 | high | Data | Custom ABM not validated against Mesa; laundering is scripted injection | Mesa docking, Sobol sensitivity and ODD done (PR 88). Open: crime still scripted; Mesa model shares code with the engine; emergent criminal agents needed |
+| 78 | high | Verification, Data | Fault recall is by construction (structured-field perturbations, shared phrase list) | taxonomy-blind LLM-written faults (150 narratives) prepared, results not yet in; red-team escapes (12/156) as headline |
+| 79 | medium | Platform, Data | ML tier trained on finsynth, evaluated on twin, same author; SAML-D leakage unchecked | PR 86 rescored SAML-D on the matching scenario (9.5M rows). Open: split by account and time, leakage check |
 | 80 | closed | Platform | Framework integrations driven by scripts | closed by PR 85: LangGraph, OpenAI Agents, AutoGen live (9 runs, 0 bypass). Follow-ups: adversarial prompts, Hermes and CrewAI with an LLM |
+| 93 | medium | Platform, Data | Review of PRs 86, 88, 90, 91: SAML-D no longer blind; evidence trusted by source label; Mesa model shares code; loose degree-tail gate; `large` not seed-comparable | freeze rules in a commit before any SAML-D run; provenance for evidence; tighten gate; PR-AUC and alert-budget precision |
 | 81 | n/a | all | xfail reproductions of the review findings | each xfail flips to pass as its issue is fixed |
 
 ## Open gap issues (platform finds, research fixes)
@@ -26,7 +27,7 @@ Status as of 2026-12-19. Source of truth is the GitHub issue list (labels `revie
 
 ## Work plan by pillar
 **Data**
-1. Mesa docking of the twin (in progress in its own thread), then decide switch or justify with numbers.
+1. Mesa docking done (custom engine kept as generator, Mesa as CI reference). Next: heavier-tailed degree distribution, emergent adaptive criminal agents, tighten the release gate.
 2. Natural-fault set: LLM-written faults by agents not shown the taxonomy; human-labelled subset with a second labeller.
 3. Messy policy documents (LLM re-authored) and analyst free text without THESIS/DECISION markers.
 4. Evasion levels in finsynth; calibration against held-back statistics; open-data refresh job.
@@ -37,7 +38,7 @@ Status as of 2026-12-19. Source of truth is the GitHub issue list (labels `revie
 3. Leakage-safe ML evaluation (79); ASGI front end and gRPC only on demand.
 
 **Verification**
-1. Fix 74 first: scheme discovery from the raw ledger, then re-run all graph numbers and reword claims until done.
+1. Improve 74: scheme discovery from the raw ledger (pivot facts, time-respecting paths with amount continuity), then a frozen-rules SAML-D or AMLworld account-level test.
 2. Judge arm for narrative-only claims behind the proof slot, measure verifier-first routing cost.
 3. Adaptive red team with checker feedback; second human labeller; real analyst prose; real adjudication history for upadhi.
 4. Compile real policy text at scale and run it through the verifier.

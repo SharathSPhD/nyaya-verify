@@ -88,11 +88,12 @@ Graph facts (`features/graph.py`: fan-in/out width, pass-through ratio and hold 
 **Second adversarial review (issues 74 to 80, open) reduces what these numbers mean:**
 - **74 (critical):** the harness groups transactions by the gold `scheme_id`, so this is typology attribution of oracle-delimited groups, not detection. A probe with background-only windows flags about 32% (782/2,426, crude upper bound). Required: candidate generation from the unlabelled ledger, then account/transaction-level precision and recall, with an established graph method as baseline.
 - **75 (high):** the "held-out" runs share the generator, and the rules were patched on the held-out misses. Needs a third seed or an external benchmark.
-- **76 (high):** twin calibration is largely tautological.
-- **77 (high):** the ABM is scripted and not docked to Mesa.
+- **76 (high, partly addressed by PRs 88 and 90):** twin calibration is largely tautological.
+- **77 (high, open):** docked to Mesa (counts within 5%) but laundering is still scripted; the Mesa model shares population and timing code with the custom engine.
 - **78 (high):** structured-claim faults caught "by construction"; the red team's 12/156 escapes should be the headline.
 - **79 (medium):** ML tier cross-evaluated on same-author data; leakage check pending.
 - **80 (medium, now closed):** frameworks driven by scripts; three were since run with a live model (9 runs, 0 bypass; see Platform report).
+- **93 (medium):** review of PRs 86, 88, 90, 91 (see Data and Platform reports).
 - **81:** strict xfail reproductions of the review findings.
 
 Until 74 is fixed, the graph results are quoted as **"typology attribution given the scheme"**. PR 92 made this wording change in `results/twin-graph-v0.1.md` and labels each number pre-fix (held-out) or post-fix (development).
