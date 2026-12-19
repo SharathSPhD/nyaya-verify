@@ -44,9 +44,9 @@ def _seed_job(args):
     world = build(config_for(size, seed))
     out = []
     for arm in arms:
-        for adaptive in (False, True):
+        for adaptive in ((True,) if arm.startswith("rules+ml+llm") and over.get("llm_adaptive_only") else (False, True)):
             llm = LLMClient(**llm_kw) if arm.startswith("rules+ml+llm") else None
-            r = run_one(world, seed, size, arm, adaptive, {"aml": tier}, llm=llm, **over)
+            r = run_one(world, seed, size, arm, adaptive, {"aml": tier}, llm=llm)
             r["seed"] = seed
             out.append(r)
             s = r["system"]
@@ -90,6 +90,7 @@ def main(argv=None):
     ap.add_argument("--llm", choices=["claude-cli", "openai"], help="add a live-LLM arm (rules+ml+llm-agent+nyaya), one batched call per review")
     ap.add_argument("--llm-model"), ap.add_argument("--llm-url"), ap.add_argument("--max-calls", type=int, default=60)
     ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--llm-only", action="store_true", help="run only the LLM arm (adaptive crime only: decoding is the bottleneck)")
     ap.add_argument("--out", default="results/live")
     a = ap.parse_args(argv)
     out = Path(a.out)
@@ -98,8 +99,8 @@ def main(argv=None):
     res = {"size": a.size, "ml_tier": ml_rep, "runs": []}
     llm_kw = {"backend": a.llm, **({"model": a.llm_model} if a.llm_model else {}), **({"base_url": a.llm_url} if a.llm_url else {}),
               "max_calls": a.max_calls} if a.llm else {}
-    arms = list(a.arms) + (["rules+ml+llm-agent+nyaya"] if a.llm else [])
-    jobs = [(seed, a.size, arms, tier, llm_kw, {}) for seed in a.seeds]
+    arms = ([] if a.llm_only else list(a.arms)) + (["rules+ml+llm-agent+nyaya"] if a.llm else [])
+    jobs = [(seed, a.size, arms, tier, llm_kw, {"llm_adaptive_only": a.llm_only}) for seed in a.seeds]
     if a.workers > 1:
         from concurrent.futures import ProcessPoolExecutor
         with ProcessPoolExecutor(a.workers) as ex:
