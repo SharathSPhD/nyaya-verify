@@ -16,8 +16,8 @@ Status as of 2026-12-19. Source of truth is the GitHub issue list (labels `revie
 | 75 | high | Verification | "Held-out" graph runs share the generator and were patched on their own misses | PRs 91 and 92 label results pre-fix vs development and "unseen, not independent". Open: SAML-D or AMLworld account-level run with rules frozen in a commit first |
 | 76 | high | Data | Twin calibration 10/10 is largely tautological | PRs 88 and 90 relabelled parameter-recovery checks and compared with SAML-D and PaySim. Open: degree tail 3 to 5 times too light, Benford too clean, burstiness and weekday in-sample, gate `degree_tail >= 4` too loose |
 | 77 | high | Data | Custom ABM not validated against Mesa; laundering is scripted injection | Mesa docking, Sobol sensitivity and ODD done (PR 88). Open: crime still scripted; Mesa model shares code with the engine; emergent criminal agents needed |
-| 78 | high | Verification, Data | Fault recall is by construction (structured-field perturbations, shared phrase list) | taxonomy-blind LLM-written faults (150 narratives) prepared, results not yet in; red-team escapes (12/156) as headline |
-| 79 | medium | Platform, Data | ML tier trained on finsynth, evaluated on twin, same author; SAML-D leakage unchecked | PR 86 rescored SAML-D on the matching scenario (9.5M rows). Open: split by account and time, leakage check |
+| 78 | high | Verification, Data | Fault recall is by construction (structured-field perturbations, shared phrase list) | Taxonomy-blind test run (113 narratives): judge 62/62, Nyaya typed claims 36/62, 0/51 false alarms each, with same-family and requested-flaw caveats. Open: human-written or human-labelled narratives, a judge from another model family, extraction independent of judging, all 150 cases; red-team escapes (12/156) stay a headline |
+| 79 | medium | Platform, Data | ML tier trained on finsynth, evaluated on twin, same author; SAML-D leakage unchecked | PR 101 replaced the whole-period SAML-D numbers with a leakage-free time-split protocol (LightGBM PR-AUC 0.287, P 31.8%, R 43.2%; earlier 99.98% recall superseded). Open: finsynth-to-twin cross-evaluation is still same-author |
 | 80 | closed | Platform | Framework integrations driven by scripts | closed by PR 85: LangGraph, OpenAI Agents, AutoGen live (9 runs, 0 bypass). Follow-ups: adversarial prompts, Hermes and CrewAI with an LLM |
 | 93 | medium | Platform, Data | Review of PRs 86, 88, 90, 91: SAML-D no longer blind; evidence trusted by source label; Mesa model shares code; loose degree-tail gate; `large` not seed-comparable | freeze rules in a commit before any SAML-D run; provenance for evidence; tighten gate; PR-AUC and alert-budget precision |
 | 81 | n/a | all | xfail reproductions of the review findings | each xfail flips to pass as its issue is fixed |
@@ -35,11 +35,11 @@ Status as of 2026-12-19. Source of truth is the GitHub issue list (labels `revie
 **Platform**
 1. Close coverage gaps 30, 31, 32, 47 with features that read raw transactions, payee and reset data, ownership.
 2. Done for three frameworks (small sample); next adversarial and larger runs, Hermes and CrewAI with an LLM; keep labelling scripted runs.
-3. Leakage-safe ML evaluation (79); ASGI front end and gRPC only on demand.
+3. Leakage-safe ML evaluation done for SAML-D (79); improve recall at fixed alert budget; ASGI front end and gRPC only on demand.
 
 **Verification**
 1. Improve 74: scheme discovery from the raw ledger (pivot facts, time-respecting paths with amount continuity), then a frozen-rules SAML-D or AMLworld account-level test.
-2. Judge arm for narrative-only claims behind the proof slot, measure verifier-first routing cost.
+2. Judge arm for narrative-only claims behind the proof slot, measure verifier-first routing cost (the blind test shows the judge is needed for faults outside the taxonomy).
 3. Adaptive red team with checker feedback; second human labeller; real analyst prose; real adjudication history for upadhi.
 4. Compile real policy text at scale and run it through the verifier.
 
