@@ -98,6 +98,7 @@ def cmd_run_agent(a):
         gold = build_gold(case, plat.pack(domain))
         if gold is None:
             continue
+        u0 = len(getattr(getattr(agent, "llm", None), "usage", []))
         try:
             res = plat.run(domain, agent, case, adapter)
         except Exception as e:  # noqa: BLE001 - record and continue
@@ -110,6 +111,7 @@ def cmd_run_agent(a):
                     "first_verdict": first.verdict, "first_faults": sorted(first.fault_classes),
                     "final_verdict": final.verdict, "final_faults": sorted(final.fault_classes),
                     "rounds": len(res.attempts),
+                    "usage": getattr(getattr(agent, "llm", None), "usage", [])[u0:],
                     "first_findings": [f.to_dict() for f in first.findings],
                     "outputs": [x.output.model_dump(mode="json") for x in res.attempts]})
         done += 1

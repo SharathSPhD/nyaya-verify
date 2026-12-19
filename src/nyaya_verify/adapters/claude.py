@@ -56,10 +56,12 @@ def _key() -> str | None:
 
 
 def extract_json(text: str) -> dict:
-    a, b = text.find("{"), text.rfind("}")
-    if a < 0 or b <= a:
+    """First JSON object in the text; tolerates prose or a second object after it."""
+    a = text.find("{")
+    if a < 0:
         raise ValueError("no JSON object in model output")
-    return json.loads(text[a:b + 1])
+    obj, _ = json.JSONDecoder().raw_decode(text[a:])
+    return obj
 
 
 @dataclass

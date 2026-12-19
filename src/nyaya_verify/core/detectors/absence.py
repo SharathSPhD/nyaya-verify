@@ -18,8 +18,8 @@ class Anupalabdhi:
             req = ctx.pack.absence_requirements.get(a.pratiyogin)
             if req is None:
                 yield Finding(self.name, "no_adequacy_standard", "absence",
-                              f"no adequacy standard for absence of {a.pratiyogin}", (),
-                              severity="warning")
+                              f"no adequacy standard for absence of {a.pratiyogin}: the claim "
+                              f"cannot be established", ())
                 continue
             s = ctx.case.search_by_id(a.search_ref) if a.search_ref else None
             if s is None:
