@@ -88,3 +88,18 @@ def test_kyc_has_no_label_leakage_and_rating_rule(w):
     assert ratings <= {"low", "medium", "high"}
     assert all(r["risk_rating"] == "high" for r in w.eco_kyc if r["pep"])
     assert not any("label" in r or "scheme" in " ".join(r) for r in w.eco_kyc)
+
+
+def test_release_is_independent_of_python_hash_seed(tmp_path):
+    """Regression: str hash() leaked into shared-address postcodes; output must not depend on PYTHONHASHSEED."""
+    import json
+    import os
+    import subprocess
+    import sys
+    sums = []
+    for seed in ("1", "99"):
+        out = tmp_path / seed
+        subprocess.run([sys.executable, "-m", "fintwin.cli", "generate", "--size", "tiny", "--seed", "7", "--out", str(out)], check=True,
+                       env={**os.environ, "PYTHONHASHSEED": seed}, capture_output=True)
+        sums.append(json.loads((out / "MANIFEST.json").read_text())["files"])
+    assert sums[0] == sums[1]

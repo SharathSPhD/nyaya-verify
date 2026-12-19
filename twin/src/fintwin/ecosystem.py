@@ -10,6 +10,7 @@ import hashlib
 import math
 import random
 import uuid
+import zlib
 from collections import Counter, defaultdict
 
 from . import messages as M
@@ -86,7 +87,7 @@ def build_kyc(w):
     def address(c, shared_p=0.0):
         t = rng.choice(towns(c))
         if shared_p and c in formation and rng.random() < shared_p:
-            return {"street": rng.choice(formation[c]), "town": t if False else towns(c)[0], "postcode": f"{abs(hash(c)) % 90000 + 10000:05d}", "country": c, "shared_registered_address": 1}
+            return {"street": rng.choice(formation[c]), "town": t if False else towns(c)[0], "postcode": f"{zlib.crc32(c.encode()) % 90000 + 10000:05d}", "country": c, "shared_registered_address": 1}
         return {"street": f"{rng.randint(1, 199)} {_word(rng, ['bor', 'vel', 'mar', 'ka', 'li'], ['street', 'road', 'lane', 'avenue'], 1)}",
                 "town": t, "postcode": f"{rng.randint(10000, 99999)}", "country": c, "shared_registered_address": 0}
     addr_rows, kyc_rows = [], []
