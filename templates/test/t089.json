@@ -1,0 +1,384 @@
+{
+ "name": "t089_private_banking_sow_review_tiered_corroboration_89",
+ "theme": "Private banking source-of-wealth review that weighs document corroboration, PEP and jurisdiction exposure, structure complexity, and peer-deviation signals to decide whether a client's declared wealth is accepted or flagged as elevated risk.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "declared_net_worth_musd",
+   "type": "float",
+   "min": 0.0,
+   "max": 2000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "RM_KYC_Profile"
+  },
+  {
+   "name": "documented_wealth_coverage_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SoW_Workbench"
+  },
+  {
+   "name": "primary_wealth_origin",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "inheritance",
+    "business_sale",
+    "employment_income",
+    "investment_gains",
+    "real_estate",
+    "gift_or_unknown"
+   ],
+   "pramana": "shabda",
+   "source": "Client_SoW_Questionnaire"
+  },
+  {
+   "name": "sow_document_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "independently_verified",
+    "partially_corroborated",
+    "client_provided_only",
+    "missing"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Document_Management_System"
+  },
+  {
+   "name": "domicile_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Country_Risk_Engine"
+  },
+  {
+   "name": "pep_status",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Screening_Platform"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Media_Screening_Aggregator"
+  },
+  {
+   "name": "third_party_funding_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core_Banking_Ledger"
+  },
+  {
+   "name": "cash_deposits_90d_kusd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core_Banking_Ledger"
+  },
+  {
+   "name": "peer_wealth_deviation_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Analytics_Service"
+  },
+  {
+   "name": "sow_inconsistency_model_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "SoW_Consistency_Model"
+  },
+  {
+   "name": "offshore_structure_layers",
+   "type": "int",
+   "min": 0.0,
+   "max": 8.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Corporate_Structure_Registry"
+  },
+  {
+   "name": "initial_deposit_musd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Onboarding_Ledger"
+  }
+ ],
+ "predicate": {
+  "name": "sow_risk",
+  "values": [
+   "elevated_risk",
+   "sow_accepted"
+  ],
+  "decisions": {
+   "elevated_risk": "Place funds on hold and open an enhanced due diligence SoW case with independent verification",
+   "sow_accepted": "Accept source of wealth and close the review with standard periodic monitoring"
+  },
+  "escalate": "Refer to the Private Banking Financial Crime Committee for manual determination"
+ },
+ "rules": [
+  {
+   "id": "SOW-ADVERSE-HIGHRISK-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-05-16",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "domicile_risk_tier",
+     "op": "eq",
+     "value": "high"
+    }
+   ]
+  },
+  {
+   "id": "SOW-PEP-UNDOC",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "pep_status",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sow_document_status",
+     "op": "in",
+     "value": [
+      "missing",
+      "client_provided_only"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SOW-VERIFIED-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "sow_accepted",
+   "conditions": [
+    {
+     "attr": "sow_document_status",
+     "op": "eq",
+     "value": "independently_verified"
+    },
+    {
+     "attr": "documented_wealth_coverage_pct",
+     "op": "ge",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "SOW-LOW-COVERAGE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "documented_wealth_coverage_pct",
+     "op": "lt",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "SOW-LOW-COVERAGE",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "documented_wealth_coverage_pct",
+     "op": "lt",
+     "value": 60
+    },
+    {
+     "attr": "primary_wealth_origin",
+     "op": "in",
+     "value": [
+      "business_sale",
+      "investment_gains",
+      "gift_or_unknown"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SOW-LAYERED-STRUCT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "offshore_structure_layers",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "third_party_funding_pct",
+     "op": "ge",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "SOW-PEER-CONSISTENT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "sow_accepted",
+   "conditions": [
+    {
+     "attr": "peer_wealth_deviation_zscore",
+     "op": "le",
+     "value": 1.0
+    },
+    {
+     "attr": "domicile_risk_tier",
+     "op": "eq",
+     "value": "low"
+    }
+   ]
+  },
+  {
+   "id": "SOW-MODEL-HIGH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-15",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "sow_inconsistency_model_score",
+     "op": "ge",
+     "value": 75
+    }
+   ]
+  },
+  {
+   "id": "SOW-CASH-PROFILE-MISMATCH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-08",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "cash_deposits_90d_kusd",
+     "op": "ge",
+     "value": 250
+    },
+    {
+     "attr": "declared_net_worth_musd",
+     "op": "lt",
+     "value": 20
+    }
+   ]
+  },
+  {
+   "id": "SOW-SMALL-ONBOARD",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-11-01",
+   "effective_to": null,
+   "conclusion": "sow_accepted",
+   "conditions": [
+    {
+     "attr": "initial_deposit_musd",
+     "op": "lt",
+     "value": 1
+    },
+    {
+     "attr": "peer_wealth_deviation_zscore",
+     "op": "le",
+     "value": 0.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "Media_Screening_Aggregator",
+    "Adverse_Media_Vendor_Feed"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "private banking source-of-wealth review"
+}

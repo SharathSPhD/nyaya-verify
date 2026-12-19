@@ -1,0 +1,379 @@
+{
+ "name": "t350_wildlife_trafficking_proceeds_indicators_p350",
+ "theme": "Review of alerts for possible laundering of wildlife-trafficking proceeds (ivory, rhino horn, pangolin scales, exotic timber), combining watchlist, payment-text, licensing and behavioural signals.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_deposits_30d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "wildlife_adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  },
+  {
+   "name": "cites_permit_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trade_finance_documents"
+  },
+  {
+   "name": "high_risk_transit_wires_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "swift_payment_gateway"
+  },
+  {
+   "name": "counterparty_on_wildlife_watchlist",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "watchlist_screening_engine"
+  },
+  {
+   "name": "wildlife_keyword_in_payment_ref",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_text_screening"
+  },
+  {
+   "name": "typology_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fincrime_ml_platform"
+  },
+  {
+   "name": "peer_turnover_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "licensed_wildlife_dealer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "licensing_registry_feed"
+  },
+  {
+   "name": "rapid_pass_through_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "transaction_monitoring"
+  },
+  {
+   "name": "duplicate_of_cleared_alert",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  }
+ ],
+ "predicate": {
+  "name": "trafficking_proceeds_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_to_financial_intelligence_unit_for_str_filing",
+   "not_suspicious": "close_alert_with_rationale"
+  },
+  "escalate": "escalate_to_senior_investigator_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "WLD-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_on_wildlife_watchlist",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "wildlife_keyword_in_payment_ref",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "WLD-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "licensed_wildlife_dealer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cites_permit_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_turnover_ratio",
+     "op": "le",
+     "value": 2.0
+    }
+   ]
+  },
+  {
+   "id": "WLD-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "high_risk_transit_wires_90d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "cash_deposits_30d_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "WLD-003",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "high_risk_transit_wires_90d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "cash_deposits_30d_usd",
+     "op": "ge",
+     "value": 25000
+    },
+    {
+     "attr": "rapid_pass_through_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "WLD-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "typology_model_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "WLD-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "wildlife_adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_turnover_ratio",
+     "op": "ge",
+     "value": 4.0
+    }
+   ]
+  },
+  {
+   "id": "WLD-006",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "typology_model_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "rapid_pass_through_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cites_permit_on_file",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "WLD-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "typology_model_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "wildlife_adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "WLD-008",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_of_cleared_alert",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "counterparty_on_wildlife_watchlist",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "WLD-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_deposits_30d_usd",
+     "op": "ge",
+     "value": 50000
+    },
+    {
+     "attr": "high_risk_transit_wires_90d",
+     "op": "ge",
+     "value": 1
+    },
+    {
+     "attr": "licensed_wildlife_dealer",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "wildlife_adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "regional_press_archive",
+    "environmental_ngo_reports"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  },
+  {
+   "attr": "counterparty_on_wildlife_watchlist",
+   "sources": [
+    "interpol_environmental_notices",
+    "internal_watchlist",
+    "customs_enforcement_feed"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "wildlife-trafficking proceeds indicators"
+}

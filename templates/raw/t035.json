@@ -1,0 +1,362 @@
+{
+ "name": "t035_third_country_transshipment_sanctions_evasion_v35",
+ "theme": "Detecting sanctions evasion by routing payments and controlled goods through transshipment or sanctioned-adjacent third countries, including listed-ownership obfuscation and newly created intermediaries.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "destination_country_class",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "transshipment_hub",
+    "sanctioned_adjacent",
+    "standard",
+    "low_risk"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payment_messaging_gateway"
+  },
+  {
+   "name": "goods_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "dual_use_machinery",
+    "controlled_electronics",
+    "bulk_commodity",
+    "consumer_general",
+    "services"
+   ],
+   "pramana": "shabda",
+   "source": "trade_finance_customs_documents"
+  },
+  {
+   "name": "counterparty_ownership_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "no_listed_interest",
+    "minority_listed_interest",
+    "majority_listed_interest",
+    "undetermined"
+   ],
+   "pramana": "shabda",
+   "source": "corporate_registry_kyb_provider"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_payments_ledger"
+  },
+  {
+   "name": "counterparty_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyb_onboarding_system"
+  },
+  {
+   "name": "route_deviation_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_corridor_analytics"
+  },
+  {
+   "name": "verified_end_user_license",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "export_license_repository"
+  },
+  {
+   "name": "name_screening_hit_any_variant",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_engine"
+  }
+ ],
+ "predicate": {
+  "name": "sanctions_evasion_risk",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "hold_payment_and_file_sanctions_report",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "refer_to_sanctions_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "R-01-VERIFIED-LICENSE-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_end_user_license",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "counterparty_ownership_status",
+     "op": "eq",
+     "value": "no_listed_interest"
+    },
+    {
+     "attr": "name_screening_hit_any_variant",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-02-MAJORITY-LISTED-OWNER-VIA-THIRD-COUNTRY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_ownership_status",
+     "op": "eq",
+     "value": "majority_listed_interest"
+    },
+    {
+     "attr": "destination_country_class",
+     "op": "in",
+     "value": [
+      "transshipment_hub",
+      "sanctioned_adjacent"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-03-CONTROLLED-GOODS-NO-LICENSE-HUB",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "goods_category",
+     "op": "in",
+     "value": [
+      "dual_use_machinery",
+      "controlled_electronics"
+     ]
+    },
+    {
+     "attr": "destination_country_class",
+     "op": "eq",
+     "value": "transshipment_hub"
+    },
+    {
+     "attr": "verified_end_user_license",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-04-NEW-INTERMEDIARY-ROUTE-ANOMALY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "route_deviation_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "counterparty_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "R-04-NEW-INTERMEDIARY-ROUTE-ANOMALY",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "route_deviation_score",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "counterparty_age_days",
+     "op": "lt",
+     "value": 180
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "R-05-MINORITY-LISTED-INTEREST-LARGE-VALUE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_ownership_status",
+     "op": "eq",
+     "value": "minority_listed_interest"
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 100000
+    }
+   ]
+  },
+  {
+   "id": "R-06-ESTABLISHED-CONSUMER-TRADE-NORMAL-ROUTE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "goods_category",
+     "op": "eq",
+     "value": "consumer_general"
+    },
+    {
+     "attr": "counterparty_age_days",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "route_deviation_score",
+     "op": "le",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "R-07-LOW-RISK-CORRIDOR-SMALL-VALUE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "destination_country_class",
+     "op": "eq",
+     "value": "low_risk"
+    },
+    {
+     "attr": "counterparty_ownership_status",
+     "op": "eq",
+     "value": "no_listed_interest"
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "lt",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "R-08-UNDETERMINED-OWNERSHIP-YOUNG-ENTITY-RISK-CORRIDOR",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_ownership_status",
+     "op": "eq",
+     "value": "undetermined"
+    },
+    {
+     "attr": "destination_country_class",
+     "op": "in",
+     "value": [
+      "transshipment_hub",
+      "sanctioned_adjacent"
+     ]
+    },
+    {
+     "attr": "counterparty_age_days",
+     "op": "lt",
+     "value": 365
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "name_screening_hit_any_variant",
+   "sources": [
+    "OFAC_SDN",
+    "EU_consolidated_list",
+    "UK_OFSI_list",
+    "UN_security_council_list"
+   ],
+   "min_variants": 4,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "sanctions evasion via third countries"
+}

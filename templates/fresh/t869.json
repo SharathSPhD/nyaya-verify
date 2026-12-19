@@ -1,0 +1,296 @@
+{
+ "name": "t869_pep_onboarding_screening_869",
+ "theme": "PEP screening at customer onboarding, weighing list matches, role seniority, time out of office and identity disambiguation.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "pep_list_exact_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "pep_database_vendor"
+  },
+  {
+   "name": "name_dob_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "screening_engine"
+  },
+  {
+   "name": "pep_role_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "head_of_state_or_minister",
+    "legislator_or_judge",
+    "regional_official",
+    "local_official",
+    "none"
+   ],
+   "pramana": "pratyaksha",
+   "source": "pep_database_vendor"
+  },
+  {
+   "name": "months_since_leaving_office",
+   "type": "int",
+   "min": 0.0,
+   "max": 480.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "pep_database_vendor"
+  },
+  {
+   "name": "is_family_or_close_associate",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "onboarding_questionnaire"
+  },
+  {
+   "name": "self_declared_pep",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "onboarding_questionnaire"
+  },
+  {
+   "name": "source_of_wealth_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_document_vault"
+  },
+  {
+   "name": "state_owned_enterprise_role",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_registry"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "media_screening_vendor"
+  },
+  {
+   "name": "expected_monthly_volume_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "onboarding_questionnaire"
+  },
+  {
+   "name": "peer_income_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "occupation_peer_benchmark"
+  },
+  {
+   "name": "dob_mismatch_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "id_verification_service"
+  }
+ ],
+ "predicate": {
+  "name": "pep_exposure",
+  "values": [
+   "pep_confirmed",
+   "not_pep"
+  ],
+  "decisions": {
+   "pep_confirmed": "apply_enhanced_due_diligence_and_obtain_senior_management_approval",
+   "not_pep": "proceed_with_standard_onboarding"
+  },
+  "escalate": "refer_to_compliance_committee"
+ },
+ "rules": [
+  {
+   "id": "PEP-LIST-EXACT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2020-01-01",
+   "effective_to": null,
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "pep_list_exact_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "name_dob_match_score",
+     "op": "ge",
+     "value": 0.9
+    }
+   ]
+  },
+  {
+   "id": "PEP-LAPSED-LOWER-OFFICE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "not_pep",
+   "conditions": [
+    {
+     "attr": "months_since_leaving_office",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "pep_role_category",
+     "op": "in",
+     "value": [
+      "regional_official",
+      "local_official"
+     ]
+    },
+    {
+     "attr": "source_of_wealth_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PEP-DISTINCT-PERSON-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "not_pep",
+   "conditions": [
+    {
+     "attr": "dob_mismatch_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PEP-SELF-DECLARED-SENIOR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "self_declared_pep",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "pep_role_category",
+     "op": "in",
+     "value": [
+      "head_of_state_or_minister",
+      "legislator_or_judge"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PEP-ASSOCIATE-SOE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "is_family_or_close_associate",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "state_owned_enterprise_role",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PEP-VOLUME-PEER-GAP",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "expected_monthly_volume_usd",
+     "op": "ge",
+     "value": 100000.0
+    },
+    {
+     "attr": "peer_income_percentile",
+     "op": "le",
+     "value": 20.0
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "Dow Jones Factiva",
+    "LexisNexis Diligence",
+    "Refinitiv World-Check"
+   ],
+   "min_variants": 4,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "PEP screening at onboarding"
+}

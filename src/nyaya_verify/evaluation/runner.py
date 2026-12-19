@@ -8,7 +8,8 @@ from ..core.findings import HETVABHASA
 from ..core.verifier import Verifier, VerifierConfig
 from ..synth.dataset import Item
 from .baselines import BASELINES
-from .stats import bootstrap_diff_ci, mcnemar_exact, n_for_halfwidth, wilson
+from .stats import (bootstrap_diff_ci, cluster_bootstrap_mean, cluster_wilson, mcnemar_exact,
+                    n_for_halfwidth, wilson)
 
 
 @dataclass
@@ -61,6 +62,7 @@ def metrics(rows: list[Row], conf: float = 0.95) -> dict:
             per_dom_class[f"{d}/{cls}"] = _prop(sum(r.hit for r in rd), len(rd), conf)
     out["recall_per_class"] = per_class
     out["recall_per_domain_class"] = per_dom_class
+    out["clustered_recall"] = clustered(faults, conf)
     out["recall_overall"] = _prop(sum(r.hit for r in faults), len(faults), conf)
     out["detection_any_overall"] = _prop(sum(r.flagged for r in faults), len(faults), conf)
     out["by_difficulty"] = {d: _prop(sum(r.hit for r in faults if r.item.difficulty == d),
@@ -82,6 +84,24 @@ def metrics(rows: list[Row], conf: float = 0.95) -> dict:
             conf_m[r.item.hetvabhasa][c] += 1
     out["confusion"] = {k: dict(v) for k, v in conf_m.items()}
     out["verdicts_on_faults"] = dict(Counter(r.verdict for r in faults))
+    return out
+
+
+def clustered(faults: list[Row], conf: float = 0.95, resamples: int = 1000) -> dict:
+    """Recall per class with dependence accounted for (review B2): clusters are worlds (the case
+    id a fault was mutated from) and scenario templates (domain/scenario)."""
+    out = {}
+    for cls in HETVABHASA:
+        rs = [r for r in faults if r.item.hetvabhasa == cls]
+        if not rs:
+            continue
+        v = [int(r.hit) for r in rs]
+        worlds = [r.item.case.id for r in rs]
+        tmpl = [f"{r.item.domain}/{r.item.scenario}" for r in rs]
+        lo, hi = cluster_bootstrap_mean(v, worlds, resamples, conf)
+        out[cls] = {"n_items": len(rs), "n_worlds": len(set(worlds)),
+                    "world_bootstrap": [round(lo, 4), round(hi, 4)],
+                    "template_level": cluster_wilson(v, tmpl, conf)}
     return out
 
 

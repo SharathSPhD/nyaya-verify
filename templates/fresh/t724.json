@@ -1,0 +1,324 @@
+{
+ "name": "t724_ato_session_takeover_triage_724",
+ "theme": "Triage of suspicious online-banking sessions for account takeover using login geography, device, credential-change timing, MFA strength, behavioral biometrics and customer callback evidence.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "geo_velocity_kmh",
+   "type": "int",
+   "min": 0.0,
+   "max": 3000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "session_geo_service"
+  },
+  {
+   "name": "new_device_fingerprint",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_registry"
+  },
+  {
+   "name": "failed_logins_1h",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "auth_gateway"
+  },
+  {
+   "name": "hours_since_credential_reset",
+   "type": "int",
+   "min": 0.0,
+   "max": 720.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "identity_platform"
+  },
+  {
+   "name": "mfa_method",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "passkey",
+    "totp",
+    "sms_otp",
+    "none"
+   ],
+   "pramana": "pratyaksha",
+   "source": "auth_gateway"
+  },
+  {
+   "name": "behavior_biometric_match",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "behavioral_biometrics_engine"
+  },
+  {
+   "name": "callback_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "contact_center_crm"
+  },
+  {
+   "name": "leaked_credential_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "threat_intel_aggregator"
+  }
+ ],
+ "predicate": {
+  "name": "takeover_suspicion",
+  "values": [
+   "likely_takeover",
+   "not_takeover"
+  ],
+  "decisions": {
+   "likely_takeover": "freeze_session_and_force_credential_reset",
+   "not_takeover": "allow_session_and_close_alert"
+  },
+  "escalate": "route_to_fraud_analyst_queue"
+ },
+ "rules": [
+  {
+   "id": "ATO-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "geo_velocity_kmh",
+     "op": "gt",
+     "value": 900
+    },
+    {
+     "attr": "new_device_fingerprint",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "hours_since_credential_reset",
+     "op": "lt",
+     "value": 24
+    }
+   ]
+  },
+  {
+   "id": "ATO-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_takeover",
+   "conditions": [
+    {
+     "attr": "callback_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mfa_method",
+     "op": "in",
+     "value": [
+      "passkey",
+      "totp"
+     ]
+    },
+    {
+     "attr": "behavior_biometric_match",
+     "op": "ge",
+     "value": 0.9
+    }
+   ]
+  },
+  {
+   "id": "ATO-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-09-15",
+   "effective_to": null,
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "leaked_credential_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "behavior_biometric_match",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "ATO-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": "2026-03-31",
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "failed_logins_1h",
+     "op": "ge",
+     "value": 20
+    }
+   ]
+  },
+  {
+   "id": "ATO-04",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2026-04-01",
+   "effective_to": null,
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "failed_logins_1h",
+     "op": "ge",
+     "value": 12
+    },
+    {
+     "attr": "new_device_fingerprint",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATO-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-10",
+   "effective_to": null,
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "mfa_method",
+     "op": "eq",
+     "value": "none"
+    },
+    {
+     "attr": "hours_since_credential_reset",
+     "op": "lt",
+     "value": 72
+    }
+   ]
+  },
+  {
+   "id": "ATO-06",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "not_takeover",
+   "conditions": [
+    {
+     "attr": "leaked_credential_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "new_device_fingerprint",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "behavior_biometric_match",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "ATO-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "not_takeover",
+   "conditions": [
+    {
+     "attr": "callback_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "failed_logins_1h",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "ATO-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "geo_velocity_kmh",
+     "op": "gt",
+     "value": 500
+    },
+    {
+     "attr": "behavior_biometric_match",
+     "op": "lt",
+     "value": 0.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "leaked_credential_hit",
+   "sources": [
+    "breach_corpus_feed",
+    "darkweb_monitor",
+    "internal_stuffing_list"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "account takeover detection"
+}

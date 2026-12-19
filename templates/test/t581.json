@@ -1,0 +1,266 @@
+{
+ "name": "t581_spoofing_layering_alert_review_581",
+ "theme": "Review of order-book spoofing and layering alerts on equity and futures desks, deciding whether to file a suspicious activity referral or close the alert.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cancel_to_order_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OrderAuditTrail"
+  },
+  {
+   "name": "avg_cancelled_order_lifetime_ms",
+   "type": "int",
+   "min": 0.0,
+   "max": 600000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OrderAuditTrail"
+  },
+  {
+   "name": "opposite_side_fill_within_5s",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExecutionBlotter"
+  },
+  {
+   "name": "layered_price_levels",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OrderBookReplay"
+  },
+  {
+   "name": "ml_spoof_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "TradeSurveillanceModel"
+  },
+  {
+   "name": "desk_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "market_maker",
+    "proprietary",
+    "agency",
+    "retail_dma"
+   ],
+   "pramana": "pratyaksha",
+   "source": "TraderRegistry"
+  },
+  {
+   "name": "venue_surveillance_flag",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "exchange_inquiry",
+    "regulator_referral"
+   ],
+   "pramana": "shabda",
+   "source": "ExchangeNoticeInbox"
+  },
+  {
+   "name": "market_halt_cancellation",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExchangeStatusFeed"
+  },
+  {
+   "name": "linked_chat_evidence_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "eComms_Archive"
+  }
+ ],
+ "predicate": {
+  "name": "spoofing_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Open case and prepare a market abuse referral (STOR/SAR) for the compliance officer",
+   "not_suspicious": "Close the alert with rationale recorded in the surveillance log"
+  },
+  "escalate": "Route to senior surveillance analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "SPF-LAYER-CONFIRMED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "opposite_side_fill_within_5s",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "layered_price_levels",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "cancel_to_order_ratio",
+     "op": "ge",
+     "value": 0.9
+    }
+   ]
+  },
+  {
+   "id": "SPF-MM-LOWSCORE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "desk_type",
+     "op": "eq",
+     "value": "market_maker"
+    },
+    {
+     "attr": "ml_spoof_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "linked_chat_evidence_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SPF-HALT-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "market_halt_cancellation",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SPF-FASTCANCEL-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "avg_cancelled_order_lifetime_ms",
+     "op": "lt",
+     "value": 500
+    },
+    {
+     "attr": "ml_spoof_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "SPF-VENUE-FLAG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-01-01",
+   "effective_to": "2024-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "venue_surveillance_flag",
+     "op": "in",
+     "value": [
+      "exchange_inquiry",
+      "regulator_referral"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SPF-VENUE-FLAG",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "venue_surveillance_flag",
+     "op": "in",
+     "value": [
+      "exchange_inquiry",
+      "regulator_referral"
+     ]
+    },
+    {
+     "attr": "layered_price_levels",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "linked_chat_evidence_found",
+   "sources": [
+    "eComms_Archive",
+    "Bloomberg_Chat_Vault"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "market manipulation (spoofing) alerts"
+}

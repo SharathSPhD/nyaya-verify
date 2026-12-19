@@ -1,0 +1,350 @@
+{
+ "name": "t489_elder_exploitation_alert_review_489",
+ "theme": "Triage of elder financial exploitation alerts on retail deposit accounts, weighing protective-services reports, payee verification, behavioral drift and model scores.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 110.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "cash_withdrawal_ratio_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "behavior_baseline_engine"
+  },
+  {
+   "name": "new_authorized_signer_added",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "account_maintenance_log"
+  },
+  {
+   "name": "new_payee_transfer_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "payee_prior_history_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 120.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "payee_relationship",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none_known",
+    "family",
+    "caregiver",
+    "professional_advisor",
+    "other"
+   ],
+   "pramana": "shabda",
+   "source": "customer_interview_record"
+  },
+  {
+   "name": "channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "online",
+    "atm",
+    "phone"
+   ],
+   "pramana": "pratyaksha",
+   "source": "channel_gateway"
+  },
+  {
+   "name": "callback_verification_outcome",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "passed",
+    "failed",
+    "not_attempted"
+   ],
+   "pramana": "pratyaksha",
+   "source": "callback_verification_system"
+  },
+  {
+   "name": "trusted_contact_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "trusted_contact_registry"
+  },
+  {
+   "name": "exploitation_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "elder_risk_model_v3"
+  },
+  {
+   "name": "aps_report_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adult_protective_services_intake"
+  },
+  {
+   "name": "recurring_payee_pattern",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "payee_adverse_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "screening_aggregator"
+  }
+ ],
+ "predicate": {
+  "name": "exploitation_concern",
+  "values": [
+   "suspected_exploitation",
+   "no_exploitation_concern"
+  ],
+  "decisions": {
+   "suspected_exploitation": "Place a temporary hold on outbound transfers, file a SAR and refer the case to the elder-protection team",
+   "no_exploitation_concern": "Close the alert with a documented rationale and no further action"
+  },
+  "escalate": "Route to a senior elder-protection analyst for manual review before any hold or closure"
+ },
+ "rules": [
+  {
+   "id": "EEX-APS-REPORT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "aps_report_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "new_payee_transfer_usd",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "EEX-VERIFIED-RECURRING",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "callback_verification_outcome",
+     "op": "eq",
+     "value": "passed"
+    },
+    {
+     "attr": "recurring_payee_pattern",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_relationship",
+     "op": "in",
+     "value": [
+      "family",
+      "professional_advisor"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EEX-MODEL-AGE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "exploitation_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "EEX-CASH-SIGNER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 75
+    },
+    {
+     "attr": "cash_withdrawal_ratio_30d",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "new_authorized_signer_added",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EEX-NEWPAYEE-LARGE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "new_payee_transfer_usd",
+     "op": "ge",
+     "value": 10000
+    },
+    {
+     "attr": "payee_prior_history_months",
+     "op": "lt",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "EEX-NEWPAYEE-LARGE",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "new_payee_transfer_usd",
+     "op": "ge",
+     "value": 5000
+    },
+    {
+     "attr": "payee_prior_history_months",
+     "op": "lt",
+     "value": 3
+    },
+    {
+     "attr": "channel",
+     "op": "in",
+     "value": [
+      "online",
+      "phone"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EEX-TRUSTED-CONTACT-OK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "trusted_contact_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "exploitation_model_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "payee_adverse_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "payee_adverse_hit",
+   "sources": [
+    "internal_sar_database",
+    "adverse_media_vendor",
+    "info_sharing_314b_network"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "elder financial exploitation alerts"
+}

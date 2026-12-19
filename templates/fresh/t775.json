@@ -1,0 +1,342 @@
+{
+ "name": "t775_ato_session_triage_775",
+ "theme": "Triage of login sessions on retail digital banking accounts for signs of account takeover, combining credential-stuffing, device and behavioural-biometric signals.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "impossible_travel_speed_kmh",
+   "type": "float",
+   "min": 0.0,
+   "max": 3000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SessionGeoService"
+  },
+  {
+   "name": "new_device_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "DeviceGraph"
+  },
+  {
+   "name": "password_reset_last_24h",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "IAM_Logs"
+  },
+  {
+   "name": "failed_login_count_1h",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AuthGateway"
+  },
+  {
+   "name": "contact_detail_changed_72h",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CRM"
+  },
+  {
+   "name": "login_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "web",
+    "mobile_app",
+    "api",
+    "call_centre"
+   ],
+   "pramana": "pratyaksha",
+   "source": "AuthGateway"
+  },
+  {
+   "name": "behavioural_biometrics_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "BehaviouralBiometricsEngine"
+  },
+  {
+   "name": "credential_leak_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "BreachIntelFeed"
+  }
+ ],
+ "predicate": {
+  "name": "account_takeover",
+  "values": [
+   "takeover_suspected",
+   "legitimate_access"
+  ],
+  "decisions": {
+   "takeover_suspected": "lock_account_and_force_credential_reset",
+   "legitimate_access": "allow_session"
+  },
+  "escalate": "route_to_fraud_ops_analyst"
+ },
+ "rules": [
+  {
+   "id": "ATO-R01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "takeover_suspected",
+   "conditions": [
+    {
+     "attr": "impossible_travel_speed_kmh",
+     "op": "ge",
+     "value": 900
+    },
+    {
+     "attr": "new_device_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATO-R01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "takeover_suspected",
+   "conditions": [
+    {
+     "attr": "impossible_travel_speed_kmh",
+     "op": "ge",
+     "value": 700
+    },
+    {
+     "attr": "new_device_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "behavioural_biometrics_score",
+     "op": "lt",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "ATO-R02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "legitimate_access",
+   "conditions": [
+    {
+     "attr": "behavioural_biometrics_score",
+     "op": "ge",
+     "value": 92
+    },
+    {
+     "attr": "credential_leak_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "contact_detail_changed_72h",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ATO-R03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "takeover_suspected",
+   "conditions": [
+    {
+     "attr": "failed_login_count_1h",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "password_reset_last_24h",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATO-R04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "legitimate_access",
+   "conditions": [
+    {
+     "attr": "login_channel",
+     "op": "eq",
+     "value": "mobile_app"
+    },
+    {
+     "attr": "behavioural_biometrics_score",
+     "op": "ge",
+     "value": 75
+    }
+   ]
+  },
+  {
+   "id": "ATO-R05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "takeover_suspected",
+   "conditions": [
+    {
+     "attr": "contact_detail_changed_72h",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "password_reset_last_24h",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATO-R06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "takeover_suspected",
+   "conditions": [
+    {
+     "attr": "credential_leak_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "new_device_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATO-R07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "takeover_suspected",
+   "conditions": [
+    {
+     "attr": "login_channel",
+     "op": "eq",
+     "value": "call_centre"
+    },
+    {
+     "attr": "contact_detail_changed_72h",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATO-R08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "legitimate_access",
+   "conditions": [
+    {
+     "attr": "new_device_flag",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "failed_login_count_1h",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "ATO-R09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-08-01",
+   "effective_to": null,
+   "conclusion": "legitimate_access",
+   "conditions": [
+    {
+     "attr": "behavioural_biometrics_score",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "contact_detail_changed_72h",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "credential_leak_hit",
+   "sources": [
+    "HIBP_Enterprise",
+    "DarkWebMonitoring",
+    "InternalBreachRepo"
+   ],
+   "min_variants": 2,
+   "window_days": 60
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "account takeover detection"
+}

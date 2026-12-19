@@ -1,0 +1,312 @@
+{
+ "name": "t417_cnp_authorisation_risk_policy_417",
+ "theme": "Real-time authorisation decisioning for card-not-present e-commerce transactions, combining device intelligence, authentication outcome, behavioural peer comparison and model score.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "cvv_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AuthorisationHost"
+  },
+  {
+   "name": "avs_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AuthorisationHost"
+  },
+  {
+   "name": "velocity_attempts_1h",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CardAuthStream"
+  },
+  {
+   "name": "ml_fraud_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "FraudScoringEngine"
+  },
+  {
+   "name": "device_blocklist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ConsortiumDeviceRegistry"
+  },
+  {
+   "name": "email_breach_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ThreatIntelFeed"
+  },
+  {
+   "name": "threeds_authenticated",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ACS_3DS_Server"
+  },
+  {
+   "name": "amount_vs_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "CustomerBehaviourProfile"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreCardIssuing"
+  }
+ ],
+ "predicate": {
+  "name": "cnp_transaction_risk",
+  "values": [
+   "suspected_fraud",
+   "likely_genuine"
+  ],
+  "decisions": {
+   "suspected_fraud": "Decline the authorisation and place a temporary block on the card",
+   "likely_genuine": "Approve the authorisation"
+  },
+  "escalate": "Route to a fraud analyst for manual review before responding to the authorisation request"
+ },
+ "rules": [
+  {
+   "id": "CNP-BLK-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "device_blocklist_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "velocity_attempts_1h",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "CNP-AUTH-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "threeds_authenticated",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "amount_vs_median_ratio",
+     "op": "le",
+     "value": 2.0
+    }
+   ]
+  },
+  {
+   "id": "CNP-CLR-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "threeds_authenticated",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "device_blocklist_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "email_breach_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CNP-MLX-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "ml_fraud_score",
+     "op": "ge",
+     "value": 900
+    },
+    {
+     "attr": "cvv_mismatch",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CNP-MIS-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-11-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "cvv_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "avs_mismatch",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CNP-SCR-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "ml_fraud_score",
+     "op": "ge",
+     "value": 750
+    }
+   ]
+  },
+  {
+   "id": "CNP-NEW-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-02-20",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "email_breach_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "amount_vs_median_ratio",
+     "op": "ge",
+     "value": 5.0
+    }
+   ]
+  },
+  {
+   "id": "CNP-LOW-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-05-01",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "ml_fraud_score",
+     "op": "le",
+     "value": 200
+    },
+    {
+     "attr": "avs_mismatch",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "device_blocklist_hit",
+   "sources": [
+    "ConsortiumDeviceRegistry",
+    "internal_device_blocklist"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "email_breach_hit",
+   "sources": [
+    "ThreatIntelFeed",
+    "breach_corpus_monitor"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "card-not-present fraud authorisation"
+}

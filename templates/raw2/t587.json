@@ -1,0 +1,359 @@
+{
+ "name": "t587_remittance_corridor_velocity_review_587",
+ "theme": "Alert review for consumer cross-border remittances, weighing structuring and velocity signals against established-customer and licensed-payroll evidence.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "transfer_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_core"
+  },
+  {
+   "name": "corridor_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "sanctioned_adjacent"
+   ],
+   "pramana": "shabda",
+   "source": "corridor_risk_register"
+  },
+  {
+   "name": "sender_kyc_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified",
+    "pending",
+    "expired"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "transfers_last_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_core"
+  },
+  {
+   "name": "recipient_new_beneficiary",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "beneficiary_registry"
+  },
+  {
+   "name": "structuring_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "aml_ml_scoring"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "screening_hub"
+  },
+  {
+   "name": "sender_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 360.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "is_licensed_payroll_program",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_onboarding"
+  },
+  {
+   "name": "purpose_consistent_with_profile",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "declared_purpose_forms"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "hold_payment_and_open_investigation_case",
+   "not_suspicious": "release_payment_and_close_alert"
+  },
+  "escalate": "refer_to_senior_aml_analyst"
+ },
+ "rules": [
+  {
+   "id": "R-PAYROLL-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "is_licensed_payroll_program",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sender_kyc_status",
+     "op": "eq",
+     "value": "verified"
+    }
+   ]
+  },
+  {
+   "id": "R-STRUCT-VELOCITY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "transfers_last_7d",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "R-ESTABLISHED-CONSISTENT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "sender_tenure_months",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "purpose_consistent_with_profile",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-ADVERSE-MEDIA",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2020-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "transfer_amount_usd",
+     "op": "ge",
+     "value": 2000
+    }
+   ]
+  },
+  {
+   "id": "R-KYC-LAPSE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sender_kyc_status",
+     "op": "in",
+     "value": [
+      "pending",
+      "expired"
+     ]
+    },
+    {
+     "attr": "transfer_amount_usd",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "R-VELOCITY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "transfers_last_7d",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "R-VELOCITY",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "transfers_last_7d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "transfer_amount_usd",
+     "op": "ge",
+     "value": 3000
+    }
+   ]
+  },
+  {
+   "id": "R-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-11-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "R-NEWBEN-HIGHRISK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "recipient_new_beneficiary",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "corridor_risk_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "sanctioned_adjacent"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-LOWRISK-SMALL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "corridor_risk_tier",
+     "op": "eq",
+     "value": "low"
+    },
+    {
+     "attr": "transfer_amount_usd",
+     "op": "lt",
+     "value": 1500
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check",
+    "internal_watchlist",
+    "news_aggregator"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "cross-border remittance monitoring"
+}

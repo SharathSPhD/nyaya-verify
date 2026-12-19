@@ -1,0 +1,324 @@
+{
+ "name": "t861_cash_intensive_business_monitoring_861",
+ "theme": "Ongoing monitoring of cash-intensive merchants such as laundromats, car washes and vending operators for structuring and revenue mismatch.",
+ "subject_kind": "merchant",
+ "attributes": [
+  {
+   "name": "business_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "laundromat",
+    "restaurant",
+    "car_wash",
+    "convenience_store",
+    "vending_operator",
+    "parking_operator",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Customer_Master_Data"
+  },
+  {
+   "name": "monthly_cash_deposits_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core_Banking_Ledger"
+  },
+  {
+   "name": "declared_monthly_revenue_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 10000000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Onboarding_KYC_Form"
+  },
+  {
+   "name": "cash_to_declared_revenue_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Transaction_Monitoring_Analytics"
+  },
+  {
+   "name": "deposits_just_below_10k_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Cash_Deposit_Monitor"
+  },
+  {
+   "name": "peer_cash_deposit_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Group_Benchmarking"
+  },
+  {
+   "name": "multi_branch_deposit_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Branch_Teller_System"
+  },
+  {
+   "name": "pos_sales_reconciles_to_deposits",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "POS_Processor_Feed"
+  },
+  {
+   "name": "ctr_exemption_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CTR_Exemption_Registry"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse_Media_Aggregator"
+  },
+  {
+   "name": "prior_sar_or_314b_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Case_Management_System"
+  },
+  {
+   "name": "third_party_cash_deposit_share",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Cash_Deposit_Monitor"
+  },
+  {
+   "name": "account_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core_Banking_Ledger"
+  }
+ ],
+ "predicate": {
+  "name": "cash_activity_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "open_edd_case_and_evaluate_sar_filing",
+   "not_suspicious": "close_alert_and_retain_rationale"
+  },
+  "escalate": "refer_to_bsa_officer_for_manual_decision"
+ },
+ "rules": [
+  {
+   "id": "CIB-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "deposits_just_below_10k_count_30d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "multi_branch_deposit_count_30d",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "CIB-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "pos_sales_reconciles_to_deposits",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_cash_deposit_zscore",
+     "op": "lt",
+     "value": 1.0
+    },
+    {
+     "attr": "account_age_months",
+     "op": "ge",
+     "value": 24
+    }
+   ]
+  },
+  {
+   "id": "CIB-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "ctr_exemption_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_to_declared_revenue_ratio",
+     "op": "le",
+     "value": 1.15
+    },
+    {
+     "attr": "prior_sar_or_314b_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CIB-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_to_declared_revenue_ratio",
+     "op": "ge",
+     "value": 1.6
+    },
+    {
+     "attr": "business_type",
+     "op": "in",
+     "value": [
+      "laundromat",
+      "car_wash",
+      "vending_operator"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CIB-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "third_party_cash_deposit_share",
+     "op": "ge",
+     "value": 0.35
+    },
+    {
+     "attr": "peer_cash_deposit_zscore",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  },
+  {
+   "id": "CIB-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "monthly_cash_deposits_usd",
+     "op": "ge",
+     "value": 250000
+    },
+    {
+     "attr": "declared_monthly_revenue_usd",
+     "op": "lt",
+     "value": 100000
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_db",
+    "pep_sanctions_screening",
+    "business_registry_news"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  },
+  {
+   "attr": "prior_sar_or_314b_hit",
+   "sources": [
+    "internal_case_management",
+    "fincen_314b_requests"
+   ],
+   "min_variants": 2,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "cash-intensive business monitoring"
+}

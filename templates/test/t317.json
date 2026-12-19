@@ -1,0 +1,409 @@
+{
+ "name": "t317_app_scam_payment_review_mule_and_coercion_policy_317",
+ "theme": "Review of outbound faster-payment transfers for authorised push payment scam risk, combining payee-side mule intelligence, customer-session coercion signals and an override for established, clean payees.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payment_amount_gbp",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_core"
+  },
+  {
+   "name": "amount_vs_90d_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "behavioural_analytics"
+  },
+  {
+   "name": "new_payee_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payee_management_service"
+  },
+  {
+   "name": "payee_account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "receiving_bank_confirmation_feed"
+  },
+  {
+   "name": "cop_name_match_failed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "confirmation_of_payee_gateway"
+  },
+  {
+   "name": "customer_on_live_call_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "mobile_session_telemetry"
+  },
+  {
+   "name": "remote_access_tool_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_integrity_service"
+  },
+  {
+   "name": "scam_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "app_scam_ml_scorer"
+  },
+  {
+   "name": "receiving_bank_mule_report",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "inter_bank_fraud_notifications"
+  },
+  {
+   "name": "customer_vulnerability_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_care_register"
+  },
+  {
+   "name": "prior_payments_to_payee_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_history_store"
+  },
+  {
+   "name": "stated_purpose_inconsistent_with_payee",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "intervention_call_notes"
+  },
+  {
+   "name": "mule_network_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "mule_graph_search"
+  },
+  {
+   "name": "payee_adverse_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "external_scam_report_search"
+  }
+ ],
+ "predicate": {
+  "name": "app_scam_suspicion",
+  "values": [
+   "scam_suspected",
+   "no_scam_indicated"
+  ],
+  "decisions": {
+   "scam_suspected": "hold_payment_and_refer_to_fraud_ops_for_customer_contact",
+   "no_scam_indicated": "release_payment_and_close_alert"
+  },
+  "escalate": "escalate_to_senior_fraud_analyst_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "APP-NEG-ESTABLISHED-CLEAN-PAYEE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "no_scam_indicated",
+   "conditions": [
+    {
+     "attr": "prior_payments_to_payee_count",
+     "op": "ge",
+     "value": 12
+    },
+    {
+     "attr": "new_payee_flag",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "remote_access_tool_detected",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "mule_network_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "APP-POS-MULE-REPORTED-BY-BANK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "receiving_bank_mule_report",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_amount_gbp",
+     "op": "ge",
+     "value": 500
+    }
+   ]
+  },
+  {
+   "id": "APP-POS-REMOTE-ACCESS-COACHED-NEW-PAYEE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "remote_access_tool_detected",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_on_live_call_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "new_payee_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "APP-POS-MULE-GRAPH-HIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "mule_network_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_amount_gbp",
+     "op": "ge",
+     "value": 250
+    }
+   ]
+  },
+  {
+   "id": "APP-IND-HIGH-MODEL-SCORE-NEW-PAYEE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "scam_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "new_payee_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "APP-IND-YOUNG-MISMATCHED-PAYEE-SPIKE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "cop_name_match_failed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_account_age_days",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "amount_vs_90d_median_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "APP-IND-VULNERABLE-ON-CALL-STORY-MISMATCH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-01-15",
+   "effective_to": null,
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "customer_on_live_call_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "stated_purpose_inconsistent_with_payee",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_vulnerability_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "APP-NEG-LOW-RISK-CLEAN-SEARCH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "no_scam_indicated",
+   "conditions": [
+    {
+     "attr": "scam_model_score",
+     "op": "le",
+     "value": 0.2
+    },
+    {
+     "attr": "amount_vs_90d_median_ratio",
+     "op": "lt",
+     "value": 2
+    },
+    {
+     "attr": "payee_adverse_report_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "cop_name_match_failed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "APP-IND-REPEAT-PAYEE-MODERATE-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-08-01",
+   "effective_to": null,
+   "conclusion": "no_scam_indicated",
+   "conditions": [
+    {
+     "attr": "prior_payments_to_payee_count",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "scam_model_score",
+     "op": "lt",
+     "value": 0.4
+    },
+    {
+     "attr": "payee_account_age_days",
+     "op": "ge",
+     "value": 365
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "mule_network_hit",
+   "sources": [
+    "national_fraud_database",
+    "internal_mule_graph"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "payee_adverse_report_found",
+   "sources": [
+    "receiving_bank_reports",
+    "consumer_scam_reports_db",
+    "payee_sort_code_watchlist"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "authorised push payment scam review"
+}

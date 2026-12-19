@@ -1,0 +1,273 @@
+{
+ "name": "t210_correspondent_respondent_bank_edd_triage_v210",
+ "theme": "Triage of respondent-bank relationships in correspondent banking due diligence, deciding between enhanced due diligence escalation and standard-risk maintenance based on jurisdiction, structure, nested-account usage and activity profile.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "respondent_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "regulated_bank",
+    "offshore_bank",
+    "money_service_business",
+    "payment_institution"
+   ],
+   "pramana": "pratyaksha",
+   "source": "KYC_CounterpartyMaster"
+  },
+  {
+   "name": "jurisdiction_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "tier1_low",
+    "tier2_medium",
+    "tier3_high",
+    "tier4_listed"
+   ],
+   "pramana": "shabda",
+   "source": "FATF_Basel_Country_Risk_Feed"
+  },
+  {
+   "name": "is_shell_bank",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Wolfsberg_CBDDQ_Response"
+  },
+  {
+   "name": "nested_account_usage",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Wolfsberg_CBDDQ_Response"
+  },
+  {
+   "name": "pep_board_members_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PEP_Screening_Engine"
+  },
+  {
+   "name": "monthly_usd_clearing_volume_m",
+   "type": "float",
+   "min": 0.0,
+   "max": 2000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Nostro_Clearing_Ledger"
+  },
+  {
+   "name": "alert_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "CB_Risk_Scoring_Model"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Group_Analytics"
+  },
+  {
+   "name": "adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Adverse_Media_Aggregator"
+  }
+ ],
+ "predicate": {
+  "name": "relationship_risk",
+  "values": [
+   "high_risk",
+   "standard_risk"
+  ],
+  "decisions": {
+   "high_risk": "Open enhanced due diligence case, restrict new clearing products pending senior approval",
+   "standard_risk": "Maintain relationship under periodic review cycle"
+  },
+  "escalate": "Refer to Correspondent Banking Risk Committee"
+ },
+ "rules": [
+  {
+   "id": "CB-CLEAR-REGLOW",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "standard_risk",
+   "conditions": [
+    {
+     "attr": "respondent_type",
+     "op": "eq",
+     "value": "regulated_bank"
+    },
+    {
+     "attr": "jurisdiction_risk_tier",
+     "op": "eq",
+     "value": "tier1_low"
+    }
+   ]
+  },
+  {
+   "id": "CB-SHELL-PROHIBIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2019-06-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "is_shell_bank",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CB-LISTED-JURIS",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-02-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "jurisdiction_risk_tier",
+     "op": "eq",
+     "value": "tier4_listed"
+    }
+   ]
+  },
+  {
+   "id": "CB-NESTED-VOL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "nested_account_usage",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "monthly_usd_clearing_volume_m",
+     "op": "gt",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "CB-NESTED-VOL",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "nested_account_usage",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "monthly_usd_clearing_volume_m",
+     "op": "gt",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "CB-PEER-ANOMALY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "alert_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "gt",
+     "value": 2.5
+    }
+   ]
+  },
+  {
+   "id": "CB-LOWACTIVITY-NOPEP",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "standard_risk",
+   "conditions": [
+    {
+     "attr": "pep_board_members_count",
+     "op": "le",
+     "value": 0
+    },
+    {
+     "attr": "monthly_usd_clearing_volume_m",
+     "op": "lt",
+     "value": 10
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_found",
+   "sources": [
+    "Factiva",
+    "LexisNexis_WorldCompliance",
+    "Internal_Case_Database"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "correspondent banking due diligence"
+}

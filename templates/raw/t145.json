@@ -1,0 +1,270 @@
+{
+ "name": "t145_hts_shared_housing_travel_ad_payment_review_145",
+ "theme": "Detecting financial indicators of human trafficking and sexual or labor exploitation, such as structured cash, shared housing, third-party travel bookings and escort-ad payments, in retail and small-business accounts.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "le_referral_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "FIU_Referral_Portal"
+  },
+  {
+   "name": "adverse_media_trafficking_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "NewsScreen"
+  },
+  {
+   "name": "typology_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "TraffickingTypologyModel_v3"
+  },
+  {
+   "name": "shared_address_account_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_AddressGraph"
+  },
+  {
+   "name": "escort_ad_platform_payments_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CardProcessor_MCC_Feed"
+  },
+  {
+   "name": "unrelated_traveler_bookings_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TravelMerchant_TxnStore"
+  },
+  {
+   "name": "cash_intensity_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerGroupAnalytics"
+  },
+  {
+   "name": "verified_payroll_employer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PayrollVerification_DB"
+  },
+  {
+   "name": "structured_cash_deposit_count_14d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking_Ledger"
+  }
+ ],
+ "predicate": {
+  "name": "trafficking_suspicion",
+  "values": [
+   "suspected_trafficking_activity",
+   "no_trafficking_indication"
+  ],
+  "decisions": {
+   "suspected_trafficking_activity": "File SAR with human trafficking keyword and place account under enhanced monitoring",
+   "no_trafficking_indication": "Close alert with documented rationale and no filing"
+  },
+  "escalate": "Refer to senior financial crime investigator for manual review"
+ },
+ "rules": [
+  {
+   "id": "HTS-LE-CONFIRMED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "suspected_trafficking_activity",
+   "conditions": [
+    {
+     "attr": "le_referral_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "typology_model_score",
+     "op": "ge",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "HTS-STRUCT-HOUSING",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_trafficking_activity",
+   "conditions": [
+    {
+     "attr": "structured_cash_deposit_count_14d",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "shared_address_account_count",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "HTS-STRUCT-HOUSING",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_trafficking_activity",
+   "conditions": [
+    {
+     "attr": "structured_cash_deposit_count_14d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "shared_address_account_count",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "cash_intensity_vs_peer_ratio",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "HTS-AD-TRAVEL-PATTERN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-15",
+   "effective_to": null,
+   "conclusion": "suspected_trafficking_activity",
+   "conditions": [
+    {
+     "attr": "escort_ad_platform_payments_30d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "unrelated_traveler_bookings_30d",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "HTS-CLEAN-PAYROLL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2024-02-15",
+   "effective_to": null,
+   "conclusion": "no_trafficking_indication",
+   "conditions": [
+    {
+     "attr": "verified_payroll_employer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_trafficking_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "le_referral_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "HTS-MODEL-PEER-CASH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_trafficking_activity",
+   "conditions": [
+    {
+     "attr": "typology_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "cash_intensity_vs_peer_ratio",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_trafficking_hit",
+   "sources": [
+    "NewsScreen",
+    "NGO_Watchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "le_referral_match",
+   "sources": [
+    "FIU_Referral_Portal",
+    "LE_Information_Requests"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "human-trafficking financial indicators"
+}

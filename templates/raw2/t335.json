@@ -1,0 +1,324 @@
+{
+ "name": "t335_chargeback_friendly_fraud_review_335",
+ "theme": "Triage of card-not-present chargebacks to separate friendly fraud (cardholder-initiated false disputes) from genuine unauthorized or non-delivery disputes.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "delivery_confirmed_with_signature",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "carrier_tracking"
+  },
+  {
+   "name": "customer_prior_chargebacks_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dispute_ledger"
+  },
+  {
+   "name": "days_since_delivery",
+   "type": "int",
+   "min": 0.0,
+   "max": 365.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_management"
+  },
+  {
+   "name": "device_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "device_graph"
+  },
+  {
+   "name": "refund_requested_before_dispute",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_support_crm"
+  },
+  {
+   "name": "cardholder_fraud_affidavit_filed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "issuer_dispute_document"
+  },
+  {
+   "name": "order_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_gateway"
+  },
+  {
+   "name": "peer_chargeback_ratio_vs_segment",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "risk_analytics"
+  },
+  {
+   "name": "ip_geo_distance_km",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "fraud_gateway"
+  },
+  {
+   "name": "ato_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "identity_theft_registry"
+  }
+ ],
+ "predicate": {
+  "name": "dispute_legitimacy",
+  "values": [
+   "friendly_fraud",
+   "genuine_dispute"
+  ],
+  "decisions": {
+   "friendly_fraud": "reject_chargeback_and_submit_representment",
+   "genuine_dispute": "accept_chargeback_and_refund_cardholder"
+  },
+  "escalate": "route_to_senior_dispute_analyst"
+ },
+ "rules": [
+  {
+   "id": "FF-SIGNED-DEVICE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "delivery_confirmed_with_signature",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "device_match_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "GD-AFFIDAVIT-GEO",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "genuine_dispute",
+   "conditions": [
+    {
+     "attr": "cardholder_fraud_affidavit_filed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ip_geo_distance_km",
+     "op": "ge",
+     "value": 3000
+    }
+   ]
+  },
+  {
+   "id": "GD-ATO-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "genuine_dispute",
+   "conditions": [
+    {
+     "attr": "ato_report_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "FF-REPEAT-REFUND",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "customer_prior_chargebacks_12m",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "refund_requested_before_dispute",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "FF-REPEAT-REFUND",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "customer_prior_chargebacks_12m",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "refund_requested_before_dispute",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "FF-IND-HISTORY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "customer_prior_chargebacks_12m",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "FF-IND-DOUBLE-DIP",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "refund_requested_before_dispute",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "GD-IND-NO-DELIVERY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "genuine_dispute",
+   "conditions": [
+    {
+     "attr": "delivery_confirmed_with_signature",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "days_since_delivery",
+     "op": "gt",
+     "value": 45
+    }
+   ]
+  },
+  {
+   "id": "FF-IND-PEER-RATIO",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "peer_chargeback_ratio_vs_segment",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  },
+  {
+   "id": "GD-IND-NEW-DEVICE-HIGH-VALUE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "genuine_dispute",
+   "conditions": [
+    {
+     "attr": "device_match_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "order_amount_usd",
+     "op": "ge",
+     "value": 500
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "ato_report_found",
+   "sources": [
+    "identity_theft_registry",
+    "internal_ato_case_log"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "chargeback and friendly-fraud review"
+}

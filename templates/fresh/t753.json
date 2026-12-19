@@ -1,0 +1,272 @@
+{
+ "name": "t753_wallet_topup_abuse_card_cycling_policy_753",
+ "theme": "Detects e-wallet top-up abuse, such as stolen-card cycling and rapid cash-out of topped-up funds, while protecting tenured verified users and payroll-funded top-ups.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "topups_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "WalletLedger"
+  },
+  {
+   "name": "distinct_funding_cards_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CardVault"
+  },
+  {
+   "name": "outbound_transfer_share_7d",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "WalletLedger"
+  },
+  {
+   "name": "chargeback_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "DisputeManager"
+  },
+  {
+   "name": "device_cluster_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "DeviceGraphModel"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AccountMaster"
+  },
+  {
+   "name": "kyc_tier_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYCPlatform"
+  },
+  {
+   "name": "payroll_linked_topup",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "EmployerPayrollFeed"
+  },
+  {
+   "name": "peer_topup_volume_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 25.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBenchmarkEngine"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "NewsScreeningVendor"
+  }
+ ],
+ "predicate": {
+  "name": "topup_abuse_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Freeze wallet top-ups, hold outbound transfers and open a fraud investigation case",
+   "not_suspicious": "Close the alert and restore standard top-up limits"
+  },
+  "escalate": "Route to a senior financial-crime analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "VY-PAYROLL-CLEAN-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "payroll_linked_topup",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "chargeback_count_90d",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "VY-CARD-CYCLING-CASHOUT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "distinct_funding_cards_30d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "outbound_transfer_share_7d",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "VY-TENURED-VERIFIED-USER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "kyc_tier_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "IND-TOPUP-VELOCITY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-15",
+   "effective_to": "2026-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "topups_24h",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "IND-TOPUP-VELOCITY",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2026-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "topups_24h",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "device_cluster_risk_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "IND-NEW-ACCOUNT-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-05-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_topup_volume_zscore",
+     "op": "ge",
+     "value": 3.5
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "IND-REPEAT-CHARGEBACKS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "chargeback_count_90d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "worldcheck_media_db",
+    "internal_case_archive",
+    "open_web_news_screen"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "e-wallet top-up abuse"
+}

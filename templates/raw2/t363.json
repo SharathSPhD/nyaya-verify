@@ -1,0 +1,425 @@
+{
+ "name": "t363_correspondent_bank_respondent_due_diligence_363",
+ "theme": "Periodic due diligence review of foreign respondent banks holding correspondent accounts, deciding whether to maintain or decline the relationship.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "respondent_country_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "prohibited"
+   ],
+   "pramana": "shabda",
+   "source": "Country Risk Matrix"
+  },
+  {
+   "name": "respondent_ownership_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "listed",
+    "state_owned",
+    "private",
+    "shell_unknown"
+   ],
+   "pramana": "shabda",
+   "source": "Corporate Registry Extract"
+  },
+  {
+   "name": "nested_services_offered",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "limited",
+    "payable_through",
+    "full_nested"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Correspondent Product Catalogue"
+  },
+  {
+   "name": "sanctions_list_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Sanctions Screening Engine"
+  },
+  {
+   "name": "wolfsberg_questionnaire_current",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Respondent Due Diligence Portal"
+  },
+  {
+   "name": "regulator_license_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Regulator Register Check"
+  },
+  {
+   "name": "adverse_media_hits_24m",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Adverse Media Screening"
+  },
+  {
+   "name": "peer_group_wire_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer Benchmarking Analytics"
+  },
+  {
+   "name": "annual_usd_clearing_volume_m",
+   "type": "float",
+   "min": 0.0,
+   "max": 100000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payments Clearing Ledger"
+  },
+  {
+   "name": "aml_program_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Respondent AML Program Scoring Model"
+  },
+  {
+   "name": "years_in_relationship",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Relationship Management CRM"
+  },
+  {
+   "name": "senior_mgmt_pep_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PEP Screening Service"
+  },
+  {
+   "name": "enforcement_action_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Regulatory Enforcement Search"
+  },
+  {
+   "name": "independent_audit_opinion_clean",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "External Auditor Report Repository"
+  }
+ ],
+ "predicate": {
+  "name": "relationship_standing",
+  "values": [
+   "approve_relationship",
+   "decline_relationship"
+  ],
+  "decisions": {
+   "approve_relationship": "Maintain the correspondent relationship and schedule the next periodic review",
+   "decline_relationship": "Restrict activity and initiate exit of the correspondent relationship"
+  },
+  "escalate": "Refer to the Correspondent Banking Committee for manual determination"
+ },
+ "rules": [
+  {
+   "id": "R-SANC-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "decline_relationship",
+   "conditions": [
+    {
+     "attr": "sanctions_list_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-SHELL-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "decline_relationship",
+   "conditions": [
+    {
+     "attr": "respondent_ownership_type",
+     "op": "eq",
+     "value": "shell_unknown"
+    },
+    {
+     "attr": "regulator_license_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-APPR-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "approve_relationship",
+   "conditions": [
+    {
+     "attr": "regulator_license_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "aml_program_score",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "wolfsberg_questionnaire_current",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "enforcement_action_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-NEST-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "decline_relationship",
+   "conditions": [
+    {
+     "attr": "nested_services_offered",
+     "op": "eq",
+     "value": "payable_through"
+    },
+    {
+     "attr": "peer_group_wire_volume_ratio",
+     "op": "gt",
+     "value": 5
+    },
+    {
+     "attr": "senior_mgmt_pep_count",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "R-LISTED-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "approve_relationship",
+   "conditions": [
+    {
+     "attr": "respondent_ownership_type",
+     "op": "in",
+     "value": [
+      "listed",
+      "state_owned"
+     ]
+    },
+    {
+     "attr": "respondent_country_risk_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "medium"
+     ]
+    },
+    {
+     "attr": "independent_audit_opinion_clean",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-AMED-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "decline_relationship",
+   "conditions": [
+    {
+     "attr": "adverse_media_hits_24m",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "R-AMED-06",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "decline_relationship",
+   "conditions": [
+    {
+     "attr": "adverse_media_hits_24m",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "aml_program_score",
+     "op": "lt",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "R-TIER-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "decline_relationship",
+   "conditions": [
+    {
+     "attr": "respondent_country_risk_tier",
+     "op": "eq",
+     "value": "high"
+    },
+    {
+     "attr": "annual_usd_clearing_volume_m",
+     "op": "gt",
+     "value": 500
+    },
+    {
+     "attr": "nested_services_offered",
+     "op": "in",
+     "value": [
+      "payable_through",
+      "full_nested"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-TENURE-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "approve_relationship",
+   "conditions": [
+    {
+     "attr": "years_in_relationship",
+     "op": "ge",
+     "value": 7
+    },
+    {
+     "attr": "aml_program_score",
+     "op": "ge",
+     "value": 65
+    },
+    {
+     "attr": "adverse_media_hits_24m",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "R-PEER-09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "decline_relationship",
+   "conditions": [
+    {
+     "attr": "peer_group_wire_volume_ratio",
+     "op": "gt",
+     "value": 8
+    },
+    {
+     "attr": "aml_program_score",
+     "op": "lt",
+     "value": 50
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "enforcement_action_found",
+   "sources": [
+    "OFAC Enforcement Releases",
+    "FinCEN Enforcement Actions",
+    "Home Regulator Enforcement Register"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 10,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "correspondent banking due diligence"
+}

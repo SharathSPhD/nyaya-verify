@@ -1,0 +1,346 @@
+{
+ "name": "t490_romance_investment_scam_victim_screen_490",
+ "theme": "Identify retail customers likely being coached into romance or investment scam payments, using payee, behavioural and testimony signals, with a firm override for verified low-risk payees.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "beneficiary_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "individual",
+    "crypto_exchange",
+    "investment_platform",
+    "utility",
+    "family_registered",
+    "merchant"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  },
+  {
+   "name": "payee_account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payee_bank_enrichment"
+  },
+  {
+   "name": "transfers_to_payee_30d_amount",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "scam_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "scam_detection_model_v3"
+  },
+  {
+   "name": "payee_registry_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_scam_registry"
+  },
+  {
+   "name": "peer_amount_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "customer_reports_online_only_contact",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "contact_centre_call_notes"
+  },
+  {
+   "name": "payee_relationship_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 240.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "customer_scam_warning_overridden",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "digital_banking_event_log"
+  },
+  {
+   "name": "in_branch_verification_completed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_case_management"
+  }
+ ],
+ "predicate": {
+  "name": "scam_victim_risk",
+  "values": [
+   "likely_victim",
+   "not_victim"
+  ],
+  "decisions": {
+   "likely_victim": "place_payment_hold_and_call_customer",
+   "not_victim": "release_payment_and_close_alert"
+  },
+  "escalate": "route_to_senior_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "RULE-NEWPAYEE-VELOCITY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "transfers_to_payee_30d_amount",
+     "op": "ge",
+     "value": 5000
+    },
+    {
+     "attr": "payee_account_age_days",
+     "op": "lt",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "RULE-NEWPAYEE-VELOCITY",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "transfers_to_payee_30d_amount",
+     "op": "ge",
+     "value": 3000
+    },
+    {
+     "attr": "payee_account_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "RULE-VERIFIED-LOWRISK-PAYEE-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "not_victim",
+   "conditions": [
+    {
+     "attr": "beneficiary_type",
+     "op": "in",
+     "value": [
+      "family_registered",
+      "utility"
+     ]
+    },
+    {
+     "attr": "in_branch_verification_completed",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RULE-REGISTRY-CONFIRMED-MULE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "payee_registry_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "scam_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "RULE-ESTABLISHED-PAYEE-NORMAL-AMOUNT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "not_victim",
+   "conditions": [
+    {
+     "attr": "payee_relationship_months",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "peer_amount_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "RULE-WARNING-OVERRIDDEN-SENIOR",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "customer_scam_warning_overridden",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 65
+    }
+   ]
+  },
+  {
+   "id": "RULE-AGED-PAYEE-LOW-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_victim",
+   "conditions": [
+    {
+     "attr": "payee_account_age_days",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "scam_model_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "RULE-CRYPTO-INVEST-PEER-SPIKE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "beneficiary_type",
+     "op": "in",
+     "value": [
+      "crypto_exchange",
+      "investment_platform"
+     ]
+    },
+    {
+     "attr": "peer_amount_ratio",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "RULE-ONLINE-ONLY-CONTACT-YOUNG-PAYEE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "customer_reports_online_only_contact",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_account_age_days",
+     "op": "lt",
+     "value": 180
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "payee_registry_hit",
+   "sources": [
+    "consortium_scam_registry",
+    "internal_case_history",
+    "adverse_media_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 9,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "romance and investment scam victim detection"
+}

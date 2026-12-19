@@ -1,0 +1,374 @@
+{
+ "name": "t892_pm_dealer_illicit_sourcing_policy_892",
+ "theme": "Alert review for a bullion and scrap precious metals dealer, separating illicit-sourcing or laundering-through-metal activity from routine trade flow.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "cash_purchase_amount_usd_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 2000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dealer_core_ledger"
+  },
+  {
+   "name": "metal_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "gold_bullion",
+    "silver_bullion",
+    "platinum_group",
+    "scrap_jewelry",
+    "numismatic"
+   ],
+   "pramana": "pratyaksha",
+   "source": "trade_capture_system"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail_investor",
+    "jeweler_trade",
+    "refiner",
+    "industrial_user",
+    "unverified_walk_in"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "origin_jurisdiction_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "elevated",
+    "high"
+   ],
+   "pramana": "pratyaksha",
+   "source": "jurisdiction_risk_matrix"
+  },
+  {
+   "name": "structuring_flag_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_engine"
+  },
+  {
+   "name": "buyback_within_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 365.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trade_capture_system"
+  },
+  {
+   "name": "third_party_payer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  },
+  {
+   "name": "assay_certificate_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "assay_lab_reports"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "counterparty_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ml_scoring_engine"
+  }
+ ],
+ "predicate": {
+  "name": "illicit_sourcing_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "hold_settlement_and_file_sar",
+   "not_suspicious": "release_settlement_and_close_alert"
+  },
+  "escalate": "route_to_senior_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "PM-REFINER-CLEARED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "customer_segment",
+     "op": "eq",
+     "value": "refiner"
+    },
+    {
+     "attr": "origin_jurisdiction_risk",
+     "op": "eq",
+     "value": "low"
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PM-STRUCT-THIRDPARTY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_flag_count_90d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "third_party_payer",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PM-PEER-BASELINE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "counterparty_risk_score",
+     "op": "le",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "PM-CASH-LARGE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_purchase_amount_usd_30d",
+     "op": "ge",
+     "value": 150000
+    },
+    {
+     "attr": "metal_type",
+     "op": "in",
+     "value": [
+      "gold_bullion",
+      "platinum_group"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PM-CASH-LARGE",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_purchase_amount_usd_30d",
+     "op": "ge",
+     "value": 100000
+    },
+    {
+     "attr": "metal_type",
+     "op": "in",
+     "value": [
+      "gold_bullion",
+      "platinum_group",
+      "silver_bullion"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PM-SCRAP-WALKIN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "metal_type",
+     "op": "eq",
+     "value": "scrap_jewelry"
+    },
+    {
+     "attr": "origin_jurisdiction_risk",
+     "op": "eq",
+     "value": "high"
+    },
+    {
+     "attr": "customer_segment",
+     "op": "eq",
+     "value": "unverified_walk_in"
+    }
+   ]
+  },
+  {
+   "id": "PM-ASSAY-MISMATCH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "assay_certificate_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "counterparty_risk_score",
+     "op": "ge",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "PM-QUICK-BUYBACK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyback_within_days",
+     "op": "le",
+     "value": 3
+    },
+    {
+     "attr": "cash_purchase_amount_usd_30d",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "PM-TRADE-ROUTINE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "customer_segment",
+     "op": "in",
+     "value": [
+      "jeweler_trade",
+      "industrial_user"
+     ]
+    },
+    {
+     "attr": "structuring_flag_count_90d",
+     "op": "le",
+     "value": 0
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check",
+    "dow_jones_adverse_media",
+    "internal_case_notes"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "precious metals dealer monitoring"
+}

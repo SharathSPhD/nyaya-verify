@@ -53,3 +53,36 @@ def bootstrap_diff_ci(a: list[int], b: list[int], resamples: int = 2000, conf: f
     lo = diffs[int((1 - conf) / 2 * resamples)]
     hi = diffs[min(resamples - 1, int((1 + conf) / 2 * resamples))]
     return lo, hi
+
+
+def cluster_bootstrap_mean(values: list[int], clusters: list[str], resamples: int = 2000,
+                           conf: float = 0.95, seed: int = 0) -> tuple[float, float]:
+    """Percentile CI for a proportion when items are grouped (worlds, scenario templates).
+
+    Whole clusters are resampled, so items sharing a world are not counted as independent.
+    """
+    rng = random.Random(seed)
+    groups: dict[str, list[int]] = {}
+    for v, c in zip(values, clusters):
+        groups.setdefault(c, []).append(v)
+    keys = list(groups)
+    stats = []
+    for _ in range(resamples):
+        k, n = 0, 0
+        for c in (rng.choice(keys) for _ in keys):
+            k += sum(groups[c]); n += len(groups[c])
+        stats.append(k / n)
+    stats.sort()
+    return stats[int((1 - conf) / 2 * resamples)], stats[min(resamples - 1, int((1 + conf) / 2 * resamples))]
+
+
+def cluster_wilson(values: list[int], clusters: list[str], conf: float = 0.95) -> dict:
+    """Conservative interval at the cluster level: a cluster 'succeeds' only if every item in it
+    does. With few clusters (scenario templates) this is the honest sample size.
+    """
+    groups: dict[str, list[int]] = {}
+    for v, c in zip(values, clusters):
+        groups.setdefault(c, []).append(v)
+    k = sum(all(g) for g in groups.values())
+    lo, hi = wilson(k, len(groups), conf)
+    return {"clusters": len(groups), "clusters_all_hit": k, "lo": round(lo, 4), "hi": round(hi, 4)}

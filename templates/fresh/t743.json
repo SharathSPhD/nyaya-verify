@@ -1,0 +1,300 @@
+{
+ "name": "t743_chargeback_friendly_fraud_review_743",
+ "theme": "Decide whether a card chargeback is friendly fraud to be represented to the issuer, or a legitimate dispute to be accepted, using delivery, device, compromise and dispute-history evidence.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "prior_disputes_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dispute_case_db"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "ip_geo_distance_km",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "geo_ip_service"
+  },
+  {
+   "name": "delivery_confirmed_signature",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "carrier_tracking_api"
+  },
+  {
+   "name": "device_match_original_order",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  },
+  {
+   "name": "customer_contacted_merchant_pre_dispute",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "crm_ticketing"
+  },
+  {
+   "name": "stolen_card_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "card_network_compromise_feed"
+  },
+  {
+   "name": "known_fraud_ring_link",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_fraud_db"
+  },
+  {
+   "name": "friendly_fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "dispute_ml_platform"
+  },
+  {
+   "name": "peer_dispute_rate_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "merchant_benchmark_service"
+  },
+  {
+   "name": "cardholder_claim_reason",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "unauthorized_use",
+    "item_not_received",
+    "not_as_described",
+    "duplicate_charge",
+    "subscription_cancelled"
+   ],
+   "pramana": "shabda",
+   "source": "issuer_dispute_notice"
+  },
+  {
+   "name": "channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "web",
+    "mobile_app",
+    "call_center",
+    "marketplace"
+   ],
+   "pramana": "pratyaksha",
+   "source": "order_management_system"
+  }
+ ],
+ "predicate": {
+  "name": "friendly_fraud_determination",
+  "values": [
+   "friendly_fraud",
+   "legitimate_dispute"
+  ],
+  "decisions": {
+   "friendly_fraud": "represent_chargeback_with_compelling_evidence",
+   "legitimate_dispute": "accept_chargeback_and_refund_cardholder"
+  },
+  "escalate": "route_to_senior_dispute_analyst"
+ },
+ "rules": [
+  {
+   "id": "FF-DELIVERED-DEVICE-MATCH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "delivery_confirmed_signature",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "device_match_original_order",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "LEG-COMPROMISED-CARD",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "stolen_card_report_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cardholder_claim_reason",
+     "op": "eq",
+     "value": "unauthorized_use"
+    }
+   ]
+  },
+  {
+   "id": "FF-SERIAL-DISPUTER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "prior_disputes_90d",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "FF-SERIAL-DISPUTER",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "prior_disputes_90d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "peer_dispute_rate_ratio",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  },
+  {
+   "id": "FF-MODEL-HIGH-DIGITAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "friendly_fraud_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "channel",
+     "op": "in",
+     "value": [
+      "web",
+      "mobile_app"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "LEG-PRE-DISPUTE-CONTACT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "customer_contacted_merchant_pre_dispute",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cardholder_claim_reason",
+     "op": "in",
+     "value": [
+      "not_as_described",
+      "subscription_cancelled"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "known_fraud_ring_link",
+   "sources": [
+    "consortium_fraud_db",
+    "internal_case_db"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  },
+  {
+   "attr": "stolen_card_report_found",
+   "sources": [
+    "card_network_compromise_feed",
+    "issuer_alert_inbox",
+    "internal_case_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 6,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "chargeback and friendly-fraud review"
+}

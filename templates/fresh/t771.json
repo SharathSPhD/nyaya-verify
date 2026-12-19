@@ -1,0 +1,316 @@
+{
+ "name": "t771_correspondent_respondent_bank_due_diligence_771",
+ "theme": "Correspondent banking due diligence on respondent institutions weighing nested-access and jurisdictional red flags against on-site review quality and intra-group supervision.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "cpi_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "transparency_international_cpi_feed"
+  },
+  {
+   "name": "nested_relationship_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "correspondent_ledger"
+  },
+  {
+   "name": "payable_through_accounts_offered",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "wolfsberg_cbddq_questionnaire"
+  },
+  {
+   "name": "shell_bank_dealings_attested_none",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "wolfsberg_cbddq_questionnaire"
+  },
+  {
+   "name": "monthly_clearing_volume_usd_mm",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "correspondent_ledger"
+  },
+  {
+   "name": "peer_respondent_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "respondent_peer_analytics"
+  },
+  {
+   "name": "regulator_enforcement_actions_5y",
+   "type": "int",
+   "min": 0.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "regulator_public_registers"
+  },
+  {
+   "name": "fatf_grey_or_black_listed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fatf_jurisdiction_list"
+  },
+  {
+   "name": "sanctions_exposure_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "sanctions_exposure_model"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "onsite_review_completed_12m",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "internal_audit_tracker"
+  },
+  {
+   "name": "intra_group_consolidated_supervision",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "group_legal_entity_register"
+  }
+ ],
+ "predicate": {
+  "name": "respondent_risk",
+  "values": [
+   "high_risk_relationship",
+   "acceptable_relationship"
+  ],
+  "decisions": {
+   "high_risk_relationship": "apply_enhanced_due_diligence_and_restrict_or_exit_relationship",
+   "acceptable_relationship": "approve_or_renew_relationship_on_standard_cycle"
+  },
+  "escalate": "submit_to_correspondent_banking_risk_committee"
+ },
+ "rules": [
+  {
+   "id": "R-INTRAGROUP-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "acceptable_relationship",
+   "conditions": [
+    {
+     "attr": "intra_group_consolidated_supervision",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "fatf_grey_or_black_listed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-PTANESTED-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "high_risk_relationship",
+   "conditions": [
+    {
+     "attr": "payable_through_accounts_offered",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "nested_relationship_count",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "R-DDCLEAN-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "acceptable_relationship",
+   "conditions": [
+    {
+     "attr": "onsite_review_completed_12m",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "regulator_enforcement_actions_5y",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "R-SANCTEXP-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "high_risk_relationship",
+   "conditions": [
+    {
+     "attr": "sanctions_exposure_score",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "cpi_score",
+     "op": "le",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "R-FATF-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "high_risk_relationship",
+   "conditions": [
+    {
+     "attr": "fatf_grey_or_black_listed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "monthly_clearing_volume_usd_mm",
+     "op": "ge",
+     "value": 250
+    }
+   ]
+  },
+  {
+   "id": "R-VOLSPIKE-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "high_risk_relationship",
+   "conditions": [
+    {
+     "attr": "peer_respondent_volume_ratio",
+     "op": "ge",
+     "value": 4.0
+    },
+    {
+     "attr": "monthly_clearing_volume_usd_mm",
+     "op": "ge",
+     "value": 100
+    }
+   ]
+  },
+  {
+   "id": "R-MEDIA-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "high_risk_relationship",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-LOWRISK-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "acceptable_relationship",
+   "conditions": [
+    {
+     "attr": "cpi_score",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "shell_bank_dealings_attested_none",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "regulator_enforcement_registers",
+    "internal_investigations_db"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "correspondent banking due diligence"
+}

@@ -1,0 +1,401 @@
+{
+ "name": "t438_elder_exploitation_alert_review_v438",
+ "theme": "Triage of elder financial exploitation alerts on retail deposit accounts, weighing coercion reports, third-party access, unusual outflows and verified authority documents.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 60.0,
+   "max": 110.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "withdrawal_ratio_to_90d_avg",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "transaction_monitoring"
+  },
+  {
+   "name": "cash_withdrawal_total_7d",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "new_third_party_signer_added",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "account_maintenance_log"
+  },
+  {
+   "name": "wire_to_new_foreign_beneficiary",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "teller_reported_coercion_concern",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "branch_incident_notes"
+  },
+  {
+   "name": "verified_poa_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "legal_document_vault"
+  },
+  {
+   "name": "elder_scam_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fraud_ml_platform"
+  },
+  {
+   "name": "peer_deviation_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "actor_relationship_to_holder",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "account_holder_self",
+    "family_member_poa",
+    "non_family_caregiver",
+    "financial_professional",
+    "unknown_third_party"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_party_registry"
+  },
+  {
+   "name": "aps_or_fraud_registry_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "aps_referral_db"
+  }
+ ],
+ "predicate": {
+  "name": "exploitation_suspicion",
+  "values": [
+   "suspected_exploitation",
+   "no_exploitation_concern"
+  ],
+  "decisions": {
+   "suspected_exploitation": "place_temporary_hold_and_refer_to_elder_protection_unit",
+   "no_exploitation_concern": "close_alert_with_no_action"
+  },
+  "escalate": "route_to_senior_elder_protection_analyst"
+ },
+ "rules": [
+  {
+   "id": "EEX-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "teller_reported_coercion_concern",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "new_third_party_signer_added",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_withdrawal_total_7d",
+     "op": "ge",
+     "value": 15000
+    }
+   ]
+  },
+  {
+   "id": "EEX-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "verified_poa_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "elder_scam_model_score",
+     "op": "le",
+     "value": 0.15
+    },
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "lt",
+     "value": 1.0
+    }
+   ]
+  },
+  {
+   "id": "EEX-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "actor_relationship_to_holder",
+     "op": "eq",
+     "value": "account_holder_self"
+    },
+    {
+     "attr": "teller_reported_coercion_concern",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "aps_or_fraud_registry_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "wire_to_new_foreign_beneficiary",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EEX-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-09-15",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "withdrawal_ratio_to_90d_avg",
+     "op": "ge",
+     "value": 4.0
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 75
+    }
+   ]
+  },
+  {
+   "id": "EEX-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "wire_to_new_foreign_beneficiary",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "elder_scam_model_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "EEX-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-20",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "actor_relationship_to_holder",
+     "op": "in",
+     "value": [
+      "non_family_caregiver",
+      "unknown_third_party"
+     ]
+    },
+    {
+     "attr": "new_third_party_signer_added",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EEX-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2020-05-04",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "aps_or_fraud_registry_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "wire_to_new_foreign_beneficiary",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EEX-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "cash_withdrawal_total_7d",
+     "op": "ge",
+     "value": 9000
+    }
+   ]
+  },
+  {
+   "id": "EEX-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-04-12",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "verified_poa_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "actor_relationship_to_holder",
+     "op": "in",
+     "value": [
+      "family_member_poa",
+      "financial_professional"
+     ]
+    },
+    {
+     "attr": "withdrawal_ratio_to_90d_avg",
+     "op": "lt",
+     "value": 2.0
+    }
+   ]
+  },
+  {
+   "id": "EEX-010",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "elder_scam_model_score",
+     "op": "lt",
+     "value": 0.25
+    },
+    {
+     "attr": "aps_or_fraud_registry_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "withdrawal_ratio_to_90d_avg",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "aps_or_fraud_registry_hit",
+   "sources": [
+    "aps_referral_db",
+    "internal_fraud_case_db",
+    "consumer_sentinel_extract"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 10,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "elder financial exploitation alerts"
+}

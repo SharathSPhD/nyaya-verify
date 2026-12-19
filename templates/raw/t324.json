@@ -1,0 +1,290 @@
+{
+ "name": "t324_vendor_payment_release_review_324",
+ "theme": "Pre-release review of vendor invoices in accounts payable to catch bank-detail swap, duplicate billing, and sanctioned or shell-vendor fraud, while clearing well-matched low-risk invoices.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "bank_details_changed_days_ago",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_vendor_master_audit_log"
+  },
+  {
+   "name": "invoice_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 10000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AP_invoice_system"
+  },
+  {
+   "name": "po_match_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "three_way_match",
+    "two_way_match",
+    "no_po"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ERP_procurement_module"
+  },
+  {
+   "name": "duplicate_invoice_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "invoice_dedup_model"
+  },
+  {
+   "name": "vendor_watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "third_party_screening_service"
+  },
+  {
+   "name": "approver_is_requester",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "workflow_approval_log"
+  },
+  {
+   "name": "vendor_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 36500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_vendor_master"
+  },
+  {
+   "name": "unit_price_deviation_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_price_benchmark_engine"
+  },
+  {
+   "name": "callback_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "treasury_callback_records"
+  },
+  {
+   "name": "invoice_just_below_approval_limit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AP_invoice_system"
+  },
+  {
+   "name": "vendor_risk_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "third_party_risk_scoring_model"
+  }
+ ],
+ "predicate": {
+  "name": "invoice_fraud_suspicion",
+  "values": [
+   "suspicious",
+   "cleared"
+  ],
+  "decisions": {
+   "suspicious": "Hold payment, freeze vendor record changes, and open a fraud referral",
+   "cleared": "Release payment in the normal payment run"
+  },
+  "escalate": "Route to senior procurement-fraud investigator for manual review"
+ },
+ "rules": [
+  {
+   "id": "SUS-BANKCHG-UNVERIFIED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "bank_details_changed_days_ago",
+     "op": "le",
+     "value": 30
+    },
+    {
+     "attr": "invoice_amount_usd",
+     "op": "ge",
+     "value": 50000
+    }
+   ]
+  },
+  {
+   "id": "SUS-BANKCHG-UNVERIFIED",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "bank_details_changed_days_ago",
+     "op": "le",
+     "value": 14
+    },
+    {
+     "attr": "callback_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SUS-WATCHLISTED-VENDOR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "vendor_watchlist_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CLR-MATCHED-SCREENED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "po_match_status",
+     "op": "eq",
+     "value": "three_way_match"
+    },
+    {
+     "attr": "vendor_watchlist_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SUS-EXACT-REBILL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_invoice_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "unit_price_deviation_pct",
+     "op": "le",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "CLR-ESTABLISHED-LOWRISK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "vendor_risk_model_score",
+     "op": "le",
+     "value": 20
+    },
+    {
+     "attr": "vendor_age_days",
+     "op": "ge",
+     "value": 730
+    }
+   ]
+  },
+  {
+   "id": "IND-SELF-APPROVED-NEAR-LIMIT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "invoice_just_below_approval_limit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "approver_is_requester",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "vendor_watchlist_hit",
+   "sources": [
+    "third_party_screening_service",
+    "internal_sanctions_list",
+    "adverse_media_feed"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "procurement and invoice fraud"
+}

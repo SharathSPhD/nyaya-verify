@@ -1,0 +1,315 @@
+{
+ "name": "t171_vendor_payment_integrity_review_171",
+ "theme": "Pre-release review of supplier invoices in accounts payable for bank-detail diversion, split invoicing, duplicate billing and insider-linked vendors.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "invoice_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 10000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ap_ledger"
+  },
+  {
+   "name": "vendor_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "vendor_master"
+  },
+  {
+   "name": "bank_details_changed_30d",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "vendor_master_audit_log"
+  },
+  {
+   "name": "bank_change_callback_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "treasury_callback_records"
+  },
+  {
+   "name": "duplicate_invoice_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "invoice_dedup_model"
+  },
+  {
+   "name": "three_way_match_passed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "erp_procurement_module"
+  },
+  {
+   "name": "vendor_address_matches_employee",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "hr_vendor_crossmatch"
+  },
+  {
+   "name": "amount_to_peer_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "spend_analytics_peer_benchmark"
+  },
+  {
+   "name": "requester_is_approver",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "workflow_engine"
+  },
+  {
+   "name": "debarment_or_sanctions_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening"
+  },
+  {
+   "name": "goods_receipt_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "warehouse_receiving_system"
+  },
+  {
+   "name": "invoices_below_approval_limit_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ap_ledger"
+  }
+ ],
+ "predicate": {
+  "name": "payment_risk",
+  "values": [
+   "suspicious",
+   "legitimate"
+  ],
+  "decisions": {
+   "suspicious": "hold_payment_and_refer_to_procurement_investigations",
+   "legitimate": "release_payment_in_normal_run"
+  },
+  "escalate": "escalate_to_procurement_integrity_committee"
+ },
+ "rules": [
+  {
+   "id": "CLR-MATCHED-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "three_way_match_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "goods_receipt_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "debarment_or_sanctions_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SUS-BANKCHG-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "bank_details_changed_30d",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "bank_change_callback_verified",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "invoice_amount_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "CLR-ESTAB-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "vendor_age_days",
+     "op": "ge",
+     "value": 1095
+    },
+    {
+     "attr": "three_way_match_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "duplicate_invoice_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "SUS-SPLIT-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2020-02-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "invoices_below_approval_limit_90d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "vendor_age_days",
+     "op": "lt",
+     "value": 180
+    }
+   ]
+  },
+  {
+   "id": "SUS-SPLIT-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "invoices_below_approval_limit_90d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "amount_to_peer_median_ratio",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  },
+  {
+   "id": "SUS-INSIDER-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "vendor_address_matches_employee",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "requester_is_approver",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SUS-DUP-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_invoice_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "three_way_match_passed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "debarment_or_sanctions_hit",
+   "sources": [
+    "sanctions_screening",
+    "internal_debarment_register",
+    "public_exclusion_lists"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "procurement and invoice fraud"
+}

@@ -1,0 +1,284 @@
+{
+ "name": "t164_app_scam_payee_review_hold_release_v164",
+ "theme": "Review of outbound authorised push payments flagged by the pre-release screen, to decide whether the payment is likely to be an authorised push payment scam and should be held or released.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payee_account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "PayeeBankAccountMetadataFeed"
+  },
+  {
+   "name": "payment_amount_gbp",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PaymentsGateway"
+  },
+  {
+   "name": "confirmation_of_payee_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "match",
+    "close_match",
+    "no_match",
+    "unavailable"
+   ],
+   "pramana": "pratyaksha",
+   "source": "CoP_Gateway"
+  },
+  {
+   "name": "customer_coached_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "SessionBehaviourModel"
+  },
+  {
+   "name": "payee_mule_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "IndustryMuleIntelligenceHub"
+  },
+  {
+   "name": "payment_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mobile_app",
+    "online_banking",
+    "telephone",
+    "branch"
+   ],
+   "pramana": "pratyaksha",
+   "source": "PaymentsGateway"
+  },
+  {
+   "name": "prior_payments_to_payee",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBankingLedger"
+  },
+  {
+   "name": "verified_callback_completed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CaseManagementSystem"
+  },
+  {
+   "name": "amount_vs_peer_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerGroupAnalytics"
+  }
+ ],
+ "predicate": {
+  "name": "app_scam_likelihood",
+  "values": [
+   "likely_scam",
+   "unlikely_scam"
+  ],
+  "decisions": {
+   "likely_scam": "Hold the payment and contact the customer through a verified channel before release",
+   "unlikely_scam": "Release the payment and close the alert"
+  },
+  "escalate": "Refer to a senior fraud operations analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "APP-R01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "unlikely_scam",
+   "conditions": [
+    {
+     "attr": "verified_callback_completed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_payments_to_payee",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "APP-R02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "likely_scam",
+   "conditions": [
+    {
+     "attr": "payee_mule_report_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "APP-R03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "unlikely_scam",
+   "conditions": [
+    {
+     "attr": "confirmation_of_payee_result",
+     "op": "eq",
+     "value": "match"
+    },
+    {
+     "attr": "amount_vs_peer_median_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "APP-R04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "likely_scam",
+   "conditions": [
+    {
+     "attr": "payee_account_age_days",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "payment_amount_gbp",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "APP-R05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "likely_scam",
+   "conditions": [
+    {
+     "attr": "customer_coached_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "payment_channel",
+     "op": "in",
+     "value": [
+      "telephone",
+      "online_banking"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "APP-R06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "likely_scam",
+   "conditions": [
+    {
+     "attr": "confirmation_of_payee_result",
+     "op": "in",
+     "value": [
+      "no_match",
+      "unavailable"
+     ]
+    },
+    {
+     "attr": "amount_vs_peer_median_ratio",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "APP-R07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "unlikely_scam",
+   "conditions": [
+    {
+     "attr": "prior_payments_to_payee",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "customer_coached_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "payee_mule_report_found",
+   "sources": [
+    "IndustryMuleIntelligenceHub",
+    "InternalMuleAccountRegister",
+    "CoP_MisuseReportsDB"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "authorised push payment scam review"
+}

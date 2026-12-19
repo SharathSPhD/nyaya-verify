@@ -1,0 +1,281 @@
+{
+ "name": "t176_re_purchase_aml_review_cash_pep_valuation_v176",
+ "theme": "Alert review of residential and commercial real-estate purchases for money-laundering risk, based on cash share, buyer ownership transparency, valuation anomalies and screening results.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "purchase_price_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 100000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "closing_system"
+  },
+  {
+   "name": "cash_portion_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "escrow_ledger"
+  },
+  {
+   "name": "buyer_is_legal_entity",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "beneficial_owner_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "buyer_pep_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "sanctions_pep_screening_vendor"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening_vendor"
+  },
+  {
+   "name": "price_deviation_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "comparable_sales_avm"
+  },
+  {
+   "name": "funds_jurisdiction_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "country_risk_engine"
+  },
+  {
+   "name": "properties_bought_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "land_registry_feed"
+  },
+  {
+   "name": "source_of_funds_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_management_system"
+  }
+ ],
+ "predicate": {
+  "name": "laundering_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_sar_and_hold_closing_review",
+   "not_suspicious": "clear_and_close_alert"
+  },
+  "escalate": "refer_to_senior_aml_officer"
+ },
+ "rules": [
+  {
+   "id": "RE-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_pep_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "source_of_funds_documented",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RE-02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_portion_pct",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "purchase_price_usd",
+     "op": "gt",
+     "value": 500000
+    }
+   ]
+  },
+  {
+   "id": "RE-02",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_portion_pct",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "purchase_price_usd",
+     "op": "gt",
+     "value": 750000
+    },
+    {
+     "attr": "buyer_is_legal_entity",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RE-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "price_deviation_pct",
+     "op": "gt",
+     "value": 35
+    },
+    {
+     "attr": "funds_jurisdiction_risk_score",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "properties_bought_12m",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "RE-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "source_of_funds_documented",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "beneficial_owner_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_portion_pct",
+     "op": "le",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "RE-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "purchase_price_usd",
+     "op": "le",
+     "value": 400000
+    },
+    {
+     "attr": "cash_portion_pct",
+     "op": "le",
+     "value": 5
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check",
+    "internal_case_db",
+    "regional_news_archive"
+   ],
+   "min_variants": 2,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "real-estate purchase AML review"
+}

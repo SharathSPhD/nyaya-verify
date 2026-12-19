@@ -1,0 +1,398 @@
+{
+ "name": "t809_wildlife_trafficking_proceeds_indicators_809",
+ "theme": "Screening of customers for proceeds of illegal wildlife trade using CITES status, licensing, transshipment and peer-pricing signals.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "species_cites_appendix",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "appendix_III",
+    "appendix_II",
+    "appendix_I"
+   ],
+   "pramana": "shabda",
+   "source": "customs_declaration_docs"
+  },
+  {
+   "name": "counterparty_jurisdiction_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "very_high"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payment_screening"
+  },
+  {
+   "name": "business_license_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "licensed_wildlife_dealer",
+    "licensed_zoo_or_sanctuary",
+    "taxidermy_studio",
+    "general_trading",
+    "timber_exporter",
+    "none_declared"
+   ],
+   "pramana": "shabda",
+   "source": "kyb_documents"
+  },
+  {
+   "name": "exotic_pet_sale_payment_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_acquiring_ledger"
+  },
+  {
+   "name": "structured_cash_share",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "cash_pattern_analytics"
+  },
+  {
+   "name": "transshipment_port_hops",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trade_finance_system"
+  },
+  {
+   "name": "valid_cites_permit_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "permit_registry"
+  },
+  {
+   "name": "wildlife_trade_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "wildlife_typology_model"
+  },
+  {
+   "name": "peer_invoice_value_deviation_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_pricing_benchmark"
+  },
+  {
+   "name": "online_marketplace_listing_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "web_intel_crawler"
+  },
+  {
+   "name": "wildlife_crime_watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "traffic_watchlist_screening"
+  }
+ ],
+ "predicate": {
+  "name": "wildlife_proceeds_suspicion",
+  "values": [
+   "suspected_wildlife_proceeds",
+   "no_wildlife_nexus"
+  ],
+  "decisions": {
+   "suspected_wildlife_proceeds": "file_str_and_restrict_account_pending_review",
+   "no_wildlife_nexus": "clear_alert"
+  },
+  "escalate": "refer_to_environmental_crime_analyst"
+ },
+ "rules": [
+  {
+   "id": "WL-R1",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-02-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspected_wildlife_proceeds",
+   "conditions": [
+    {
+     "attr": "species_cites_appendix",
+     "op": "eq",
+     "value": "appendix_I"
+    },
+    {
+     "attr": "valid_cites_permit_on_file",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "WL-R1",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspected_wildlife_proceeds",
+   "conditions": [
+    {
+     "attr": "species_cites_appendix",
+     "op": "in",
+     "value": [
+      "appendix_I",
+      "appendix_II"
+     ]
+    },
+    {
+     "attr": "valid_cites_permit_on_file",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "counterparty_jurisdiction_risk",
+     "op": "in",
+     "value": [
+      "high",
+      "very_high"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "WL-R2",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_wildlife_proceeds",
+   "conditions": [
+    {
+     "attr": "wildlife_trade_model_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "transshipment_port_hops",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "WL-R3",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "no_wildlife_nexus",
+   "conditions": [
+    {
+     "attr": "business_license_type",
+     "op": "in",
+     "value": [
+      "licensed_wildlife_dealer",
+      "licensed_zoo_or_sanctuary"
+     ]
+    },
+    {
+     "attr": "wildlife_crime_watchlist_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "peer_invoice_value_deviation_pct",
+     "op": "le",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "WL-R4",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_wildlife_proceeds",
+   "conditions": [
+    {
+     "attr": "exotic_pet_sale_payment_count_30d",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "structured_cash_share",
+     "op": "ge",
+     "value": 0.35
+    }
+   ]
+  },
+  {
+   "id": "WL-R5",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_wildlife_proceeds",
+   "conditions": [
+    {
+     "attr": "online_marketplace_listing_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "business_license_type",
+     "op": "eq",
+     "value": "none_declared"
+    }
+   ]
+  },
+  {
+   "id": "WL-R6",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-10-01",
+   "effective_to": null,
+   "conclusion": "suspected_wildlife_proceeds",
+   "conditions": [
+    {
+     "attr": "peer_invoice_value_deviation_pct",
+     "op": "ge",
+     "value": 150
+    },
+    {
+     "attr": "counterparty_jurisdiction_risk",
+     "op": "in",
+     "value": [
+      "high",
+      "very_high"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "WL-R7",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-07-01",
+   "effective_to": null,
+   "conclusion": "no_wildlife_nexus",
+   "conditions": [
+    {
+     "attr": "species_cites_appendix",
+     "op": "eq",
+     "value": "none"
+    },
+    {
+     "attr": "wildlife_trade_model_score",
+     "op": "le",
+     "value": 0.2
+    },
+    {
+     "attr": "structured_cash_share",
+     "op": "le",
+     "value": 0.05
+    }
+   ]
+  },
+  {
+   "id": "WL-R8",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-10-01",
+   "effective_to": null,
+   "conclusion": "suspected_wildlife_proceeds",
+   "conditions": [
+    {
+     "attr": "transshipment_port_hops",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "counterparty_jurisdiction_risk",
+     "op": "eq",
+     "value": "very_high"
+    }
+   ]
+  },
+  {
+   "id": "WL-R9",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "suspected_wildlife_proceeds",
+   "conditions": [
+    {
+     "attr": "online_marketplace_listing_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "species_cites_appendix",
+     "op": "eq",
+     "value": "appendix_I"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "wildlife_crime_watchlist_hit",
+   "sources": [
+    "traffic_wildlife_trade_db",
+    "interpol_environmental_security_notices",
+    "national_wildlife_crime_unit_list"
+   ],
+   "min_variants": 4,
+   "window_days": 1095
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "wildlife-trafficking proceeds indicators"
+}

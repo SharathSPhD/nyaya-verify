@@ -1,0 +1,395 @@
+{
+ "name": "t196_trafficking_financial_indicators_cross_channel_v196",
+ "theme": "Detect financial footprints of human trafficking and forced labour, such as funnel accounts, lodging and online-advert spend, structured cash and high-risk remittance corridors, while letting verified legitimate payroll activity clear false positives.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_deposit_branch_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "hotel_motel_spend_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 100000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor_feed"
+  },
+  {
+   "name": "adult_ad_platform_payments_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "merchant_category_analytics"
+  },
+  {
+   "name": "shared_phone_account_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_link_analysis"
+  },
+  {
+   "name": "funnel_account_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ml_funnel_detection_model"
+  },
+  {
+   "name": "structured_cash_below_threshold",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "aml_transaction_monitoring"
+  },
+  {
+   "name": "high_risk_corridor_remittance",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  },
+  {
+   "name": "employer_verified_payroll",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "employer_registry_attestation"
+  },
+  {
+   "name": "peer_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_benchmarking"
+  },
+  {
+   "name": "law_enforcement_referral",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fiu_case_management"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "salaried",
+    "student",
+    "sole_trader",
+    "cash_intensive_business",
+    "unemployed_or_unknown"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_profile"
+  }
+ ],
+ "predicate": {
+  "name": "trafficking_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "File suspicious activity report with the FIU and apply enhanced monitoring to linked accounts",
+   "not_suspicious": "Close the alert with a documented rationale and standard monitoring"
+  },
+  "escalate": "Route to a senior human-trafficking investigator for manual review"
+ },
+ "rules": [
+  {
+   "id": "TRF-OVERRIDE-PAYROLL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "employer_verified_payroll",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "law_enforcement_referral",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "funnel_account_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "TRF-LEA-REFERRAL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-05-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "law_enforcement_referral",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TRF-FUNNEL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "funnel_account_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "shared_phone_account_count",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "TRF-FUNNEL",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "funnel_account_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "shared_phone_account_count",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "cash_deposit_branch_count_7d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "TRF-BENIGN-PROFILE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "customer_segment",
+     "op": "in",
+     "value": [
+      "salaried",
+      "sole_trader"
+     ]
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "le",
+     "value": 3
+    },
+    {
+     "attr": "adult_ad_platform_payments_30d",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "TRF-LODGING-ADS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "hotel_motel_spend_30d",
+     "op": "ge",
+     "value": 2500
+    },
+    {
+     "attr": "adult_ad_platform_payments_30d",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "TRF-STRUCTURED-CASH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structured_cash_below_threshold",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposit_branch_count_7d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "customer_segment",
+     "op": "in",
+     "value": [
+      "student",
+      "unemployed_or_unknown"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TRF-CORRIDOR-DEVIATION",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "high_risk_corridor_remittance",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "TRF-MEDIA-CORRIDOR",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "high_risk_corridor_remittance",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TRF-LOW-ACTIVITY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "funnel_account_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "shared_phone_account_count",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "global_adverse_media_screening",
+    "local_news_archive",
+    "ngo_trafficking_watchlists"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "human-trafficking financial indicators"
+}

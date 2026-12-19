@@ -1,0 +1,343 @@
+{
+ "name": "t553_htf_layered_account_alert_policy_553",
+ "theme": "Detecting financial indicators of human trafficking and forced-labour proceeds in retail account activity, with explicit handling for conflicting firm rules.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "multi_party_deposits_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "structured_cash_deposits_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "wire_destination_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "very_high"
+   ],
+   "pramana": "anumana",
+   "source": "country_risk_model"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 7300.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "verified_payroll_employer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payroll_match_service"
+  },
+  {
+   "name": "account_holder_profile",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "student",
+    "migrant_worker",
+    "salaried",
+    "self_employed",
+    "unemployed"
+   ],
+   "pramana": "shabda",
+   "source": "kyc_document_store"
+  },
+  {
+   "name": "peer_deviation_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  },
+  {
+   "name": "law_enforcement_referral",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "case_management_system"
+  },
+  {
+   "name": "adult_services_ad_link_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "online_ad_linkage_model"
+  },
+  {
+   "name": "lodging_transport_spend_share",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_transaction_store"
+  },
+  {
+   "name": "channel_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "mobile_app",
+    "atm",
+    "third_party_agent"
+   ],
+   "pramana": "pratyaksha",
+   "source": "channel_event_log"
+  }
+ ],
+ "predicate": {
+  "name": "trafficking_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_str_and_open_enhanced_investigation",
+   "not_suspicious": "close_alert_no_further_action"
+  },
+  "escalate": "route_to_human_trafficking_unit_analyst"
+ },
+ "rules": [
+  {
+   "id": "HTF-MULTIDEP-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "multi_party_deposits_count_7d",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "structured_cash_deposits_30d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "wire_destination_risk",
+     "op": "in",
+     "value": [
+      "high",
+      "very_high"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "HTF-MULTIDEP-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "multi_party_deposits_count_7d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "structured_cash_deposits_30d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "wire_destination_risk",
+     "op": "in",
+     "value": [
+      "high",
+      "very_high"
+     ]
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 180
+    }
+   ]
+  },
+  {
+   "id": "HTF-PAYROLL-CLEAR-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_payroll_employer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_holder_profile",
+     "op": "eq",
+     "value": "salaried"
+    },
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "lt",
+     "value": 1.5
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "HTF-LEREF-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "law_enforcement_referral",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adult_services_ad_link_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "HTF-LODGING-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adult_services_ad_link_score",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "lodging_transport_spend_share",
+     "op": "ge",
+     "value": 0.4
+    },
+    {
+     "attr": "channel_type",
+     "op": "in",
+     "value": [
+      "third_party_agent",
+      "atm"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "HTF-PEERDEV-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "account_holder_profile",
+     "op": "in",
+     "value": [
+      "student",
+      "unemployed",
+      "migrant_worker"
+     ]
+    },
+    {
+     "attr": "channel_type",
+     "op": "eq",
+     "value": "mobile_app"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "internal_case_notes",
+    "sanctions_screening_db"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "human-trafficking financial indicators"
+}

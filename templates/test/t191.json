@@ -1,0 +1,354 @@
+{
+ "name": "t191_pb_sow_substantiation_review_v191",
+ "theme": "Private banking source-of-wealth review that decides whether a client's declared wealth origin is substantiated or needs enhanced follow-up, with an independently verified clear overriding other signals.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "declared_net_worth_musd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "KYC_Client_Questionnaire"
+  },
+  {
+   "name": "documented_wealth_coverage_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SoW_Document_Vault"
+  },
+  {
+   "name": "wealth_origin_independently_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Third_Party_Verification_Provider"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Factiva_Screening"
+  },
+  {
+   "name": "enforcement_or_litigation_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Court_Records_Aggregator"
+  },
+  {
+   "name": "pep_exposure",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PEP_Screening_Engine"
+  },
+  {
+   "name": "high_risk_jurisdiction_fund_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Wire_Transaction_Ledger"
+  },
+  {
+   "name": "cash_deposits_90d_musd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core_Banking"
+  },
+  {
+   "name": "third_party_funding_count_180d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Wire_Transaction_Ledger"
+  },
+  {
+   "name": "offshore_vehicle_layers",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Entity_Structure_Registry"
+  },
+  {
+   "name": "peer_wealth_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Benchmark_Engine"
+  },
+  {
+   "name": "sow_inconsistency_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "SoW_Narrative_Model"
+  },
+  {
+   "name": "account_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core_Banking"
+  }
+ ],
+ "predicate": {
+  "name": "sow_concern",
+  "values": [
+   "sow_not_substantiated",
+   "sow_substantiated"
+  ],
+  "decisions": {
+   "sow_not_substantiated": "place_relationship_on_enhanced_due_diligence_and_request_additional_wealth_evidence",
+   "sow_substantiated": "close_review_and_record_source_of_wealth_as_accepted"
+  },
+  "escalate": "refer_to_senior_compliance_committee"
+ },
+ "rules": [
+  {
+   "id": "SOW-CLEAR-VERIFIED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "sow_substantiated",
+   "conditions": [
+    {
+     "attr": "wealth_origin_independently_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "documented_wealth_coverage_pct",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "enforcement_or_litigation_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SOW-PEP-UNDOCUMENTED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "sow_not_substantiated",
+   "conditions": [
+    {
+     "attr": "pep_exposure",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "documented_wealth_coverage_pct",
+     "op": "lt",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "SOW-ADVERSE-LARGE-GAP",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "sow_not_substantiated",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "declared_net_worth_musd",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "documented_wealth_coverage_pct",
+     "op": "lt",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "SOW-HRJ-THIRDPARTY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "sow_not_substantiated",
+   "conditions": [
+    {
+     "attr": "high_risk_jurisdiction_fund_share_pct",
+     "op": "ge",
+     "value": 30
+    },
+    {
+     "attr": "third_party_funding_count_180d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "SOW-NARRATIVE-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "conclusion": "sow_not_substantiated",
+   "conditions": [
+    {
+     "attr": "sow_inconsistency_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "peer_wealth_deviation_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "SOW-CASH-LAYERING",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "sow_not_substantiated",
+   "conditions": [
+    {
+     "attr": "cash_deposits_90d_musd",
+     "op": "ge",
+     "value": 1
+    },
+    {
+     "attr": "offshore_vehicle_layers",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "SOW-DOCUMENTED-CONSISTENT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "sow_substantiated",
+   "conditions": [
+    {
+     "attr": "documented_wealth_coverage_pct",
+     "op": "ge",
+     "value": 75
+    },
+    {
+     "attr": "sow_inconsistency_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SOW-SEASONED-IN-PEER-RANGE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "sow_substantiated",
+   "conditions": [
+    {
+     "attr": "account_age_months",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "peer_wealth_deviation_ratio",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "Factiva_Screening",
+    "LexisNexis_Bridger",
+    "Internal_Case_Notes"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  },
+  {
+   "attr": "enforcement_or_litigation_hit",
+   "sources": [
+    "Court_Records_Aggregator",
+    "Regulator_Enforcement_Registers"
+   ],
+   "min_variants": 2,
+   "window_days": 1095
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "private banking source-of-wealth review"
+}

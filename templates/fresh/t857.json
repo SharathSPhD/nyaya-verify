@@ -1,0 +1,298 @@
+{
+ "name": "t857_loan_stacking_detection_857",
+ "theme": "Detection of applicants rapidly accumulating multiple unsecured loans across lenders before earlier obligations appear on bureau files.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "inquiries_last_14d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed"
+  },
+  {
+   "name": "new_tradelines_last_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed"
+  },
+  {
+   "name": "open_unsecured_loans",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed"
+  },
+  {
+   "name": "debt_to_income_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 5.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "underwriting_engine"
+  },
+  {
+   "name": "applications_across_lenders_72h",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_velocity_api"
+  },
+  {
+   "name": "income_overstatement_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 5.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "income_verification_model"
+  },
+  {
+   "name": "application_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "broker",
+    "direct_web",
+    "mobile_app",
+    "aggregator"
+   ],
+   "pramana": "pratyaksha",
+   "source": "loan_origination_system"
+  },
+  {
+   "name": "undisclosed_obligation_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "bureau_and_consortium_crosscheck"
+  },
+  {
+   "name": "refinance_payoff_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "lender_payoff_letter_repository"
+  },
+  {
+   "name": "months_on_book_primary_account",
+   "type": "int",
+   "min": 0.0,
+   "max": 240.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "salary_credit_regularity_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "cashflow_model"
+  },
+  {
+   "name": "peer_loan_count_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  }
+ ],
+ "predicate": {
+  "name": "stacking_risk",
+  "values": [
+   "stacking_suspected",
+   "no_stacking"
+  ],
+  "decisions": {
+   "stacking_suspected": "hold_disbursement_and_request_obligation_statements",
+   "no_stacking": "proceed_to_disbursement"
+  },
+  "escalate": "refer_to_credit_risk_manual_review"
+ },
+ "rules": [
+  {
+   "id": "STK-V-VERIFIED-REFI",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "no_stacking",
+   "conditions": [
+    {
+     "attr": "refinance_payoff_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "months_on_book_primary_account",
+     "op": "ge",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "STK-V-HIDDEN-DEBT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "undisclosed_obligation_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "income_overstatement_ratio",
+     "op": "ge",
+     "value": 1.3
+    }
+   ]
+  },
+  {
+   "id": "STK-V-INQUIRY-BURST",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-07-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "inquiries_last_14d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "new_tradelines_last_30d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "STK-V-STABLE-SALARIED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-07-01",
+   "effective_to": null,
+   "conclusion": "no_stacking",
+   "conditions": [
+    {
+     "attr": "salary_credit_regularity_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "months_on_book_primary_account",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "debt_to_income_ratio",
+     "op": "le",
+     "value": 0.35
+    }
+   ]
+  },
+  {
+   "id": "STK-I-INTERMEDIARY-VELOCITY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-15",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "application_channel",
+     "op": "in",
+     "value": [
+      "broker",
+      "aggregator"
+     ]
+    },
+    {
+     "attr": "applications_across_lenders_72h",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "STK-I-HEAVY-LEVERAGE-PEER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-15",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "peer_loan_count_percentile",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "debt_to_income_ratio",
+     "op": "ge",
+     "value": 0.55
+    },
+    {
+     "attr": "open_unsecured_loans",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "undisclosed_obligation_found",
+   "sources": [
+    "credit_bureau_a",
+    "credit_bureau_b",
+    "consortium_exchange"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "loan stacking detection"
+}

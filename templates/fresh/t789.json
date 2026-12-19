@@ -1,0 +1,313 @@
+{
+ "name": "t789_casino_gaming_aml_789",
+ "theme": "Player-account AML monitoring at a casino cage and gaming floor, balancing chip-walk and cash buy-in red flags against EDD-cleared and wealth-documented VIP play.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_buyin_24h_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Cage_System"
+  },
+  {
+   "name": "chip_redemption_without_play",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Table_Games_Tracking"
+  },
+  {
+   "name": "player_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "casual",
+    "regular",
+    "vip_high_limit",
+    "junket_patron"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Loyalty_CRM"
+  },
+  {
+   "name": "funding_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "cash",
+    "wire",
+    "casino_cheque",
+    "crypto_voucher",
+    "card"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Cage_System"
+  },
+  {
+   "name": "kyc_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified_edd",
+    "verified_standard",
+    "partial",
+    "unverified"
+   ],
+   "pramana": "pratyaksha",
+   "source": "KYC_Platform"
+  },
+  {
+   "name": "structuring_model_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Behavior_Analytics_Engine"
+  },
+  {
+   "name": "buyin_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Benchmark_Service"
+  },
+  {
+   "name": "source_of_wealth_letter_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Document_Vault"
+  },
+  {
+   "name": "sanctions_pep_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Screening_Engine"
+  }
+ ],
+ "predicate": {
+  "name": "player_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_STR_and_restrict_cage_access",
+   "not_suspicious": "release_and_continue_routine_monitoring"
+  },
+  "escalate": "escalate_to_MLRO"
+ },
+ "rules": [
+  {
+   "id": "CG-NEG-EDD-CLEAR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "kyc_status",
+     "op": "eq",
+     "value": "verified_edd"
+    },
+    {
+     "attr": "sanctions_pep_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CG-POS-CHIPWALK-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2020-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "chip_redemption_without_play",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "funding_channel",
+     "op": "eq",
+     "value": "cash"
+    }
+   ]
+  },
+  {
+   "id": "CG-NEG-VIPWEALTH-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2020-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "player_tier",
+     "op": "eq",
+     "value": "vip_high_limit"
+    },
+    {
+     "attr": "source_of_wealth_letter_on_file",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CG-POS-STRUCT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2020-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_model_score",
+     "op": "ge",
+     "value": 75
+    },
+    {
+     "attr": "cash_buyin_24h_usd",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "CG-POS-STRUCT-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_model_score",
+     "op": "ge",
+     "value": 65
+    },
+    {
+     "attr": "cash_buyin_24h_usd",
+     "op": "ge",
+     "value": 8000
+    }
+   ]
+  },
+  {
+   "id": "CG-POS-SCREENHIT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_pep_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "kyc_status",
+     "op": "ne",
+     "value": "verified_edd"
+    }
+   ]
+  },
+  {
+   "id": "CG-IND-PEERSPIKE-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyin_vs_peer_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "player_tier",
+     "op": "in",
+     "value": [
+      "casual",
+      "regular"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CG-IND-LOWRISK-REG-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "player_tier",
+     "op": "eq",
+     "value": "regular"
+    },
+    {
+     "attr": "structuring_model_score",
+     "op": "le",
+     "value": 25
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctions_pep_hit",
+   "sources": [
+    "OFAC_SDN",
+    "UN_Consolidated_List",
+    "Commercial_PEP_DB"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "casino and gaming AML"
+}

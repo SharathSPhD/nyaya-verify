@@ -1,0 +1,346 @@
+{
+ "name": "t098_atm_jackpotting_cashout_review_98",
+ "theme": "Triage of ATM jackpotting (malware-forced dispense) and coordinated cash-out alerts, with a confirmed-benign override for clean terminals.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "malware_signature_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_EDR"
+  },
+  {
+   "name": "physical_intrusion_alarm",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "cabinet_sensor_feed"
+  },
+  {
+   "name": "dispense_without_host_auth",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "switch_journal"
+  },
+  {
+   "name": "usb_device_insertion_event",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_EDR"
+  },
+  {
+   "name": "cash_dispensed_pct_of_cassette",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_journal"
+  },
+  {
+   "name": "withdrawals_per_hour",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "transaction_switch"
+  },
+  {
+   "name": "distinct_cards_last_hour",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "transaction_switch"
+  },
+  {
+   "name": "foreign_bin_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_bin_table"
+  },
+  {
+   "name": "maintenance_ticket_open",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "field_service_portal"
+  },
+  {
+   "name": "anomaly_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "atm_anomaly_model"
+  },
+  {
+   "name": "peer_atm_dispense_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "atm_location_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch_lobby",
+    "offsite_retail",
+    "drive_through",
+    "transit_hub"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ATM_master_data"
+  }
+ ],
+ "predicate": {
+  "name": "jackpotting_suspicion",
+  "values": [
+   "suspected",
+   "not_suspected"
+  ],
+  "decisions": {
+   "suspected": "freeze_atm_and_dispatch_incident_response",
+   "not_suspected": "close_alert_no_action"
+  },
+  "escalate": "route_to_senior_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "JKPT-HOSTLESS-DISPENSE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspected",
+   "conditions": [
+    {
+     "attr": "dispense_without_host_auth",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "malware_signature_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "JKPT-HOSTLESS-DISPENSE",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspected",
+   "conditions": [
+    {
+     "attr": "dispense_without_host_auth",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "usb_device_insertion_event",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "anomaly_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "JKPT-MALWARE-CASHOUT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspected",
+   "conditions": [
+    {
+     "attr": "malware_signature_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_dispensed_pct_of_cassette",
+     "op": "ge",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "CASHOUT-VELOCITY-FLAG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "suspected",
+   "conditions": [
+    {
+     "attr": "withdrawals_per_hour",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "distinct_cards_last_hour",
+     "op": "ge",
+     "value": 20
+    },
+    {
+     "attr": "foreign_bin_share_pct",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "PEER-OUTLIER-FLAG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected",
+   "conditions": [
+    {
+     "attr": "peer_atm_dispense_ratio",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "atm_location_type",
+     "op": "in",
+     "value": [
+      "offsite_retail",
+      "transit_hub"
+     ]
+    },
+    {
+     "attr": "anomaly_model_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "CLEAR-SERVICE-WINDOW",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspected",
+   "conditions": [
+    {
+     "attr": "maintenance_ticket_open",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dispense_without_host_auth",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "anomaly_model_score",
+     "op": "lt",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "CLEAR-CONFIRMED-BENIGN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspected",
+   "conditions": [
+    {
+     "attr": "malware_signature_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "physical_intrusion_alarm",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "dispense_without_host_auth",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "anomaly_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "malware_signature_match",
+   "sources": [
+    "ATM_EDR",
+    "vendor_threat_intel"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  },
+  {
+   "attr": "physical_intrusion_alarm",
+   "sources": [
+    "cabinet_sensor_feed",
+    "branch_CCTV_review"
+   ],
+   "min_variants": 2,
+   "window_days": 7
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "ATM jackpotting and cash-out alerts"
+}

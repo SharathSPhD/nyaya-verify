@@ -1,0 +1,346 @@
+{
+ "name": "t345_ewallet_topup_abuse_review_345",
+ "theme": "Review of alerts for e-wallet top-up abuse such as card-testing, funnelling stolen funds through top-ups, and rapid cash-out of freshly loaded balances.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "topup_count_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wallet_ledger"
+  },
+  {
+   "name": "distinct_funding_cards_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor_gateway"
+  },
+  {
+   "name": "chargeback_rate_90d",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dispute_management_system"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "kyc_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "basic",
+    "full",
+    "enhanced"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "device_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "device_fingerprint_model"
+  },
+  {
+   "name": "peer_topup_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "adverse_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "external_screening_vendor"
+  },
+  {
+   "name": "payroll_verified_topup",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "employer_payroll_integration"
+  },
+  {
+   "name": "cash_out_within_1h_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wallet_ledger"
+  }
+ ],
+ "predicate": {
+  "name": "topup_abuse_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "freeze_topups_and_file_internal_alert",
+   "not_suspicious": "release_and_close_alert"
+  },
+  "escalate": "route_to_senior_fincrime_analyst"
+ },
+ "rules": [
+  {
+   "id": "R-01-PAYROLL-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "payroll_verified_topup",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_report_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-02-CARD-CYCLING-CASHOUT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "distinct_funding_cards_7d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "cash_out_within_1h_pct",
+     "op": "ge",
+     "value": 0.9
+    }
+   ]
+  },
+  {
+   "id": "R-03-SEASONED-FULL-KYC",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "kyc_tier",
+     "op": "in",
+     "value": [
+      "full",
+      "enhanced"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-04-HIGH-CHARGEBACK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "chargeback_rate_90d",
+     "op": "ge",
+     "value": 0.15
+    }
+   ]
+  },
+  {
+   "id": "R-05-ADVERSE-REPORT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_report_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-06-RISKY-DEVICE-BURST",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-08-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "device_risk_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "topup_count_24h",
+     "op": "ge",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "R-07-PEER-OUTLIER-DISPUTES",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-20",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_topup_ratio",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "chargeback_rate_90d",
+     "op": "ge",
+     "value": 0.05
+    }
+   ]
+  },
+  {
+   "id": "R-08-PEER-NORMAL-CLEAN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-20",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "peer_topup_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "chargeback_rate_90d",
+     "op": "le",
+     "value": 0.01
+    }
+   ]
+  },
+  {
+   "id": "R-09-LOW-KYC-VELOCITY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-05",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "kyc_tier",
+     "op": "in",
+     "value": [
+      "none",
+      "basic"
+     ]
+    },
+    {
+     "attr": "topup_count_24h",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "R-10-LOW-ACTIVITY-LOW-RISK-DEVICE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-05",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "topup_count_24h",
+     "op": "le",
+     "value": 2
+    },
+    {
+     "attr": "device_risk_score",
+     "op": "le",
+     "value": 0.2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_report_found",
+   "sources": [
+    "adverse_media_db",
+    "sanctions_watchlist",
+    "card_scheme_fraud_registry"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "e-wallet top-up abuse"
+}

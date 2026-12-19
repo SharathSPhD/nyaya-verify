@@ -1,0 +1,324 @@
+{
+ "name": "t174_third_party_intermediary_payment_corruption_review_v174",
+ "theme": "Review of outbound payments to third-party intermediaries and public-sector-adjacent payees for bribery and corruption risk under an anti-corruption compliance programme.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payee_pep_linked",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_PEP_Screening"
+  },
+  {
+   "name": "intermediary_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "sales_agent",
+    "consultant",
+    "customs_broker",
+    "lobbyist",
+    "distributor"
+   ],
+   "pramana": "pratyaksha",
+   "source": "VendorMaster"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AP_PaymentLedger"
+  },
+  {
+   "name": "destination_cpi_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "TI_CPI_Index_Feed"
+  },
+  {
+   "name": "contract_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ContractRepository"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaScreening"
+  },
+  {
+   "name": "debarment_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "DebarmentWatchlistService"
+  },
+  {
+   "name": "payment_anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "PaymentAnomalyModel"
+  },
+  {
+   "name": "fee_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "VendorPeerBenchmarking"
+  },
+  {
+   "name": "legal_preclearance_obtained",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ComplianceApprovalWorkflow"
+  }
+ ],
+ "predicate": {
+  "name": "corruption_risk",
+  "values": [
+   "corruption_suspected",
+   "payment_cleared"
+  ],
+  "decisions": {
+   "corruption_suspected": "Hold payment and open anti-bribery investigation case",
+   "payment_cleared": "Release payment and close alert with rationale logged"
+  },
+  "escalate": "Refer to Chief Compliance Officer for manual review before any release"
+ },
+ "rules": [
+  {
+   "id": "ABC-CLEAR-PRECLEARED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "payment_cleared",
+   "conditions": [
+    {
+     "attr": "legal_preclearance_obtained",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_pep_linked",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "debarment_list_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ABC-PEP-NOCONTRACT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-07-01",
+   "effective_to": null,
+   "conclusion": "corruption_suspected",
+   "conditions": [
+    {
+     "attr": "payee_pep_linked",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "contract_on_file",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "ABC-DEBARRED-PAYEE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2020-01-15",
+   "effective_to": null,
+   "conclusion": "corruption_suspected",
+   "conditions": [
+    {
+     "attr": "debarment_list_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "gt",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "ABC-RISKY-INTERMEDIARY-FEE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "corruption_suspected",
+   "conditions": [
+    {
+     "attr": "intermediary_type",
+     "op": "in",
+     "value": [
+      "sales_agent",
+      "consultant",
+      "lobbyist",
+      "customs_broker"
+     ]
+    },
+    {
+     "attr": "fee_vs_peer_ratio",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "destination_cpi_score",
+     "op": "le",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "ABC-DIRECT-LOWRISK-CONTRACTED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "payment_cleared",
+   "conditions": [
+    {
+     "attr": "intermediary_type",
+     "op": "eq",
+     "value": "none"
+    },
+    {
+     "attr": "payment_anomaly_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "contract_on_file",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ABC-ANOMALY-MEDIA",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "corruption_suspected",
+   "conditions": [
+    {
+     "attr": "payment_anomaly_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ABC-SMALL-CLEANJURIS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "payment_cleared",
+   "conditions": [
+    {
+     "attr": "payment_amount_usd",
+     "op": "lt",
+     "value": 500
+    },
+    {
+     "attr": "destination_cpi_score",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "AdverseMediaScreening",
+    "NewsArchiveVendor",
+    "LocalLanguageMediaFeed"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "debarment_list_hit",
+   "sources": [
+    "DebarmentWatchlistService",
+    "WorldBankDebarmentList",
+    "InternalBlockedVendorList"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "bribery and corruption payment review"
+}

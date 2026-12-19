@@ -1,0 +1,393 @@
+{
+ "name": "t113_app_scam_outbound_payment_review_113",
+ "theme": "Review of outbound faster-payment alerts for authorised push payment (APP) scam risk, deciding whether to hold the payment for customer contact or release it.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payment_amount_gbp",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_ledger"
+  },
+  {
+   "name": "amount_vs_90d_avg_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "customer_behaviour_baseline"
+  },
+  {
+   "name": "payee_prior_payment_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_ledger"
+  },
+  {
+   "name": "payee_account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "receiving_bank_confirmation_feed"
+  },
+  {
+   "name": "cop_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "match",
+    "close_match",
+    "no_match",
+    "unavailable"
+   ],
+   "pramana": "pratyaksha",
+   "source": "confirmation_of_payee_service"
+  },
+  {
+   "name": "customer_on_active_call",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "mobile_app_telephony_signal"
+  },
+  {
+   "name": "remote_access_tool_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_security_sdk"
+  },
+  {
+   "name": "scam_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "app_scam_ml_model_v4"
+  },
+  {
+   "name": "payee_mule_intel_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "mule_intel_consortium_feed"
+  },
+  {
+   "name": "payee_complaint_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "scam_complaint_registry"
+  },
+  {
+   "name": "customer_vulnerability_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "crm_vulnerability_register"
+  },
+  {
+   "name": "narrative_safe_account_language",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "payment_reference_nlp"
+  },
+  {
+   "name": "branch_interview_confirmed_genuine",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "branch_case_notes"
+  },
+  {
+   "name": "device_recognised",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  }
+ ],
+ "predicate": {
+  "name": "app_scam_suspicion",
+  "values": [
+   "likely_app_scam",
+   "unlikely_app_scam"
+  ],
+  "decisions": {
+   "likely_app_scam": "hold_payment_and_contact_customer",
+   "unlikely_app_scam": "release_payment"
+  },
+  "escalate": "refer_to_fraud_operations_senior_analyst"
+ },
+ "rules": [
+  {
+   "id": "APP-CLR-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-16",
+   "effective_to": null,
+   "conclusion": "unlikely_app_scam",
+   "conditions": [
+    {
+     "attr": "branch_interview_confirmed_genuine",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_mule_intel_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "remote_access_tool_detected",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "APP-MULE-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-05-03",
+   "effective_to": null,
+   "conclusion": "likely_app_scam",
+   "conditions": [
+    {
+     "attr": "payee_mule_intel_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_amount_gbp",
+     "op": "ge",
+     "value": 100
+    }
+   ]
+  },
+  {
+   "id": "APP-RAT-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "likely_app_scam",
+   "conditions": [
+    {
+     "attr": "remote_access_tool_detected",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_on_active_call",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "APP-RAT-002",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "likely_app_scam",
+   "conditions": [
+    {
+     "attr": "remote_access_tool_detected",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_amount_gbp",
+     "op": "ge",
+     "value": 250
+    }
+   ]
+  },
+  {
+   "id": "APP-NEWPAYEE-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-12",
+   "effective_to": null,
+   "conclusion": "likely_app_scam",
+   "conditions": [
+    {
+     "attr": "cop_result",
+     "op": "in",
+     "value": [
+      "no_match",
+      "unavailable"
+     ]
+    },
+    {
+     "attr": "payee_prior_payment_count",
+     "op": "eq",
+     "value": 0
+    },
+    {
+     "attr": "amount_vs_90d_avg_ratio",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "APP-ESTAB-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-02-12",
+   "effective_to": null,
+   "conclusion": "unlikely_app_scam",
+   "conditions": [
+    {
+     "attr": "payee_prior_payment_count",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "device_recognised",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "scam_model_score",
+     "op": "lt",
+     "value": 0.25
+    }
+   ]
+  },
+  {
+   "id": "APP-MODEL-002",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-01-06",
+   "effective_to": null,
+   "conclusion": "likely_app_scam",
+   "conditions": [
+    {
+     "attr": "scam_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "narrative_safe_account_language",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "APP-YOUNGPAYEE-002",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-02",
+   "effective_to": null,
+   "conclusion": "likely_app_scam",
+   "conditions": [
+    {
+     "attr": "payee_account_age_days",
+     "op": "lt",
+     "value": 14
+    },
+    {
+     "attr": "customer_vulnerability_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "APP-LOWRISK-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-05",
+   "effective_to": null,
+   "conclusion": "unlikely_app_scam",
+   "conditions": [
+    {
+     "attr": "payment_amount_gbp",
+     "op": "lt",
+     "value": 100
+    },
+    {
+     "attr": "scam_model_score",
+     "op": "lt",
+     "value": 0.1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "payee_mule_intel_hit",
+   "sources": [
+    "mule_intel_consortium_feed",
+    "receiving_bank_fraud_reports",
+    "internal_mule_watchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "payee_complaint_hit",
+   "sources": [
+    "scam_complaint_registry",
+    "internal_complaints_db",
+    "customer_service_notes"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "authorised push payment scam review"
+}

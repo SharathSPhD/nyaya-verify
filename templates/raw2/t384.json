@@ -1,0 +1,264 @@
+{
+ "name": "t384_payroll_card_misuse_cashout_review_384",
+ "theme": "Reviewing alerts on prepaid payroll cards for signs of misuse such as rapid cash-out, third-party loading, and mule-like ATM behaviour.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_withdrawal_ratio_7d",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor_ledger"
+  },
+  {
+   "name": "distinct_atm_locations_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "atm_switch_logs"
+  },
+  {
+   "name": "employer_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payroll_provider_registry"
+  },
+  {
+   "name": "peer_spend_deviation_z",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "screening_hub"
+  },
+  {
+   "name": "device_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "device_fingerprint_model"
+  },
+  {
+   "name": "non_payroll_load_share_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor_ledger"
+  },
+  {
+   "name": "cardholder_confirmed_activity",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "step_up_auth_service"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Open misuse case and refer to financial crime investigations",
+   "not_suspicious": "Close alert with no further action"
+  },
+  "escalate": "Route to senior analyst for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "PCM-R1-CASHOUT-SPREAD",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_withdrawal_ratio_7d",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "distinct_atm_locations_24h",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "PCM-R2-VERIFIED-EMPLOYER-NORMAL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "employer_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_spend_deviation_z",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PCM-R3-RISKY-DEVICE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "device_risk_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "distinct_atm_locations_24h",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "PCM-R4-PEER-LIKE-SPEND",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "peer_spend_deviation_z",
+     "op": "le",
+     "value": 0.5
+    },
+    {
+     "attr": "employer_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PCM-R5-CARDHOLDER-CONFIRMED-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cardholder_confirmed_activity",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "device_risk_score",
+     "op": "le",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "PCM-R6-THIRD-PARTY-LOADING",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "non_payroll_load_share_30d",
+     "op": "ge",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "PCM-R6-THIRD-PARTY-LOADING",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "non_payroll_load_share_30d",
+     "op": "ge",
+     "value": 0.35
+    },
+    {
+     "attr": "cash_withdrawal_ratio_7d",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check",
+    "internal_watchlist",
+    "negative_news_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "payroll card misuse"
+}

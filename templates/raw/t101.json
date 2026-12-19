@@ -1,0 +1,382 @@
+{
+ "name": "t101_employee_expense_reimbursement_fraud_review_101",
+ "theme": "Review of employee expense reimbursement claims for fabricated, altered, duplicated, or collusively approved receipts before payout.",
+ "subject_kind": "expense_claim",
+ "attributes": [
+  {
+   "name": "claim_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "receipt_attached",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "duplicate_receipt_hash_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "receipt_image_hash_index"
+  },
+  {
+   "name": "merchant_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "lodging",
+    "meals",
+    "air_rail_travel",
+    "ground_transport",
+    "entertainment",
+    "office_supplies",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "corporate_card_feed"
+  },
+  {
+   "name": "submission_delay_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 365.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "near_limit_claims_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "peer_spend_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "receipt_tamper_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "document_forensics_model"
+  },
+  {
+   "name": "approver_is_subordinate_of_claimant",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "hris_reporting_lines"
+  },
+  {
+   "name": "pre_approved_travel_auth",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "travel_booking_platform"
+  },
+  {
+   "name": "prior_audit_finding_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "internal_audit_db"
+  },
+  {
+   "name": "card_txn_matches_claim",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_card_feed"
+  },
+  {
+   "name": "whistleblower_tip_received",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ethics_hotline_cases"
+  }
+ ],
+ "predicate": {
+  "name": "expense_fraud_suspicion",
+  "values": [
+   "suspected_fraud",
+   "no_fraud"
+  ],
+  "decisions": {
+   "suspected_fraud": "hold_reimbursement_and_refer_to_forensic_audit",
+   "no_fraud": "release_reimbursement"
+  },
+  "escalate": "escalate_to_internal_audit_manager"
+ },
+ "rules": [
+  {
+   "id": "EXP-DUP-RECEIPT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "duplicate_receipt_hash_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "gt",
+     "value": 100
+    }
+   ]
+  },
+  {
+   "id": "EXP-DUP-RECEIPT",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "duplicate_receipt_hash_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "gt",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "EXP-TAMPERED-RECEIPT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "receipt_attached",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "receipt_tamper_score",
+     "op": "ge",
+     "value": 0.9
+    }
+   ]
+  },
+  {
+   "id": "EXP-THRESHOLD-HUGGING",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "near_limit_claims_90d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "peer_spend_zscore",
+     "op": "gt",
+     "value": 2.5
+    }
+   ]
+  },
+  {
+   "id": "EXP-LATE-NO-RECEIPT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "submission_delay_days",
+     "op": "gt",
+     "value": 90
+    },
+    {
+     "attr": "receipt_attached",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "merchant_category",
+     "op": "in",
+     "value": [
+      "meals",
+      "entertainment"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EXP-TIP-COLLUSION",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "whistleblower_tip_received",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "approver_is_subordinate_of_claimant",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EXP-CARD-MATCH-CLEAN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "no_fraud",
+   "conditions": [
+    {
+     "attr": "receipt_attached",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "card_txn_matches_claim",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_spend_zscore",
+     "op": "lt",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "EXP-PREAPPROVED-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "no_fraud",
+   "conditions": [
+    {
+     "attr": "pre_approved_travel_auth",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "card_txn_matches_claim",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "receipt_tamper_score",
+     "op": "lt",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "EXP-LOWVALUE-SUPPLIES",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "no_fraud",
+   "conditions": [
+    {
+     "attr": "merchant_category",
+     "op": "eq",
+     "value": "office_supplies"
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "lt",
+     "value": 75
+    },
+    {
+     "attr": "receipt_attached",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_audit_finding_found",
+   "sources": [
+    "internal_audit_db",
+    "hr_case_management",
+    "ethics_hotline_cases"
+   ],
+   "min_variants": 2,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "employee expense fraud"
+}

@@ -1,0 +1,363 @@
+{
+ "name": "t105_retail_aml_cash_structuring_and_passthrough_review_v105",
+ "theme": "Alert disposition for retail account AML monitoring, focused on cash structuring, rapid pass-through of funds, and high-risk jurisdiction exposure, balanced against verified-income and low-risk clearing rules.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_deposit_total_7d",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "deposit_count_below_threshold_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_engine"
+  },
+  {
+   "name": "rapid_outbound_after_inbound",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_engine"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "customer_risk_rating",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "anumana",
+   "source": "kyc_risk_scoring_engine"
+  },
+  {
+   "name": "channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "atm",
+    "online",
+    "mobile_p2p",
+    "wire"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  },
+  {
+   "name": "peer_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "ml_anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "behavioral_anomaly_model"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  },
+  {
+   "name": "verified_payroll_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "employer_income_verification"
+  },
+  {
+   "name": "high_risk_jurisdiction_transfer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "File an internal suspicious activity report and open an investigation case",
+   "not_suspicious": "Close the alert with a documented rationale"
+  },
+  "escalate": "Refer to senior AML investigator for manual review"
+ },
+ "rules": [
+  {
+   "id": "STRUCT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_deposit_total_7d",
+     "op": "ge",
+     "value": 10000
+    },
+    {
+     "attr": "deposit_count_below_threshold_7d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "STRUCT-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_deposit_total_7d",
+     "op": "ge",
+     "value": 8000
+    },
+    {
+     "attr": "deposit_count_below_threshold_7d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "channel",
+     "op": "in",
+     "value": [
+      "branch",
+      "atm"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "JURIS-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "high_risk_jurisdiction_transfer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_risk_rating",
+     "op": "eq",
+     "value": "high"
+    }
+   ]
+  },
+  {
+   "id": "PASSTHRU-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "rapid_outbound_after_inbound",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "ANOM-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "ml_anomaly_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "PAYROLL-CLEAR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_payroll_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ml_anomaly_score",
+     "op": "lt",
+     "value": 0.9
+    },
+    {
+     "attr": "high_risk_jurisdiction_transfer",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "LOWRISK-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "customer_risk_rating",
+     "op": "eq",
+     "value": "low"
+    },
+    {
+     "attr": "ml_anomaly_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "AGED-ROUTINE-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 1825
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "MEDIA-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_risk_rating",
+     "op": "in",
+     "value": [
+      "medium",
+      "high"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "internal_case_history"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "AML transaction monitoring for retail accounts"
+}

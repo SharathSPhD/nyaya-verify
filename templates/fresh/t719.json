@@ -1,0 +1,345 @@
+{
+ "name": "t719_tbml_price_voyage_inspection_policy_719",
+ "theme": "Trade-based money laundering alert review combining invoice price anomalies, shipment verification, counterparty profile, and independent inspection evidence.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "invoice_price_deviation_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "TradePriceBenchmarkService"
+  },
+  {
+   "name": "goods_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "precious_metals_stones",
+    "dual_use_electronics",
+    "machinery_parts",
+    "textiles_apparel",
+    "agri_commodities",
+    "consumer_goods"
+   ],
+   "pramana": "pratyaksha",
+   "source": "TradeFinanceLCPlatform"
+  },
+  {
+   "name": "counterparty_jurisdiction_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "sanctioned_adjacent"
+   ],
+   "pramana": "shabda",
+   "source": "ExternalJurisdictionRiskList"
+  },
+  {
+   "name": "shipment_docs_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "DocumentCheckingSystem"
+  },
+  {
+   "name": "third_party_payer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PaymentsHub"
+  },
+  {
+   "name": "related_party_trade",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYCOwnershipRegistry"
+  },
+  {
+   "name": "vessel_voyage_unverified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AISVesselTracking"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaVendor"
+  },
+  {
+   "name": "customer_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 480.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking"
+  },
+  {
+   "name": "trade_model_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "TBMLScoringModel"
+  },
+  {
+   "name": "independent_inspection_cert_valid",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ThirdPartyInspectionCertificates"
+  }
+ ],
+ "predicate": {
+  "name": "tbml_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_to_financial_intelligence_unit_for_SAR_review",
+   "not_suspicious": "close_alert_with_documented_rationale"
+  },
+  "escalate": "route_to_senior_trade_finance_investigator"
+ },
+ "rules": [
+  {
+   "id": "TBML-P5-CLEAR-LOWRISK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2025-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "trade_model_risk_score",
+     "op": "le",
+     "value": 0.1
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "third_party_payer",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TBML-P3-OVERPRICE-PHANTOM",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "invoice_price_deviation_pct",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "vessel_voyage_unverified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TBML-P3-VERIFIED-ESTABLISHED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "independent_inspection_cert_valid",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_tenure_months",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "counterparty_jurisdiction_risk",
+     "op": "eq",
+     "value": "low"
+    }
+   ]
+  },
+  {
+   "id": "TBML-P1-DOCMISMATCH-HIGHVALUE-GOODS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "shipment_docs_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "goods_category",
+     "op": "in",
+     "value": [
+      "precious_metals_stones",
+      "dual_use_electronics"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TBML-P1-RELATED-THIRDPARTY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "related_party_trade",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "third_party_payer",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TBML-P1-HIGHRISK-JURISDICTION-MODEL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_jurisdiction_risk",
+     "op": "in",
+     "value": [
+      "high",
+      "sanctioned_adjacent"
+     ]
+    },
+    {
+     "attr": "trade_model_risk_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "TBML-P1-NEWCUSTOMER-MODEL-DOCS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-20",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "customer_tenure_months",
+     "op": "lt",
+     "value": 12
+    },
+    {
+     "attr": "trade_model_risk_score",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "shipment_docs_mismatch",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TBML-P1-LONGSTANDING-ONMARKET",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "customer_tenure_months",
+     "op": "ge",
+     "value": 120
+    },
+    {
+     "attr": "invoice_price_deviation_pct",
+     "op": "lt",
+     "value": 10
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "AdverseMediaVendor",
+    "InternalCaseHistory",
+    "SanctionsScreeningArchive"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "trade-based money laundering review"
+}

@@ -1,0 +1,344 @@
+{
+ "name": "t223_pre_announcement_trading_insider_review_v223",
+ "theme": "Surveillance of employee, insider and connected-party equity trades placed ahead of material corporate announcements, to detect possible misuse of material non-public information.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "trade_within_days_of_event",
+   "type": "int",
+   "min": 0.0,
+   "max": 90.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TradeSurveillanceDB"
+  },
+  {
+   "name": "is_insider_listed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "InsiderRegister"
+  },
+  {
+   "name": "insider_role",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "director",
+    "executive",
+    "employee_with_access",
+    "external_advisor",
+    "no_affiliation"
+   ],
+   "pramana": "pratyaksha",
+   "source": "InsiderRegister"
+  },
+  {
+   "name": "position_size_vs_avg_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TradeSurveillanceDB"
+  },
+  {
+   "name": "abnormal_return_pct",
+   "type": "float",
+   "min": -50.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "EventStudyModel"
+  },
+  {
+   "name": "related_party_link_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "EntityGraphModel"
+  },
+  {
+   "name": "peer_trade_deviation_zscore",
+   "type": "float",
+   "min": -10.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBenchmarkEngine"
+  },
+  {
+   "name": "pre_cleared_trade",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PreClearanceSystem"
+  },
+  {
+   "name": "scheduled_trading_plan_active",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "TradingPlanFilings"
+  },
+  {
+   "name": "tip_communication_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ExternalTipIntake"
+  },
+  {
+   "name": "restricted_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "RestrictedListService"
+  },
+  {
+   "name": "prior_surveillance_alerts_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CaseManagementSystem"
+  },
+  {
+   "name": "mnpi_communication_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CommsSurveillanceSuite"
+  }
+ ],
+ "predicate": {
+  "name": "insider_trading_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Open investigation case and refer to Compliance Legal for possible suspicious transaction report filing",
+   "not_suspicious": "Close alert with documented rationale"
+  },
+  "escalate": "Route to senior surveillance officer for manual review"
+ },
+ "rules": [
+  {
+   "id": "INS-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "restricted_list_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "trade_within_days_of_event",
+     "op": "le",
+     "value": 5
+    },
+    {
+     "attr": "is_insider_listed",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "INS-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "restricted_list_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "trade_within_days_of_event",
+     "op": "le",
+     "value": 10
+    },
+    {
+     "attr": "is_insider_listed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "pre_cleared_trade",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "INS-002",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "abnormal_return_pct",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "position_size_vs_avg_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "peer_trade_deviation_zscore",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "related_party_link_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "INS-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "insider_role",
+     "op": "eq",
+     "value": "no_affiliation"
+    },
+    {
+     "attr": "related_party_link_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "tip_communication_flag",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "mnpi_communication_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "INS-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "pre_cleared_trade",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "scheduled_trading_plan_active",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "restricted_list_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "tip_communication_flag",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "INS-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "tip_communication_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_surveillance_alerts_12m",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "trade_within_days_of_event",
+     "op": "le",
+     "value": 15
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "mnpi_communication_found",
+   "sources": [
+    "email_archive",
+    "chat_surveillance",
+    "voice_recordings"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "insider trading surveillance"
+}

@@ -1,0 +1,364 @@
+{
+ "name": "t266_app_fraud_payment_hold_review_266",
+ "theme": "Review of outbound faster-payment and international transfers for authorised push payment scam indicators, including customer coaching signals and mule-account intelligence.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payment_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "faster_payment",
+    "chaps",
+    "international_swift",
+    "internal_transfer"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  },
+  {
+   "name": "amount_gbp",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "cop_name_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "confirmation_of_payee_log"
+  },
+  {
+   "name": "active_call_during_session",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "mobile_session_telemetry"
+  },
+  {
+   "name": "scam_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "app_scam_ml_scoring"
+  },
+  {
+   "name": "payee_mule_intel_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_mule_intelligence_feed"
+  },
+  {
+   "name": "payee_prior_payments_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payee_history_store"
+  },
+  {
+   "name": "amount_to_peer_p95_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  }
+ ],
+ "predicate": {
+  "name": "app_scam_assessment",
+  "values": [
+   "scam_suspected",
+   "no_scam_indicated"
+  ],
+  "decisions": {
+   "scam_suspected": "hold_payment_and_contact_customer",
+   "no_scam_indicated": "release_payment"
+  },
+  "escalate": "refer_to_fraud_investigator_queue"
+ },
+ "rules": [
+  {
+   "id": "APP-NEG-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "no_scam_indicated",
+   "conditions": [
+    {
+     "attr": "payee_prior_payments_count",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "payee_mule_intel_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "active_call_during_session",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "cop_name_mismatch",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "APP-NEG-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-09-15",
+   "effective_to": null,
+   "conclusion": "no_scam_indicated",
+   "conditions": [
+    {
+     "attr": "payment_channel",
+     "op": "eq",
+     "value": "internal_transfer"
+    },
+    {
+     "attr": "payee_mule_intel_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "active_call_during_session",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "APP-POS-101",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "payee_mule_intel_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "amount_gbp",
+     "op": "ge",
+     "value": 250
+    }
+   ]
+  },
+  {
+   "id": "APP-POS-102",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "active_call_during_session",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cop_name_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_prior_payments_count",
+     "op": "lt",
+     "value": 1
+    },
+    {
+     "attr": "amount_gbp",
+     "op": "ge",
+     "value": 1000
+    }
+   ]
+  },
+  {
+   "id": "APP-POS-103",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "scam_model_score",
+     "op": "ge",
+     "value": 0.92
+    },
+    {
+     "attr": "payment_channel",
+     "op": "in",
+     "value": [
+      "faster_payment",
+      "chaps"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "APP-IND-201",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "amount_to_peer_p95_ratio",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "APP-IND-202",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "active_call_during_session",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "APP-IND-203",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "cop_name_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_prior_payments_count",
+     "op": "lt",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "APP-IND-204",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "scam_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "amount_gbp",
+     "op": "ge",
+     "value": 2000
+    }
+   ]
+  },
+  {
+   "id": "APP-IND-205",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "payment_channel",
+     "op": "eq",
+     "value": "international_swift"
+    },
+    {
+     "attr": "payee_prior_payments_count",
+     "op": "lt",
+     "value": 1
+    },
+    {
+     "attr": "amount_gbp",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "payee_mule_intel_hit",
+   "sources": [
+    "consortium_mule_intelligence_feed",
+    "internal_mule_account_list",
+    "psp_fraud_reports_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "active_call_during_session",
+   "sources": [
+    "mobile_session_telemetry",
+    "telephony_overlay_detection"
+   ],
+   "min_variants": 2,
+   "window_days": 1
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 10,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "authorised push payment scam review"
+}

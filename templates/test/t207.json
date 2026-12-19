@@ -1,0 +1,332 @@
+{
+ "name": "t207_retail_aml_cash_velocity_alert_review_v207",
+ "theme": "Triage of retail-account AML transaction monitoring alerts driven by cash deposit velocity, structuring signals, jurisdiction exposure and peer deviation.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_deposit_total_7d",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "structuring_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "scenario_ml_engine"
+  },
+  {
+   "name": "peer_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "news_screening_vendor"
+  },
+  {
+   "name": "customer_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "counterparty_jurisdiction_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "standard",
+    "elevated",
+    "prohibited"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  },
+  {
+   "name": "declared_occupation_class",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "salaried",
+    "self_employed",
+    "student",
+    "pensioner"
+   ],
+   "pramana": "shabda",
+   "source": "kyc_onboarding_documents"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_sar_referral",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "route_to_senior_aml_investigator"
+ },
+ "rules": [
+  {
+   "id": "AML-JUR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_jurisdiction_risk",
+     "op": "eq",
+     "value": "prohibited"
+    }
+   ]
+  },
+  {
+   "id": "AML-STR-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "cash_deposit_total_7d",
+     "op": "ge",
+     "value": 20000
+    }
+   ]
+  },
+  {
+   "id": "AML-ADV-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "eq",
+     "value": "high"
+    }
+   ]
+  },
+  {
+   "id": "AML-PEER-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 180
+    }
+   ]
+  },
+  {
+   "id": "AML-CASH-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_deposit_total_7d",
+     "op": "ge",
+     "value": 9000
+    },
+    {
+     "attr": "declared_occupation_class",
+     "op": "in",
+     "value": [
+      "student",
+      "pensioner"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "AML-PEER-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "cash_deposit_total_7d",
+     "op": "ge",
+     "value": 5000
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "AML-LOW-07",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "customer_risk_tier",
+     "op": "eq",
+     "value": "low"
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 1095
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "lt",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "AML-SAL-08",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2021-08-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cash_deposit_total_7d",
+     "op": "lt",
+     "value": 3000
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "counterparty_jurisdiction_risk",
+     "op": "eq",
+     "value": "standard"
+    }
+   ]
+  },
+  {
+   "id": "AML-PENS-09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "declared_occupation_class",
+     "op": "eq",
+     "value": "pensioner"
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "lt",
+     "value": 2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "commercial_watchlist_db",
+    "internal_case_history",
+    "local_news_archive"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "AML transaction monitoring for retail accounts"
+}

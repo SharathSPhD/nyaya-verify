@@ -1,0 +1,328 @@
+{
+ "name": "t305_employee_expense_reimbursement_fraud_triage_305",
+ "theme": "Triage of reimbursement claims in the corporate expense system, separating likely fabricated or duplicated expenses from verified legitimate spend.",
+ "subject_kind": "expense_claim",
+ "attributes": [
+  {
+   "name": "claim_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "receipt_attached",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "duplicate_receipt_hash_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "receipt_dedupe_service"
+  },
+  {
+   "name": "merchant_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "meals",
+    "travel",
+    "lodging",
+    "office_supplies",
+    "entertainment",
+    "gift_cards",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "submission_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mobile_app",
+    "web_portal",
+    "email_forward",
+    "assistant_proxy"
+   ],
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "peer_deviation_zscore",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "ml_anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "expense_anomaly_model"
+  },
+  {
+   "name": "merchant_confirms_transaction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "merchant_confirmation_letters"
+  },
+  {
+   "name": "days_since_expense_incurred",
+   "type": "int",
+   "min": 0.0,
+   "max": 365.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "card_transaction_matched",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_card_feed"
+  },
+  {
+   "name": "adverse_record_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "hr_audit_case_search"
+  }
+ ],
+ "predicate": {
+  "name": "expense_fraud_risk",
+  "values": [
+   "suspected_fraud",
+   "legitimate"
+  ],
+  "decisions": {
+   "suspected_fraud": "Hold reimbursement and refer to Internal Audit for investigation",
+   "legitimate": "Release reimbursement through standard payment run"
+  },
+  "escalate": "Route to Finance Controls senior reviewer for manual review"
+ },
+ "rules": [
+  {
+   "id": "EXP-DUP-RECEIPT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "duplicate_receipt_hash_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "receipt_attached",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EXP-CARD-VERIFIED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "card_transaction_matched",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "merchant_confirms_transaction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_record_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EXP-NORECEIPT-HV",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "claim_amount_usd",
+     "op": "gt",
+     "value": 500
+    },
+    {
+     "attr": "receipt_attached",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EXP-NORECEIPT-HV",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "claim_amount_usd",
+     "op": "gt",
+     "value": 250
+    },
+    {
+     "attr": "receipt_attached",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "merchant_category",
+     "op": "in",
+     "value": [
+      "gift_cards",
+      "entertainment",
+      "other"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EXP-GIFTCARD-ANOMALY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "merchant_category",
+     "op": "eq",
+     "value": "gift_cards"
+    },
+    {
+     "attr": "ml_anomaly_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "EXP-STALE-FORWARDED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "submission_channel",
+     "op": "eq",
+     "value": "email_forward"
+    },
+    {
+     "attr": "days_since_expense_incurred",
+     "op": "gt",
+     "value": 90
+    },
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "gt",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "EXP-LOWRISK-ROUTINE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "lt",
+     "value": 1
+    },
+    {
+     "attr": "ml_anomaly_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "lt",
+     "value": 75
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_record_found",
+   "sources": [
+    "hr_case_management_db",
+    "internal_audit_findings_db",
+    "corporate_card_dispute_log"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "employee expense fraud"
+}

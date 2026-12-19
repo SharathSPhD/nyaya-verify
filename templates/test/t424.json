@@ -1,0 +1,305 @@
+{
+ "name": "t424_claim_fraud_triage_siu_referral_v424",
+ "theme": "Triage of incoming property, auto and medical insurance claims to decide between SIU referral and fast-track payout, with a human escalation path when firm rules conflict.",
+ "subject_kind": "claim",
+ "attributes": [
+  {
+   "name": "claim_amount_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_core"
+  },
+  {
+   "name": "days_since_policy_inception",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "policy_admin_system"
+  },
+  {
+   "name": "prior_claims_24m",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_history_db"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fraud_ml_engine"
+  },
+  {
+   "name": "claim_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "auto_collision",
+    "property_water",
+    "theft",
+    "medical",
+    "liability"
+   ],
+   "pramana": "pratyaksha",
+   "source": "claims_core"
+  },
+  {
+   "name": "repair_estimate_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 5.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cost_benchmark_service"
+  },
+  {
+   "name": "witness_statement_inconsistent",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "third_party_statement_review"
+  },
+  {
+   "name": "adjuster_inspection_passed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "field_inspection_system"
+  },
+  {
+   "name": "siu_watchlist_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "siu_case_db"
+  },
+  {
+   "name": "duplicate_claim_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_history_db"
+  }
+ ],
+ "predicate": {
+  "name": "fraud_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Refer claim to Special Investigations Unit and hold payout",
+   "not_suspicious": "Fast-track claim to standard payout processing"
+  },
+  "escalate": "Route to senior claims adjuster for manual review"
+ },
+ "rules": [
+  {
+   "id": "FR-LOWVAL-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "claim_amount_usd",
+     "op": "lt",
+     "value": 250
+    },
+    {
+     "attr": "siu_watchlist_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "FR-DUP-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "days_since_policy_inception",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "FR-CLEAN-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "adjuster_inspection_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "FR-WATCH-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "siu_watchlist_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "FR-SCORE-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "FR-PEER-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "repair_estimate_vs_peer_ratio",
+     "op": "gt",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "FR-PEER-06",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "repair_estimate_vs_peer_ratio",
+     "op": "gt",
+     "value": 1.35
+    },
+    {
+     "attr": "claim_type",
+     "op": "in",
+     "value": [
+      "auto_collision",
+      "property_water"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FR-WIT-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "witness_statement_inconsistent",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_claims_24m",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "duplicate_claim_found",
+   "sources": [
+    "claims_history_db",
+    "iso_claimsearch"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "siu_watchlist_match",
+   "sources": [
+    "siu_case_db",
+    "nicb_watchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 1095
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "insurance claim fraud triage"
+}

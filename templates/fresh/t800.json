@@ -1,0 +1,314 @@
+{
+ "name": "t800_sanctions_third_country_evasion_policy_800",
+ "theme": "Reviewing cross-border trade payments for sanctions evasion routed through transshipment or intermediary third countries.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "transshipment_hub_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "standard",
+    "elevated",
+    "high_diversion_risk"
+   ],
+   "pramana": "pratyaksha",
+   "source": "CountryRiskTable"
+  },
+  {
+   "name": "commodity_control_class",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "uncontrolled",
+    "dual_use",
+    "military_listed"
+   ],
+   "pramana": "shabda",
+   "source": "TradeDocScan"
+  },
+  {
+   "name": "counterparty_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CorpRegistryFeed"
+  },
+  {
+   "name": "ownership_link_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "NetworkGraphModel"
+  },
+  {
+   "name": "invoice_value_vs_market_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "TradePricingBenchmark"
+  },
+  {
+   "name": "rerouted_after_prior_rejection",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PaymentRepairLog"
+  },
+  {
+   "name": "sanctioned_party_hit_in_chain",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ScreeningEngine"
+  },
+  {
+   "name": "adverse_media_evasion_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaVendor"
+  },
+  {
+   "name": "end_user_certificate_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "LicenceAuthorityPortal"
+  }
+ ],
+ "predicate": {
+  "name": "evasion_suspicion",
+  "values": [
+   "suspected_evasion",
+   "no_evasion_concern"
+  ],
+  "decisions": {
+   "suspected_evasion": "block_payment_and_file_sanctions_report",
+   "no_evasion_concern": "release_payment"
+  },
+  "escalate": "route_to_sanctions_officer"
+ },
+ "rules": [
+  {
+   "id": "SAN-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "ownership_link_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "rerouted_after_prior_rejection",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SAN-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "no_evasion_concern",
+   "conditions": [
+    {
+     "attr": "end_user_certificate_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctioned_party_hit_in_chain",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "adverse_media_evasion_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SAN-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "commodity_control_class",
+     "op": "in",
+     "value": [
+      "dual_use",
+      "military_listed"
+     ]
+    },
+    {
+     "attr": "transshipment_hub_tier",
+     "op": "eq",
+     "value": "high_diversion_risk"
+    },
+    {
+     "attr": "counterparty_age_days",
+     "op": "lt",
+     "value": 180
+    }
+   ]
+  },
+  {
+   "id": "SAN-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "invoice_value_vs_market_ratio",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "counterparty_age_days",
+     "op": "lt",
+     "value": 365
+    }
+   ]
+  },
+  {
+   "id": "SAN-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "no_evasion_concern",
+   "conditions": [
+    {
+     "attr": "transshipment_hub_tier",
+     "op": "eq",
+     "value": "standard"
+    },
+    {
+     "attr": "commodity_control_class",
+     "op": "eq",
+     "value": "uncontrolled"
+    },
+    {
+     "attr": "counterparty_age_days",
+     "op": "gt",
+     "value": 365
+    }
+   ]
+  },
+  {
+   "id": "SAN-05",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "no_evasion_concern",
+   "conditions": [
+    {
+     "attr": "transshipment_hub_tier",
+     "op": "eq",
+     "value": "standard"
+    },
+    {
+     "attr": "commodity_control_class",
+     "op": "eq",
+     "value": "uncontrolled"
+    },
+    {
+     "attr": "counterparty_age_days",
+     "op": "gt",
+     "value": 730
+    }
+   ]
+  },
+  {
+   "id": "SAN-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-05-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "rerouted_after_prior_rejection",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "transshipment_hub_tier",
+     "op": "ne",
+     "value": "standard"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctioned_party_hit_in_chain",
+   "sources": [
+    "OFAC_SDN",
+    "EU_Consolidated",
+    "UN_1267",
+    "UK_OFSI"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  },
+  {
+   "attr": "adverse_media_evasion_hit",
+   "sources": [
+    "AdverseMediaVendor",
+    "InternalCaseNotes"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "sanctions evasion via third countries"
+}

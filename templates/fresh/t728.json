@@ -1,0 +1,368 @@
+{
+ "name": "t728_first_party_app_fraud_income_identity_policy_728",
+ "theme": "Reviewing consumer credit card and loan applications for first-party fraud, such as income inflation, synthetic or bust-out identities and application stacking, before underwriting proceeds.",
+ "subject_kind": "application",
+ "attributes": [
+  {
+   "name": "income_overstatement_ratio",
+   "type": "float",
+   "min": 0.2,
+   "max": 8.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "IncomeVerificationService"
+  },
+  {
+   "name": "employer_verification_failed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ThirdPartyEmployerVerifier"
+  },
+  {
+   "name": "synthetic_id_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "SyntheticIdentityModel"
+  },
+  {
+   "name": "application_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "online",
+    "broker",
+    "mobile_app"
+   ],
+   "pramana": "pratyaksha",
+   "source": "LoanOriginationSystem"
+  },
+  {
+   "name": "relationship_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking"
+  },
+  {
+   "name": "prior_bust_out_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "InternalLossHistory"
+  },
+  {
+   "name": "applications_last_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "BureauInquiryFeed"
+  },
+  {
+   "name": "requested_limit_peer_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerCohortAnalytics"
+  },
+  {
+   "name": "income_doc_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "payslip",
+    "tax_return",
+    "bank_statement_export",
+    "self_declared"
+   ],
+   "pramana": "shabda",
+   "source": "DocumentIntakePortal"
+  },
+  {
+   "name": "shared_contact_link_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "DeviceAndContactGraph"
+  },
+  {
+   "name": "payroll_deposit_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking"
+  }
+ ],
+ "predicate": {
+  "name": "first_party_fraud_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "hold_decision_and_refer_to_fraud_investigation",
+   "not_suspicious": "proceed_with_standard_underwriting"
+  },
+  "escalate": "route_to_senior_fraud_analyst_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "R1_VERIFIED_BRANCH_TAX_OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "income_doc_type",
+     "op": "eq",
+     "value": "tax_return"
+    },
+    {
+     "attr": "application_channel",
+     "op": "eq",
+     "value": "branch"
+    },
+    {
+     "attr": "employer_verification_failed",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "prior_bust_out_flag",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R2_SYNTHETIC_STACKING_INFLATION",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "synthetic_id_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "applications_last_30d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "income_overstatement_ratio",
+     "op": "ge",
+     "value": 2.0
+    }
+   ]
+  },
+  {
+   "id": "R3_ESTABLISHED_PAYROLL_CUSTOMER_CLEAN_LINKS",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "relationship_tenure_months",
+     "op": "ge",
+     "value": 48
+    },
+    {
+     "attr": "payroll_deposit_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "shared_contact_link_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "requested_limit_peer_percentile",
+     "op": "le",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "R4_BUST_OUT_HISTORY_EMPLOYER_FAIL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "prior_bust_out_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "employer_verification_failed",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R5_SELF_DECLARED_INFLATED_INCOME",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "income_overstatement_ratio",
+     "op": "ge",
+     "value": 1.5
+    },
+    {
+     "attr": "income_doc_type",
+     "op": "eq",
+     "value": "self_declared"
+    }
+   ]
+  },
+  {
+   "id": "R6_BROKER_EMPLOYER_UNVERIFIED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "employer_verification_failed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "application_channel",
+     "op": "eq",
+     "value": "broker"
+    }
+   ]
+  },
+  {
+   "id": "R7_EXTREME_LIMIT_REQUEST_BURST",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "requested_limit_peer_percentile",
+     "op": "ge",
+     "value": 95
+    },
+    {
+     "attr": "applications_last_30d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "R8_PAYROLL_MATCHES_STATED_INCOME",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "payroll_deposit_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "income_overstatement_ratio",
+     "op": "le",
+     "value": 1.1
+    }
+   ]
+  },
+  {
+   "id": "R9_SEASONED_BRANCH_APPLICANT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2019-07-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "relationship_tenure_months",
+     "op": "ge",
+     "value": 24
+    },
+    {
+     "attr": "application_channel",
+     "op": "eq",
+     "value": "branch"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "shared_contact_link_found",
+   "sources": [
+    "DeviceGraph",
+    "AddressRegistry",
+    "PhoneConsortium"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "first-party credit application fraud"
+}

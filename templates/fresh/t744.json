@@ -1,0 +1,297 @@
+{
+ "name": "t744_elder_exploitation_trusted_contact_override_v744",
+ "theme": "Triage of alerts for suspected financial exploitation of older account holders, weighing staff observations, trusted-contact confirmation, payee and wire behavior, and prior protective-services history.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "account_holder_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 110.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_cif"
+  },
+  {
+   "name": "outflow_ratio_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_baseline_analytics"
+  },
+  {
+   "name": "new_payee_added_72h",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "wire_amount_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wire_transfer_system"
+  },
+  {
+   "name": "staff_coercion_note",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "branch_interaction_notes"
+  },
+  {
+   "name": "cognitive_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "vulnerability_scoring_model"
+  },
+  {
+   "name": "trusted_contact_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "trusted_contact_callback_log"
+  },
+  {
+   "name": "channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "online",
+    "atm",
+    "phone",
+    "mobile_app"
+   ],
+   "pramana": "pratyaksha",
+   "source": "channel_event_log"
+  },
+  {
+   "name": "prior_aps_report",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "aps_referral_registry"
+  },
+  {
+   "name": "beneficiary_adverse_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_feed"
+  }
+ ],
+ "predicate": {
+  "name": "exploitation_risk",
+  "values": [
+   "exploitation_suspected",
+   "no_exploitation"
+  ],
+  "decisions": {
+   "exploitation_suspected": "place_temporary_hold_and_refer_to_elder_protection_unit",
+   "no_exploitation": "close_alert_with_no_action"
+  },
+  "escalate": "escalate_to_senior_elder_abuse_specialist"
+ },
+ "rules": [
+  {
+   "id": "EEX-COERCION-NEWPAYEE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "exploitation_suspected",
+   "conditions": [
+    {
+     "attr": "staff_coercion_note",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "new_payee_added_72h",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EEX-TRUSTED-CONTACT-BRANCH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation",
+   "conditions": [
+    {
+     "attr": "trusted_contact_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "channel",
+     "op": "eq",
+     "value": "branch"
+    }
+   ]
+  },
+  {
+   "id": "EEX-LOWVALUE-BASELINE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-06-15",
+   "effective_to": null,
+   "conclusion": "no_exploitation",
+   "conditions": [
+    {
+     "attr": "wire_amount_usd",
+     "op": "lt",
+     "value": 500
+    },
+    {
+     "attr": "outflow_ratio_30d",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "EEX-ADVERSE-BENEFICIARY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "exploitation_suspected",
+   "conditions": [
+    {
+     "attr": "wire_amount_usd",
+     "op": "ge",
+     "value": 10000
+    },
+    {
+     "attr": "beneficiary_adverse_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EEX-COGNITIVE-APS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "exploitation_suspected",
+   "conditions": [
+    {
+     "attr": "cognitive_risk_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "prior_aps_report",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EEX-SENIOR-LARGEWIRE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "exploitation_suspected",
+   "conditions": [
+    {
+     "attr": "account_holder_age",
+     "op": "ge",
+     "value": 65
+    },
+    {
+     "attr": "wire_amount_usd",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "EEX-SENIOR-LARGEWIRE",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "exploitation_suspected",
+   "conditions": [
+    {
+     "attr": "account_holder_age",
+     "op": "ge",
+     "value": 65
+    },
+    {
+     "attr": "wire_amount_usd",
+     "op": "ge",
+     "value": 7500
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_aps_report",
+   "sources": [
+    "aps_referral_registry",
+    "internal_case_management"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "beneficiary_adverse_hit",
+   "sources": [
+    "adverse_media_feed",
+    "fincen_314b_responses",
+    "internal_watchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "elder financial exploitation alerts"
+}

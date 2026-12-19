@@ -1,0 +1,307 @@
+{
+ "name": "t527_claims_billing_integrity_review_527",
+ "theme": "Prepayment review of outpatient medical claims to separate likely billing fraud (upcoding, impossible units, excluded providers) from legitimately documented claims.",
+ "subject_kind": "claim",
+ "attributes": [
+  {
+   "name": "claim_amount_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_system"
+  },
+  {
+   "name": "upcoding_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "coding_intensity_model"
+  },
+  {
+   "name": "provider_license_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "state_licensing_board_feed"
+  },
+  {
+   "name": "provider_on_oig_exclusion_list",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "oig_leie_database"
+  },
+  {
+   "name": "duplicate_claim_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_history_db"
+  },
+  {
+   "name": "billed_to_peer_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmark_engine"
+  },
+  {
+   "name": "provider_specialty",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "primary_care",
+    "radiology",
+    "physical_therapy",
+    "dme_supplier",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "provider_enrollment_registry"
+  },
+  {
+   "name": "claim_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "electronic",
+    "paper",
+    "portal_resubmission"
+   ],
+   "pramana": "pratyaksha",
+   "source": "claims_intake_gateway"
+  },
+  {
+   "name": "units_billed_per_day",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_system"
+  },
+  {
+   "name": "medical_record_attached",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "provider_document_portal"
+  },
+  {
+   "name": "prior_siu_case_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "siu_case_management"
+  }
+ ],
+ "predicate": {
+  "name": "billing_fraud_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Suspend payment and refer claim to the Special Investigations Unit",
+   "not_suspicious": "Release claim for payment under standard adjudication"
+  },
+  "escalate": "Route to a senior claims investigator for manual review"
+ },
+ "rules": [
+  {
+   "id": "BILL-OIG-EXCL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2019-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "provider_on_oig_exclusion_list",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BILL-DOC-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "medical_record_attached",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "provider_on_oig_exclusion_list",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BILL-PT-UNITS",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "units_billed_per_day",
+     "op": "ge",
+     "value": 24
+    },
+    {
+     "attr": "provider_specialty",
+     "op": "eq",
+     "value": "physical_therapy"
+    }
+   ]
+  },
+  {
+   "id": "BILL-LOWVAL-LIC",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "provider_license_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "le",
+     "value": 500
+    }
+   ]
+  },
+  {
+   "id": "BILL-UPCODE-SIU",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "upcoding_model_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "prior_siu_case_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BILL-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "billed_to_peer_median_ratio",
+     "op": "ge",
+     "value": 2.0
+    },
+    {
+     "attr": "claim_channel",
+     "op": "eq",
+     "value": "paper"
+    }
+   ]
+  },
+  {
+   "id": "BILL-PEER-OUTLIER",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "billed_to_peer_median_ratio",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "claim_channel",
+     "op": "in",
+     "value": [
+      "paper",
+      "portal_resubmission"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "duplicate_claim_found",
+   "sources": [
+    "claims_history_db",
+    "clearinghouse_archive"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "prior_siu_case_found",
+   "sources": [
+    "siu_case_management",
+    "state_fraud_bureau_db"
+   ],
+   "min_variants": 2,
+   "window_days": 1095
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "healthcare billing fraud"
+}

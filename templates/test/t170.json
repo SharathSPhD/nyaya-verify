@@ -1,0 +1,392 @@
+{
+ "name": "t170_provider_claims_integrity_siu_referral_v170",
+ "theme": "Triage of provider-level healthcare billing alerts (upcoding, unbundling, phantom or duplicate billing, excluded providers) to decide on special investigations unit referral versus clearance.",
+ "subject_kind": "provider",
+ "attributes": [
+  {
+   "name": "oig_exclusion_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "exclusion_screening_service"
+  },
+  {
+   "name": "prior_siu_case_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "siu_case_management"
+  },
+  {
+   "name": "services_during_provider_leave",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credentialing_and_claims_warehouse"
+  },
+  {
+   "name": "patient_complaint_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "member_grievance_system"
+  },
+  {
+   "name": "medical_record_support_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "medical_record_review_vendor"
+  },
+  {
+   "name": "upcoding_ratio_vs_peers",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmarking_engine"
+  },
+  {
+   "name": "duplicate_claim_rate",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_warehouse"
+  },
+  {
+   "name": "unbundling_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "code_pattern_ml_model"
+  },
+  {
+   "name": "billed_amount_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_warehouse"
+  },
+  {
+   "name": "claims_per_provider_day_max",
+   "type": "int",
+   "min": 0.0,
+   "max": 400.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_warehouse"
+  },
+  {
+   "name": "provider_specialty",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "primary_care",
+    "physical_therapy",
+    "dme_supplier",
+    "laboratory",
+    "behavioral_health",
+    "surgery"
+   ],
+   "pramana": "pratyaksha",
+   "source": "provider_enrollment_registry"
+  },
+  {
+   "name": "claim_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "electronic_835",
+    "paper",
+    "portal_batch"
+   ],
+   "pramana": "pratyaksha",
+   "source": "claims_intake_gateway"
+  },
+  {
+   "name": "patient_verification_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified",
+    "unverified",
+    "deceased_flag"
+   ],
+   "pramana": "shabda",
+   "source": "eligibility_and_vital_records_feed"
+  }
+ ],
+ "predicate": {
+  "name": "billing_fraud_suspicion",
+  "values": [
+   "refer_siu",
+   "clear"
+  ],
+  "decisions": {
+   "refer_siu": "open_siu_investigation_and_prepay_review",
+   "clear": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_compliance_counsel"
+ },
+ "rules": [
+  {
+   "id": "R01_EXCLUDED_PROVIDER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2019-03-01",
+   "effective_to": null,
+   "conclusion": "refer_siu",
+   "conditions": [
+    {
+     "attr": "oig_exclusion_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R02_BILLING_DURING_LEAVE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-07-15",
+   "effective_to": null,
+   "conclusion": "refer_siu",
+   "conditions": [
+    {
+     "attr": "services_during_provider_leave",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R03_PEER_UPCODING_OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "refer_siu",
+   "conditions": [
+    {
+     "attr": "upcoding_ratio_vs_peers",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "provider_specialty",
+     "op": "in",
+     "value": [
+      "primary_care",
+      "behavioral_health"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R04_DOCUMENTED_LOW_RISK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "clear",
+   "conditions": [
+    {
+     "attr": "medical_record_support_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "unbundling_model_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "R05_PAPER_DUPLICATES",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2020-05-20",
+   "effective_to": null,
+   "conclusion": "refer_siu",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_rate",
+     "op": "ge",
+     "value": 0.08
+    },
+    {
+     "attr": "claim_channel",
+     "op": "eq",
+     "value": "paper"
+    }
+   ]
+  },
+  {
+   "id": "R06_UNBUNDLING_ANCILLARY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "refer_siu",
+   "conditions": [
+    {
+     "attr": "unbundling_model_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "provider_specialty",
+     "op": "in",
+     "value": [
+      "laboratory",
+      "dme_supplier"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R07_IMPLAUSIBLE_VOLUME_COMPLAINT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "refer_siu",
+   "conditions": [
+    {
+     "attr": "claims_per_provider_day_max",
+     "op": "ge",
+     "value": 120
+    },
+    {
+     "attr": "patient_complaint_documented",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R08_SMALL_BILLER_IN_LINE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-11-05",
+   "effective_to": null,
+   "conclusion": "clear",
+   "conditions": [
+    {
+     "attr": "billed_amount_30d",
+     "op": "lt",
+     "value": 25000
+    },
+    {
+     "attr": "upcoding_ratio_vs_peers",
+     "op": "lt",
+     "value": 1.3
+    }
+   ]
+  },
+  {
+   "id": "R09_UNVERIFIED_HIGH_BILLING",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "refer_siu",
+   "conditions": [
+    {
+     "attr": "patient_verification_status",
+     "op": "eq",
+     "value": "unverified"
+    },
+    {
+     "attr": "billed_amount_30d",
+     "op": "ge",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "R10_CLEAN_HISTORY_LOW_DUPLICATES",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-08-14",
+   "effective_to": null,
+   "conclusion": "clear",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_rate",
+     "op": "le",
+     "value": 0.01
+    },
+    {
+     "attr": "prior_siu_case_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "oig_exclusion_hit",
+   "sources": [
+    "OIG_LEIE",
+    "SAM_gov",
+    "state_medicaid_exclusion_list"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  },
+  {
+   "attr": "prior_siu_case_found",
+   "sources": [
+    "internal_siu_casebase",
+    "NHCAA_shared_alerts"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "healthcare billing fraud"
+}

@@ -1,0 +1,262 @@
+{
+ "name": "t882_check_deposit_fraud_review_882",
+ "theme": "Decide whether to hold or release funds on remotely deposited checks based on image forensics, issuer confirmation, and account behavior.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "micr_line_read_confidence",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Check_Image_Engine"
+  },
+  {
+   "name": "duplicate_presentment_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Image_Hash_Index"
+  },
+  {
+   "name": "payer_bank_positive_pay_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Issuer_Bank_Confirmation_Feed"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 7300.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core_Banking_Platform"
+  },
+  {
+   "name": "deposit_to_p90_deposit_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Behavior_Baseline_Service"
+  },
+  {
+   "name": "check_alteration_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Check_Forensics_Model"
+  },
+  {
+   "name": "payer_previously_cleared_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Deposit_History_Ledger"
+  },
+  {
+   "name": "device_linked_to_returned_deposit_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Device_Fingerprint_Store"
+  }
+ ],
+ "predicate": {
+  "name": "deposit_fraud_suspicion",
+  "values": [
+   "suspected_fraud",
+   "legitimate_deposit"
+  ],
+  "decisions": {
+   "suspected_fraud": "hold_funds_and_open_deposit_fraud_case",
+   "legitimate_deposit": "release_funds_under_standard_availability_schedule"
+  },
+  "escalate": "route_to_deposit_operations_manual_review"
+ },
+ "rules": [
+  {
+   "id": "CD-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "check_alteration_model_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "deposit_to_p90_deposit_ratio",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "CD-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "legitimate_deposit",
+   "conditions": [
+    {
+     "attr": "payer_previously_cleared_count",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "device_linked_to_returned_deposit_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CD-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "legitimate_deposit",
+   "conditions": [
+    {
+     "attr": "payer_bank_positive_pay_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "micr_line_read_confidence",
+     "op": "ge",
+     "value": 0.98
+    },
+    {
+     "attr": "duplicate_presentment_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CD-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "micr_line_read_confidence",
+     "op": "lt",
+     "value": 0.85
+    },
+    {
+     "attr": "device_linked_to_returned_deposit_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CD-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-08-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "duplicate_presentment_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 365
+    }
+   ]
+  },
+  {
+   "id": "CD-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-10-01",
+   "effective_to": null,
+   "conclusion": "legitimate_deposit",
+   "conditions": [
+    {
+     "attr": "payer_previously_cleared_count",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "deposit_to_p90_deposit_ratio",
+     "op": "lt",
+     "value": 2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "duplicate_presentment_found",
+   "sources": [
+    "Internal_Deposit_Ledger",
+    "Check21_Image_Exchange",
+    "Mobile_Deposit_Hash_Index"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "device_linked_to_returned_deposit_found",
+   "sources": [
+    "Device_Fingerprint_DB",
+    "Internal_Returns_Ledger"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "check deposit fraud"
+}

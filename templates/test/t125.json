@@ -1,0 +1,403 @@
+{
+ "name": "t125_realestate_purchase_aml_review_v125",
+ "theme": "Alert review of residential and commercial real-estate purchases for money-laundering indicators, covering cash share, opaque buyers, flipping, third-party funding and high-risk fund origins.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "purchase_price_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "closing_system"
+  },
+  {
+   "name": "cash_portion_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "escrow_ledger"
+  },
+  {
+   "name": "buyer_is_legal_entity",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "ubo_identified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "buyer_pep_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "third_party_pep_screening"
+  },
+  {
+   "name": "funds_from_high_risk_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wire_monitoring"
+  },
+  {
+   "name": "days_since_prior_sale",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "land_registry"
+  },
+  {
+   "name": "price_deviation_from_appraisal_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 300.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "valuation_comparables_engine"
+  },
+  {
+   "name": "third_party_payer_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "escrow_ledger"
+  },
+  {
+   "name": "source_of_funds_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "client_document_review"
+  },
+  {
+   "name": "buyer_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "customer_risk_model"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "File suspicious activity report and place the closing on compliance hold",
+   "not_suspicious": "Close the alert and allow the closing to proceed"
+  },
+  "escalate": "Refer to MLRO for manual review"
+ },
+ "rules": [
+  {
+   "id": "CLR-VERIFIED-MORTGAGE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cash_portion_pct",
+     "op": "le",
+     "value": 20
+    },
+    {
+     "attr": "source_of_funds_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "buyer_pep_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "funds_from_high_risk_jurisdiction",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SUS-OPAQUE-CASH-ENTITY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_is_legal_entity",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ubo_identified",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "cash_portion_pct",
+     "op": "ge",
+     "value": 50
+    },
+    {
+     "attr": "purchase_price_usd",
+     "op": "ge",
+     "value": 1000000
+    }
+   ]
+  },
+  {
+   "id": "SUS-HRJ-UNVERIFIED-FUNDS",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "funds_from_high_risk_jurisdiction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "source_of_funds_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SUS-MODEL-AND-MEDIA",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_risk_score",
+     "op": "ge",
+     "value": 85
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "IND-PEP-HIGH-VALUE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_pep_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "purchase_price_usd",
+     "op": "ge",
+     "value": 2000000
+    }
+   ]
+  },
+  {
+   "id": "IND-PEP-HIGH-VALUE",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_pep_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "purchase_price_usd",
+     "op": "ge",
+     "value": 1000000
+    },
+    {
+     "attr": "buyer_risk_score",
+     "op": "ge",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "CLR-LOWRISK-PROFILE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_risk_score",
+     "op": "le",
+     "value": 25
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "cash_portion_pct",
+     "op": "le",
+     "value": 40
+    },
+    {
+     "attr": "price_deviation_from_appraisal_pct",
+     "op": "le",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "IND-RAPID-FLIP-MISPRICED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "days_since_prior_sale",
+     "op": "le",
+     "value": 90
+    },
+    {
+     "attr": "price_deviation_from_appraisal_pct",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "IND-MULTI-THIRD-PARTY-PAYERS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "third_party_payer_count",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "cash_portion_pct",
+     "op": "ge",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "IND-SMALL-INDIVIDUAL-BUYER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_is_legal_entity",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "purchase_price_usd",
+     "op": "le",
+     "value": 400000
+    },
+    {
+     "attr": "third_party_payer_count",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_db",
+    "sanctions_watchlist_db",
+    "court_records_db"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 10,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "real-estate purchase AML review"
+}

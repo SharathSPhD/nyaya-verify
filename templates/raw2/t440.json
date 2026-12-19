@@ -1,0 +1,261 @@
+{
+ "name": "t440_shell_company_ubo_review_p440",
+ "theme": "Beneficial-ownership review of corporate customers to decide whether an entity is likely a shell company used to obscure ultimate owners.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "ubo_identified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_Onboarding_System"
+  },
+  {
+   "name": "ownership_layers",
+   "type": "int",
+   "min": 1.0,
+   "max": 12.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Corporate_Registry_Feed"
+  },
+  {
+   "name": "nominee_director_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Corporate_Registry_Feed"
+  },
+  {
+   "name": "employee_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Filed_Annual_Return"
+  },
+  {
+   "name": "shared_address_entity_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Address_Cluster_Peer_Analysis"
+  },
+  {
+   "name": "registered_in_secrecy_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Jurisdiction_Risk_Table"
+  },
+  {
+   "name": "shell_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Shell_Entity_ML_Model"
+  },
+  {
+   "name": "listed_on_regulated_exchange",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Exchange_Listings_Master"
+  },
+  {
+   "name": "ubo_registry_match_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Government_UBO_Register_Extract"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Screening_Vendor_Portal"
+  }
+ ],
+ "predicate": {
+  "name": "shell_risk",
+  "values": [
+   "shell_suspected",
+   "not_shell"
+  ],
+  "decisions": {
+   "shell_suspected": "restrict_account_and_open_enhanced_due_diligence_case",
+   "not_shell": "close_ubo_review_with_no_further_action"
+  },
+  "escalate": "route_to_senior_compliance_officer_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "SHELL-OPAQUE-STRUCTURE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "shell_suspected",
+   "conditions": [
+    {
+     "attr": "ubo_identified",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "ownership_layers",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "nominee_director_count",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "OPERATING-SUBSTANCE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_shell",
+   "conditions": [
+    {
+     "attr": "employee_count",
+     "op": "ge",
+     "value": 100
+    },
+    {
+     "attr": "shared_address_entity_count",
+     "op": "le",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "LISTED-VERIFIED-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_shell",
+   "conditions": [
+    {
+     "attr": "listed_on_regulated_exchange",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ubo_registry_match_confirmed",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SECRECY-HIGH-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "shell_suspected",
+   "conditions": [
+    {
+     "attr": "registered_in_secrecy_jurisdiction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "shell_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "ADDRESS-CLUSTER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "shell_suspected",
+   "conditions": [
+    {
+     "attr": "shared_address_entity_count",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "ADDRESS-CLUSTER",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "shell_suspected",
+   "conditions": [
+    {
+     "attr": "shared_address_entity_count",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "employee_count",
+     "op": "lt",
+     "value": 10
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "screening_vendor_global_media",
+    "internal_news_archive",
+    "regulator_enforcement_list"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "shell company beneficial-ownership review"
+}

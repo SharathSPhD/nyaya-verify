@@ -1,0 +1,323 @@
+{
+ "name": "t267_mule_account_pass_through_review_v267",
+ "theme": "Triage of retail deposit accounts flagged for rapid pass-through of third-party funds to decide whether they are likely money mule accounts.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "inbound_senders_peer_multiple",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "passthrough_ratio_24h",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "mule_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "mule_ml_scoring_service"
+  },
+  {
+   "name": "onboarding_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "mobile_app",
+    "web",
+    "agent_assisted"
+   ],
+   "pramana": "pratyaksha",
+   "source": "onboarding_platform"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "salaried",
+    "student",
+    "gig_worker",
+    "self_employed",
+    "corporate"
+   ],
+   "pramana": "pratyaksha",
+   "source": "crm_master"
+  },
+  {
+   "name": "income_proof_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified_payroll",
+    "self_declared",
+    "none"
+   ],
+   "pramana": "shabda",
+   "source": "kyc_document_vault"
+  },
+  {
+   "name": "consortium_mule_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fraud_consortium_db"
+  }
+ ],
+ "predicate": {
+  "name": "mule_status",
+  "values": [
+   "mule_suspected",
+   "not_mule"
+  ],
+  "decisions": {
+   "mule_suspected": "Place outbound debit hold, restrict account, and open mule investigation case",
+   "not_mule": "Close alert with no action and record rationale"
+  },
+  "escalate": "Route to senior financial-crime analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "MULE-CONSORTIUM-HIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "consortium_mule_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MULE-PASSTHRU",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "passthrough_ratio_24h",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "inbound_senders_peer_multiple",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "MULE-PASSTHRU",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "passthrough_ratio_24h",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "inbound_senders_peer_multiple",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 120
+    },
+    {
+     "attr": "onboarding_channel",
+     "op": "in",
+     "value": [
+      "mobile_app",
+      "web"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "NOTMULE-DOCUMENTED-LOWSCORE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "mule_model_score",
+     "op": "lt",
+     "value": 0.25
+    },
+    {
+     "attr": "income_proof_status",
+     "op": "ne",
+     "value": "none"
+    }
+   ]
+  },
+  {
+   "id": "NOTMULE-VERIFIED-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "income_proof_status",
+     "op": "eq",
+     "value": "verified_payroll"
+    },
+    {
+     "attr": "consortium_mule_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "mule_model_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    }
+   ]
+  },
+  {
+   "id": "MULE-HIGHSCORE-NEWACCT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "mule_model_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 180
+    },
+    {
+     "attr": "onboarding_channel",
+     "op": "in",
+     "value": [
+      "agent_assisted",
+      "web"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "MULE-UNDOCUMENTED-YOUTH-GIG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "customer_segment",
+     "op": "in",
+     "value": [
+      "student",
+      "gig_worker"
+     ]
+    },
+    {
+     "attr": "income_proof_status",
+     "op": "eq",
+     "value": "none"
+    },
+    {
+     "attr": "inbound_senders_peer_multiple",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "passthrough_ratio_24h",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_mule_hit",
+   "sources": [
+    "fraud_consortium_db",
+    "internal_case_db",
+    "law_enforcement_feed"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "mule account detection"
+}

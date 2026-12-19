@@ -1,0 +1,367 @@
+{
+ "name": "t072_third_party_intermediary_payment_corruption_review_v72",
+ "theme": "Review of outbound payments to intermediaries, agents and public-facing payees for bribery and corruption risk under FCPA and UK Bribery Act controls.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payee_pep_linked",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PEP_Screening_Engine"
+  },
+  {
+   "name": "payee_role_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "customs_broker",
+    "lobbyist_consultant",
+    "logistics_vendor",
+    "legal_advisor",
+    "government_body",
+    "other"
+   ],
+   "pramana": "shabda",
+   "source": "Vendor_Master_Onboarding_File"
+  },
+  {
+   "name": "destination_corruption_band",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low_risk",
+    "medium_risk",
+    "high_risk",
+    "severe_risk"
+   ],
+   "pramana": "shabda",
+   "source": "CPI_Country_Risk_Table"
+  },
+  {
+   "name": "payment_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "wire",
+    "card",
+    "cash_equivalent",
+    "third_party_remittance"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Treasury_Payment_Hub"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Treasury_Payment_Hub"
+  },
+  {
+   "name": "amount_vs_benchmark_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Vendor_Rate_Benchmarking_Service"
+  },
+  {
+   "name": "has_signed_contract",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Contract_Lifecycle_Management"
+  },
+  {
+   "name": "compliance_preapproval",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ABC_Approval_Workflow"
+  },
+  {
+   "name": "payee_anomaly_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Payee_Behaviour_Model"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "LexisNexis_AdverseMedia"
+  },
+  {
+   "name": "enforcement_watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Enforcement_Actions_Aggregator"
+  }
+ ],
+ "predicate": {
+  "name": "corruption_risk",
+  "values": [
+   "escalate_bribery_concern",
+   "clear_payment"
+  ],
+  "decisions": {
+   "escalate_bribery_concern": "Hold payment and refer to Anti-Bribery Compliance Officer for enhanced due diligence",
+   "clear_payment": "Release payment and log review in ABC register"
+  },
+  "escalate": "Route to Head of Compliance for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "ABC-PEP-NOCONTRACT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "escalate_bribery_concern",
+   "conditions": [
+    {
+     "attr": "payee_pep_linked",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "destination_corruption_band",
+     "op": "in",
+     "value": [
+      "high_risk",
+      "severe_risk"
+     ]
+    },
+    {
+     "attr": "has_signed_contract",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ABC-ENFORCEMENT-HIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-07-15",
+   "effective_to": null,
+   "conclusion": "escalate_bribery_concern",
+   "conditions": [
+    {
+     "attr": "enforcement_watchlist_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "destination_corruption_band",
+     "op": "in",
+     "value": [
+      "high_risk",
+      "severe_risk"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ABC-PREAPPROVED-WIRE-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2020-01-10",
+   "effective_to": null,
+   "conclusion": "clear_payment",
+   "conditions": [
+    {
+     "attr": "has_signed_contract",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "compliance_preapproval",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_channel",
+     "op": "eq",
+     "value": "wire"
+    },
+    {
+     "attr": "destination_corruption_band",
+     "op": "in",
+     "value": [
+      "low_risk",
+      "medium_risk"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ABC-INTERMEDIARY-OVERPRICED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "escalate_bribery_concern",
+   "conditions": [
+    {
+     "attr": "payee_role_category",
+     "op": "in",
+     "value": [
+      "customs_broker",
+      "lobbyist_consultant"
+     ]
+    },
+    {
+     "attr": "amount_vs_benchmark_pct",
+     "op": "ge",
+     "value": 150
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "ABC-ANOMALOUS-CHANNEL-FLAG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-20",
+   "effective_to": null,
+   "conclusion": "escalate_bribery_concern",
+   "conditions": [
+    {
+     "attr": "payee_anomaly_score",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "payment_channel",
+     "op": "in",
+     "value": [
+      "cash_equivalent",
+      "third_party_remittance"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ABC-SEVERE-UNAPPROVED-FLAG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "escalate_bribery_concern",
+   "conditions": [
+    {
+     "attr": "destination_corruption_band",
+     "op": "eq",
+     "value": "severe_risk"
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 10000
+    },
+    {
+     "attr": "compliance_preapproval",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ABC-SMALL-LEGAL-FEE-LOWRISK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "clear_payment",
+   "conditions": [
+    {
+     "attr": "payee_role_category",
+     "op": "eq",
+     "value": "legal_advisor"
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "lt",
+     "value": 5000
+    },
+    {
+     "attr": "payee_anomaly_score",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "payee_pep_linked",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "LexisNexis_AdverseMedia",
+    "Dow_Jones_Factiva"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "enforcement_watchlist_hit",
+   "sources": [
+    "DOJ_FCPA_Releases",
+    "UK_SFO_Registers",
+    "World_Bank_Debarment_List"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "bribery and corruption payment review"
+}

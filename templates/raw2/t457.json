@@ -1,0 +1,266 @@
+{
+ "name": "t457_bec_payment_hold_policy_457",
+ "theme": "Decides whether an outgoing corporate wire suspected of business email compromise should be held for callback verification or released.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "vendor_bank_details_changed_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 365.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "VendorMasterData"
+  },
+  {
+   "name": "callback_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CallbackLog"
+  },
+  {
+   "name": "beneficiary_previously_paid",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PaymentHistory"
+  },
+  {
+   "name": "beneficiary_account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking"
+  },
+  {
+   "name": "requester_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "email",
+    "portal",
+    "api",
+    "branch"
+   ],
+   "pramana": "pratyaksha",
+   "source": "PaymentHub"
+  },
+  {
+   "name": "amount_vs_peer_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerAnalytics"
+  },
+  {
+   "name": "urgency_language_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "NLPClassifier"
+  },
+  {
+   "name": "email_domain_lookalike_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "MailGatewayML"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PaymentHub"
+  },
+  {
+   "name": "mailbox_compromise_report",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ThreatIntelFeed"
+  }
+ ],
+ "predicate": {
+  "name": "bec_risk",
+  "values": [
+   "hold_payment",
+   "release_payment"
+  ],
+  "decisions": {
+   "hold_payment": "Place payment on hold and perform out-of-band callback to the verified vendor contact",
+   "release_payment": "Release payment for normal settlement"
+  },
+  "escalate": "Escalate to fraud operations analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "BEC-R1-BANKCHANGE-NOCALLBACK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "hold_payment",
+   "conditions": [
+    {
+     "attr": "vendor_bank_details_changed_days",
+     "op": "le",
+     "value": 7
+    },
+    {
+     "attr": "callback_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BEC-R2-ESTABLISHED-PAYEE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "release_payment",
+   "conditions": [
+    {
+     "attr": "beneficiary_previously_paid",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "beneficiary_account_age_days",
+     "op": "ge",
+     "value": 730
+    }
+   ]
+  },
+  {
+   "id": "BEC-R3-PEER-URGENCY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "hold_payment",
+   "conditions": [
+    {
+     "attr": "amount_vs_peer_median_ratio",
+     "op": "gt",
+     "value": 6
+    },
+    {
+     "attr": "urgency_language_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BEC-R3-PEER-URGENCY",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "hold_payment",
+   "conditions": [
+    {
+     "attr": "amount_vs_peer_median_ratio",
+     "op": "gt",
+     "value": 4
+    },
+    {
+     "attr": "urgency_language_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BEC-R4-BRANCH-VERIFIED-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "release_payment",
+   "conditions": [
+    {
+     "attr": "requester_channel",
+     "op": "eq",
+     "value": "branch"
+    },
+    {
+     "attr": "callback_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BEC-R5-LOOKALIKE-LARGE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-15",
+   "effective_to": null,
+   "conclusion": "hold_payment",
+   "conditions": [
+    {
+     "attr": "email_domain_lookalike_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "mailbox_compromise_report",
+   "sources": [
+    "ThreatIntelFeed",
+    "ConsortiumSharing",
+    "InternalCaseDB"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 6,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "business email compromise payment hold"
+}

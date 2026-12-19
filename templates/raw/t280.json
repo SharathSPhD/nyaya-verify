@@ -1,0 +1,302 @@
+{
+ "name": "t280_bullion_dealer_cash_and_resale_monitoring_v280",
+ "theme": "Alert triage for a precious metals dealer, covering structured cash purchases, third-party payments, rapid resale of bullion and verified trade-customer clearance.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "cash_purchase_amount_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 2000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dealer_pos_ledger"
+  },
+  {
+   "name": "sub_threshold_cash_txn_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "cash_reporting_engine"
+  },
+  {
+   "name": "customer_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail_collector",
+    "bullion_investor",
+    "jewelry_manufacturer",
+    "refiner_scrap_supplier",
+    "walk_in_unverified"
+   ],
+   "pramana": "shabda",
+   "source": "kyc_onboarding_system"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "media_screening_aggregator"
+  },
+  {
+   "name": "id_verified_in_person",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_kyc_register"
+  },
+  {
+   "name": "resale_velocity_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "buyback_behavior_model"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "third_party_payment",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_reconciliation_system"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "File suspicious activity report and place account on enhanced monitoring",
+   "not_suspicious": "Close alert with documented rationale"
+  },
+  "escalate": "Refer to senior MLRO for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "STRUCT-CASH-4",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sub_threshold_cash_txn_count_7d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "cash_purchase_amount_30d",
+     "op": "ge",
+     "value": 30000
+    },
+    {
+     "attr": "id_verified_in_person",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "THIRD-PARTY-PAY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "third_party_payment",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_purchase_amount_30d",
+     "op": "ge",
+     "value": 15000
+    }
+   ]
+  },
+  {
+   "id": "THIRD-PARTY-PAY",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "third_party_payment",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_purchase_amount_30d",
+     "op": "ge",
+     "value": 10000
+    },
+    {
+     "attr": "customer_type",
+     "op": "in",
+     "value": [
+      "retail_collector",
+      "bullion_investor",
+      "walk_in_unverified"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "RESALE-VELOCITY-HIGH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "resale_velocity_score",
+     "op": "ge",
+     "value": 75
+    },
+    {
+     "attr": "cash_purchase_amount_30d",
+     "op": "ge",
+     "value": 50000
+    }
+   ]
+  },
+  {
+   "id": "TRADE-PROFILE-ROUTINE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "customer_type",
+     "op": "in",
+     "value": [
+      "jewelry_manufacturer",
+      "refiner_scrap_supplier"
+     ]
+    },
+    {
+     "attr": "id_verified_in_person",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "le",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "VERIFIED-LOWVALUE-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "id_verified_in_person",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "third_party_payment",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "cash_purchase_amount_30d",
+     "op": "lt",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "UNVERIFIED-WALKIN-CASH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "customer_type",
+     "op": "eq",
+     "value": "walk_in_unverified"
+    },
+    {
+     "attr": "cash_purchase_amount_30d",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "worldcheck",
+    "dowjones_factiva",
+    "internal_case_db"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "precious metals dealer monitoring"
+}

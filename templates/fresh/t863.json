@@ -1,0 +1,321 @@
+{
+ "name": "t863_atm_jackpotting_cashout_alerts_863",
+ "theme": "Triage of ATM alerts for jackpotting malware attacks and coordinated card cash-outs.",
+ "subject_kind": "atm",
+ "attributes": [
+  {
+   "name": "os_patch_state",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "current",
+    "one_cycle_behind",
+    "unsupported_os"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ATM_Fleet_Management"
+  },
+  {
+   "name": "host_authorization_mode",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "host_authorized",
+    "stand_in_offline",
+    "none_logged"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ATM_Switch_Journal"
+  },
+  {
+   "name": "atm_location_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch_lobby",
+    "drive_up",
+    "offsite_retail",
+    "standalone_kiosk"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ATM_Asset_Register"
+  },
+  {
+   "name": "unauthorized_dispense_events_1h",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Device_Event_Log"
+  },
+  {
+   "name": "dispense_rate_vs_fleet_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Fleet_Peer_Benchmark"
+  },
+  {
+   "name": "distinct_foreign_bin_cards_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Card_Authorization_Monitor"
+  },
+  {
+   "name": "malware_signature_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Endpoint_Security_Agent"
+  },
+  {
+   "name": "service_visit_ticket_open",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Vendor_Field_Service_Ticketing"
+  }
+ ],
+ "predicate": {
+  "name": "cashout_attack_suspicion",
+  "values": [
+   "suspected_attack",
+   "benign_activity"
+  ],
+  "decisions": {
+   "suspected_attack": "lock_atm_remotely_and_dispatch_incident_response",
+   "benign_activity": "close_alert_and_log_rationale"
+  },
+  "escalate": "page_atm_security_operations_lead"
+ },
+ "rules": [
+  {
+   "id": "ATM-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_attack",
+   "conditions": [
+    {
+     "attr": "host_authorization_mode",
+     "op": "eq",
+     "value": "none_logged"
+    },
+    {
+     "attr": "unauthorized_dispense_events_1h",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "ATM-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "benign_activity",
+   "conditions": [
+    {
+     "attr": "service_visit_ticket_open",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "atm_location_type",
+     "op": "in",
+     "value": [
+      "branch_lobby",
+      "drive_up"
+     ]
+    },
+    {
+     "attr": "os_patch_state",
+     "op": "eq",
+     "value": "current"
+    }
+   ]
+  },
+  {
+   "id": "ATM-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "benign_activity",
+   "conditions": [
+    {
+     "attr": "service_visit_ticket_open",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "host_authorization_mode",
+     "op": "eq",
+     "value": "host_authorized"
+    },
+    {
+     "attr": "distinct_foreign_bin_cards_24h",
+     "op": "le",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "ATM-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspected_attack",
+   "conditions": [
+    {
+     "attr": "distinct_foreign_bin_cards_24h",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "dispense_rate_vs_fleet_peer_ratio",
+     "op": "ge",
+     "value": 8.0
+    }
+   ]
+  },
+  {
+   "id": "ATM-04",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspected_attack",
+   "conditions": [
+    {
+     "attr": "distinct_foreign_bin_cards_24h",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "dispense_rate_vs_fleet_peer_ratio",
+     "op": "ge",
+     "value": 6.0
+    },
+    {
+     "attr": "atm_location_type",
+     "op": "in",
+     "value": [
+      "offsite_retail",
+      "standalone_kiosk"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ATM-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_attack",
+   "conditions": [
+    {
+     "attr": "os_patch_state",
+     "op": "eq",
+     "value": "unsupported_os"
+    },
+    {
+     "attr": "host_authorization_mode",
+     "op": "eq",
+     "value": "stand_in_offline"
+    }
+   ]
+  },
+  {
+   "id": "ATM-06",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_attack",
+   "conditions": [
+    {
+     "attr": "malware_signature_detected",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "os_patch_state",
+     "op": "in",
+     "value": [
+      "one_cycle_behind",
+      "unsupported_os"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ATM-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "benign_activity",
+   "conditions": [
+    {
+     "attr": "atm_location_type",
+     "op": "eq",
+     "value": "branch_lobby"
+    },
+    {
+     "attr": "dispense_rate_vs_fleet_peer_ratio",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "malware_signature_detected",
+   "sources": [
+    "atm_endpoint_agent",
+    "vendor_threat_feed"
+   ],
+   "min_variants": 2,
+   "window_days": 7
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "ATM jackpotting and cash-out alerts"
+}

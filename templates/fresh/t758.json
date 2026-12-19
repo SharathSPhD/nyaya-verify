@@ -1,0 +1,309 @@
+{
+ "name": "t758_wildlife_trafficking_proceeds_indicators_758",
+ "theme": "Screening accounts for proceeds of illegal wildlife trade by combining cash and pass-through behaviour, hub-jurisdiction exposure, permit and licence evidence, adverse media and peer comparison.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_deposits_30d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "pass_through_ratio_7d",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "counterparty_in_trafficking_hub_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wire_screening_system"
+  },
+  {
+   "name": "memo_keyword_hits_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_text_screening"
+  },
+  {
+   "name": "wildlife_adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  },
+  {
+   "name": "prior_enforcement_referral_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fiu_case_database"
+  },
+  {
+   "name": "valid_cites_permit_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "permit_document_repository"
+  },
+  {
+   "name": "licensed_wildlife_dealer_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "national_licensing_registry"
+  },
+  {
+   "name": "ngo_or_ranger_network_link_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "network_analytics_model"
+  },
+  {
+   "name": "peer_cash_intensity_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmarking_engine"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 7300.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  }
+ ],
+ "predicate": {
+  "name": "wildlife_proceeds_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_suspicious_activity_referral",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_senior_financial_crime_investigator"
+ },
+ "rules": [
+  {
+   "id": "WLD-POS-PASSTHRU-HUB",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "pass_through_ratio_7d",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "cash_deposits_30d_usd",
+     "op": "ge",
+     "value": 25000
+    },
+    {
+     "attr": "counterparty_in_trafficking_hub_jurisdiction",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "WLD-NEG-LICENSED-DEALER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "valid_cites_permit_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "licensed_wildlife_dealer_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 730
+    }
+   ]
+  },
+  {
+   "id": "WLD-NEG-OVERRIDE-CONSERVATION-PARTNER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "ngo_or_ranger_network_link_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "licensed_wildlife_dealer_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposits_30d_usd",
+     "op": "le",
+     "value": 10000
+    },
+    {
+     "attr": "wildlife_adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "WLD-IND-MEDIA-MEMO",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "wildlife_adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "memo_keyword_hits_90d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "WLD-IND-PEER-NETWORK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_cash_intensity_ratio",
+     "op": "ge",
+     "value": 4.0
+    },
+    {
+     "attr": "ngo_or_ranger_network_link_score",
+     "op": "lt",
+     "value": 0.4
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 365
+    }
+   ]
+  },
+  {
+   "id": "WLD-IND-LOW-ACTIVITY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "peer_cash_intensity_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "pass_through_ratio_7d",
+     "op": "le",
+     "value": 0.3
+    },
+    {
+     "attr": "prior_enforcement_referral_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "wildlife_adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "environmental_crime_watchlist",
+    "trade_monitoring_ngo_reports"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  },
+  {
+   "attr": "prior_enforcement_referral_found",
+   "sources": [
+    "fiu_case_database",
+    "law_enforcement_requests_log"
+   ],
+   "min_variants": 2,
+   "window_days": 1095
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "wildlife-trafficking proceeds indicators"
+}

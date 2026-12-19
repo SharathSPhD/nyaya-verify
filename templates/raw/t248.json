@@ -1,0 +1,262 @@
+{
+ "name": "t248_wildlife_trafficking_proceeds_indicators_v248",
+ "theme": "Screening of accounts for proceeds of illegal wildlife trade (ivory, rhino horn, pangolin scales, exotic timber and live-animal smuggling) that move through cash, structured deposits and transit-hub payments.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "wildlife_watchlist_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_engine"
+  },
+  {
+   "name": "adverse_media_wildlife_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "media_screening_vendor"
+  },
+  {
+   "name": "cash_deposits_30d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 2000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "structuring_count_14d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_platform"
+  },
+  {
+   "name": "transit_hub_payment_share",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  },
+  {
+   "name": "peer_deviation_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "trafficking_typology_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ml_scoring_service"
+  },
+  {
+   "name": "valid_cites_permit_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "trade_document_registry"
+  },
+  {
+   "name": "licensed_wildlife_dealer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "regulator_license_registry"
+  }
+ ],
+ "predicate": {
+  "name": "proceeds_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_for_suspicious_activity_report_filing",
+   "not_suspicious": "close_alert_with_no_action"
+  },
+  "escalate": "route_to_senior_financial_intelligence_reviewer"
+ },
+ "rules": [
+  {
+   "id": "WTP-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "wildlife_watchlist_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "WTP-002",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_count_14d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "transit_hub_payment_share",
+     "op": "ge",
+     "value": 0.4
+    }
+   ]
+  },
+  {
+   "id": "WTP-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "trafficking_typology_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "WTP-003",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "trafficking_typology_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "WTP-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_wildlife_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposits_30d_usd",
+     "op": "ge",
+     "value": 50000
+    },
+    {
+     "attr": "valid_cites_permit_on_file",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "WTP-005",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "licensed_wildlife_dealer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "valid_cites_permit_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "wildlife_watchlist_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_wildlife_hit",
+   "sources": [
+    "media_screening_vendor",
+    "ngo_trafficking_watchlist",
+    "customs_seizure_bulletins"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "wildlife_watchlist_match",
+   "sources": [
+    "internal_watchlist",
+    "interpol_notices",
+    "sanctions_lists"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "wildlife-trafficking proceeds indicators"
+}

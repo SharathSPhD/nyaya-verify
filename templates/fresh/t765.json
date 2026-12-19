@@ -1,0 +1,310 @@
+{
+ "name": "t765_retail_customer_sanctions_name_screening_765",
+ "theme": "Adjudication of fuzzy name-screening alerts on retail customers against sanctions lists to separate true matches from false positives.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "FuzzyNameScreeningEngine"
+  },
+  {
+   "name": "list_source",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "ofac_sdn",
+    "eu_consolidated",
+    "un_1267",
+    "uk_hmt",
+    "internal_watchlist"
+   ],
+   "pramana": "pratyaksha",
+   "source": "SanctionsListManager"
+  },
+  {
+   "name": "dob_match_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "exact",
+    "year_only",
+    "mismatch",
+    "not_available"
+   ],
+   "pramana": "pratyaksha",
+   "source": "KYCCore"
+  },
+  {
+   "name": "nationality_matches_listing",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYCCore"
+  },
+  {
+   "name": "id_document_number_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "IdentityVerificationService"
+  },
+  {
+   "name": "prior_cleared_alert_same_pair",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CaseManagementSystem"
+  },
+  {
+   "name": "alias_hit_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ListAliasIndex"
+  },
+  {
+   "name": "secondary_source_confirmation_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CommercialAdverseMediaVendor"
+  }
+ ],
+ "predicate": {
+  "name": "sanctions_match",
+  "values": [
+   "true_match",
+   "false_positive"
+  ],
+  "decisions": {
+   "true_match": "block_account_activity_and_prepare_sanctions_report",
+   "false_positive": "close_alert_and_release_customer"
+  },
+  "escalate": "refer_to_sanctions_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "SAN-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-16",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "prior_cleared_alert_same_pair",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dob_match_status",
+     "op": "eq",
+     "value": "mismatch"
+    },
+    {
+     "attr": "id_document_number_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SAN-ID-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "id_document_number_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 85
+    }
+   ]
+  },
+  {
+   "id": "SAN-NOHIT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-02-14",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "dob_match_status",
+     "op": "eq",
+     "value": "mismatch"
+    },
+    {
+     "attr": "nationality_matches_listing",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "alias_hit_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SAN-DOB-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "dob_match_status",
+     "op": "eq",
+     "value": "exact"
+    },
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "secondary_source_confirmation_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SAN-LIST-IND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 92
+    },
+    {
+     "attr": "list_source",
+     "op": "in",
+     "value": [
+      "ofac_sdn",
+      "un_1267"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SAN-NAT-IND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "nationality_matches_listing",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dob_match_status",
+     "op": "in",
+     "value": [
+      "exact",
+      "year_only"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SAN-LOW-IND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 70
+    },
+    {
+     "attr": "secondary_source_confirmation_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "list_source",
+     "op": "eq",
+     "value": "internal_watchlist"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "alias_hit_found",
+   "sources": [
+    "ofac_sdn_aka_index",
+    "eu_fsf_aka_index",
+    "un_consolidated_aka_index"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  },
+  {
+   "attr": "secondary_source_confirmation_found",
+   "sources": [
+    "commercial_adverse_media_db",
+    "national_id_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "sanctions name screening of retail customers"
+}

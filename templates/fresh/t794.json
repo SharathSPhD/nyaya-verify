@@ -1,0 +1,272 @@
+{
+ "name": "t794_chargeback_friendly_fraud_review_794",
+ "theme": "Review of card-not-present chargebacks to separate friendly fraud from genuine disputes and decide whether to re-present or accept.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "cardholder_disputes_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "issuer_dispute_feed"
+  },
+  {
+   "name": "carrier_nondelivery_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "carrier_tracking_api"
+  },
+  {
+   "name": "delivery_signature_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "carrier_tracking_api"
+  },
+  {
+   "name": "device_fingerprint_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "fraud_platform"
+  },
+  {
+   "name": "prior_undisputed_orders",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_management_system"
+  },
+  {
+   "name": "order_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_management_system"
+  },
+  {
+   "name": "friendly_fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "dispute_ml_service"
+  },
+  {
+   "name": "peer_dispute_rate_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "segment_benchmark_service"
+  },
+  {
+   "name": "customer_contact_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "support_contact_search"
+  }
+ ],
+ "predicate": {
+  "name": "dispute_legitimacy",
+  "values": [
+   "friendly_fraud",
+   "genuine_dispute"
+  ],
+  "decisions": {
+   "friendly_fraud": "represent_chargeback_with_compelling_evidence",
+   "genuine_dispute": "accept_chargeback_and_refund"
+  },
+  "escalate": "send_to_dispute_analyst"
+ },
+ "rules": [
+  {
+   "id": "CFF-R1",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "cardholder_disputes_90d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "peer_dispute_rate_ratio",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "CFF-R2",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-04-01",
+   "effective_to": "2026-01-31",
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "friendly_fraud_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "order_amount_usd",
+     "op": "ge",
+     "value": 100
+    }
+   ]
+  },
+  {
+   "id": "CFF-R2",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2026-02-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "friendly_fraud_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "customer_contact_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "order_amount_usd",
+     "op": "ge",
+     "value": 75
+    }
+   ]
+  },
+  {
+   "id": "CFF-R3",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-10-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "delivery_signature_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "device_fingerprint_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_contact_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "prior_undisputed_orders",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "CFF-R4",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-10-01",
+   "effective_to": null,
+   "conclusion": "genuine_dispute",
+   "conditions": [
+    {
+     "attr": "peer_dispute_rate_ratio",
+     "op": "le",
+     "value": 0.5
+    },
+    {
+     "attr": "cardholder_disputes_90d",
+     "op": "le",
+     "value": 1
+    },
+    {
+     "attr": "friendly_fraud_model_score",
+     "op": "le",
+     "value": 0.15
+    }
+   ]
+  },
+  {
+   "id": "CFF-R5",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-10-01",
+   "effective_to": null,
+   "conclusion": "genuine_dispute",
+   "conditions": [
+    {
+     "attr": "carrier_nondelivery_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "delivery_signature_confirmed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "customer_contact_found",
+   "sources": [
+    "helpdesk_tickets",
+    "chat_transcripts",
+    "email_archive"
+   ],
+   "min_variants": 2,
+   "window_days": 45
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "chargeback and friendly-fraud review"
+}

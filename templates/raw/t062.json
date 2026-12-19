@@ -1,0 +1,302 @@
+{
+ "name": "t062_app_scam_payee_risk_review_v62",
+ "theme": "Pre-release review of outbound faster payments to new or unusual payees to decide whether an authorised push payment scam is likely, using payee verification, device telemetry, customer behaviour and mule intelligence.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payee_account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Payee Bank Registry"
+  },
+  {
+   "name": "confirmation_of_payee_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "match",
+    "partial_match",
+    "no_match",
+    "unavailable"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Confirmation of Payee Gateway"
+  },
+  {
+   "name": "payment_amount_gbp",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Faster Payments Core Ledger"
+  },
+  {
+   "name": "customer_coached_indicator_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Call and Session Behaviour Model"
+  },
+  {
+   "name": "payee_previously_paid_count_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Customer Payment History Store"
+  },
+  {
+   "name": "payment_purpose_declared",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "family_friend",
+    "goods_services",
+    "investment",
+    "property_purchase",
+    "bill_payment",
+    "other"
+   ],
+   "pramana": "shabda",
+   "source": "Mobile Banking Payment Journey"
+  },
+  {
+   "name": "active_remote_access_session",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Device Telemetry Platform"
+  },
+  {
+   "name": "payee_reported_mule_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Mule Intelligence Aggregator"
+  }
+ ],
+ "predicate": {
+  "name": "app_scam_likelihood",
+  "values": [
+   "likely_scam",
+   "likely_genuine"
+  ],
+  "decisions": {
+   "likely_scam": "Hold the payment and contact the customer on a verified number for a scam-awareness conversation before any release",
+   "likely_genuine": "Release the payment and log the review outcome"
+  },
+  "escalate": "Refer to senior fraud operations analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "APP-GEN-OVERRIDE-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "payee_previously_paid_count_12m",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "confirmation_of_payee_result",
+     "op": "eq",
+     "value": "match"
+    },
+    {
+     "attr": "active_remote_access_session",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "APP-SCAM-REMOTE-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-09-15",
+   "effective_to": null,
+   "conclusion": "likely_scam",
+   "conditions": [
+    {
+     "attr": "active_remote_access_session",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_amount_gbp",
+     "op": "ge",
+     "value": 1000
+    },
+    {
+     "attr": "payee_account_age_days",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "APP-SCAM-MULE-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "likely_scam",
+   "conditions": [
+    {
+     "attr": "payee_reported_mule_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_amount_gbp",
+     "op": "ge",
+     "value": 100
+    }
+   ]
+  },
+  {
+   "id": "APP-SCAM-INVEST-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "likely_scam",
+   "conditions": [
+    {
+     "attr": "confirmation_of_payee_result",
+     "op": "in",
+     "value": [
+      "no_match",
+      "partial_match"
+     ]
+    },
+    {
+     "attr": "payment_purpose_declared",
+     "op": "in",
+     "value": [
+      "investment",
+      "property_purchase"
+     ]
+    },
+    {
+     "attr": "payment_amount_gbp",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "APP-GEN-BILLS-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "payment_purpose_declared",
+     "op": "eq",
+     "value": "bill_payment"
+    },
+    {
+     "attr": "payee_previously_paid_count_12m",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "customer_coached_indicator_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "APP-SCAM-COACHED-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-03-01",
+   "effective_to": null,
+   "conclusion": "likely_scam",
+   "conditions": [
+    {
+     "attr": "customer_coached_indicator_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "payee_account_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "APP-GEN-LOWVAL-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "confirmation_of_payee_result",
+     "op": "eq",
+     "value": "match"
+    },
+    {
+     "attr": "payment_amount_gbp",
+     "op": "lt",
+     "value": 500
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "payee_reported_mule_flag",
+   "sources": [
+    "cifas_national_fraud_database",
+    "internal_mule_registry",
+    "consortium_payee_intel"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "authorised push payment scam review"
+}

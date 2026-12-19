@@ -1,0 +1,302 @@
+{
+ "name": "t198_cash_intensive_business_alert_review_198",
+ "theme": "Review of transaction-monitoring alerts on cash-intensive small businesses (car washes, laundromats, vending, restaurants), weighing structuring patterns and peer deviation against verified operations.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_deposit_30d_total",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "peer_cash_ratio_percentile",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "structuring_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "tm_structuring_model"
+  },
+  {
+   "name": "near_threshold_deposit_count_14d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "business_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "restaurant",
+    "car_wash",
+    "laundromat",
+    "convenience_store",
+    "vending_operator",
+    "other"
+   ],
+   "pramana": "shabda",
+   "source": "kyc_onboarding_file"
+  },
+  {
+   "name": "kyc_risk_rating",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_risk_engine"
+  },
+  {
+   "name": "cash_source_documentation",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified",
+    "partial",
+    "none"
+   ],
+   "pramana": "shabda",
+   "source": "document_management_system"
+  },
+  {
+   "name": "site_visit_confirms_operations",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "relationship_manager_site_visit_report"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "linked_party_str_filed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "internal_str_register"
+  },
+  {
+   "name": "third_party_deposit_share",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "account_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "open_investigation_case_and_prepare_str_review",
+   "not_suspicious": "close_alert_no_further_action"
+  },
+  "escalate": "escalate_to_senior_fincrime_analyst"
+ },
+ "rules": [
+  {
+   "id": "CASH-STRUCT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "near_threshold_deposit_count_14d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "structuring_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "CASH-STRUCT-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "near_threshold_deposit_count_14d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "structuring_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "CASH-PEER-02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_cash_ratio_percentile",
+     "op": "ge",
+     "value": 95
+    },
+    {
+     "attr": "third_party_deposit_share",
+     "op": "ge",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "CASH-DOC-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cash_source_documentation",
+     "op": "eq",
+     "value": "verified"
+    },
+    {
+     "attr": "site_visit_confirms_operations",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CASH-MEDIA-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposit_30d_total",
+     "op": "ge",
+     "value": 200000
+    }
+   ]
+  },
+  {
+   "id": "CASH-CLEAR-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "account_age_months",
+     "op": "ge",
+     "value": 84
+    },
+    {
+     "attr": "peer_cash_ratio_percentile",
+     "op": "le",
+     "value": 60
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_db",
+    "negative_news_feed"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "linked_party_str_filed",
+   "sources": [
+    "internal_str_register",
+    "fiu_feedback_portal"
+   ],
+   "min_variants": 2,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 6,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "cash-intensive business monitoring"
+}

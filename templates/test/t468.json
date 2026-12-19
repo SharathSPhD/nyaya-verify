@@ -1,0 +1,366 @@
+{
+ "name": "t468_cnp_authorisation_fraud_triage_468",
+ "theme": "Real-time authorisation triage of card-not-present e-commerce transactions, weighing device trust, 3-D Secure, model score and negative-file hits to approve, decline or escalate.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "ml_fraud_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "realtime_fraud_model"
+  },
+  {
+   "name": "ip_proxy_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ip_intelligence_service"
+  },
+  {
+   "name": "three_ds_authenticated",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "3ds_directory_server"
+  },
+  {
+   "name": "device_fingerprint_seen_before",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_graph"
+  },
+  {
+   "name": "cvv_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "issuer_auth_host"
+  },
+  {
+   "name": "avs_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "full_match",
+    "partial_match",
+    "no_match",
+    "unavailable"
+   ],
+   "pramana": "pratyaksha",
+   "source": "issuer_auth_host"
+  },
+  {
+   "name": "merchant_risk_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "standard",
+    "elevated",
+    "high_chargeback"
+   ],
+   "pramana": "upamana",
+   "source": "merchant_risk_benchmark"
+  },
+  {
+   "name": "amount_to_peer_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_spend_analytics"
+  },
+  {
+   "name": "txn_count_last_hour",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_transaction_ledger"
+  },
+  {
+   "name": "distance_from_home_km",
+   "type": "float",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "geo_inference_engine"
+  },
+  {
+   "name": "card_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_issuance_system"
+  },
+  {
+   "name": "customer_reported_travel",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "customer_travel_notice_portal"
+  },
+  {
+   "name": "shipping_matches_billing",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "merchant_order_payload"
+  },
+  {
+   "name": "confirmed_fraud_link_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "negative_file_search"
+  }
+ ],
+ "predicate": {
+  "name": "fraud_risk",
+  "values": [
+   "high_risk",
+   "low_risk"
+  ],
+  "decisions": {
+   "high_risk": "Decline authorisation and send card to fraud-contact queue",
+   "low_risk": "Approve authorisation"
+  },
+  "escalate": "Route to senior fraud analyst for manual authorisation review"
+ },
+ "rules": [
+  {
+   "id": "CNP-H-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "ml_fraud_score",
+     "op": "ge",
+     "value": 0.92
+    },
+    {
+     "attr": "ip_proxy_detected",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CNP-L-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "three_ds_authenticated",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "device_fingerprint_seen_before",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cvv_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CNP-H-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-09-15",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "confirmed_fraud_link_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CNP-H-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "txn_count_last_hour",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "amount_to_peer_median_ratio",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "CNP-H-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "avs_result",
+     "op": "eq",
+     "value": "no_match"
+    },
+    {
+     "attr": "shipping_matches_billing",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "card_age_days",
+     "op": "lt",
+     "value": 14
+    }
+   ]
+  },
+  {
+   "id": "CNP-L-02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "customer_reported_travel",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "distance_from_home_km",
+     "op": "ge",
+     "value": 300
+    },
+    {
+     "attr": "ml_fraud_score",
+     "op": "lt",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "CNP-L-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-05-04",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "merchant_risk_category",
+     "op": "eq",
+     "value": "standard"
+    },
+    {
+     "attr": "avs_result",
+     "op": "eq",
+     "value": "full_match"
+    },
+    {
+     "attr": "card_age_days",
+     "op": "ge",
+     "value": 365
+    }
+   ]
+  },
+  {
+   "id": "CNP-H-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-05-04",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "merchant_risk_category",
+     "op": "in",
+     "value": [
+      "elevated",
+      "high_chargeback"
+     ]
+    },
+    {
+     "attr": "distance_from_home_km",
+     "op": "ge",
+     "value": 1000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "confirmed_fraud_link_found",
+   "sources": [
+    "consortium_fraud_db",
+    "internal_case_management",
+    "issuer_negative_file"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "card-not-present fraud authorisation"
+}

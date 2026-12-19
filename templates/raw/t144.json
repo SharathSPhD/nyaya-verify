@@ -1,0 +1,425 @@
+{
+ "name": "t144_crs_fatca_tax_evasion_indicator_review_v144",
+ "theme": "Review of CRS/FATCA self-certification, indicia and cross-border flow alerts to decide whether an account should be referred for tax-evasion investigation.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "residence_country_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CRS_SelfCert_DB"
+  },
+  {
+   "name": "us_indicia_present",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_Core"
+  },
+  {
+   "name": "fatca_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "us_person",
+    "non_us_person",
+    "recalcitrant",
+    "exempt_beneficial_owner",
+    "unknown"
+   ],
+   "pramana": "pratyaksha",
+   "source": "FATCA_Classification_Engine"
+  },
+  {
+   "name": "account_holder_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "individual",
+    "passive_nfe",
+    "active_nfe",
+    "financial_institution"
+   ],
+   "pramana": "pratyaksha",
+   "source": "KYC_Core"
+  },
+  {
+   "name": "reportable_jurisdiction_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CRS_SelfCert_DB"
+  },
+  {
+   "name": "offshore_transfer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payments_Ledger"
+  },
+  {
+   "name": "self_cert_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CRS_SelfCert_DB"
+  },
+  {
+   "name": "ubo_registry_discrepancy",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Corporate_Registry_Feed"
+  },
+  {
+   "name": "tax_evasion_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "TaxRisk_ML_Platform"
+  },
+  {
+   "name": "peer_deviation_zscore",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Analytics_Service"
+  },
+  {
+   "name": "adverse_tax_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse_Media_Screening"
+  },
+  {
+   "name": "valid_tin_provided",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TIN_Validation_Service"
+  },
+  {
+   "name": "account_balance_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 100000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core_Banking"
+  },
+  {
+   "name": "voluntary_disclosure_filed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Tax_Authority_Confirmations"
+  }
+ ],
+ "predicate": {
+  "name": "tax_evasion_concern",
+  "values": [
+   "refer_for_tax_investigation",
+   "no_tax_concern"
+  ],
+  "decisions": {
+   "refer_for_tax_investigation": "Open tax-evasion case, request updated self-certification and consider reporting to the tax authority",
+   "no_tax_concern": "Close alert with documented rationale and retain CRS/FATCA records"
+  },
+  "escalate": "Escalate to Tax Compliance Committee for manual determination"
+ },
+ "rules": [
+  {
+   "id": "TAX-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "refer_for_tax_investigation",
+   "conditions": [
+    {
+     "attr": "fatca_status",
+     "op": "eq",
+     "value": "recalcitrant"
+    },
+    {
+     "attr": "valid_tin_provided",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TAX-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "refer_for_tax_investigation",
+   "conditions": [
+    {
+     "attr": "fatca_status",
+     "op": "in",
+     "value": [
+      "recalcitrant",
+      "unknown"
+     ]
+    },
+    {
+     "attr": "valid_tin_provided",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "account_balance_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "TAX-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "refer_for_tax_investigation",
+   "conditions": [
+    {
+     "attr": "us_indicia_present",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "fatca_status",
+     "op": "eq",
+     "value": "non_us_person"
+    },
+    {
+     "attr": "voluntary_disclosure_filed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TAX-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "refer_for_tax_investigation",
+   "conditions": [
+    {
+     "attr": "residence_country_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "offshore_transfer_ratio",
+     "op": "ge",
+     "value": 0.4
+    }
+   ]
+  },
+  {
+   "id": "TAX-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "refer_for_tax_investigation",
+   "conditions": [
+    {
+     "attr": "tax_evasion_model_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "TAX-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "refer_for_tax_investigation",
+   "conditions": [
+    {
+     "attr": "ubo_registry_discrepancy",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_holder_type",
+     "op": "eq",
+     "value": "passive_nfe"
+    },
+    {
+     "attr": "reportable_jurisdiction_count",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "TAX-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "refer_for_tax_investigation",
+   "conditions": [
+    {
+     "attr": "adverse_tax_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "offshore_transfer_ratio",
+     "op": "ge",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "TAX-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "no_tax_concern",
+   "conditions": [
+    {
+     "attr": "voluntary_disclosure_filed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "valid_tin_provided",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_tax_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TAX-008",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "no_tax_concern",
+   "conditions": [
+    {
+     "attr": "account_holder_type",
+     "op": "eq",
+     "value": "financial_institution"
+    },
+    {
+     "attr": "fatca_status",
+     "op": "eq",
+     "value": "exempt_beneficial_owner"
+    },
+    {
+     "attr": "ubo_registry_discrepancy",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TAX-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "refer_for_tax_investigation",
+   "conditions": [
+    {
+     "attr": "self_cert_age_days",
+     "op": "gt",
+     "value": 1095
+    },
+    {
+     "attr": "reportable_jurisdiction_count",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "account_balance_usd",
+     "op": "ge",
+     "value": 1000000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_tax_media_hit",
+   "sources": [
+    "Adverse_Media_Screening",
+    "Tax_Authority_Notices_DB",
+    "Sanctions_and_Enforcement_Lists"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "tax-evasion indicator review (CRS/FATCA)"
+}

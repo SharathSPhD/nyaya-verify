@@ -1,0 +1,395 @@
+{
+ "name": "t285_elder_exploitation_alert_triage_v285",
+ "theme": "Triage of alerts on possible financial exploitation of older customers, combining transaction behaviour, caregiver or power-of-attorney signals, third-party reports and callback verification.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 110.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_kyc"
+  },
+  {
+   "name": "cash_withdrawal_30d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "new_payee_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "wire_to_new_beneficiary",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wire_gateway"
+  },
+  {
+   "name": "exploitation_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "elder_risk_model_v4"
+  },
+  {
+   "name": "peer_outflow_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "age_cohort_analytics"
+  },
+  {
+   "name": "poa_recently_registered",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "legal_docs_repository"
+  },
+  {
+   "name": "branch_staff_concern_note",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "branch_case_notes"
+  },
+  {
+   "name": "callback_confirmed_by_customer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "callback_verification_log"
+  },
+  {
+   "name": "payee_relationship",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "family_caregiver",
+    "unrelated_individual",
+    "registered_business",
+    "charity",
+    "none_known"
+   ],
+   "pramana": "shabda",
+   "source": "payee_enrichment_vendor"
+  },
+  {
+   "name": "aps_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "aps_registry_lookup"
+  },
+  {
+   "name": "elder_fraud_database_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fraud_intel_lookup"
+  },
+  {
+   "name": "cognitive_impairment_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "customer_care_records"
+  }
+ ],
+ "predicate": {
+  "name": "exploitation_suspicion",
+  "values": [
+   "suspected_exploitation",
+   "no_exploitation_concern"
+  ],
+  "decisions": {
+   "suspected_exploitation": "Place a temporary hold on outbound transfers, file an internal SAR referral and notify the elder-protection team",
+   "no_exploitation_concern": "Close the alert with a documented rationale"
+  },
+  "escalate": "Route to a senior elder-financial-abuse investigator for manual review"
+ },
+ "rules": [
+  {
+   "id": "EFE-R01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "elder_fraud_database_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "wire_to_new_beneficiary",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EFE-R02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-15",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "cognitive_impairment_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "poa_recently_registered",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_withdrawal_30d_usd",
+     "op": "ge",
+     "value": 15000
+    }
+   ]
+  },
+  {
+   "id": "EFE-R03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "new_payee_count_30d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "EFE-R04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "exploitation_model_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "EFE-R05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "peer_outflow_ratio",
+     "op": "ge",
+     "value": 4.0
+    },
+    {
+     "attr": "payee_relationship",
+     "op": "eq",
+     "value": "unrelated_individual"
+    }
+   ]
+  },
+  {
+   "id": "EFE-R06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "branch_staff_concern_note",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "wire_to_new_beneficiary",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EFE-R07",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "callback_confirmed_by_customer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "exploitation_model_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "payee_relationship",
+     "op": "in",
+     "value": [
+      "registered_business",
+      "charity"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EFE-R08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "peer_outflow_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "new_payee_count_30d",
+     "op": "eq",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "EFE-R09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-11-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "callback_confirmed_by_customer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "wire_to_new_beneficiary",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EFE-R10",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2020-11-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "customer_age",
+     "op": "lt",
+     "value": 65
+    },
+    {
+     "attr": "exploitation_model_score",
+     "op": "lt",
+     "value": 0.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "aps_report_found",
+   "sources": [
+    "aps_registry",
+    "state_elder_abuse_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "elder_fraud_database_hit",
+   "sources": [
+    "fincen_314b_share",
+    "internal_case_mgmt",
+    "adverse_media_vendor"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "elder financial exploitation alerts"
+}

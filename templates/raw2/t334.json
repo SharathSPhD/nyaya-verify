@@ -1,0 +1,395 @@
+{
+ "name": "t334_high_risk_merchant_onboarding_334",
+ "theme": "Onboarding risk decisions for high-risk merchant applicants (gambling, crypto, pharma and similar) at a payment acquirer, balancing regulatory standing against termination history and behavioural red flags.",
+ "subject_kind": "merchant",
+ "attributes": [
+  {
+   "name": "sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SanctionsScreeningEngine"
+  },
+  {
+   "name": "mcc_risk_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "gambling",
+    "crypto_exchange",
+    "adult_content",
+    "pharma_online",
+    "travel_agency",
+    "general_retail"
+   ],
+   "pramana": "shabda",
+   "source": "MerchantApplicationForm"
+  },
+  {
+   "name": "chargeback_ratio_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AcquirerDisputeLedger"
+  },
+  {
+   "name": "projected_monthly_volume_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 10000000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "MerchantApplicationForm"
+  },
+  {
+   "name": "beneficial_owner_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CorporateRegistryKYB"
+  },
+  {
+   "name": "adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "AdverseMediaAggregator"
+  },
+  {
+   "name": "website_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "WebCrawlRiskModel"
+  },
+  {
+   "name": "peer_volume_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerCohortAnalytics"
+  },
+  {
+   "name": "licensed_by_tier1_regulator",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "RegulatorLicenceRegistry"
+  },
+  {
+   "name": "prior_termination_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "MATCHTerminatedMerchantList"
+  }
+ ],
+ "predicate": {
+  "name": "merchant_onboarding_risk",
+  "values": [
+   "high_risk",
+   "acceptable_risk"
+  ],
+  "decisions": {
+   "high_risk": "Decline onboarding or place application on enhanced due diligence hold",
+   "acceptable_risk": "Approve onboarding with standard monitoring and reserve terms"
+  },
+  "escalate": "Route to merchant risk committee for manual review"
+ },
+ "rules": [
+  {
+   "id": "MR-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "licensed_by_tier1_regulator",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "prior_termination_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "mcc_risk_category",
+     "op": "in",
+     "value": [
+      "general_retail",
+      "travel_agency"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "MR-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MR-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "licensed_by_tier1_regulator",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "beneficial_owner_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "chargeback_ratio_pct",
+     "op": "lt",
+     "value": 0.9
+    }
+   ]
+  },
+  {
+   "id": "MR-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "prior_termination_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_volume_deviation_ratio",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "website_risk_score",
+     "op": "ge",
+     "value": 75
+    }
+   ]
+  },
+  {
+   "id": "MR-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "mcc_risk_category",
+     "op": "in",
+     "value": [
+      "gambling",
+      "crypto_exchange",
+      "adult_content",
+      "pharma_online"
+     ]
+    },
+    {
+     "attr": "chargeback_ratio_pct",
+     "op": "ge",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "MR-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-02-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "projected_monthly_volume_usd",
+     "op": "gt",
+     "value": 250000
+    },
+    {
+     "attr": "beneficial_owner_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "MR-006",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "projected_monthly_volume_usd",
+     "op": "gt",
+     "value": 150000
+    },
+    {
+     "attr": "beneficial_owner_verified",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "mcc_risk_category",
+     "op": "in",
+     "value": [
+      "gambling",
+      "crypto_exchange",
+      "adult_content",
+      "pharma_online"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "MR-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2021-11-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "website_risk_score",
+     "op": "ge",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "MR-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "chargeback_ratio_pct",
+     "op": "lt",
+     "value": 0.5
+    },
+    {
+     "attr": "peer_volume_deviation_ratio",
+     "op": "lt",
+     "value": 2
+    },
+    {
+     "attr": "website_risk_score",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "MR-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "beneficial_owner_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_found",
+   "sources": [
+    "WorldCheck",
+    "Dow Jones Factiva",
+    "LexisNexis Bridger"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 10,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "merchant onboarding risk (high-risk merchants)"
+}

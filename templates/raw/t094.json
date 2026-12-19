@@ -1,0 +1,277 @@
+{
+ "name": "t094_trafficking_alert_triage_covert_labor_v94",
+ "theme": "Triage of alerts showing financial indicators of human trafficking and forced labor, such as shared-address account clusters, structured cash, high-risk corridors and referrals from law enforcement, with a protective override for verified low-risk profiles.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "structuring_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 90.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_txn_ledger"
+  },
+  {
+   "name": "shared_address_account_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_entity_resolution"
+  },
+  {
+   "name": "trafficking_typology_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "aml_typology_model_v4"
+  },
+  {
+   "name": "peer_lodging_spend_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 25.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  },
+  {
+   "name": "referral_source",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "hotline_tip",
+    "law_enforcement_request",
+    "partner_bank_sar"
+   ],
+   "pramana": "shabda",
+   "source": "case_intake_system"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "individual_salaried",
+    "sole_proprietor_service",
+    "cash_intensive_business",
+    "verified_charity"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_profile"
+  },
+  {
+   "name": "corridor_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "anumana",
+   "source": "geo_risk_engine"
+  },
+  {
+   "name": "verified_employer_payroll",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payroll_verification_feed"
+  }
+ ],
+ "predicate": {
+  "name": "trafficking_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "File suspicious transaction report and refer to the financial intelligence unit",
+   "not_suspicious": "Close alert with documented rationale and no filing"
+  },
+  "escalate": "Route to senior AML investigator for manual human-trafficking review"
+ },
+ "rules": [
+  {
+   "id": "HT-LEA-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "referral_source",
+     "op": "eq",
+     "value": "law_enforcement_request"
+    },
+    {
+     "attr": "trafficking_typology_score",
+     "op": "ge",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "HT-CLUSTER-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "shared_address_account_count",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "structuring_count_30d",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "HT-SCORE-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "trafficking_typology_score",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "HT-CORR-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "corridor_risk",
+     "op": "eq",
+     "value": "high"
+    },
+    {
+     "attr": "peer_lodging_spend_ratio",
+     "op": "ge",
+     "value": 3.5
+    }
+   ]
+  },
+  {
+   "id": "HT-MEDIA-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-11-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "HT-CHARITY-06",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "customer_segment",
+     "op": "eq",
+     "value": "verified_charity"
+    },
+    {
+     "attr": "referral_source",
+     "op": "eq",
+     "value": "none"
+    }
+   ]
+  },
+  {
+   "id": "HT-PAYROLL-07",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-05-20",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_employer_payroll",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "trafficking_typology_score",
+     "op": "lt",
+     "value": 20
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "internal_case_history",
+    "fiu_bulletin_db"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "human-trafficking financial indicators"
+}

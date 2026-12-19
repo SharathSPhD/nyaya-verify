@@ -1,0 +1,285 @@
+{
+ "name": "t877_account_takeover_session_policy_877",
+ "theme": "Detecting likely account takeover during authenticated online banking sessions by weighing credential-change and travel anomalies against behavioural and device trust evidence.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "session_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mobile_app",
+    "web_browser",
+    "call_centre",
+    "api_partner"
+   ],
+   "pramana": "pratyaksha",
+   "source": "session_gateway"
+  },
+  {
+   "name": "new_device_for_account",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_registry"
+  },
+  {
+   "name": "password_reset_last_24h",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "identity_provider"
+  },
+  {
+   "name": "contact_detail_changed_last_48h",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "crm_audit_log"
+  },
+  {
+   "name": "impossible_travel_speed_kmh",
+   "type": "int",
+   "min": 0.0,
+   "max": 2000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "geo_velocity_model"
+  },
+  {
+   "name": "failed_logins_before_success_1h",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "authentication_logs"
+  },
+  {
+   "name": "behavioural_biometrics_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "behavioural_biometrics_engine"
+  },
+  {
+   "name": "credential_leak_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "breach_corpus_feed"
+  },
+  {
+   "name": "trusted_device_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_registry"
+  }
+ ],
+ "predicate": {
+  "name": "takeover_suspicion",
+  "values": [
+   "takeover_suspected",
+   "no_takeover"
+  ],
+  "decisions": {
+   "takeover_suspected": "Lock the session and force step-up re-authentication with credential reset",
+   "no_takeover": "Allow the session to continue under standard monitoring"
+  },
+  "escalate": "Send to the account security analyst queue"
+ },
+ "rules": [
+  {
+   "id": "ATO-R1",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "takeover_suspected",
+   "conditions": [
+    {
+     "attr": "impossible_travel_speed_kmh",
+     "op": "ge",
+     "value": 900
+    },
+    {
+     "attr": "password_reset_last_24h",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "contact_detail_changed_last_48h",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATO-R2",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "no_takeover",
+   "conditions": [
+    {
+     "attr": "behavioural_biometrics_match_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "trusted_device_age_days",
+     "op": "ge",
+     "value": 180
+    },
+    {
+     "attr": "new_device_for_account",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ATO-R3",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "takeover_suspected",
+   "conditions": [
+    {
+     "attr": "new_device_for_account",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "failed_logins_before_success_1h",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "session_channel",
+     "op": "in",
+     "value": [
+      "web_browser",
+      "api_partner"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ATO-R4",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "takeover_suspected",
+   "conditions": [
+    {
+     "attr": "credential_leak_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "new_device_for_account",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATO-R5",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-05-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "no_takeover",
+   "conditions": [
+    {
+     "attr": "session_channel",
+     "op": "eq",
+     "value": "mobile_app"
+    },
+    {
+     "attr": "behavioural_biometrics_match_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "ATO-R5",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "no_takeover",
+   "conditions": [
+    {
+     "attr": "session_channel",
+     "op": "eq",
+     "value": "mobile_app"
+    },
+    {
+     "attr": "behavioural_biometrics_match_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "trusted_device_age_days",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "credential_leak_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "credential_leak_hit",
+   "sources": [
+    "breach_corpus_feed",
+    "darkweb_monitoring",
+    "internal_phishing_reports"
+   ],
+   "min_variants": 2,
+   "window_days": 60
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "account takeover detection"
+}

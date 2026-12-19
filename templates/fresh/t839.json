@@ -1,0 +1,461 @@
+{
+ "name": "t839_real_estate_purchase_aml_review_839",
+ "theme": "AML review of residential and commercial property purchases, focusing on opaque buyer structures, funding channels, price anomalies and rapid resales, while recognising regulated mortgage financing.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "buyer_entity_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "natural_person",
+    "domestic_company",
+    "offshore_company",
+    "trust",
+    "spv_llc"
+   ],
+   "pramana": "pratyaksha",
+   "source": "KYC_CDD_platform"
+  },
+  {
+   "name": "funds_source_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mortgage_bank_financed",
+    "own_bank_transfer",
+    "third_party_transfer",
+    "crypto_conversion",
+    "cash_deposit"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payment_ledger"
+  },
+  {
+   "name": "property_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "residential_primary",
+    "residential_investment",
+    "commercial",
+    "land_development",
+    "luxury_residential"
+   ],
+   "pramana": "pratyaksha",
+   "source": "title_registry_extract"
+  },
+  {
+   "name": "purchase_price_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "conveyancing_system"
+  },
+  {
+   "name": "price_vs_appraisal_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 3.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "AVM_comparable_sales_db"
+  },
+  {
+   "name": "affordability_income_multiple",
+   "type": "float",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "affordability_scoring_model"
+  },
+  {
+   "name": "ubo_identified_and_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "corporate_registry_extracts"
+  },
+  {
+   "name": "days_since_prior_sale",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "title_registry_extract"
+  },
+  {
+   "name": "prior_sale_markup_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "title_registry_extract"
+  },
+  {
+   "name": "structured_deposits_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_platform"
+  },
+  {
+   "name": "buyer_pep_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "PEP_screening_vendor"
+  },
+  {
+   "name": "regulated_lender_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "financial_regulator_licence_register"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "sanctions_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_engine"
+  }
+ ],
+ "predicate": {
+  "name": "property_laundering_suspicion",
+  "values": [
+   "laundering_suspected",
+   "no_laundering_concern"
+  ],
+  "decisions": {
+   "laundering_suspected": "Pause completion support, file a suspicious activity report and apply enhanced due diligence on source of funds",
+   "no_laundering_concern": "Clear the alert and proceed with standard monitoring"
+  },
+  "escalate": "Refer to the real-estate AML senior analyst for manual decision"
+ },
+ "rules": [
+  {
+   "id": "RE-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "no_laundering_concern",
+   "conditions": [
+    {
+     "attr": "funds_source_channel",
+     "op": "eq",
+     "value": "mortgage_bank_financed"
+    },
+    {
+     "attr": "regulated_lender_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "buyer_pep_flag",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RE-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "laundering_suspected",
+   "conditions": [
+    {
+     "attr": "buyer_entity_type",
+     "op": "in",
+     "value": [
+      "offshore_company",
+      "trust",
+      "spv_llc"
+     ]
+    },
+    {
+     "attr": "ubo_identified_and_verified",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "purchase_price_usd",
+     "op": "ge",
+     "value": 500000
+    }
+   ]
+  },
+  {
+   "id": "RE-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "no_laundering_concern",
+   "conditions": [
+    {
+     "attr": "property_segment",
+     "op": "eq",
+     "value": "residential_primary"
+    },
+    {
+     "attr": "affordability_income_multiple",
+     "op": "le",
+     "value": 5
+    },
+    {
+     "attr": "price_vs_appraisal_ratio",
+     "op": "le",
+     "value": 1.05
+    },
+    {
+     "attr": "structured_deposits_flag",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RE-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-02-01",
+   "effective_to": null,
+   "conclusion": "laundering_suspected",
+   "conditions": [
+    {
+     "attr": "sanctions_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RE-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2021-02-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "laundering_suspected",
+   "conditions": [
+    {
+     "attr": "days_since_prior_sale",
+     "op": "lt",
+     "value": 90
+    },
+    {
+     "attr": "prior_sale_markup_pct",
+     "op": "ge",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "RE-05",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "laundering_suspected",
+   "conditions": [
+    {
+     "attr": "days_since_prior_sale",
+     "op": "lt",
+     "value": 180
+    },
+    {
+     "attr": "prior_sale_markup_pct",
+     "op": "ge",
+     "value": 30
+    },
+    {
+     "attr": "price_vs_appraisal_ratio",
+     "op": "ge",
+     "value": 1.25
+    }
+   ]
+  },
+  {
+   "id": "RE-06",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "laundering_suspected",
+   "conditions": [
+    {
+     "attr": "funds_source_channel",
+     "op": "eq",
+     "value": "cash_deposit"
+    },
+    {
+     "attr": "structured_deposits_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "purchase_price_usd",
+     "op": "ge",
+     "value": 100000
+    }
+   ]
+  },
+  {
+   "id": "RE-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "laundering_suspected",
+   "conditions": [
+    {
+     "attr": "buyer_pep_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "affordability_income_multiple",
+     "op": "ge",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "RE-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "no_laundering_concern",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "sanctions_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "buyer_pep_flag",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "ubo_identified_and_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RE-09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "laundering_suspected",
+   "conditions": [
+    {
+     "attr": "property_segment",
+     "op": "in",
+     "value": [
+      "luxury_residential",
+      "commercial"
+     ]
+    },
+    {
+     "attr": "buyer_entity_type",
+     "op": "eq",
+     "value": "spv_llc"
+    },
+    {
+     "attr": "price_vs_appraisal_ratio",
+     "op": "ge",
+     "value": 1.15
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor_primary",
+    "property_press_archive",
+    "court_records_db"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  },
+  {
+   "attr": "sanctions_hit",
+   "sources": [
+    "ofac_sdn_list",
+    "un_consolidated_list",
+    "eu_consolidated_list"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 10,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "real-estate purchase AML review"
+}

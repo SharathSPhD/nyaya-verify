@@ -1,0 +1,313 @@
+{
+ "name": "t745_romance_investment_scam_victim_policy_745",
+ "theme": "Identify retail customers who are likely victims of romance or investment scams from payment behavior, customer statements, third-party scam intelligence and peer comparison.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "outbound_new_payee_usd_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_payments_ledger"
+  },
+  {
+   "name": "crypto_onramp_transfers_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wire_and_card_monitoring"
+  },
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "scam_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fraud_ml_platform"
+  },
+  {
+   "name": "peer_outflow_multiple",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "customer_reports_unmet_online_partner",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "contact_center_notes"
+  },
+  {
+   "name": "beneficiary_scam_watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_scam_intel"
+  },
+  {
+   "name": "platform_regulator_warning_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "regulator_investor_alert_lists"
+  },
+  {
+   "name": "payee_relationship_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 240.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payee_registry"
+  },
+  {
+   "name": "payee_is_verified_merchant",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "merchant_verification_service"
+  }
+ ],
+ "predicate": {
+  "name": "scam_victim_status",
+  "values": [
+   "likely_victim",
+   "not_victim"
+  ],
+  "decisions": {
+   "likely_victim": "place_temporary_payment_hold_and_start_victim_outreach_call",
+   "not_victim": "close_alert_with_no_customer_contact"
+  },
+  "escalate": "route_to_senior_fraud_victim_support_review"
+ },
+ "rules": [
+  {
+   "id": "RULE-OVR-VERIFIED-MERCHANT-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_victim",
+   "conditions": [
+    {
+     "attr": "payee_is_verified_merchant",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "beneficiary_scam_watchlist_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RULE-UNMET-PARTNER-CRYPTO",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "customer_reports_unmet_online_partner",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "crypto_onramp_transfers_30d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "RULE-ESTABLISHED-PAYEE-PEER-NORMAL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "not_victim",
+   "conditions": [
+    {
+     "attr": "payee_relationship_months",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "peer_outflow_multiple",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "RULE-WATCHLISTED-BENEFICIARY-LARGE-OUTFLOW",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-11-10",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "beneficiary_scam_watchlist_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "outbound_new_payee_usd_30d",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "IND-SENIOR-HIGH-SCAM-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-20",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "scam_pattern_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 65
+    }
+   ]
+  },
+  {
+   "id": "IND-WARNED-PLATFORM-CRYPTO",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-07-05",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "platform_regulator_warning_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "crypto_onramp_transfers_30d",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "IND-PEER-OUTFLOW-SPIKE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-12",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "peer_outflow_multiple",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "outbound_new_payee_usd_30d",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "IND-LOW-SCORE-NO-ROMANCE-CLAIM",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-14",
+   "effective_to": null,
+   "conclusion": "not_victim",
+   "conditions": [
+    {
+     "attr": "scam_pattern_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "customer_reports_unmet_online_partner",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "beneficiary_scam_watchlist_hit",
+   "sources": [
+    "consortium_scam_intel",
+    "internal_mule_account_db",
+    "fiu_typology_alerts"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "platform_regulator_warning_hit",
+   "sources": [
+    "regulator_investor_alert_lists",
+    "domain_reputation_feed",
+    "app_store_takedown_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "romance and investment scam victim detection"
+}

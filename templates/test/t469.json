@@ -1,0 +1,283 @@
+{
+ "name": "t469_ato_session_takeover_triage_469",
+ "theme": "Triage of digital-banking sessions for account takeover using credential-attack, device, geo-velocity and SIM-swap signals, with step-up authentication able to clear a session.",
+ "subject_kind": "session",
+ "attributes": [
+  {
+   "name": "failed_logins_1h",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "auth_gateway_logs"
+  },
+  {
+   "name": "login_geo_velocity_kmh",
+   "type": "float",
+   "min": 0.0,
+   "max": 2000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "geo_velocity_engine"
+  },
+  {
+   "name": "session_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "behavioral_biometrics_model"
+  },
+  {
+   "name": "new_device_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  },
+  {
+   "name": "sim_swap_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "telco_sim_swap_registry"
+  },
+  {
+   "name": "peer_amount_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "device_trust_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "trusted",
+    "known",
+    "unknown",
+    "blocklisted"
+   ],
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  },
+  {
+   "name": "channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mobile_app",
+    "web",
+    "call_center",
+    "api"
+   ],
+   "pramana": "pratyaksha",
+   "source": "session_manager"
+  },
+  {
+   "name": "step_up_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "passed",
+    "failed",
+    "not_attempted"
+   ],
+   "pramana": "pratyaksha",
+   "source": "mfa_service"
+  }
+ ],
+ "predicate": {
+  "name": "ato_assessment",
+  "values": [
+   "ato_suspected",
+   "no_ato"
+  ],
+  "decisions": {
+   "ato_suspected": "Suspend session, lock credentials and force identity re-verification",
+   "no_ato": "Release session and close alert without action"
+  },
+  "escalate": "Route to senior fraud operations analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "ATO-CLEAR-STEPUP",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "no_ato",
+   "conditions": [
+    {
+     "attr": "step_up_result",
+     "op": "eq",
+     "value": "passed"
+    },
+    {
+     "attr": "device_trust_tier",
+     "op": "eq",
+     "value": "trusted"
+    },
+    {
+     "attr": "sim_swap_report_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ATO-CREDATTACK-TRAVEL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "ato_suspected",
+   "conditions": [
+    {
+     "attr": "failed_logins_1h",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "login_geo_velocity_kmh",
+     "op": "gt",
+     "value": 900
+    }
+   ]
+  },
+  {
+   "id": "ATO-LOWRISK-APP",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "no_ato",
+   "conditions": [
+    {
+     "attr": "channel",
+     "op": "eq",
+     "value": "mobile_app"
+    },
+    {
+     "attr": "session_risk_score",
+     "op": "lt",
+     "value": 0.15
+    },
+    {
+     "attr": "new_device_flag",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ATO-UNTRUSTED-STEPFAIL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "ato_suspected",
+   "conditions": [
+    {
+     "attr": "device_trust_tier",
+     "op": "in",
+     "value": [
+      "unknown",
+      "blocklisted"
+     ]
+    },
+    {
+     "attr": "step_up_result",
+     "op": "eq",
+     "value": "failed"
+    }
+   ]
+  },
+  {
+   "id": "ATO-NEWDEV-RISK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "ato_suspected",
+   "conditions": [
+    {
+     "attr": "new_device_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "session_risk_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "ATO-NEWDEV-RISK",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "ato_suspected",
+   "conditions": [
+    {
+     "attr": "new_device_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "session_risk_score",
+     "op": "ge",
+     "value": 0.5
+    },
+    {
+     "attr": "peer_amount_ratio",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sim_swap_report_found",
+   "sources": [
+    "telco_sim_swap_registry",
+    "consortium_ato_feed"
+   ],
+   "min_variants": 2,
+   "window_days": 14
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "account takeover detection"
+}

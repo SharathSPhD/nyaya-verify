@@ -49,7 +49,7 @@ The Claude copilot reads its key from the environment (`ANTHROPIC_API_KEY`, or
 ## Results so far
 
 [results/synthetic-v1-report.md](results/synthetic-v1-report.md): 10,800 seeded faults and 12,000
-clean items over 3 domains × 9 classes. Every class reaches 100% recall (Wilson 95% lower bound
+clean items over 3 domains × 9 classes. Every class reaches 100% recall on this regression suite (co-designed with the detectors; see results/fix-round-report.md for what it does and does not show) (Wilson 95% lower bound
 99.7% pooled, 99.1% per domain), with 0% false alarms on matched controls and decoys. A shadow rules
 engine that rechecks only the outcome catches 25.1%.
 
@@ -57,3 +57,8 @@ engine that rechecks only the outcome catches 25.1%.
 against the same specification, so the synthetic set confirms the implementation and the necessity
 of each detector (the ablation is diagonal), not real-world recall. The next measurements are real
 Claude copilot outputs and harder operators; see `docs/SPEC.md` §11.
+
+
+## Pivot round (2026-12-19)
+
+See `results/pivot-round-report.md`. Short version: 98% per-class recall is certified at the template level on 520 independently authored held-out policies; Nyaya's measurable advantage over a rule-trace and an LLM judge is testing the *rules* against history (upadhi), not checking a single argument, where an Opus judge is as good. Independent templates live in `templates/`, harnesses in `experiments/`.

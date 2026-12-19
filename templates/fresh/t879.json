@@ -1,0 +1,290 @@
+{
+ "name": "t879_mule_account_detection_policy_879",
+ "theme": "Identifying money mule accounts from pass-through behaviour, device sharing and onboarding patterns, while protecting verified long-standing customers from false positives.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 7300.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_system"
+  },
+  {
+   "name": "funds_pass_through_pct_72h",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "transaction_analytics_engine"
+  },
+  {
+   "name": "distinct_inbound_senders_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "transaction_monitoring_system"
+  },
+  {
+   "name": "onboarding_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "mobile_app",
+    "web",
+    "partner_api"
+   ],
+   "pramana": "pratyaksha",
+   "source": "onboarding_platform"
+  },
+  {
+   "name": "atm_cash_out_events_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "atm_switch_logs"
+  },
+  {
+   "name": "shared_device_accounts_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_graph_service"
+  },
+  {
+   "name": "peer_inflow_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "salary_credit_regular",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_system"
+  },
+  {
+   "name": "mule_register_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "interbank_mule_register"
+  },
+  {
+   "name": "kyc_verified_in_branch_last_12m",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_case_management"
+  }
+ ],
+ "predicate": {
+  "name": "mule_likelihood",
+  "values": [
+   "likely_mule",
+   "unlikely_mule"
+  ],
+  "decisions": {
+   "likely_mule": "Restrict outbound transfers and open an internal mule referral",
+   "unlikely_mule": "Take no action and continue standard monitoring"
+  },
+  "escalate": "Send to the financial intelligence unit analyst queue"
+ },
+ "rules": [
+  {
+   "id": "MULE-R1",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "likely_mule",
+   "conditions": [
+    {
+     "attr": "funds_pass_through_pct_72h",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "distinct_inbound_senders_7d",
+     "op": "ge",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "MULE-R2",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "unlikely_mule",
+   "conditions": [
+    {
+     "attr": "salary_credit_regular",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 540
+    }
+   ]
+  },
+  {
+   "id": "MULE-R3",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "unlikely_mule",
+   "conditions": [
+    {
+     "attr": "kyc_verified_in_branch_last_12m",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mule_register_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "MULE-R4",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-10-01",
+   "effective_to": null,
+   "conclusion": "likely_mule",
+   "conditions": [
+    {
+     "attr": "shared_device_accounts_count",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "MULE-R5",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-10-01",
+   "effective_to": null,
+   "conclusion": "likely_mule",
+   "conditions": [
+    {
+     "attr": "onboarding_channel",
+     "op": "in",
+     "value": [
+      "partner_api",
+      "web"
+     ]
+    },
+    {
+     "attr": "atm_cash_out_events_24h",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "MULE-R6",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-01",
+   "effective_to": "2025-11-30",
+   "conclusion": "likely_mule",
+   "conditions": [
+    {
+     "attr": "peer_inflow_percentile",
+     "op": "ge",
+     "value": 95
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "MULE-R6",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-12-01",
+   "effective_to": null,
+   "conclusion": "likely_mule",
+   "conditions": [
+    {
+     "attr": "peer_inflow_percentile",
+     "op": "ge",
+     "value": 97
+    },
+    {
+     "attr": "distinct_inbound_senders_7d",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "mule_register_hit",
+   "sources": [
+    "interbank_mule_register",
+    "internal_sar_case_database",
+    "payment_scheme_fraud_exchange"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "mule account detection"
+}

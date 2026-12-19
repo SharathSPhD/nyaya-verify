@@ -1,0 +1,308 @@
+{
+ "name": "t405_sim_swap_account_takeover_review_405",
+ "theme": "Review of outbound transfers shortly after a SIM change to decide whether a SIM-swap account takeover is likely.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "sim_change_hours_ago",
+   "type": "int",
+   "min": 0.0,
+   "max": 720.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "telco_sim_change_feed"
+  },
+  {
+   "name": "telco_fraud_report_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "carrier_fraud_bulletin"
+  },
+  {
+   "name": "customer_confirmed_via_callback",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "contact_centre_callback_log"
+  },
+  {
+   "name": "prior_fraud_case_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_db"
+  },
+  {
+   "name": "customer_in_branch_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system"
+  },
+  {
+   "name": "new_device_login",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  },
+  {
+   "name": "imei_changed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "telco_sim_change_feed"
+  },
+  {
+   "name": "otp_sms_requests_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "otp_gateway_logs"
+  },
+  {
+   "name": "transfer_amount_pct_of_balance",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "new_payee_added_after_swap",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payee_management_service"
+  },
+  {
+   "name": "sim_swap_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "telco_risk_model"
+  },
+  {
+   "name": "peer_deviation_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_behaviour_analytics"
+  },
+  {
+   "name": "geo_distance_from_home_km",
+   "type": "float",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ip_geolocation_service"
+  }
+ ],
+ "predicate": {
+  "name": "sim_swap_fraud_suspicion",
+  "values": [
+   "suspected_sim_swap_fraud",
+   "no_sim_swap_fraud"
+  ],
+  "decisions": {
+   "suspected_sim_swap_fraud": "Hold the transfer, freeze OTP-based authentication and open a fraud case",
+   "no_sim_swap_fraud": "Release the transfer and close the alert"
+  },
+  "escalate": "Route to a senior fraud analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "SSW-CARRIER-REPORT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "telco_fraud_report_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sim_change_hours_ago",
+     "op": "le",
+     "value": 72
+    }
+   ]
+  },
+  {
+   "id": "SSW-CALLBACK-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "no_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "customer_confirmed_via_callback",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_fraud_case_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SSW-BRANCH-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "no_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "customer_in_branch_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "telco_fraud_report_flag",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SSW-DEVICE-OTP-BURST",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "new_device_login",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "imei_changed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "otp_sms_requests_24h",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "SSW-DRAIN-NEW-PAYEE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "transfer_amount_pct_of_balance",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "new_payee_added_after_swap",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SSW-HIGH-MODEL-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "sim_swap_risk_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "SSW-NORMAL-PROFILE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "no_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "le",
+     "value": 1.0
+    },
+    {
+     "attr": "geo_distance_from_home_km",
+     "op": "le",
+     "value": 25
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_fraud_case_found",
+   "sources": [
+    "case_management_db",
+    "consortium_fraud_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "SIM-swap fraud"
+}

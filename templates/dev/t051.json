@@ -1,0 +1,360 @@
+{
+ "name": "t051_retail_sanctions_name_screening_adjudication_v51",
+ "theme": "Adjudication of name-screening alerts for retail customers against sanctions lists, balancing true-match confirmation against clearing false positives.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "screening_engine_fuzzy_matcher"
+  },
+  {
+   "name": "dob_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_kyc_record"
+  },
+  {
+   "name": "nationality_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_kyc_record"
+  },
+  {
+   "name": "national_id_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "screening_engine_identifier_compare"
+  },
+  {
+   "name": "list_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "sdn",
+    "eu_consolidated",
+    "un_consolidated",
+    "uk_ofsi",
+    "pep_only"
+   ],
+   "pramana": "pratyaksha",
+   "source": "sanctions_list_manager"
+  },
+  {
+   "name": "secondary_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "multi_list_rescreen_service"
+  },
+  {
+   "name": "prior_adjudication_cleared",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  },
+  {
+   "name": "customer_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_customer_master"
+  },
+  {
+   "name": "resides_in_embargoed_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_address_register"
+  },
+  {
+   "name": "alias_is_weak",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_list_manager"
+  },
+  {
+   "name": "address_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "screening_engine_address_scorer"
+  },
+  {
+   "name": "id_document_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "digital_onboarding_idv"
+  },
+  {
+   "name": "common_name_cohort_clear_rate",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "alert_analytics_peer_cohort"
+  },
+  {
+   "name": "identity_affidavit_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_management_system"
+  }
+ ],
+ "predicate": {
+  "name": "sanctions_match",
+  "values": [
+   "true_match",
+   "false_positive"
+  ],
+  "decisions": {
+   "true_match": "Freeze relationship, block transactions and file sanctions report",
+   "false_positive": "Close alert as false positive and record rationale"
+  },
+  "escalate": "Refer to sanctions compliance officer for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "SAN-CLEARED-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "prior_adjudication_cleared",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "id_document_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dob_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SAN-EXACT-ID",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "national_id_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "SAN-NAME-HIGH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 95
+    },
+    {
+     "attr": "list_type",
+     "op": "in",
+     "value": [
+      "sdn",
+      "un_consolidated",
+      "eu_consolidated",
+      "uk_ofsi"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SAN-NAME-HIGH",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 92
+    },
+    {
+     "attr": "list_type",
+     "op": "in",
+     "value": [
+      "sdn",
+      "un_consolidated",
+      "eu_consolidated",
+      "uk_ofsi"
+     ]
+    },
+    {
+     "attr": "nationality_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SAN-COMMON-NAME-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 85
+    },
+    {
+     "attr": "dob_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "secondary_list_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SAN-WEAK-ALIAS-PEER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "alias_is_weak",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "common_name_cohort_clear_rate",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "identity_affidavit_on_file",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SAN-EMBARGO-RESIDENCE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "resides_in_embargoed_jurisdiction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 75
+    },
+    {
+     "attr": "address_match_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "secondary_list_hit",
+   "sources": [
+    "ofac_sdn",
+    "eu_consolidated",
+    "un_consolidated",
+    "uk_ofsi"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "sanctions name screening of retail customers"
+}

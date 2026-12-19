@@ -1,0 +1,368 @@
+{
+ "name": "t560_employee_expense_fraud_alert_policy_560",
+ "theme": "Triage of employee expense reimbursement claims for fabricated, altered, duplicated or split expenses before payout.",
+ "subject_kind": "expense_claim",
+ "attributes": [
+  {
+   "name": "claim_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExpenseManagementSystem"
+  },
+  {
+   "name": "expense_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "meals",
+    "travel",
+    "lodging",
+    "client_entertainment",
+    "office_supplies",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ExpenseManagementSystem"
+  },
+  {
+   "name": "receipt_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "original_itemized",
+    "photo_only",
+    "missing",
+    "altered_detected"
+   ],
+   "pramana": "shabda",
+   "source": "ReceiptForensicsOCR"
+  },
+  {
+   "name": "approver_relation",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "same_household",
+    "reports_to_claimant",
+    "approver_is_subordinate"
+   ],
+   "pramana": "pratyaksha",
+   "source": "HRIS"
+  },
+  {
+   "name": "duplicate_claim_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExpenseHistoryDB"
+  },
+  {
+   "name": "merchant_blacklist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "MerchantWatchlist"
+  },
+  {
+   "name": "split_claims_below_limit_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExpenseHistoryDB"
+  },
+  {
+   "name": "peer_spend_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBenchmarkEngine"
+  },
+  {
+   "name": "anomaly_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ExpenseAnomalyModel"
+  },
+  {
+   "name": "card_feed_matched",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CorporateCardFeed"
+  }
+ ],
+ "predicate": {
+  "name": "expense_fraud_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "hold_reimbursement_and_refer_to_forensic_audit",
+   "not_suspicious": "approve_reimbursement_for_payout"
+  },
+  "escalate": "route_to_senior_expense_audit_reviewer"
+ },
+ "rules": [
+  {
+   "id": "EXP-ALTERED-RECEIPT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "receipt_status",
+     "op": "eq",
+     "value": "altered_detected"
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 75
+    }
+   ]
+  },
+  {
+   "id": "EXP-CARDMATCH-CLEAN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "card_feed_matched",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "merchant_blacklist_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "peer_spend_ratio",
+     "op": "le",
+     "value": 1.25
+    },
+    {
+     "attr": "expense_category",
+     "op": "in",
+     "value": [
+      "meals",
+      "travel",
+      "office_supplies"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EXP-DUPLICATE-WEAKDOC",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "receipt_status",
+     "op": "in",
+     "value": [
+      "photo_only",
+      "missing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EXP-SPLIT-BELOW-LIMIT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "split_claims_below_limit_count",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "lt",
+     "value": 500
+    }
+   ]
+  },
+  {
+   "id": "EXP-CONFLICTED-APPROVER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "approver_relation",
+     "op": "in",
+     "value": [
+      "same_household",
+      "approver_is_subordinate"
+     ]
+    },
+    {
+     "attr": "anomaly_model_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "EXP-LOWVALUE-CLEAN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "claim_amount_usd",
+     "op": "lt",
+     "value": 50
+    },
+    {
+     "attr": "duplicate_claim_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "anomaly_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "EXP-LOWVALUE-CLEAN",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "claim_amount_usd",
+     "op": "le",
+     "value": 40
+    },
+    {
+     "attr": "duplicate_claim_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "merchant_blacklist_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "anomaly_model_score",
+     "op": "lt",
+     "value": 0.25
+    }
+   ]
+  },
+  {
+   "id": "EXP-ENTERTAIN-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_spend_ratio",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "expense_category",
+     "op": "eq",
+     "value": "client_entertainment"
+    },
+    {
+     "attr": "card_feed_matched",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "duplicate_claim_found",
+   "sources": [
+    "ExpenseHistoryDB",
+    "CorporateCardFeed"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "merchant_blacklist_hit",
+   "sources": [
+    "MerchantWatchlist",
+    "VendorMasterDB"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "employee expense fraud"
+}

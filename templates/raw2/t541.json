@@ -1,0 +1,380 @@
+{
+ "name": "t541_romance_investment_scam_victim_detection_p541",
+ "theme": "Detect likely victims of romance and investment scams from outbound payment alerts, balancing coaching and registry evidence against signs of an established, documented payee relationship.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payee_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "personal_account",
+    "crypto_exchange",
+    "investment_platform",
+    "remittance_provider",
+    "merchant"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  },
+  {
+   "name": "payment_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mobile_app",
+    "online_banking",
+    "branch",
+    "phone_banking",
+    "atm"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  },
+  {
+   "name": "coaching_indicator",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "suspected",
+    "confirmed"
+   ],
+   "pramana": "shabda",
+   "source": "call_handler_notes"
+  },
+  {
+   "name": "cumulative_transfers_to_new_payees_7d",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "payee_account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payee_bank_enrichment"
+  },
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "online_only_relationship_stated",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "call_handler_notes"
+  },
+  {
+   "name": "scam_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "scam_detection_model_v4"
+  },
+  {
+   "name": "peer_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "payee_on_scam_registry",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_scam_registry"
+  },
+  {
+   "name": "prior_payments_to_payee_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "in_person_meeting_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "customer_interview_record"
+  },
+  {
+   "name": "payment_purpose_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_management_system"
+  },
+  {
+   "name": "payee_added_within_24h",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  }
+ ],
+ "predicate": {
+  "name": "victim_likelihood",
+  "values": [
+   "likely_victim",
+   "unlikely_victim"
+  ],
+  "decisions": {
+   "likely_victim": "hold_payment_and_contact_customer_with_scam_warning",
+   "unlikely_victim": "release_alert_without_customer_contact"
+  },
+  "escalate": "escalate_to_vulnerable_customer_review_team"
+ },
+ "rules": [
+  {
+   "id": "R-REGISTRY-HIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "payee_on_scam_registry",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cumulative_transfers_to_new_payees_7d",
+     "op": "ge",
+     "value": 500
+    }
+   ]
+  },
+  {
+   "id": "R-COACHED-INVEST",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "coaching_indicator",
+     "op": "eq",
+     "value": "confirmed"
+    },
+    {
+     "attr": "payee_type",
+     "op": "in",
+     "value": [
+      "crypto_exchange",
+      "investment_platform"
+     ]
+    },
+    {
+     "attr": "cumulative_transfers_to_new_payees_7d",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "R-ESTABLISHED-PAYEE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "unlikely_victim",
+   "conditions": [
+    {
+     "attr": "prior_payments_to_payee_count",
+     "op": "ge",
+     "value": 12
+    },
+    {
+     "attr": "payee_account_age_days",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "payment_purpose_documented",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_on_scam_registry",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-MODEL-PEER-SPIKE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "scam_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "payee_added_within_24h",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-ROMANCE-ONLINE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "online_only_relationship_stated",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cumulative_transfers_to_new_payees_7d",
+     "op": "ge",
+     "value": 3000
+    }
+   ]
+  },
+  {
+   "id": "R-ROMANCE-ONLINE",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 55
+    },
+    {
+     "attr": "online_only_relationship_stated",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cumulative_transfers_to_new_payees_7d",
+     "op": "ge",
+     "value": 2500
+    },
+    {
+     "attr": "payment_channel",
+     "op": "in",
+     "value": [
+      "mobile_app",
+      "online_banking"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-KNOWN-PERSON-LOWRISK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "unlikely_victim",
+   "conditions": [
+    {
+     "attr": "in_person_meeting_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "scam_model_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "payee_type",
+     "op": "eq",
+     "value": "personal_account"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "payee_on_scam_registry",
+   "sources": [
+    "consortium_scam_registry",
+    "national_mule_account_db",
+    "internal_fraud_case_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "romance and investment scam victim detection"
+}

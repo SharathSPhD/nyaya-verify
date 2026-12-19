@@ -1,0 +1,330 @@
+{
+ "name": "t484_bullion_dealer_alert_triage_484",
+ "theme": "Alert review policy for a precious metals dealer, covering cash bullion purchases, structuring behaviour and refiner counterparties.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "cash_purchase_amount_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 2000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dealer_pos_ledger"
+  },
+  {
+   "name": "bullion_purchases_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dealer_pos_ledger"
+  },
+  {
+   "name": "structuring_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "txn_monitoring_model_v3"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "third_party_payer_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_gateway_records"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "media_screening_vendor"
+  },
+  {
+   "name": "sanctions_screening_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "sanctions_screening_service"
+  },
+  {
+   "name": "verified_trade_licence",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "trade_registry_documents"
+  },
+  {
+   "name": "customer_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 360.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "crm_core"
+  },
+  {
+   "name": "is_accredited_refiner_counterparty",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "refiner_accreditation_register"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_internal_sar_referral",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_mlro_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "R-SANC-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_screening_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "is_accredited_refiner_counterparty",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_screening_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-STRUCT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "bullion_purchases_count_7d",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "R-LICENSED-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_trade_licence",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_tenure_months",
+     "op": "ge",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "R-CASH-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-01-01",
+   "effective_to": "2024-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_purchase_amount_30d",
+     "op": "ge",
+     "value": 15000
+    }
+   ]
+  },
+  {
+   "id": "R-CASH-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_purchase_amount_30d",
+     "op": "ge",
+     "value": 9000
+    }
+   ]
+  },
+  {
+   "id": "R-PEER-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "R-THIRD-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "third_party_payer_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "bullion_purchases_count_7d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "R-MEDIA-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-TENURE-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "customer_tenure_months",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check",
+    "internal_adverse_media_db",
+    "local_press_archive"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "sanctions_screening_hit",
+   "sources": [
+    "ofac_sdn",
+    "eu_consolidated_list",
+    "un_consolidated_list"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "precious metals dealer monitoring"
+}

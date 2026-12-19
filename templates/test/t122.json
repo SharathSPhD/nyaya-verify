@@ -1,0 +1,393 @@
+{
+ "name": "t122_spoofing_layering_alert_review_v122",
+ "theme": "Review of order-book spoofing and layering alerts on equity and futures trading accounts, balancing cancel-pattern evidence against legitimate market-making and system-driven cancellations.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cancel_to_order_ratio_5d",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OMS_order_log"
+  },
+  {
+   "name": "avg_order_lifetime_ms",
+   "type": "int",
+   "min": 0.0,
+   "max": 600000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OMS_order_log"
+  },
+  {
+   "name": "opposite_side_fill_within_60s",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trade_capture_system"
+  },
+  {
+   "name": "layered_price_levels",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_book_replay_engine"
+  },
+  {
+   "name": "order_size_vs_top_of_book_multiple",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_book_replay_engine"
+  },
+  {
+   "name": "spoofing_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "surveillance_ml_platform"
+  },
+  {
+   "name": "peer_cancel_ratio_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "prior_spoofing_alerts_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  },
+  {
+   "name": "client_is_registered_market_maker",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "exchange_member_registry"
+  },
+  {
+   "name": "cancellations_due_to_exchange_or_risk_halt",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "exchange_event_feed"
+  },
+  {
+   "name": "exchange_inquiry_received",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "regulatory_correspondence_log"
+  },
+  {
+   "name": "linked_account_coordination_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "cross_account_link_db"
+  }
+ ],
+ "predicate": {
+  "name": "manipulation_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_STR_and_refer_to_market_surveillance_committee",
+   "not_suspicious": "close_alert_with_documented_rationale"
+  },
+  "escalate": "escalate_to_senior_surveillance_analyst"
+ },
+ "rules": [
+  {
+   "id": "SPF-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cancel_to_order_ratio_5d",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "opposite_side_fill_within_60s",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "layered_price_levels",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "SPF-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cancel_to_order_ratio_5d",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "opposite_side_fill_within_60s",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "layered_price_levels",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "avg_order_lifetime_ms",
+     "op": "lt",
+     "value": 500
+    }
+   ]
+  },
+  {
+   "id": "SPF-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cancellations_due_to_exchange_or_risk_halt",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "linked_account_coordination_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "exchange_inquiry_received",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SPF-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "client_is_registered_market_maker",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "spoofing_model_score",
+     "op": "lt",
+     "value": 0.6
+    },
+    {
+     "attr": "linked_account_coordination_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SPF-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_cancel_ratio_zscore",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "order_size_vs_top_of_book_multiple",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "SPF-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "prior_spoofing_alerts_12m",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "cancel_to_order_ratio_5d",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "SPF-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "exchange_inquiry_received",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "spoofing_model_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "SPF-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "linked_account_coordination_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "opposite_side_fill_within_60s",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "layered_price_levels",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "SPF-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "avg_order_lifetime_ms",
+     "op": "ge",
+     "value": 5000
+    },
+    {
+     "attr": "cancel_to_order_ratio_5d",
+     "op": "lt",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "SPF-010",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "spoofing_model_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "peer_cancel_ratio_zscore",
+     "op": "lt",
+     "value": 1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "linked_account_coordination_found",
+   "sources": [
+    "order_audit_trail",
+    "cross_account_link_db",
+    "chat_surveillance_archive"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 10,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "market manipulation (spoofing) alerts"
+}

@@ -1,0 +1,365 @@
+{
+ "name": "t087_sar_narrative_eligibility_review_p87",
+ "theme": "Decide whether a transaction-monitoring alert on a retail or small-business account warrants drafting a SAR narrative, with duplicate alerts closed first and sanctions or law-enforcement signals prioritised.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "structuring_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "txn_monitoring_model"
+  },
+  {
+   "name": "cash_deposits_30d_total",
+   "type": "float",
+   "min": 0.0,
+   "max": 2000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "distinct_branches_used_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 25.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system"
+  },
+  {
+   "name": "sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_engine"
+  },
+  {
+   "name": "customer_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "standard",
+    "elevated",
+    "high"
+   ],
+   "pramana": "anumana",
+   "source": "kyc_risk_scoring"
+  },
+  {
+   "name": "alert_typology",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "structuring",
+    "rapid_movement",
+    "trade_based",
+    "account_takeover",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "alert_management_system"
+  },
+  {
+   "name": "source_of_funds_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_document_repository"
+  },
+  {
+   "name": "peer_cash_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "law_enforcement_request_open",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "legal_requests_inbox"
+  },
+  {
+   "name": "alert_is_duplicate",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "alert_management_system"
+  },
+  {
+   "name": "counterparty_high_risk_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  },
+  {
+   "name": "prior_sar_history_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sar_case_archive"
+  }
+ ],
+ "predicate": {
+  "name": "sar_narrative_eligibility",
+  "values": [
+   "eligible",
+   "not_eligible"
+  ],
+  "decisions": {
+   "eligible": "Proceed to drafting the SAR narrative and queue for filing review",
+   "not_eligible": "Close the alert without a SAR narrative and document the rationale"
+  },
+  "escalate": "Refer to the BSA/AML officer for manual determination"
+ },
+ "rules": [
+  {
+   "id": "RULE-DUP-CLOSE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "not_eligible",
+   "conditions": [
+    {
+     "attr": "alert_is_duplicate",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RULE-SANCTIONS-HIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-01-15",
+   "effective_to": null,
+   "conclusion": "eligible",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RULE-LE-REQUEST",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "eligible",
+   "conditions": [
+    {
+     "attr": "law_enforcement_request_open",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RULE-SOF-VERIFIED-LOWRISK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 4,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "not_eligible",
+   "conditions": [
+    {
+     "attr": "source_of_funds_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "standard"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "RULE-STRUCTURING-SCORE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "eligible",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "RULE-STRUCTURING-SCORE",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "eligible",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "alert_typology",
+     "op": "eq",
+     "value": "structuring"
+    }
+   ]
+  },
+  {
+   "id": "RULE-HIGHRISK-JURISDICTION",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "eligible",
+   "conditions": [
+    {
+     "attr": "counterparty_high_risk_jurisdiction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "in",
+     "value": [
+      "elevated",
+      "high"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "RULE-PEER-CASH-BRANCHES",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "eligible",
+   "conditions": [
+    {
+     "attr": "peer_cash_ratio",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "distinct_branches_used_7d",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "RULE-MATURE-LOWCASH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "not_eligible",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 1825
+    },
+    {
+     "attr": "cash_deposits_30d_total",
+     "op": "lt",
+     "value": 10000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "internal_case_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "prior_sar_history_found",
+   "sources": [
+    "sar_case_archive",
+    "internal_case_db"
+   ],
+   "min_variants": 2,
+   "window_days": 1095
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 9,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "SAR narrative eligibility review"
+}

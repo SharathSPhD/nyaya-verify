@@ -1,0 +1,295 @@
+{
+ "name": "t197_wildlife_trafficking_proceeds_indicators_v197",
+ "theme": "Alert review policy for account activity that may represent laundering of proceeds from illegal wildlife trade, such as ivory, rhino horn, pangolin scales and exotic timber.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_deposits_30d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "high_risk_hub_wire_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_swift_gateway"
+  },
+  {
+   "name": "wildlife_typology_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fincrime_ml_scoring_engine"
+  },
+  {
+   "name": "turnover_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "cites_permit_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "cites_permit_registry_check"
+  },
+  {
+   "name": "adverse_media_wildlife_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "enforcement_watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "watchlist_screening_platform"
+  },
+  {
+   "name": "pass_through_pct_72h",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  }
+ ],
+ "predicate": {
+  "name": "wildlife_proceeds_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_internal_suspicion_report_and_open_edd_case",
+   "not_suspicious": "close_alert_with_documented_rationale"
+  },
+  "escalate": "refer_to_senior_financial_crime_investigator"
+ },
+ "rules": [
+  {
+   "id": "WLD-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "enforcement_watchlist_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "WLD-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "high_risk_hub_wire_count_90d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "pass_through_pct_72h",
+     "op": "ge",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "WLD-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_deposits_30d_usd",
+     "op": "ge",
+     "value": 50000
+    },
+    {
+     "attr": "turnover_vs_peer_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "WLD-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "wildlife_typology_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "WLD-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-11-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_wildlife_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "high_risk_hub_wire_count_90d",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "WLD-006",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "high_risk_hub_wire_count_90d",
+     "op": "lt",
+     "value": 1
+    },
+    {
+     "attr": "cash_deposits_30d_usd",
+     "op": "lt",
+     "value": 10000
+    },
+    {
+     "attr": "wildlife_typology_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "WLD-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "turnover_vs_peer_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "wildlife_typology_score",
+     "op": "lt",
+     "value": 0.4
+    }
+   ]
+  },
+  {
+   "id": "WLD-008",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cites_permit_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "enforcement_watchlist_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "pass_through_pct_72h",
+     "op": "lt",
+     "value": 40
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_wildlife_hit",
+   "sources": [
+    "Factiva",
+    "Dow_Jones_Risk_and_Compliance",
+    "regional_news_archive"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  },
+  {
+   "attr": "enforcement_watchlist_hit",
+   "sources": [
+    "INTERPOL_notices",
+    "TRAFFIC_wildlife_trade_list",
+    "internal_watchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 1825
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "wildlife-trafficking proceeds indicators"
+}

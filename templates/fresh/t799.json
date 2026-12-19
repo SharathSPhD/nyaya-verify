@@ -1,0 +1,260 @@
+{
+ "name": "t799_vessel_shipping_sanctions_evasion_screen_799",
+ "theme": "Screening vessels in trade-finance and port-call alerts for behavior consistent with sanctions evasion such as AIS dark periods, ship-to-ship transfers and price cap circumvention.",
+ "subject_kind": "vessel",
+ "attributes": [
+  {
+   "name": "ais_dark_hours_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 720.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ais_tracking_feed"
+  },
+  {
+   "name": "sts_transfers_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "maritime_behavior_analytics"
+  },
+  {
+   "name": "flag_changes_24m",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ship_registry_database"
+  },
+  {
+   "name": "dark_activity_peer_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_vessel_benchmark"
+  },
+  {
+   "name": "invoice_price_to_cap_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 3.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "cargo_invoice_documents"
+  },
+  {
+   "name": "ig_pandi_coverage_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "insurer_certificate_registry"
+  },
+  {
+   "name": "vessel_sanctions_match_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "vessel_screening_engine"
+  },
+  {
+   "name": "class_society_and_psc_clean_12m",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "port_state_control_database"
+  }
+ ],
+ "predicate": {
+  "name": "evasion_risk",
+  "values": [
+   "evasion_suspected",
+   "no_evasion_concern"
+  ],
+  "decisions": {
+   "evasion_suspected": "freeze_trade_finance_and_file_suspicious_activity_report",
+   "no_evasion_concern": "clear_vessel_for_standard_trade_finance"
+  },
+  "escalate": "refer_to_sanctions_maritime_analyst"
+ },
+ "rules": [
+  {
+   "id": "EVA-PEER-NORMAL-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "no_evasion_concern",
+   "conditions": [
+    {
+     "attr": "vessel_sanctions_match_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "dark_activity_peer_percentile",
+     "op": "lt",
+     "value": 20
+    }
+   ]
+  },
+  {
+   "id": "EVA-LISTED-VESSEL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-01-04",
+   "effective_to": null,
+   "conclusion": "evasion_suspected",
+   "conditions": [
+    {
+     "attr": "vessel_sanctions_match_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EVA-DARK-STS",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "evasion_suspected",
+   "conditions": [
+    {
+     "attr": "ais_dark_hours_30d",
+     "op": "ge",
+     "value": 48
+    },
+    {
+     "attr": "sts_transfers_90d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "EVA-COVERED-CLEAN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "no_evasion_concern",
+   "conditions": [
+    {
+     "attr": "ig_pandi_coverage_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "class_society_and_psc_clean_12m",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EVA-PRICE-CAP",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "evasion_suspected",
+   "conditions": [
+    {
+     "attr": "invoice_price_to_cap_ratio",
+     "op": "gt",
+     "value": 1.1
+    },
+    {
+     "attr": "ig_pandi_coverage_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EVA-PRICE-CAP",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "evasion_suspected",
+   "conditions": [
+    {
+     "attr": "invoice_price_to_cap_ratio",
+     "op": "gt",
+     "value": 1.0
+    },
+    {
+     "attr": "ig_pandi_coverage_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EVA-FLAG-HOPPING",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "evasion_suspected",
+   "conditions": [
+    {
+     "attr": "flag_changes_24m",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "ais_dark_hours_30d",
+     "op": "ge",
+     "value": 12
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "vessel_sanctions_match_found",
+   "sources": [
+    "ofac_sdn_vessel_list",
+    "eu_consolidated_vessel_annex",
+    "un_panel_experts_vessel_reports",
+    "commercial_ais_identity_registry"
+   ],
+   "min_variants": 3,
+   "window_days": 14
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "vessel and shipping sanctions evasion"
+}

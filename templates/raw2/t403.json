@@ -1,0 +1,363 @@
+{
+ "name": "t403_fintech_partner_bank_program_review_403",
+ "theme": "Sponsor-bank oversight of fintech program accounts, deciding whether a program-level alert becomes a high-risk finding or is cleared as low risk.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "program_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "card_issuing",
+    "bnpl",
+    "wallet",
+    "payroll_advance"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Program Registry"
+  },
+  {
+   "name": "kyc_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "simplified",
+    "standard",
+    "enhanced"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Fintech KYC Platform"
+  },
+  {
+   "name": "fund_origin_doc_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified",
+    "unverified",
+    "mismatch"
+   ],
+   "pramana": "shabda",
+   "source": "Partner Document Vault"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer Benchmark Engine"
+  },
+  {
+   "name": "txn_anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Transaction Monitoring Model"
+  },
+  {
+   "name": "rapid_cash_out_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core Ledger"
+  },
+  {
+   "name": "sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Sanctions Screening Engine"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse Media Aggregator"
+  },
+  {
+   "name": "sponsor_exemption_active",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Sponsor Bank Exceptions Ledger"
+  }
+ ],
+ "predicate": {
+  "name": "program_risk",
+  "values": [
+   "high_risk",
+   "low_risk"
+  ],
+  "decisions": {
+   "high_risk": "File a sponsor-bank finding and open enhanced due diligence on the program account",
+   "low_risk": "Clear the alert and record the program review item as closed"
+  },
+  "escalate": "Route to the BSA/AML compliance committee for manual review"
+ },
+ "rules": [
+  {
+   "id": "PBR-01-SANCTIONS-HIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PBR-02-SPONSOR-EXEMPTION-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "sponsor_exemption_active",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PBR-03-CASHOUT-VELOCITY-ANOMALY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "rapid_cash_out_count_7d",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "txn_anomaly_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "PBR-04-ENHANCED-KYC-VERIFIED-FUNDS",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "kyc_tier",
+     "op": "eq",
+     "value": "enhanced"
+    },
+    {
+     "attr": "fund_origin_doc_status",
+     "op": "eq",
+     "value": "verified"
+    }
+   ]
+  },
+  {
+   "id": "PBR-05-SIMPLIFIED-KYC-DOC-MISMATCH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "kyc_tier",
+     "op": "eq",
+     "value": "simplified"
+    },
+    {
+     "attr": "fund_origin_doc_status",
+     "op": "eq",
+     "value": "mismatch"
+    }
+   ]
+  },
+  {
+   "id": "PBR-06-PEER-VOLUME-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 8.0
+    },
+    {
+     "attr": "program_type",
+     "op": "in",
+     "value": [
+      "bnpl",
+      "payroll_advance"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PBR-07-ADVERSE-MEDIA-UNVERIFIED-FUNDS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "fund_origin_doc_status",
+     "op": "ne",
+     "value": "verified"
+    }
+   ]
+  },
+  {
+   "id": "PBR-08-WALLET-BNPL-ANOMALY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-10",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "txn_anomaly_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "program_type",
+     "op": "in",
+     "value": [
+      "wallet",
+      "bnpl"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PBR-09-QUIET-PEER-ALIGNED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "txn_anomaly_score",
+     "op": "le",
+     "value": 0.2
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "PBR-10-CLEAN-MEDIA-STANDARD-KYC",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "kyc_tier",
+     "op": "in",
+     "value": [
+      "standard",
+      "enhanced"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctions_screen_hit",
+   "sources": [
+    "OFAC SDN List",
+    "EU Consolidated List",
+    "UN Security Council List"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  },
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "Adverse Media Aggregator",
+    "Regulatory Enforcement Database",
+    "Court Records Feed"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "fintech partner-bank program review"
+}

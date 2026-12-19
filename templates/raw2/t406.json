@@ -1,0 +1,352 @@
+{
+ "name": "t406_bec_payment_hold_vendor_remittance_406",
+ "theme": "Decide whether an outbound vendor payment should be held for suspected business email compromise (BEC) or released, using email-forensics signals, vendor-master changes and verification controls.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "days_since_beneficiary_change",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "vendor_master_audit_log"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 10000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ap_payment_engine"
+  },
+  {
+   "name": "amount_vs_vendor_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "vendor_peer_analytics"
+  },
+  {
+   "name": "sender_domain_lookalike",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "email_security_gateway"
+  },
+  {
+   "name": "reply_to_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "email_header_parser"
+  },
+  {
+   "name": "urgency_language_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "nlp_email_classifier"
+  },
+  {
+   "name": "callback_verification_completed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ap_verification_workflow"
+  },
+  {
+   "name": "beneficiary_country_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "shabda",
+   "source": "external_country_risk_feed"
+  },
+  {
+   "name": "vendor_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "vendor_master"
+  },
+  {
+   "name": "dual_approval_completed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ap_approval_workflow"
+  },
+  {
+   "name": "executive_impersonation_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "email_impersonation_model"
+  },
+  {
+   "name": "mailbox_compromise_alert",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "threat_intel_feed"
+  },
+  {
+   "name": "treasury_whitelisted_beneficiary",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "treasury_beneficiary_registry"
+  }
+ ],
+ "predicate": {
+  "name": "bec_assessment",
+  "values": [
+   "bec_suspected",
+   "bec_not_suspected"
+  ],
+  "decisions": {
+   "bec_suspected": "hold_payment_and_open_bec_investigation",
+   "bec_not_suspected": "release_payment_for_settlement"
+  },
+  "escalate": "route_to_senior_fraud_analyst_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "BEC-EXEC-REPLYTO",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "bec_suspected",
+   "conditions": [
+    {
+     "attr": "executive_impersonation_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "reply_to_mismatch",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BEC-VERIFIED-ESTABLISHED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "bec_not_suspected",
+   "conditions": [
+    {
+     "attr": "callback_verification_completed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dual_approval_completed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "vendor_tenure_months",
+     "op": "ge",
+     "value": 24
+    }
+   ]
+  },
+  {
+   "id": "BEC-WHITELIST-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "bec_not_suspected",
+   "conditions": [
+    {
+     "attr": "treasury_whitelisted_beneficiary",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mailbox_compromise_alert",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "lt",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "BEC-NEWACCT-SPIKE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "bec_suspected",
+   "conditions": [
+    {
+     "attr": "days_since_beneficiary_change",
+     "op": "lt",
+     "value": 14
+    },
+    {
+     "attr": "amount_vs_vendor_median_ratio",
+     "op": "gt",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "BEC-NEWACCT-SPIKE",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "bec_suspected",
+   "conditions": [
+    {
+     "attr": "days_since_beneficiary_change",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "amount_vs_vendor_median_ratio",
+     "op": "gt",
+     "value": 2.5
+    },
+    {
+     "attr": "beneficiary_country_risk",
+     "op": "in",
+     "value": [
+      "medium",
+      "high"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "BEC-LOOKALIKE-URGENT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "bec_suspected",
+   "conditions": [
+    {
+     "attr": "sender_domain_lookalike",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "urgency_language_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "BEC-TENURED-NORMAL-AMOUNT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "bec_not_suspected",
+   "conditions": [
+    {
+     "attr": "vendor_tenure_months",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "amount_vs_vendor_median_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "BEC-COMPROMISE-LARGE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "bec_suspected",
+   "conditions": [
+    {
+     "attr": "mailbox_compromise_alert",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 50000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "mailbox_compromise_alert",
+   "sources": [
+    "threat_intel_feed",
+    "email_security_gateway",
+    "helpdesk_incident_db"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "business email compromise payment hold"
+}

@@ -1,0 +1,296 @@
+{
+ "name": "t367_ato_session_takeover_review_v367",
+ "theme": "Triage of account takeover alerts on digital banking sessions, balancing device and travel anomalies against customer-confirmed activity and strong authentication.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "new_device_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_registry"
+  },
+  {
+   "name": "password_reset_last_24h",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "auth_logs"
+  },
+  {
+   "name": "geo_velocity_kmh",
+   "type": "float",
+   "min": 0.0,
+   "max": 2000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "geo_engine"
+  },
+  {
+   "name": "login_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mobile_app",
+    "web",
+    "call_center",
+    "api"
+   ],
+   "pramana": "pratyaksha",
+   "source": "session_gateway"
+  },
+  {
+   "name": "step_up_method",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "biometric",
+    "otp_sms",
+    "knowledge_answer",
+    "none"
+   ],
+   "pramana": "pratyaksha",
+   "source": "auth_logs"
+  },
+  {
+   "name": "device_trust_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "trusted",
+    "known",
+    "unknown"
+   ],
+   "pramana": "pratyaksha",
+   "source": "device_registry"
+  },
+  {
+   "name": "session_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "session_risk_model"
+  },
+  {
+   "name": "payee_added_last_hour",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_core"
+  },
+  {
+   "name": "customer_confirmed_activity",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "outbound_callback_notes"
+  },
+  {
+   "name": "behavioral_biometric_match",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "behavior_biometrics_engine"
+  },
+  {
+   "name": "txn_amount_vs_peer_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_analytics"
+  },
+  {
+   "name": "sim_swap_reported",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "telecom_consortium_feed"
+  }
+ ],
+ "predicate": {
+  "name": "takeover_risk",
+  "values": [
+   "likely_takeover",
+   "legitimate_user"
+  ],
+  "decisions": {
+   "likely_takeover": "freeze_session_and_force_credential_reset",
+   "legitimate_user": "close_alert_no_action"
+  },
+  "escalate": "route_to_fraud_analyst_queue"
+ },
+ "rules": [
+  {
+   "id": "ATO-NEWDEV-RESET",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "new_device_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "password_reset_last_24h",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATO-NEWDEV-RESET",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "new_device_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "geo_velocity_kmh",
+     "op": "gt",
+     "value": 800
+    }
+   ]
+  },
+  {
+   "id": "ATO-CONFIRMED-BIO",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "legitimate_user",
+   "conditions": [
+    {
+     "attr": "customer_confirmed_activity",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "step_up_method",
+     "op": "eq",
+     "value": "biometric"
+    }
+   ]
+  },
+  {
+   "id": "ATO-TRUSTED-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "legitimate_user",
+   "conditions": [
+    {
+     "attr": "device_trust_tier",
+     "op": "eq",
+     "value": "trusted"
+    },
+    {
+     "attr": "behavioral_biometric_match",
+     "op": "ge",
+     "value": 0.92
+    }
+   ]
+  },
+  {
+   "id": "ATO-IND-PAYEE-SPIKE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "payee_added_last_hour",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "txn_amount_vs_peer_median_ratio",
+     "op": "gt",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "ATO-IND-HIGHRISK-CHANNEL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-20",
+   "effective_to": null,
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "login_channel",
+     "op": "in",
+     "value": [
+      "api",
+      "web"
+     ]
+    },
+    {
+     "attr": "session_risk_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sim_swap_reported",
+   "sources": [
+    "telecom_consortium_feed",
+    "carrier_api",
+    "internal_case_history"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 6,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "account takeover detection"
+}

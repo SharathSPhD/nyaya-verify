@@ -48,7 +48,11 @@ claim extraction (an adapter port exists, a rule-based stub ships).
 ## 4. Fact resolution with sublation (REQ-F)
 
 - **REQ-F1** The record value of `(subject, attr)` is taken from the evidence with the highest
-  pramana precedence (pack order), ties broken by latest `observed_at`.
+  pramana precedence (pack order), ties broken by latest `observed_at`, then by evidence id, so
+  the record never depends on list order.
+- **REQ-F4** Evidence of equal pramana and equal `observed_at` that disagrees makes the fact
+  *contested*. The record keeps the lowest-id value deterministically; the trace lists the
+  contested fact; a hetu that relies on it raises `svarupa_asiddha/tied_evidence` (unestablished).
 - **REQ-F2** Lower-ranked conflicting values are kept as *sublated* facts with a pointer to
   the sublating evidence.
 - **REQ-F3** Evidence not valid at `decision_time` (outside `valid_from..valid_to`, or
@@ -61,14 +65,15 @@ Each detector returns zero or more `Finding{hetvabhasa, subtype, member, message
 | REQ | Detector | Fires when |
 |---|---|---|
 | D1 | ashraya-asiddha | pratijna subject or a hetu subject is not an entity of the case |
-| D2 | svarupa-asiddha | a hetu cites no evidence, cites evidence not in the case, or its value differs from the cited evidence's value |
+| D2 | svarupa-asiddha | a hetu cites no evidence, cites evidence not in the case, or its value differs from the cited evidence's value; a rebuttal carries a typed `ground` (`lower_priority`, `conditions_unmet`, `not_in_force`) that the record does not support (`rebuttal_ground_false`); with `rebuttal_requires_ground` a free-text-only rebuttal is `untyped_rebuttal` |
 | D3 | vyapyatva-asiddha | a cited rule id or version is not in the store |
 | D4 | kalatita | a cited rule is not in force at decision_time, or a hetu relies only on mistimed evidence (REQ-F3) |
-| D5 | badhita | a hetu value matches only sublated evidence (REQ-F2); or a rule of higher priority than every cited rule, evaluated on the record, concludes the opposite of the pratijna |
+| D5 | badhita | a hetu value matches only sublated evidence (REQ-F2); or a rule of higher priority than every *effective* cited supporting rule (in force and holding on the record; 0 if none), evaluated on the record, concludes the opposite of the pratijna |
 | D6 | viruddha | a cited rule concludes the opposite of the pratijna; or the nigamana decision is not the pack's decision for the pratijna |
-| D7 | savyabhichara | all cited rules are indicators (no vyapti) for a decisive thesis; or the hetu set leaves some condition of every cited vyapti unstated (reason too broad); or a stated hetu fails the cited rule's condition |
-| D8 | satpratipaksha | a rule of equal priority to the strongest cited rule, evaluated on the record, concludes the opposite and the argument has no rebuttal naming it |
-| D9 | anupalabdhi | an absence claim lacks a search record, or the search does not meet the pack's adequacy requirement (sources, variants, window) |
+| D7 | savyabhichara | no cited rule concludes the thesis and the decision is not the escalation decision (`no_supporting_rule`; includes empty arguments); a cited supporting vyapti does not hold on the record (`cited_rule_unsatisfied`, covers decoy citations); all cited rules are indicators (no vyapti) for a decisive thesis; or the hetu set leaves some condition of every cited vyapti unstated (reason too broad); or a stated hetu fails the cited rule's condition |
+| D8 | satpratipaksha | a rule of equal priority to the strongest *effective* cited supporting rule, evaluated on the record, concludes the opposite and the decision is not the escalation decision. Under `rebuttal_policy: strict` (default) a rebuttal never clears it, because no free-text reason can defeat a rule of equal priority; `name_only` is the legacy policy, kept to reproduce review B2 |
+| D9 | anupalabdhi | an absence claim lacks a search record, or the search does not meet the pack's adequacy requirement (sources, variants, window); or a hetu states an absence (`attr` in `absence_requirements`, value false) with no absence claim (`negative_without_search`) |
+| D11 | upadhi (tier 3) | history of past adjudicated cases is supplied; the cited vyapti's concomitance holds in history only where a hidden condition U holds (U pervades the sadhya, does not pervade the hetu, explains most failures), and U is false on this case: `savyabhichara/upadhi_unmet` (warning if U is unknown). Tolerances `upadhi_eps`, `upadhi_min_counter`, `upadhi_coverage` in config |
 | D10 | tarka (tier 2) | counterfactual: dropping a hetu still satisfies the cited rule (non-load-bearing reason). Reported as a warning, not a fault |
 
 - **REQ-D11** Detectors are registered by name and enabled, ordered and tiered by config.
@@ -184,3 +189,5 @@ False-alarm ceiling (assumed 5%). Live-run evidence: results/live-claude-v1/v2/v
 | 2026-12-18 | Live Opus 5.5: 150/150 accepted, 0 natural faults; Haiku: 2/150 faulty, both flagged; Claude-authored faults 122/138 flagged as intended, no verified miss | Natural faults too rare to measure recall; case-record classes (badhita, satpratipaksha, kalatita) cannot be authored from the argument alone | Next: Claude-authored case perturbations with oracle-confirmed labels, harder worlds; fix unstandardised absence claims (warning only). See results/live-claude-v1-report.md |
 | 2026-12-18 | Case-record perturbation with oracle: 122/122 confirmed faults flagged, 0 false alarms; hardened worlds: Opus 0/89 errors | No miss found, but per-class n is 25-37 and natural faults stay near zero | Next: independent record-resolution oracle, scale to ~150 per class, weaker/longer-policy agents. See results/live-claude-v2-report.md |
 | 2026-12-19 | Absence claims without a standard passed (warning); oracle shared code with verifier; natural faults near zero for strong agent | Closed gap (fault now), independent oracle (matches 3,041 seeded labels), scaled to about 150 per class, Haiku on hardened worlds | Perturbation 607/607 flagged, 0 false alarms in 176; Haiku natural faults 10/10 flagged; lower bound 97.5% at n=150. See results/live-claude-v3-report.md |
+| 2026-12-19 | Adversarial review (PR 3): empty argument accepted, decoy citation hides rival, junk rebuttal passes, ties flip with list order | Detectors keyed off *cited* rules; priority bars used unsatisfied citations; rebuttal checked only the rule id; sort ties undefined | REQ-F1/F4 total order and contested facts; effective-rule priorities; `no_supporting_rule` on any unlicensed thesis; strict rebuttal policy; numeric tolerance in config; five adversarial operators (0% detected by the pre-fix verifier, 100% after). Rule-trace baseline, clustered intervals, live arms: `results/fix-round-report.md` |
+| 2026-12-19 | Fix round: verifier ties rule-trace and Opus judge; typed repair no better; 98% not certifiable at 14 templates | At the level of one argument against given rules, Nyaya and a rule engine are the same machine | Round 2 (`results/pivot-round-report.md`): (A) 590 LLM-authored templates, dev/test split, held-out certification; (B) vyapti audit by upadhi, judge stress; (C) blind red team. Dev slice exposed a real spec bug: an indicator could defeat a vyapti; `defeater_kinds` now defaults to vyapti only. Red team exposed two gaps: negative facts without a search, false rebuttal grounds |

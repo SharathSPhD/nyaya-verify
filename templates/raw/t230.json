@@ -1,0 +1,354 @@
+{
+ "name": "t230_remittance_corridor_velocity_and_screening_policy_230",
+ "theme": "Alert review for cross-border retail remittances, combining corridor risk, sender velocity, beneficiary fan-out, sanctions and media screening, and documented-purpose evidence.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "corridor_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "prohibited_adjacent"
+   ],
+   "pramana": "shabda",
+   "source": "corridor_risk_matrix_registry"
+  },
+  {
+   "name": "sender_txn_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "remittance_ledger"
+  },
+  {
+   "name": "total_sent_usd_7d",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "remittance_ledger"
+  },
+  {
+   "name": "distinct_beneficiaries_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "beneficiary_registry"
+  },
+  {
+   "name": "structuring_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "structuring_detection_model_v4"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "watchlist_screening_engine"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor_feed"
+  },
+  {
+   "name": "purpose_docs_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "remittance_purpose_document_store"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_for_suspicious_activity_report_review",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_senior_financial_crime_analyst"
+ },
+ "rules": [
+  {
+   "id": "RMT-SANC-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RMT-STRUCT-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "sender_txn_count_7d",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "RMT-FANOUT-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "distinct_beneficiaries_30d",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "corridor_risk_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "prohibited_adjacent"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "RMT-FANOUT-03",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "distinct_beneficiaries_30d",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "corridor_risk_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "prohibited_adjacent"
+     ]
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "RMT-PEER-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 5.0
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RMT-CORR-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "corridor_risk_tier",
+     "op": "eq",
+     "value": "prohibited_adjacent"
+    },
+    {
+     "attr": "total_sent_usd_7d",
+     "op": "ge",
+     "value": 3000
+    },
+    {
+     "attr": "purpose_docs_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RMT-CLEAR-06",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2021-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "structuring_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "RMT-LOWVAL-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "total_sent_usd_7d",
+     "op": "le",
+     "value": 400
+    },
+    {
+     "attr": "sender_txn_count_7d",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "RMT-DOCOVR-08",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "purpose_docs_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "corridor_risk_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "medium"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctions_screen_hit",
+   "sources": [
+    "ofac_sdn_list",
+    "eu_consolidated_list",
+    "un_1267_list"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  },
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "worldcheck_media",
+    "regulator_bulletin_feed",
+    "local_press_archive"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "cross-border remittance monitoring"
+}

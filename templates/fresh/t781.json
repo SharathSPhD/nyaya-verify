@@ -1,0 +1,295 @@
+{
+ "name": "t781_claim_fraud_triage_781",
+ "theme": "Front-end triage of first-notice-of-loss insurance claims to decide between SIU referral and straight-through settlement.",
+ "subject_kind": "claim",
+ "attributes": [
+  {
+   "name": "claim_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_core_system"
+  },
+  {
+   "name": "days_since_policy_inception",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "policy_admin_system"
+  },
+  {
+   "name": "claim_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "auto_collision",
+    "property_water_damage",
+    "theft",
+    "bodily_injury",
+    "windshield"
+   ],
+   "pramana": "pratyaksha",
+   "source": "claims_core_system"
+  },
+  {
+   "name": "reporting_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "agent",
+    "web_portal",
+    "call_center",
+    "third_party_attorney"
+   ],
+   "pramana": "pratyaksha",
+   "source": "fnol_intake_platform"
+  },
+  {
+   "name": "prior_claims_36m",
+   "type": "int",
+   "min": 0.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_history_store"
+  },
+  {
+   "name": "siu_network_link_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "graph_analytics_model"
+  },
+  {
+   "name": "siu_watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "siu_case_management"
+  },
+  {
+   "name": "police_report_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "police_records_portal"
+  },
+  {
+   "name": "repair_estimate_vs_regional_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "regional_cost_benchmark"
+  },
+  {
+   "name": "telematics_confirms_loss_event",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "telematics_data_feed"
+  }
+ ],
+ "predicate": {
+  "name": "claim_fraud_suspicion",
+  "values": [
+   "suspected_fraud",
+   "low_risk"
+  ],
+  "decisions": {
+   "suspected_fraud": "refer_claim_to_siu_and_pause_payment",
+   "low_risk": "fast_track_to_straight_through_settlement"
+  },
+  "escalate": "assign_senior_claims_investigator_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "INS-RING-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "siu_watchlist_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "siu_network_link_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "INS-VER-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "police_report_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "telematics_confirms_loss_event",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "le",
+     "value": 8000
+    }
+   ]
+  },
+  {
+   "id": "INS-OVR-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-15",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "claim_type",
+     "op": "eq",
+     "value": "windshield"
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "le",
+     "value": 1500
+    },
+    {
+     "attr": "prior_claims_36m",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "INS-LATE-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "days_since_policy_inception",
+     "op": "le",
+     "value": 30
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 20000
+    }
+   ]
+  },
+  {
+   "id": "INS-LATE-04",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "days_since_policy_inception",
+     "op": "le",
+     "value": 45
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 15000
+    },
+    {
+     "attr": "claim_type",
+     "op": "in",
+     "value": [
+      "theft",
+      "property_water_damage"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "INS-ATY-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "reporting_channel",
+     "op": "eq",
+     "value": "third_party_attorney"
+    },
+    {
+     "attr": "days_since_policy_inception",
+     "op": "le",
+     "value": 90
+    },
+    {
+     "attr": "repair_estimate_vs_regional_median_ratio",
+     "op": "ge",
+     "value": 1.8
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "siu_watchlist_hit",
+   "sources": [
+    "iso_claimsearch",
+    "internal_siu_case_db",
+    "nicb_vin_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "insurance claim fraud triage"
+}

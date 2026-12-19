@@ -1,0 +1,336 @@
+{
+ "name": "t119_claims_payment_integrity_fwa_triage_v119",
+ "theme": "Triage of outpatient and DME medical claims for suspected provider billing fraud, covering upcoding, duplicate billing and services not rendered, before payment release.",
+ "subject_kind": "claim",
+ "attributes": [
+  {
+   "name": "peer_billing_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBenchmarkEngine"
+  },
+  {
+   "name": "upcoding_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "EMCodingRiskModel"
+  },
+  {
+   "name": "sanction_registry_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ProviderSanctionsScreening"
+  },
+  {
+   "name": "duplicate_claim_30d",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ClaimsAdjudicationDB"
+  },
+  {
+   "name": "units_billed_per_visit",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ClaimsAdjudicationDB"
+  },
+  {
+   "name": "documentation_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "complete",
+    "partial",
+    "missing"
+   ],
+   "pramana": "shabda",
+   "source": "ProviderRecordsPortal"
+  },
+  {
+   "name": "specialty_class",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "primary_care",
+    "surgical",
+    "diagnostics_imaging",
+    "behavioral_health",
+    "dme"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ProviderEnrollmentMaster"
+  },
+  {
+   "name": "patient_attestation",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "confirmed",
+    "not_contacted",
+    "denied_service"
+   ],
+   "pramana": "shabda",
+   "source": "MemberOutreachCaseLog"
+  }
+ ],
+ "predicate": {
+  "name": "fraud_suspicion",
+  "values": [
+   "refer_siu",
+   "clear_for_payment"
+  ],
+  "decisions": {
+   "refer_siu": "Suspend payment and open a Special Investigations Unit case",
+   "clear_for_payment": "Release the claim for normal payment"
+  },
+  "escalate": "Escalate to the Payment Integrity Medical Director for manual review"
+ },
+ "rules": [
+  {
+   "id": "FWA-SANC-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "refer_siu",
+   "conditions": [
+    {
+     "attr": "sanction_registry_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "FWA-DUP-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-07-01",
+   "effective_to": null,
+   "conclusion": "refer_siu",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_30d",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "units_billed_per_visit",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "FWA-UPC-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "refer_siu",
+   "conditions": [
+    {
+     "attr": "upcoding_model_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "peer_billing_ratio",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "FWA-UPC-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "refer_siu",
+   "conditions": [
+    {
+     "attr": "upcoding_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "peer_billing_ratio",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "documentation_status",
+     "op": "ne",
+     "value": "complete"
+    }
+   ]
+  },
+  {
+   "id": "FWA-ATT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "refer_siu",
+   "conditions": [
+    {
+     "attr": "patient_attestation",
+     "op": "eq",
+     "value": "denied_service"
+    },
+    {
+     "attr": "documentation_status",
+     "op": "in",
+     "value": [
+      "partial",
+      "missing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FWA-PEER-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "refer_siu",
+   "conditions": [
+    {
+     "attr": "peer_billing_ratio",
+     "op": "ge",
+     "value": 2.0
+    },
+    {
+     "attr": "specialty_class",
+     "op": "in",
+     "value": [
+      "diagnostics_imaging",
+      "dme"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FWA-UNITS-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "refer_siu",
+   "conditions": [
+    {
+     "attr": "units_billed_per_visit",
+     "op": "ge",
+     "value": 12
+    },
+    {
+     "attr": "specialty_class",
+     "op": "eq",
+     "value": "behavioral_health"
+    }
+   ]
+  },
+  {
+   "id": "FWA-DOC-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "refer_siu",
+   "conditions": [
+    {
+     "attr": "documentation_status",
+     "op": "eq",
+     "value": "missing"
+    },
+    {
+     "attr": "upcoding_model_score",
+     "op": "ge",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "CLR-VERIFIED-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "clear_for_payment",
+   "conditions": [
+    {
+     "attr": "patient_attestation",
+     "op": "eq",
+     "value": "confirmed"
+    },
+    {
+     "attr": "documentation_status",
+     "op": "eq",
+     "value": "complete"
+    },
+    {
+     "attr": "sanction_registry_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "upcoding_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanction_registry_hit",
+   "sources": [
+    "OIG_LEIE",
+    "State_Medicaid_Sanctions",
+    "NPDB"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "healthcare billing fraud"
+}

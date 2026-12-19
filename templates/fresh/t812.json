@@ -1,0 +1,350 @@
+{
+ "name": "t812_atm_jackpotting_cashout_review_812",
+ "theme": "Triage of ATM jackpotting (unauthorized dispense via malware or black box) and coordinated cash-out alerts, balancing endpoint forensics against legitimate service activity.",
+ "subject_kind": "atm_terminal",
+ "attributes": [
+  {
+   "name": "cash_vs_peer_atm_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "ATM_Peer_Group_Analytics"
+  },
+  {
+   "name": "withdrawals_last_10min",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Switch_Journal"
+  },
+  {
+   "name": "dispense_without_host_auth",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Device_XFS_Logs"
+  },
+  {
+   "name": "malware_signature_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Endpoint_EDR"
+  },
+  {
+   "name": "unauthorized_usb_device_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Peripheral_Log"
+  },
+  {
+   "name": "valid_service_work_order",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CIT_Service_Dispatch_Portal"
+  },
+  {
+   "name": "dispense_anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ATM_Dispense_Anomaly_Model"
+  },
+  {
+   "name": "cabinet_state",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "closed_locked",
+    "top_hat_open",
+    "vault_open",
+    "unknown"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ATM_Sensor_Feed"
+  },
+  {
+   "name": "card_event_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "on_us_card",
+    "foreign_issuer_card",
+    "no_card_event"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ATM_Switch_Journal"
+  },
+  {
+   "name": "location_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "bank_branch_lobby",
+    "offsite_standalone",
+    "retail_convenience"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ATM_Asset_Registry"
+  }
+ ],
+ "predicate": {
+  "name": "jackpotting_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "take_atm_out_of_service_and_open_physical_security_incident",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_atm_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "JKP-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_vs_peer_atm_ratio",
+     "op": "ge",
+     "value": 6.0
+    },
+    {
+     "attr": "withdrawals_last_10min",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "JKP-001",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_vs_peer_atm_ratio",
+     "op": "ge",
+     "value": 4.0
+    },
+    {
+     "attr": "withdrawals_last_10min",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "location_type",
+     "op": "in",
+     "value": [
+      "offsite_standalone",
+      "retail_convenience"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "JKP-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "unauthorized_usb_device_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cabinet_state",
+     "op": "ne",
+     "value": "closed_locked"
+    }
+   ]
+  },
+  {
+   "id": "JKP-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "card_event_type",
+     "op": "eq",
+     "value": "on_us_card"
+    },
+    {
+     "attr": "location_type",
+     "op": "eq",
+     "value": "bank_branch_lobby"
+    },
+    {
+     "attr": "cash_vs_peer_atm_ratio",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "JKP-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "dispense_without_host_auth",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "card_event_type",
+     "op": "eq",
+     "value": "no_card_event"
+    },
+    {
+     "attr": "cabinet_state",
+     "op": "in",
+     "value": [
+      "top_hat_open",
+      "unknown"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "JKP-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "valid_service_work_order",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "location_type",
+     "op": "eq",
+     "value": "bank_branch_lobby"
+    },
+    {
+     "attr": "dispense_anomaly_score",
+     "op": "lt",
+     "value": 0.35
+    }
+   ]
+  },
+  {
+   "id": "JKP-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "malware_signature_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "unauthorized_usb_device_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "dispense_without_host_auth",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "JKP-005",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "malware_signature_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "malware_signature_found",
+   "sources": [
+    "ATM_Endpoint_EDR",
+    "ATM_Integrity_Scanner"
+   ],
+   "min_variants": 2,
+   "window_days": 14
+  },
+  {
+   "attr": "unauthorized_usb_device_found",
+   "sources": [
+    "ATM_Peripheral_Log",
+    "Vendor_Remote_Mgmt_Audit"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "ATM jackpotting and cash-out alerts"
+}

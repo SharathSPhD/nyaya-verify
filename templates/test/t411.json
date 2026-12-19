@@ -1,0 +1,296 @@
+{
+ "name": "t411_retail_cash_structuring_alert_review_v411",
+ "theme": "Review of AML transaction-monitoring alerts on retail current and savings accounts, focused on cash structuring, rapid pass-through of funds, and verified-income exemptions.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_deposits_7d_total",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "structuring_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "aml_behavior_model"
+  },
+  {
+   "name": "customer_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "counterparty_jurisdiction_class",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "domestic",
+    "standard_foreign",
+    "high_risk_foreign"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "employer_payroll_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "employer_payroll_attestation"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "media_screening_vendor"
+  },
+  {
+   "name": "funds_out_within_48h_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "prior_case_closed_same_pattern",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_for_sar_filing_review",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_senior_aml_analyst"
+ },
+ "rules": [
+  {
+   "id": "AML-101",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "cash_deposits_7d_total",
+     "op": "ge",
+     "value": 9000
+    }
+   ]
+  },
+  {
+   "id": "AML-102",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "employer_payroll_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "medium"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "AML-103",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "funds_out_within_48h_pct",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "counterparty_jurisdiction_class",
+     "op": "eq",
+     "value": "high_risk_foreign"
+    }
+   ]
+  },
+  {
+   "id": "AML-104",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "in",
+     "value": [
+      "medium",
+      "high"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "AML-105",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "employer_payroll_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposits_7d_total",
+     "op": "lt",
+     "value": 3000
+    }
+   ]
+  },
+  {
+   "id": "AML-106",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "counterparty_jurisdiction_class",
+     "op": "ne",
+     "value": "domestic"
+    }
+   ]
+  },
+  {
+   "id": "AML-107",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "prior_case_closed_same_pattern",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "ne",
+     "value": "high"
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check_feed",
+    "internal_news_archive"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "AML transaction monitoring for retail accounts"
+}

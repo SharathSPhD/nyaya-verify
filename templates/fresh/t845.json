@@ -1,0 +1,299 @@
+{
+ "name": "t845_chargeback_friendly_fraud_representment_review",
+ "theme": "Review of card chargebacks to separate friendly fraud, which is contested through representment, from legitimate cardholder disputes, which are accepted.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "dispute_reason_group",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "fraud_unauthorized",
+    "product_not_received",
+    "not_as_described",
+    "subscription_canceled",
+    "processing_error"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Card_Network_Dispute_Feed"
+  },
+  {
+   "name": "delivery_confirmation_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "carrier_tracking",
+    "signature_confirmed",
+    "digital_access_log"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Fulfillment_Tracking_System"
+  },
+  {
+   "name": "device_match_with_prior_orders",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Device_Fingerprint_Service"
+  },
+  {
+   "name": "prior_disputes_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Dispute_Case_DB"
+  },
+  {
+   "name": "days_to_dispute",
+   "type": "int",
+   "min": 0.0,
+   "max": 540.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Card_Network_Dispute_Feed"
+  },
+  {
+   "name": "friendly_fraud_model_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Dispute_Model_Service"
+  },
+  {
+   "name": "dispute_rate_vs_peer_multiple",
+   "type": "float",
+   "min": 0.0,
+   "max": 25.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Cohort_Analytics"
+  },
+  {
+   "name": "merchant_contact_attempt_logged",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Merchant_CRM"
+  },
+  {
+   "name": "compromised_card_alert_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Issuer_Compromise_Feed"
+  }
+ ],
+ "predicate": {
+  "name": "friendly_fraud_likelihood",
+  "values": [
+   "friendly_fraud",
+   "legitimate_dispute"
+  ],
+  "decisions": {
+   "friendly_fraud": "contest_chargeback_with_representment",
+   "legitimate_dispute": "accept_chargeback_and_refund_cardholder"
+  },
+  "escalate": "route_to_dispute_analyst"
+ },
+ "rules": [
+  {
+   "id": "CBK-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "compromised_card_alert_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dispute_reason_group",
+     "op": "eq",
+     "value": "fraud_unauthorized"
+    },
+    {
+     "attr": "device_match_with_prior_orders",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CBK-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "delivery_confirmation_type",
+     "op": "in",
+     "value": [
+      "signature_confirmed",
+      "digital_access_log"
+     ]
+    },
+    {
+     "attr": "device_match_with_prior_orders",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_disputes_12m",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "merchant_contact_attempt_logged",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CBK-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "dispute_reason_group",
+     "op": "eq",
+     "value": "processing_error"
+    },
+    {
+     "attr": "days_to_dispute",
+     "op": "le",
+     "value": 10
+    },
+    {
+     "attr": "dispute_rate_vs_peer_multiple",
+     "op": "le",
+     "value": 1.0
+    }
+   ]
+  },
+  {
+   "id": "CBK-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-04-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "friendly_fraud_model_score",
+     "op": "ge",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "CBK-004",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "friendly_fraud_model_score",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "dispute_rate_vs_peer_multiple",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  },
+  {
+   "id": "CBK-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "days_to_dispute",
+     "op": "ge",
+     "value": 120
+    },
+    {
+     "attr": "merchant_contact_attempt_logged",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "dispute_reason_group",
+     "op": "in",
+     "value": [
+      "product_not_received",
+      "not_as_described"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "merchant_contact_attempt_logged",
+   "sources": [
+    "Merchant_CRM",
+    "Support_Ticket_DB",
+    "Email_Gateway_Logs"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "compromised_card_alert_found",
+   "sources": [
+    "Card_Network_Compromise_Alerts",
+    "Issuer_Compromise_Feed",
+    "Internal_Fraud_Case_DB"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "chargeback and friendly-fraud review"
+}

@@ -1,0 +1,275 @@
+{
+ "name": "t008_mixer_exposure_review_custody_aware_v8",
+ "theme": "Triage of alerts on customer wallets whose funds show direct or indirect exposure to crypto mixing and tumbling services, with a carve-out for verified institutional custody flows.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "mixer_exposure_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "chain_analytics_exposure_model"
+  },
+  {
+   "name": "direct_mixer_txn_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "onchain_transaction_monitor"
+  },
+  {
+   "name": "sanctioned_mixer_interaction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_address_screening"
+  },
+  {
+   "name": "wallet_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "severe"
+   ],
+   "pramana": "anumana",
+   "source": "wallet_risk_scoring_engine"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail",
+    "institutional_custody",
+    "market_maker",
+    "privacy_tool_provider"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_core"
+  },
+  {
+   "name": "source_of_funds_doc_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "edd_document_vault"
+  },
+  {
+   "name": "mixer_hop_distance",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "graph_tracing_service"
+  },
+  {
+   "name": "peer_mixer_exposure_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "darknet_market_link_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "chain_analytics_attribution"
+  }
+ ],
+ "predicate": {
+  "name": "mixer_risk",
+  "values": [
+   "high_risk",
+   "cleared"
+  ],
+  "decisions": {
+   "high_risk": "restrict_withdrawals_and_open_sar_referral",
+   "cleared": "close_alert_with_no_action"
+  },
+  "escalate": "route_to_senior_crypto_investigator"
+ },
+ "rules": [
+  {
+   "id": "MIX-CLR-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "customer_segment",
+     "op": "eq",
+     "value": "institutional_custody"
+    },
+    {
+     "attr": "sanctioned_mixer_interaction",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "source_of_funds_doc_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MIX-SANC-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "sanctioned_mixer_interaction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mixer_hop_distance",
+     "op": "le",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "MIX-EXP-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "mixer_exposure_pct",
+     "op": "ge",
+     "value": 20
+    },
+    {
+     "attr": "mixer_hop_distance",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "MIX-CLR-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "wallet_risk_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "medium"
+     ]
+    },
+    {
+     "attr": "darknet_market_link_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "peer_mixer_exposure_ratio",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "MIX-FREQ-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-11-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "direct_mixer_txn_count_90d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "peer_mixer_exposure_ratio",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "MIX-TIER-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "wallet_risk_tier",
+     "op": "eq",
+     "value": "severe"
+    },
+    {
+     "attr": "mixer_exposure_pct",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "darknet_market_link_found",
+   "sources": [
+    "chain_analytics_attribution",
+    "secondary_attribution_vendor",
+    "internal_case_db"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "crypto mixer exposure review"
+}

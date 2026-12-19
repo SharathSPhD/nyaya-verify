@@ -1,0 +1,383 @@
+{
+ "name": "t117_remote_check_deposit_hold_review_117",
+ "theme": "Triage of mobile, ATM and branch check deposits for counterfeit, altered or duplicate-presented items before funds are made available.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "deposit_amount",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "deposit_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mobile_remote",
+    "atm",
+    "branch_teller",
+    "mail"
+   ],
+   "pramana": "pratyaksha",
+   "source": "deposit_capture_platform"
+  },
+  {
+   "name": "image_duplicate_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "check_image_hash_index"
+  },
+  {
+   "name": "micr_validation_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "valid",
+    "mismatch",
+    "unreadable"
+   ],
+   "pramana": "pratyaksha",
+   "source": "image_quality_and_micr_engine"
+  },
+  {
+   "name": "payer_bank_verification",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "confirmed",
+    "unconfirmed",
+    "denied"
+   ],
+   "pramana": "shabda",
+   "source": "drawee_bank_callback_log"
+  },
+  {
+   "name": "check_alteration_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "check_forensics_model"
+  },
+  {
+   "name": "prior_returns_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "returned_items_system"
+  },
+  {
+   "name": "funds_withdrawn_pct_24h",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "payee_name_matches_holder",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "deposit_capture_platform"
+  },
+  {
+   "name": "peer_amount_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "direct_deposit_active",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_profile_system"
+  },
+  {
+   "name": "prior_fraud_match_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "fraud_case_search"
+  },
+  {
+   "name": "check_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 720.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "deposit_capture_platform"
+  }
+ ],
+ "predicate": {
+  "name": "check_deposit_fraud_assessment",
+  "values": [
+   "fraud_suspected",
+   "no_fraud_suspected"
+  ],
+  "decisions": {
+   "fraud_suspected": "Place extended hold on funds, reverse provisional credit if needed, and open a fraud case",
+   "no_fraud_suspected": "Release funds under standard availability schedule"
+  },
+  "escalate": "Refer to senior check-fraud analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "CHK-DUP-IMG",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "image_duplicate_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "deposit_channel",
+     "op": "in",
+     "value": [
+      "mobile_remote",
+      "atm"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CHK-BANK-DENY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "payer_bank_verification",
+     "op": "eq",
+     "value": "denied"
+    }
+   ]
+  },
+  {
+   "id": "CHK-ALTER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "check_alteration_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "deposit_amount",
+     "op": "gt",
+     "value": 2000
+    }
+   ]
+  },
+  {
+   "id": "CHK-ALTER",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "check_alteration_score",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "deposit_amount",
+     "op": "gt",
+     "value": 1500
+    },
+    {
+     "attr": "payee_name_matches_holder",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CHK-QUICK-DRAIN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-02-15",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 60
+    },
+    {
+     "attr": "funds_withdrawn_pct_24h",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "peer_amount_zscore",
+     "op": "gt",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "CHK-RETURNS-STALE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "prior_returns_90d",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "micr_validation_status",
+     "op": "in",
+     "value": [
+      "mismatch",
+      "unreadable"
+     ]
+    },
+    {
+     "attr": "check_age_days",
+     "op": "gt",
+     "value": 180
+    }
+   ]
+  },
+  {
+   "id": "CHK-CLEAN-VERIFIED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "no_fraud_suspected",
+   "conditions": [
+    {
+     "attr": "payer_bank_verification",
+     "op": "eq",
+     "value": "confirmed"
+    },
+    {
+     "attr": "micr_validation_status",
+     "op": "eq",
+     "value": "valid"
+    },
+    {
+     "attr": "prior_fraud_match_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "check_alteration_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "CHK-PAYROLL-LOWRISK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "no_fraud_suspected",
+   "conditions": [
+    {
+     "attr": "direct_deposit_active",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "deposit_amount",
+     "op": "lt",
+     "value": 3000
+    },
+    {
+     "attr": "payee_name_matches_holder",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_fraud_match_found",
+   "sources": [
+    "internal_fraud_case_db",
+    "consortium_check_fraud_registry",
+    "image_hash_index"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 8,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "check deposit fraud"
+}

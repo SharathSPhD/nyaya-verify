@@ -1,0 +1,409 @@
+{
+ "name": "t073_npo_charity_transaction_review_policy_73",
+ "theme": "Alert review of charity and non-profit organisation accounts for terrorist-financing, sanctions-evasion and misuse-of-charitable-funds typologies.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "org_registration_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "registered_active",
+    "registered_suspended",
+    "unregistered",
+    "deregistered"
+   ],
+   "pramana": "pratyaksha",
+   "source": "charity_register_sync"
+  },
+  {
+   "name": "cash_deposit_ratio_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "cross_border_outflow_usd_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_hub"
+  },
+  {
+   "name": "high_risk_jurisdiction_recipient",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_screening"
+  },
+  {
+   "name": "donor_concentration_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "donor_analytics"
+  },
+  {
+   "name": "beneficiary_disbursement_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "annual_return_documents"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "media_screening_vendor"
+  },
+  {
+   "name": "sanctions_list_proximity_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "network_risk_model"
+  },
+  {
+   "name": "peer_outflow_deviation_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_benchmarking"
+  },
+  {
+   "name": "new_signatory_change_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_mandate_records"
+  },
+  {
+   "name": "audited_accounts_filed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "regulator_filing_portal"
+  },
+  {
+   "name": "regulator_good_standing_cert",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "regulator_filing_portal"
+  },
+  {
+   "name": "rapid_pass_through_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "transaction_monitoring"
+  },
+  {
+   "name": "crowdfunding_inflow_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_str_referral",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_senior_npo_analyst"
+ },
+ "rules": [
+  {
+   "id": "NPO-SAN-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_list_proximity_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "NPO-REG-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "org_registration_status",
+     "op": "in",
+     "value": [
+      "unregistered",
+      "deregistered"
+     ]
+    },
+    {
+     "attr": "cross_border_outflow_usd_30d",
+     "op": "gt",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "NPO-PASS-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "rapid_pass_through_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "high_risk_jurisdiction_recipient",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "NPO-PASS-003",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "rapid_pass_through_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "high_risk_jurisdiction_recipient",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cross_border_outflow_usd_30d",
+     "op": "gt",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "NPO-MEDIA-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "high_risk_jurisdiction_recipient",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "beneficiary_disbursement_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "NPO-CASH-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_deposit_ratio_30d",
+     "op": "ge",
+     "value": 0.4
+    },
+    {
+     "attr": "donor_concentration_pct",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "NPO-PEER-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_outflow_deviation_zscore",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "crowdfunding_inflow_share_pct",
+     "op": "ge",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "NPO-SIG-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "new_signatory_change_days",
+     "op": "le",
+     "value": 30
+    },
+    {
+     "attr": "cross_border_outflow_usd_30d",
+     "op": "gt",
+     "value": 50000
+    },
+    {
+     "attr": "beneficiary_disbursement_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "NPO-CLR-008",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "org_registration_status",
+     "op": "eq",
+     "value": "registered_active"
+    },
+    {
+     "attr": "regulator_good_standing_cert",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "audited_accounts_filed",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "NPO-LOW-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "beneficiary_disbursement_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposit_ratio_30d",
+     "op": "lt",
+     "value": 0.1
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "worldcheck",
+    "factiva",
+    "local_press_archive"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "charity and NPO transaction review"
+}

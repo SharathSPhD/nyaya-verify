@@ -1,0 +1,272 @@
+{
+ "name": "t378_bribery_corruption_payment_review_378",
+ "theme": "Review of outbound third-party payments for bribery and corruption risk, covering government-facing recipients, high-risk jurisdictions and unusually large amounts relative to peers.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "recipient_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "government_official",
+    "customs_broker",
+    "state_owned_enterprise",
+    "private_vendor",
+    "charity"
+   ],
+   "pramana": "pratyaksha",
+   "source": "VendorMaster"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AP_Ledger"
+  },
+  {
+   "name": "country_cpi_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "TI_CPI_Feed"
+  },
+  {
+   "name": "peer_amount_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBenchmarkEngine"
+  },
+  {
+   "name": "pep_linked",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PEP_Screening"
+  },
+  {
+   "name": "docs_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ProcurementSystem"
+  },
+  {
+   "name": "debarment_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "DebarmentListDB"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "NewsScreeningVendor"
+  }
+ ],
+ "predicate": {
+  "name": "bribery_risk",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Hold payment and open an anti-corruption investigation case",
+   "not_suspicious": "Release payment and log the review as cleared"
+  },
+  "escalate": "Refer to the Anti-Corruption Compliance Officer for manual determination"
+ },
+ "rules": [
+  {
+   "id": "BRB-CLR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "recipient_category",
+     "op": "in",
+     "value": [
+      "private_vendor",
+      "charity"
+     ]
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "le",
+     "value": 500
+    },
+    {
+     "attr": "debarment_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BRB-GOV-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "recipient_category",
+     "op": "eq",
+     "value": "government_official"
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 5000
+    },
+    {
+     "attr": "docs_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BRB-LOW-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "country_cpi_score",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "peer_amount_deviation_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "pep_linked",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BRB-DEB-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2020-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "debarment_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BRB-JUR-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "country_cpi_score",
+     "op": "lt",
+     "value": 40
+    },
+    {
+     "attr": "peer_amount_deviation_ratio",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "BRB-PEP-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "pep_linked",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "debarment_hit",
+   "sources": [
+    "GlobalDebarmentList",
+    "MDB_DebarredFirms",
+    "InternalBlocklist"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  },
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "NewsScreeningVendor",
+    "LocalPressArchive",
+    "RegulatorBulletins"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "bribery and corruption payment review"
+}

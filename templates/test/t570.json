@@ -1,0 +1,314 @@
+{
+ "name": "t570_cnp_authorisation_stepup_override_policy_570",
+ "theme": "Real-time authorisation decisioning for card-not-present e-commerce and phone-order transactions, where a confirmed step-up authentication overrides softer risk signals.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "txn_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "auth_gateway"
+  },
+  {
+   "name": "cardholder_confirmed_stepup",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "3ds_access_control_server"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "realtime_fraud_scoring_engine"
+  },
+  {
+   "name": "billing_shipping_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_management_feed"
+  },
+  {
+   "name": "device_fraud_network_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_device_blocklist"
+  },
+  {
+   "name": "attempts_last_hour",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "velocity_counter_service"
+  },
+  {
+   "name": "merchant_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "digital_goods",
+    "travel",
+    "grocery_delivery",
+    "electronics",
+    "other"
+   ],
+   "pramana": "shabda",
+   "source": "acquirer_mcc_table"
+  },
+  {
+   "name": "entry_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "web_checkout",
+    "mobile_app",
+    "phone_order"
+   ],
+   "pramana": "pratyaksha",
+   "source": "auth_gateway"
+  },
+  {
+   "name": "cardholder_tenure_band",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "new",
+    "established",
+    "long_standing"
+   ],
+   "pramana": "pratyaksha",
+   "source": "issuer_core_banking"
+  },
+  {
+   "name": "peer_amount_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  }
+ ],
+ "predicate": {
+  "name": "card_not_present_risk",
+  "values": [
+   "suspicious",
+   "legitimate"
+  ],
+  "decisions": {
+   "suspicious": "decline_authorisation_and_trigger_card_hold_sms",
+   "legitimate": "approve_authorisation"
+  },
+  "escalate": "route_to_fraud_analyst_manual_review"
+ },
+ "rules": [
+  {
+   "id": "CNP-STEPUP-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "cardholder_confirmed_stepup",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "device_fraud_network_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CNP-DEVICE-VELOCITY-BLOCK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "device_fraud_network_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "attempts_last_hour",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "CNP-LOYAL-TYPICAL-PASS",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "cardholder_tenure_band",
+     "op": "eq",
+     "value": "long_standing"
+    },
+    {
+     "attr": "peer_amount_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "CNP-HIGH-MODEL-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "CNP-ADDR-MISMATCH-RISKY-MCC",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-11-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "billing_shipping_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "merchant_category",
+     "op": "in",
+     "value": [
+      "electronics",
+      "digital_goods"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CNP-LARGE-WEB-TICKET",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-08-20",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "txn_amount_usd",
+     "op": "ge",
+     "value": 1500
+    },
+    {
+     "attr": "entry_channel",
+     "op": "eq",
+     "value": "web_checkout"
+    }
+   ]
+  },
+  {
+   "id": "CNP-LOW-SCORE-ESTABLISHED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-05",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "le",
+     "value": 0.2
+    },
+    {
+     "attr": "cardholder_tenure_band",
+     "op": "ne",
+     "value": "new"
+    }
+   ]
+  },
+  {
+   "id": "CNP-GROCERY-ROUTINE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-02-12",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "merchant_category",
+     "op": "eq",
+     "value": "grocery_delivery"
+    },
+    {
+     "attr": "peer_amount_ratio",
+     "op": "le",
+     "value": 1.0
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "device_fraud_network_hit",
+   "sources": [
+    "consortium_device_blocklist",
+    "internal_chargeback_history_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "card-not-present fraud authorisation"
+}

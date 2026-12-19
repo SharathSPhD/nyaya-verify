@@ -1,0 +1,337 @@
+{
+ "name": "t158_tbml_trade_finance_review_158",
+ "theme": "Review of trade finance transactions for trade-based money laundering through invoice manipulation, phantom shipments and high-risk routing.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "invoice_value_deviation_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_price_benchmark_service"
+  },
+  {
+   "name": "shipping_doc_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trade_finance_platform"
+  },
+  {
+   "name": "counterparty_jurisdiction_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "sanctioned_nexus"
+   ],
+   "pramana": "pratyaksha",
+   "source": "country_risk_register"
+  },
+  {
+   "name": "container_tracking_gap_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 120.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "shipment_tracking_feed"
+  },
+  {
+   "name": "bill_of_lading_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "carrier_confirmation_portal"
+  },
+  {
+   "name": "tbml_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "tbml_ml_scoring_engine"
+  },
+  {
+   "name": "transshipment_countries_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trade_finance_platform"
+  },
+  {
+   "name": "letter_of_credit_amendments_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "lc_management_system"
+  },
+  {
+   "name": "related_party_counterparty",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_ownership_graph"
+  },
+  {
+   "name": "goods_category_dual_use",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "hs_code_classifier"
+  },
+  {
+   "name": "customer_trade_history_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 360.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_customer_master"
+  },
+  {
+   "name": "customs_declaration_reconciled",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "customs_authority_data_exchange"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  }
+ ],
+ "predicate": {
+  "name": "tbml_suspicion",
+  "values": [
+   "suspicious",
+   "cleared"
+  ],
+  "decisions": {
+   "suspicious": "File internal suspicious activity report and hold the documentary collection",
+   "cleared": "Close alert and release the trade transaction"
+  },
+  "escalate": "Refer to the trade finance financial crime committee for manual review"
+ },
+ "rules": [
+  {
+   "id": "TBML-R1-OVERINVOICE-HIGHRISK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_jurisdiction_risk",
+     "op": "in",
+     "value": [
+      "high",
+      "sanctioned_nexus"
+     ]
+    },
+    {
+     "attr": "invoice_value_deviation_pct",
+     "op": "gt",
+     "value": 40
+    },
+    {
+     "attr": "shipping_doc_mismatch",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TBML-R2-PHANTOM-SHIPMENT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "container_tracking_gap_days",
+     "op": "ge",
+     "value": 30
+    },
+    {
+     "attr": "bill_of_lading_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TBML-R3-MODEL-ROUTING",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "tbml_model_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "transshipment_countries_count",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "TBML-R4-LC-AMENDMENT-RELATED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "letter_of_credit_amendments_90d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "related_party_counterparty",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TBML-R5-ESTABLISHED-FAIRPRICE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "customer_trade_history_months",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "invoice_value_deviation_pct",
+     "op": "lt",
+     "value": 10
+    },
+    {
+     "attr": "tbml_model_score",
+     "op": "lt",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "TBML-R6-CUSTOMS-RECONCILED-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "customs_declaration_reconciled",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "bill_of_lading_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "counterparty_jurisdiction_risk",
+     "op": "ne",
+     "value": "sanctioned_nexus"
+    }
+   ]
+  },
+  {
+   "id": "TBML-R7-DUALUSE-RELATED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "goods_category_dual_use",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "related_party_counterparty",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "letter_of_credit_amendments_90d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check",
+    "dow_jones_risk",
+    "internal_adverse_media_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "trade-based money laundering review"
+}

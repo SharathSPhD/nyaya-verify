@@ -1,0 +1,359 @@
+{
+ "name": "t585_casino_aml_cash_cycling_alert_review_585",
+ "theme": "Alert triage for casino and gaming AML covering chip cash-ins, low-play redemptions, third-party funding, and verified-wealth players.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "chip_purchase_cash_24h_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "casino_management_system"
+  },
+  {
+   "name": "chip_redemption_to_wager_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "table_games_analytics"
+  },
+  {
+   "name": "structuring_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "aml_behavior_model"
+  },
+  {
+   "name": "near_threshold_txn_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "cage_transaction_ledger"
+  },
+  {
+   "name": "player_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "pep"
+   ],
+   "pramana": "shabda",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "gaming_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "table_games",
+    "slots",
+    "sportsbook",
+    "online_casino"
+   ],
+   "pramana": "pratyaksha",
+   "source": "player_account_system"
+  },
+  {
+   "name": "source_of_funds_doc_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified",
+    "pending",
+    "missing",
+    "inconsistent"
+   ],
+   "pramana": "shabda",
+   "source": "edd_document_vault"
+  },
+  {
+   "name": "sanctions_list_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "screening_engine"
+  },
+  {
+   "name": "third_party_funding_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "cage_transaction_ledger"
+  },
+  {
+   "name": "peer_deviation_zscore",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "rated_play_hours_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 720.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "player_tracking_system"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_aggregator"
+  },
+  {
+   "name": "junket_affiliated",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "junket_registry"
+  },
+  {
+   "name": "payout_to_original_funding_source",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "cage_payout_records"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_for_suspicious_activity_report_filing",
+   "not_suspicious": "close_alert_no_further_action"
+  },
+  "escalate": "escalate_to_mlro_manual_review"
+ },
+ "rules": [
+  {
+   "id": "SUS-SANCTIONS-MATCH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_list_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CLR-ORIGINAL-SOURCE-PAYOUT-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "payout_to_original_funding_source",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_list_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SUS-STRUCTURED-CASHIN-LOWPLAY-CASHOUT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "near_threshold_txn_count_7d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "chip_redemption_to_wager_ratio",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "chip_purchase_cash_24h_usd",
+     "op": "ge",
+     "value": 8000
+    }
+   ]
+  },
+  {
+   "id": "CLR-VERIFIED-WEALTH-ACTIVE-PLAYER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "source_of_funds_doc_status",
+     "op": "eq",
+     "value": "verified"
+    },
+    {
+     "attr": "player_risk_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "medium"
+     ]
+    },
+    {
+     "attr": "rated_play_hours_30d",
+     "op": "ge",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "IND-THIRDPARTY-JUNKET-FUNDING",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "third_party_funding_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "junket_affiliated",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "IND-REMOTE-CHANNEL-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "structuring_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "gaming_channel",
+     "op": "in",
+     "value": [
+      "online_casino",
+      "sportsbook"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "IND-LOW-VALUE-SLOTS-NORMAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "gaming_channel",
+     "op": "eq",
+     "value": "slots"
+    },
+    {
+     "attr": "chip_purchase_cash_24h_usd",
+     "op": "lt",
+     "value": 1000
+    },
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "lt",
+     "value": 1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_aggregator",
+    "internal_case_database",
+    "gaming_regulator_enforcement_list"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "casino and gaming AML"
+}

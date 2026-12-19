@@ -14,6 +14,14 @@ class Anupalabdhi:
     name = "anupalabdhi"
 
     def detect(self, ctx: VerificationContext):
+        subj = ctx.argument.pratijna.subject
+        claimed = {(a.pratiyogin, a.subject or subj) for a in ctx.argument.absence_claims}
+        for h in ctx.argument.hetu:       # a negative reason is known only through a search
+            if (h.attr in ctx.pack.absence_requirements and h.value is False
+                    and (h.attr, h.subject) not in claimed):
+                yield Finding(self.name, "negative_without_search", "absence",
+                              f"hetu {h.id} states {h.attr}=False (an absence) with no absence claim "
+                              f"or search behind it", (h.id,))
         for a in ctx.argument.absence_claims:
             req = ctx.pack.absence_requirements.get(a.pratiyogin)
             if req is None:

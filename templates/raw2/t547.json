@@ -1,0 +1,385 @@
+{
+ "name": "t547_ctr_structuring_cash_alert_policy_547",
+ "theme": "Decide whether a cash-deposit alert shows structuring to evade currency transaction report (CTR) filing, using deposit patterns, branch spread, model score, and verified business context.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "sub_threshold_deposit_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "aggregate_cash_deposits_7d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 750000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "distinct_branches_used_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system"
+  },
+  {
+   "name": "structuring_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "aml_ml_scoring_service"
+  },
+  {
+   "name": "teller_noted_ctr_avoidance_request",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "teller_narrative_notes"
+  },
+  {
+   "name": "peer_cash_intensity_multiple",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "licensed_cash_intensive_business",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_profile_system"
+  },
+  {
+   "name": "cash_source_documents_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_review_portal"
+  },
+  {
+   "name": "prior_sar_count_24m",
+   "type": "int",
+   "min": 0.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "news_screening_vendor"
+  },
+  {
+   "name": "fincen_314a_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "watchlist_screening_engine"
+  },
+  {
+   "name": "third_party_depositor_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 25.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system"
+  }
+ ],
+ "predicate": {
+  "name": "structuring_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Open SAR investigation and prepare structuring SAR filing",
+   "not_suspicious": "Close alert with documented rationale and no SAR"
+  },
+  "escalate": "Refer to BSA/AML officer for manual structuring review"
+ },
+ "rules": [
+  {
+   "id": "STR-SPLIT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sub_threshold_deposit_count_7d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "distinct_branches_used_7d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "STR-SPLIT-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sub_threshold_deposit_count_7d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "distinct_branches_used_7d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "STR-LEGIT-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "licensed_cash_intensive_business",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_source_documents_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_cash_intensity_multiple",
+     "op": "le",
+     "value": 2.0
+    }
+   ]
+  },
+  {
+   "id": "STR-CLEAR-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 1095
+    },
+    {
+     "attr": "structuring_model_score",
+     "op": "lt",
+     "value": 0.15
+    },
+    {
+     "attr": "prior_sar_count_24m",
+     "op": "eq",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "STR-AVOID-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2019-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "teller_noted_ctr_avoidance_request",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "STR-MODEL-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "sub_threshold_deposit_count_7d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "STR-THIRDPARTY-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-08-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "third_party_depositor_count_7d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "aggregate_cash_deposits_7d_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "STR-PEER-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_cash_intensity_multiple",
+     "op": "ge",
+     "value": 5.0
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 180
+    }
+   ]
+  },
+  {
+   "id": "STR-PRIOR-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "prior_sar_count_24m",
+     "op": "ge",
+     "value": 1
+    },
+    {
+     "attr": "sub_threshold_deposit_count_7d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "STR-LOWRISK-09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "licensed_cash_intensive_business",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "structuring_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "news_screening_vendor",
+    "internal_case_notes"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "fincen_314a_match",
+   "sources": [
+    "fincen_314a_list",
+    "internal_watchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "currency transaction report structuring"
+}

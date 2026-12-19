@@ -1,0 +1,323 @@
+{
+ "name": "t037_ctr_structuring_cash_band_review_v37",
+ "theme": "Triage of alerts for possible structuring of cash deposits to avoid Currency Transaction Report filing, including a firm override for exempt, documented, clean customers.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_deposits_7d_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "cash_total_7d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 2000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "max_single_cash_txn_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "band_deposits_30d_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_engine"
+  },
+  {
+   "name": "distinct_branches_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail",
+    "cash_intensive_business",
+    "nonprofit",
+    "government_entity"
+   ],
+   "pramana": "shabda",
+   "source": "kyc_profile"
+  },
+  {
+   "name": "deposit_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch_teller",
+    "atm",
+    "armored_courier",
+    "third_party_depositor"
+   ],
+   "pramana": "pratyaksha",
+   "source": "channel_gateway"
+  },
+  {
+   "name": "ctr_exemption_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "phase_I_bank_exempt",
+    "phase_II_nonlisted_business_exempt"
+   ],
+   "pramana": "shabda",
+   "source": "ctr_exemption_registry"
+  },
+  {
+   "name": "pattern_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "structuring_ml_model"
+  },
+  {
+   "name": "peer_cash_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "teller_evasion_remark",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "teller_incident_notes"
+  },
+  {
+   "name": "linked_party_alert_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "entity_link_search"
+  },
+  {
+   "name": "documented_cash_business_explanation",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "edd_document_vault"
+  }
+ ],
+ "predicate": {
+  "name": "structuring_suspicion",
+  "values": [
+   "structuring_suspected",
+   "no_structuring_concern"
+  ],
+  "decisions": {
+   "structuring_suspected": "Open SAR investigation case and place account on enhanced cash monitoring",
+   "no_structuring_concern": "Close alert with documented rationale and no SAR referral"
+  },
+  "escalate": "Route to BSA Officer for manual determination"
+ },
+ "rules": [
+  {
+   "id": "STRUCT-BAND-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "band_deposits_30d_count",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "cash_total_7d_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "STRUCT-BAND-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "band_deposits_30d_count",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "distinct_branches_7d",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "cash_total_7d_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "STRUCT-SPLIT-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "cash_deposits_7d_count",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "max_single_cash_txn_usd",
+     "op": "lt",
+     "value": 10000
+    },
+    {
+     "attr": "deposit_channel",
+     "op": "in",
+     "value": [
+      "branch_teller",
+      "third_party_depositor"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "STRUCT-MODEL-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "pattern_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "peer_cash_ratio",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "STRUCT-TELLER-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "teller_evasion_remark",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "max_single_cash_txn_usd",
+     "op": "lt",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "CLEAR-EXEMPT-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "no_structuring_concern",
+   "conditions": [
+    {
+     "attr": "ctr_exemption_status",
+     "op": "in",
+     "value": [
+      "phase_I_bank_exempt",
+      "phase_II_nonlisted_business_exempt"
+     ]
+    },
+    {
+     "attr": "documented_cash_business_explanation",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "linked_party_alert_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "linked_party_alert_found",
+   "sources": [
+    "case_management",
+    "fincen_314b_matches",
+    "adverse_media_vendor"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "currency transaction report structuring"
+}

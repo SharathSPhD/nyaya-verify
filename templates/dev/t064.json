@@ -1,0 +1,291 @@
+{
+ "name": "t064_synthetic_identity_onboarding_ring_and_thinfile_policy_",
+ "theme": "Onboarding-stage detection of synthetic identities, using device-sharing rings, SSN issuance anomalies, thin authorized-user-only files and address clustering, with a verified-clean override that clears cases.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "synthetic_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "synthetic_id_ml_scorer"
+  },
+  {
+   "name": "bureau_file_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_header_feed"
+  },
+  {
+   "name": "ssn_issuance_lag_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 80.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ssn_verification_vendor"
+  },
+  {
+   "name": "au_tradeline_only",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_tradeline_feed"
+  },
+  {
+   "name": "device_identity_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_intelligence_platform"
+  },
+  {
+   "name": "document_check_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "pass",
+    "pass_with_warning",
+    "fail",
+    "not_performed"
+   ],
+   "pramana": "shabda",
+   "source": "idv_document_vendor"
+  },
+  {
+   "name": "consortium_conflict_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_identity_exchange"
+  },
+  {
+   "name": "address_peer_density_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "address_clustering_analytics"
+  }
+ ],
+ "predicate": {
+  "name": "synthetic_identity_suspicion",
+  "values": [
+   "suspected_synthetic",
+   "likely_genuine"
+  ],
+  "decisions": {
+   "suspected_synthetic": "decline_application_and_open_sar_review",
+   "likely_genuine": "proceed_with_standard_onboarding"
+  },
+  "escalate": "route_to_fraud_investigations_tier2"
+ },
+ "rules": [
+  {
+   "id": "SYN-DEVICE-RING",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "device_identity_count_30d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "synthetic_model_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "SYN-THINFILE-AU",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "au_tradeline_only",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "bureau_file_age_months",
+     "op": "lt",
+     "value": 24
+    },
+    {
+     "attr": "ssn_issuance_lag_years",
+     "op": "ge",
+     "value": 18
+    }
+   ]
+  },
+  {
+   "id": "SYN-THINFILE-AU",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "au_tradeline_only",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "bureau_file_age_months",
+     "op": "lt",
+     "value": 36
+    },
+    {
+     "attr": "ssn_issuance_lag_years",
+     "op": "ge",
+     "value": 16
+    },
+    {
+     "attr": "address_peer_density_ratio",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "SYN-SSNLAG-ADDRCLUSTER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "ssn_issuance_lag_years",
+     "op": "ge",
+     "value": 20
+    },
+    {
+     "attr": "address_peer_density_ratio",
+     "op": "ge",
+     "value": 5.0
+    },
+    {
+     "attr": "document_check_result",
+     "op": "in",
+     "value": [
+      "fail",
+      "pass_with_warning"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "GEN-SEASONED-CLEAN-FILE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "bureau_file_age_months",
+     "op": "ge",
+     "value": 84
+    },
+    {
+     "attr": "document_check_result",
+     "op": "eq",
+     "value": "pass"
+    },
+    {
+     "attr": "consortium_conflict_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "synthetic_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "GEN-VERIFIED-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "document_check_result",
+     "op": "eq",
+     "value": "pass"
+    },
+    {
+     "attr": "consortium_conflict_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "synthetic_model_score",
+     "op": "lt",
+     "value": 0.15
+    },
+    {
+     "attr": "device_identity_count_30d",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_conflict_found",
+   "sources": [
+    "consortium_identity_exchange",
+    "bureau_header_db",
+    "internal_case_history"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "synthetic identity onboarding fraud"
+}

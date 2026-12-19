@@ -1,0 +1,318 @@
+{
+ "name": "t508_bec_payment_hold_policy_508",
+ "theme": "Decide whether to hold or release an outbound vendor payment flagged for possible business email compromise (BEC) based on payment-instruction tampering, sender spoofing, and beneficiary history.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "beneficiary_account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "bank_details_changed_recently",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "vendor_master_audit_log"
+  },
+  {
+   "name": "email_domain_lookalike_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "mail_gateway_spoof_model"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "amount_vs_vendor_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "vendor_peer_analytics"
+  },
+  {
+   "name": "callback_verification_completed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "treasury_callback_log"
+  },
+  {
+   "name": "reply_to_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "mail_gateway"
+  },
+  {
+   "name": "urgency_language_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "email_nlp_classifier"
+  },
+  {
+   "name": "consortium_fraud_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "industry_fraud_consortium_feed"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "media_screening_vendor"
+  },
+  {
+   "name": "prior_successful_payments_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "beneficiary_country_changed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "vendor_master_audit_log"
+  },
+  {
+   "name": "mailbox_login_anomaly",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "identity_threat_detection"
+  }
+ ],
+ "predicate": {
+  "name": "bec_risk",
+  "values": [
+   "hold_payment",
+   "release_payment"
+  ],
+  "decisions": {
+   "hold_payment": "Place payment on hold and route to fraud operations for out-of-band verification",
+   "release_payment": "Release payment for normal settlement"
+  },
+  "escalate": "Escalate to senior treasury fraud analyst for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "BEC-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "release_payment",
+   "conditions": [
+    {
+     "attr": "callback_verification_completed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "consortium_fraud_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BEC-HOLD-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "hold_payment",
+   "conditions": [
+    {
+     "attr": "callback_verification_completed",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "bank_details_changed_recently",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BEC-REL-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "release_payment",
+   "conditions": [
+    {
+     "attr": "prior_successful_payments_count",
+     "op": "ge",
+     "value": 24
+    },
+    {
+     "attr": "amount_vs_vendor_median_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "BEC-IND-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "hold_payment",
+   "conditions": [
+    {
+     "attr": "email_domain_lookalike_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "reply_to_mismatch",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BEC-IND-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "hold_payment",
+   "conditions": [
+    {
+     "attr": "urgency_language_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "BEC-IND-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "hold_payment",
+   "conditions": [
+    {
+     "attr": "beneficiary_country_changed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "beneficiary_account_age_days",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "BEC-IND-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "release_payment",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "mailbox_login_anomaly",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_fraud_hit",
+   "sources": [
+    "industry_fraud_consortium_feed",
+    "internal_fraud_case_history"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "media_screening_vendor",
+    "sanctions_and_pep_media_db",
+    "regulatory_enforcement_notices"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "business email compromise payment hold"
+}

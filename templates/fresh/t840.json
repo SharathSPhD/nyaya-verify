@@ -1,0 +1,359 @@
+{
+ "name": "t840_casino_gaming_aml_policy_840",
+ "theme": "Casino cage, slot and junket activity review that separates structured chip laundering from documented high-value play.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "cash_buyin_24h_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "cage_cash_ledger"
+  },
+  {
+   "name": "chip_cashout_no_play_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "play_tracking_model"
+  },
+  {
+   "name": "ticket_redemptions_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "slot_ticket_system"
+  },
+  {
+   "name": "player_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "unrated",
+    "standard",
+    "premium",
+    "vip_junket"
+   ],
+   "pramana": "pratyaksha",
+   "source": "player_loyalty_system"
+  },
+  {
+   "name": "junket_license_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "licensed",
+    "lapsed",
+    "unknown",
+    "not_applicable"
+   ],
+   "pramana": "shabda",
+   "source": "gaming_regulator_registry"
+  },
+  {
+   "name": "funds_source_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_document_store"
+  },
+  {
+   "name": "rated_play_hours_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 400.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "player_tracking_system"
+  },
+  {
+   "name": "peer_play_deviation_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "screening_vendor"
+  },
+  {
+   "name": "prior_str_filed_180d",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  },
+  {
+   "name": "jackpot_win_certified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "gaming_commission_certificates"
+  },
+  {
+   "name": "cross_property_account_links",
+   "type": "int",
+   "min": 0.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "group_player_registry"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_suspicious_transaction_report",
+   "not_suspicious": "clear_alert_and_log_rationale"
+  },
+  "escalate": "escalate_to_mlro_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "CG-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "ticket_redemptions_7d",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "rated_play_hours_30d",
+     "op": "lt",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "CG-02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_play_deviation_zscore",
+     "op": "ge",
+     "value": 3.5
+    },
+    {
+     "attr": "cross_property_account_links",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "CG-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "player_tier",
+     "op": "in",
+     "value": [
+      "standard",
+      "premium"
+     ]
+    },
+    {
+     "attr": "rated_play_hours_30d",
+     "op": "ge",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "CG-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_buyin_24h_usd",
+     "op": "ge",
+     "value": 60000
+    },
+    {
+     "attr": "chip_cashout_no_play_ratio",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "CG-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "funds_source_documented",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "player_tier",
+     "op": "in",
+     "value": [
+      "premium",
+      "vip_junket"
+     ]
+    },
+    {
+     "attr": "rated_play_hours_30d",
+     "op": "ge",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "CG-06",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "jackpot_win_certified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "prior_str_filed_180d",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CG-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "junket_license_status",
+     "op": "in",
+     "value": [
+      "lapsed",
+      "unknown"
+     ]
+    },
+    {
+     "attr": "cash_buyin_24h_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "CG-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "player_tier",
+     "op": "eq",
+     "value": "unrated"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check",
+    "dow_jones_adverse_media",
+    "local_gaming_news_index"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "prior_str_filed_180d",
+   "sources": [
+    "case_management_db",
+    "fiu_feedback_portal"
+   ],
+   "min_variants": 1,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "casino and gaming AML"
+}

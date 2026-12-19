@@ -1,0 +1,319 @@
+{
+ "name": "t278_realestate_purchase_aml_review_278",
+ "theme": "Anti-money-laundering review of completed or pending real-estate purchases, focused on funding provenance, third-party financing, flip patterns and sanctions exposure.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "buyer_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "individual",
+    "domestic_company",
+    "foreign_company",
+    "trust",
+    "regulated_institution"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_onboarding_system"
+  },
+  {
+   "name": "funds_source_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "salary_savings",
+    "mortgage_loan",
+    "sale_of_asset",
+    "third_party_gift_or_loan",
+    "crypto_proceeds",
+    "undeclared"
+   ],
+   "pramana": "shabda",
+   "source": "buyer_source_of_funds_declaration"
+  },
+  {
+   "name": "property_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "residential",
+    "luxury_residential",
+    "commercial",
+    "land"
+   ],
+   "pramana": "pratyaksha",
+   "source": "conveyancing_case_system"
+  },
+  {
+   "name": "purchase_price_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "conveyancing_case_system"
+  },
+  {
+   "name": "cash_portion_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "escrow_ledger"
+  },
+  {
+   "name": "third_party_funding_pct",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "escrow_ledger"
+  },
+  {
+   "name": "sanctions_screening_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_engine"
+  },
+  {
+   "name": "adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_aggregator"
+  },
+  {
+   "name": "pep_match_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "pep_watchlist_vendor"
+  },
+  {
+   "name": "price_deviation_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 300.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "comparable_sales_valuation_model"
+  },
+  {
+   "name": "buyer_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "customer_risk_scoring_model"
+  },
+  {
+   "name": "seller_holding_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 7300.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "land_registry_extract"
+  },
+  {
+   "name": "offshore_jurisdiction_link",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "corporate_registry_documents"
+  },
+  {
+   "name": "source_of_funds_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_management_system"
+  }
+ ],
+ "predicate": {
+  "name": "laundering_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "open_case_and_file_str_review",
+   "not_suspicious": "clear_alert_and_close"
+  },
+  "escalate": "refer_to_mlro"
+ },
+ "rules": [
+  {
+   "id": "RE-REG-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_type",
+     "op": "eq",
+     "value": "regulated_institution"
+    },
+    {
+     "attr": "sanctions_screening_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RE-SAN-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_screening_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RE-SOF-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "source_of_funds_documented",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "third_party_funding_pct",
+     "op": "gt",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "RE-SOF-03",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "source_of_funds_documented",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "third_party_funding_pct",
+     "op": "ge",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "RE-OFF-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "offshore_jurisdiction_link",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "property_segment",
+     "op": "eq",
+     "value": "luxury_residential"
+    }
+   ]
+  },
+  {
+   "id": "RE-MTG-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "funds_source_category",
+     "op": "eq",
+     "value": "mortgage_loan"
+    },
+    {
+     "attr": "buyer_risk_score",
+     "op": "le",
+     "value": 30
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_found",
+   "sources": [
+    "global_news_archive",
+    "regional_court_records",
+    "regulatory_enforcement_notices"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  },
+  {
+   "attr": "pep_match_found",
+   "sources": [
+    "pep_watchlist_vendor",
+    "government_officials_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 6,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "real-estate purchase AML review"
+}

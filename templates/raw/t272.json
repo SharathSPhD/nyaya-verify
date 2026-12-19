@@ -1,0 +1,346 @@
+{
+ "name": "t272_claims_integrity_provider_billing_review_272",
+ "theme": "Triage of provider-level billing anomalies in health insurance claims, separating likely fraud, waste and abuse from legitimate high-volume billing.",
+ "subject_kind": "provider",
+ "attributes": [
+  {
+   "name": "billed_after_patient_death",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_system"
+  },
+  {
+   "name": "billed_hours_single_day",
+   "type": "float",
+   "min": 0.0,
+   "max": 48.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_system"
+  },
+  {
+   "name": "billed_amount_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_system"
+  },
+  {
+   "name": "duplicate_claim_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_dedup_engine"
+  },
+  {
+   "name": "upcoding_ratio_peer",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmark_engine"
+  },
+  {
+   "name": "anomaly_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fwa_ml_scoring_service"
+  },
+  {
+   "name": "provider_specialty",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "primary_care",
+    "physical_therapy",
+    "dme_supplier",
+    "laboratory",
+    "behavioral_health",
+    "surgery",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "provider_enrollment_registry"
+  },
+  {
+   "name": "provider_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "provider_enrollment_registry"
+  },
+  {
+   "name": "prior_authorization_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "utilization_management_system"
+  },
+  {
+   "name": "medical_record_audit_passed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "external_audit_vendor_reports"
+  },
+  {
+   "name": "provider_exclusion_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "exclusion_list_screening"
+  },
+  {
+   "name": "whistleblower_tip_received",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "siu_hotline_case_system"
+  },
+  {
+   "name": "patient_complaint_count_180d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "member_services_complaint_log"
+  },
+  {
+   "name": "claim_denial_rate_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_system"
+  }
+ ],
+ "predicate": {
+  "name": "billing_fraud_suspicion",
+  "values": [
+   "suspected_fraud",
+   "no_fraud_indicated"
+  ],
+  "decisions": {
+   "suspected_fraud": "suspend_payments_and_open_siu_investigation",
+   "no_fraud_indicated": "release_claims_for_standard_payment"
+  },
+  "escalate": "refer_to_senior_siu_analyst_manual_review"
+ },
+ "rules": [
+  {
+   "id": "RULE-DEATH-BILLING",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "billed_after_patient_death",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "billed_amount_30d",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "RULE-IMPOSSIBLE-DAY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "billed_hours_single_day",
+     "op": "gt",
+     "value": 24
+    }
+   ]
+  },
+  {
+   "id": "RULE-IMPOSSIBLE-DAY",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "billed_hours_single_day",
+     "op": "gt",
+     "value": 16
+    },
+    {
+     "attr": "provider_specialty",
+     "op": "in",
+     "value": [
+      "physical_therapy",
+      "dme_supplier",
+      "laboratory",
+      "behavioral_health"
+     ]
+    },
+    {
+     "attr": "prior_authorization_on_file",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RULE-VERIFIED-CLEAN-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "no_fraud_indicated",
+   "conditions": [
+    {
+     "attr": "medical_record_audit_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "provider_exclusion_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "billed_after_patient_death",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RULE-LOW-RISK-PROFILE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "no_fraud_indicated",
+   "conditions": [
+    {
+     "attr": "anomaly_model_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "upcoding_ratio_peer",
+     "op": "lt",
+     "value": 1.3
+    },
+    {
+     "attr": "duplicate_claim_count_90d",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "RULE-UPCODING-NEW-PROVIDER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "upcoding_ratio_peer",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "provider_tenure_months",
+     "op": "lt",
+     "value": 24
+    },
+    {
+     "attr": "billed_amount_30d",
+     "op": "ge",
+     "value": 100000
+    }
+   ]
+  },
+  {
+   "id": "RULE-DUPLICATE-BURST-MODEL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_count_90d",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "anomaly_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "provider_exclusion_hit",
+   "sources": [
+    "OIG_LEIE",
+    "SAM_gov",
+    "state_medicaid_exclusion_list"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "healthcare billing fraud"
+}

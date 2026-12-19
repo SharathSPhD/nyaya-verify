@@ -1,0 +1,289 @@
+{
+ "name": "t485_cross_border_remittance_corridor_review_485",
+ "theme": "Cross-border remittance monitoring that balances structuring and crypto off-ramp red flags against verified payroll corridors and own-account transfers.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "sender_country_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "sanctioned_adjacent"
+   ],
+   "pramana": "pratyaksha",
+   "source": "country_risk_registry"
+  },
+  {
+   "name": "remittance_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "bank_wire",
+    "money_transfer_operator",
+    "mobile_wallet",
+    "crypto_offramp"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payment_gateway"
+  },
+  {
+   "name": "amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_gateway"
+  },
+  {
+   "name": "transfers_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "transaction_ledger"
+  },
+  {
+   "name": "distinct_beneficiaries_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "transaction_ledger"
+  },
+  {
+   "name": "sender_beneficiary_name_match",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "name_matching_engine"
+  },
+  {
+   "name": "structuring_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "aml_ml_scoring"
+  },
+  {
+   "name": "sender_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 480.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  },
+  {
+   "name": "sanctions_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_db"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "verified_payroll_corridor",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "employer_corridor_registry"
+  },
+  {
+   "name": "purpose_document_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_review_portal"
+  },
+  {
+   "name": "kyc_refresh_overdue",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_case_system"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "hold_payment_and_open_sar_investigation",
+   "not_suspicious": "release_payment_and_close_alert"
+  },
+  "escalate": "route_to_senior_financial_crime_analyst"
+ },
+ "rules": [
+  {
+   "id": "RULE-FRAGMENTED-SMALL-TRANSFERS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "transfers_7d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "amount_usd",
+     "op": "lt",
+     "value": 3000
+    }
+   ]
+  },
+  {
+   "id": "RULE-FRAGMENTED-SMALL-TRANSFERS",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "transfers_7d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "sender_country_risk_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "sanctioned_adjacent"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "RULE-CRYPTO-OFFRAMP-STRUCTURING",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_model_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "remittance_channel",
+     "op": "eq",
+     "value": "crypto_offramp"
+    }
+   ]
+  },
+  {
+   "id": "RULE-VERIFIED-PAYROLL-CORRIDOR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_payroll_corridor",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "purpose_document_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RULE-OWN-ACCOUNT-TRANSFER-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "sender_beneficiary_name_match",
+     "op": "ge",
+     "value": 0.97
+    },
+    {
+     "attr": "sanctions_list_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "sanctions_screening_db",
+    "internal_case_history"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 6,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "cross-border remittance monitoring"
+}

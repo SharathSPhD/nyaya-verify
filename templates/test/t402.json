@@ -1,0 +1,367 @@
+{
+ "name": "t402_cash_intensive_business_alert_triage_402",
+ "theme": "Triage of transaction-monitoring alerts on cash-intensive business accounts (e.g. car washes, laundromats, restaurants) to decide between SAR filing and closure.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_deposit_30d_total_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "deposits_below_10k_count_14d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "structuring_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "aml_behavior_model"
+  },
+  {
+   "name": "peer_cash_deviation_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "third_party_cash_deposit_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_deposit_slips"
+  },
+  {
+   "name": "pos_cash_reconciled",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "merchant_pos_reconciliation"
+  },
+  {
+   "name": "site_visit_consistent",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "relationship_manager_site_visit_report"
+  },
+  {
+   "name": "tax_filing_consistent",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "tax_authority_filing_extract"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "prior_sar_12m",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  },
+  {
+   "name": "seasonal_peak_active",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_profile_calendar"
+  },
+  {
+   "name": "account_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_sar_and_start_enhanced_due_diligence",
+   "not_suspicious": "close_alert_with_no_further_action"
+  },
+  "escalate": "route_to_senior_financial_crime_analyst"
+ },
+ "rules": [
+  {
+   "id": "CASH-STRUCT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2020-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "deposits_below_10k_count_14d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "CASH-STRUCT-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "deposits_below_10k_count_14d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "CASH-RECON-CLEAN-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "pos_cash_reconciled",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "site_visit_consistent",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "tax_filing_consistent",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_months",
+     "op": "ge",
+     "value": 36
+    }
+   ]
+  },
+  {
+   "id": "CASH-MEDIA-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposit_30d_total_usd",
+     "op": "ge",
+     "value": 50000
+    }
+   ]
+  },
+  {
+   "id": "CASH-SEASONAL-EXEMPT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "seasonal_peak_active",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_cash_deviation_zscore",
+     "op": "le",
+     "value": 2.0
+    },
+    {
+     "attr": "pos_cash_reconciled",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "lt",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "CASH-VOLUME-IND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_deposit_30d_total_usd",
+     "op": "ge",
+     "value": 250000
+    },
+    {
+     "attr": "peer_cash_deviation_zscore",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "CASH-THIRDPARTY-IND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "third_party_cash_deposit_pct",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "account_age_months",
+     "op": "lt",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "CASH-PRIORSAR-IND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "prior_sar_12m",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposit_30d_total_usd",
+     "op": "ge",
+     "value": 100000
+    }
+   ]
+  },
+  {
+   "id": "CASH-LOWRISK-IND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "peer_cash_deviation_zscore",
+     "op": "le",
+     "value": 1.0
+    },
+    {
+     "attr": "tax_filing_consistent",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "global_adverse_media_db",
+    "local_press_archive",
+    "sanctions_and_pep_watchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "cash-intensive business monitoring"
+}

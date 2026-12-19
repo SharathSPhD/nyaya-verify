@@ -1,0 +1,372 @@
+{
+ "name": "t782_provider_billing_fraud_review_782",
+ "theme": "Prepayment review of healthcare provider billing patterns to separate payable claims from suspected billing fraud, waste and abuse.",
+ "subject_kind": "provider",
+ "attributes": [
+  {
+   "name": "level5_em_visit_share",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_data_warehouse"
+  },
+  {
+   "name": "max_billed_service_hours_per_day",
+   "type": "float",
+   "min": 0.0,
+   "max": 48.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_data_warehouse"
+  },
+  {
+   "name": "oig_leie_exclusion_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "exclusion_screening_service"
+  },
+  {
+   "name": "billing_rate_vs_specialty_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "specialty_peer_benchmark"
+  },
+  {
+   "name": "services_documented_in_ehr",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ehr_audit_feed"
+  },
+  {
+   "name": "provider_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "physician_group",
+    "dme_supplier",
+    "home_health_agency",
+    "clinical_lab",
+    "ambulatory_surgery_center"
+   ],
+   "pramana": "pratyaksha",
+   "source": "provider_enrollment_system"
+  },
+  {
+   "name": "modifier_25_usage_rate",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_data_warehouse"
+  },
+  {
+   "name": "beneficiary_complaint_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "member_services_complaint_log"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fwa_ml_model"
+  },
+  {
+   "name": "billed_for_deceased_beneficiary",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "eligibility_master"
+  },
+  {
+   "name": "prior_auth_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "utilization_management_system"
+  },
+  {
+   "name": "flagged_billing_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_data_warehouse"
+  },
+  {
+   "name": "peer_reviewed_audit_passed_12m",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "third_party_audit_vendor"
+  }
+ ],
+ "predicate": {
+  "name": "billing_fraud_suspicion",
+  "values": [
+   "suspected_fraud",
+   "billing_compliant"
+  ],
+  "decisions": {
+   "suspected_fraud": "withhold_payment_and_refer_to_program_integrity_unit",
+   "billing_compliant": "release_payment_and_close_alert"
+  },
+  "escalate": "route_to_certified_coder_and_compliance_officer_review"
+ },
+ "rules": [
+  {
+   "id": "HCB-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "billing_compliant",
+   "conditions": [
+    {
+     "attr": "peer_reviewed_audit_passed_12m",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "oig_leie_exclusion_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "billed_for_deceased_beneficiary",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "HCB-EXCL-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "oig_leie_exclusion_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "HCB-DEC-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "billed_for_deceased_beneficiary",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "services_documented_in_ehr",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "HCB-IMP-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-05-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "max_billed_service_hours_per_day",
+     "op": "gt",
+     "value": 24
+    },
+    {
+     "attr": "provider_type",
+     "op": "ne",
+     "value": "dme_supplier"
+    }
+   ]
+  },
+  {
+   "id": "HCB-CLR-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-05-01",
+   "effective_to": null,
+   "conclusion": "billing_compliant",
+   "conditions": [
+    {
+     "attr": "prior_auth_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "services_documented_in_ehr",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "flagged_billing_amount_usd",
+     "op": "le",
+     "value": 2500
+    }
+   ]
+  },
+  {
+   "id": "HCB-MDL-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "billing_rate_vs_specialty_peer_ratio",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  },
+  {
+   "id": "HCB-UPC-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "level5_em_visit_share",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "modifier_25_usage_rate",
+     "op": "ge",
+     "value": 0.5
+    },
+    {
+     "attr": "provider_type",
+     "op": "eq",
+     "value": "physician_group"
+    }
+   ]
+  },
+  {
+   "id": "HCB-CMP-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "beneficiary_complaint_count_90d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "billing_rate_vs_specialty_peer_ratio",
+     "op": "ge",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "HCB-DME-09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "provider_type",
+     "op": "eq",
+     "value": "dme_supplier"
+    },
+    {
+     "attr": "prior_auth_on_file",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "flagged_billing_amount_usd",
+     "op": "ge",
+     "value": 50000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "oig_leie_exclusion_match",
+   "sources": [
+    "oig_leie",
+    "sam_gov",
+    "state_medicaid_exclusion_list"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "healthcare billing fraud"
+}

@@ -1,0 +1,374 @@
+{
+ "name": "t852_sar_narrative_eligibility_review_852",
+ "theme": "Deciding whether a closed-out transaction-monitoring alert warrants a full SAR narrative to be drafted, or can be closed without one.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "alert_typology",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "structuring",
+    "rapid_movement",
+    "third_party_cash",
+    "trade_based",
+    "unusual_wire",
+    "none_of_above"
+   ],
+   "pramana": "pratyaksha",
+   "source": "TM_Alert_Engine"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail",
+    "small_business",
+    "correspondent",
+    "private_client"
+   ],
+   "pramana": "pratyaksha",
+   "source": "KYC_Core"
+  },
+  {
+   "name": "analyst_finding",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "unreviewed",
+    "explained_by_documents",
+    "unexplained",
+    "inconclusive"
+   ],
+   "pramana": "shabda",
+   "source": "Case_Mgmt_Docs"
+  },
+  {
+   "name": "aggregate_suspicious_amount_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 10000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core_Ledger"
+  },
+  {
+   "name": "linked_alert_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TM_Alert_Engine"
+  },
+  {
+   "name": "network_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Graph_Analytics_Model"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse_Media_Vendor"
+  },
+  {
+   "name": "peer_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Group_Benchmarking"
+  }
+ ],
+ "predicate": {
+  "name": "sar_narrative_eligibility",
+  "values": [
+   "eligible",
+   "not_eligible"
+  ],
+  "decisions": {
+   "eligible": "open_sar_narrative_drafting",
+   "not_eligible": "close_alert_without_narrative"
+  },
+  "escalate": "route_to_bsa_officer_review"
+ },
+ "rules": [
+  {
+   "id": "SAR-R01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "eligible",
+   "conditions": [
+    {
+     "attr": "network_risk_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "linked_alert_count_90d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "SAR-R02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-15",
+   "effective_to": null,
+   "conclusion": "eligible",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "aggregate_suspicious_amount_usd",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "SAR-R03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "eligible",
+   "conditions": [
+    {
+     "attr": "aggregate_suspicious_amount_usd",
+     "op": "ge",
+     "value": 25000
+    },
+    {
+     "attr": "alert_typology",
+     "op": "in",
+     "value": [
+      "structuring",
+      "third_party_cash",
+      "rapid_movement"
+     ]
+    },
+    {
+     "attr": "linked_alert_count_90d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "SAR-R04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "not_eligible",
+   "conditions": [
+    {
+     "attr": "customer_segment",
+     "op": "in",
+     "value": [
+      "retail",
+      "small_business"
+     ]
+    },
+    {
+     "attr": "network_risk_score",
+     "op": "lt",
+     "value": 0.15
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "SAR-R05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "not_eligible",
+   "conditions": [
+    {
+     "attr": "analyst_finding",
+     "op": "eq",
+     "value": "explained_by_documents"
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SAR-R06",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "eligible",
+   "conditions": [
+    {
+     "attr": "alert_typology",
+     "op": "eq",
+     "value": "trade_based"
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 4.0
+    }
+   ]
+  },
+  {
+   "id": "SAR-R06",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "eligible",
+   "conditions": [
+    {
+     "attr": "alert_typology",
+     "op": "in",
+     "value": [
+      "trade_based",
+      "unusual_wire"
+     ]
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 5.0
+    },
+    {
+     "attr": "aggregate_suspicious_amount_usd",
+     "op": "ge",
+     "value": 50000
+    }
+   ]
+  },
+  {
+   "id": "SAR-R07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-20",
+   "effective_to": null,
+   "conclusion": "not_eligible",
+   "conditions": [
+    {
+     "attr": "alert_typology",
+     "op": "eq",
+     "value": "none_of_above"
+    },
+    {
+     "attr": "linked_alert_count_90d",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "SAR-R08",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-11-01",
+   "effective_to": null,
+   "conclusion": "not_eligible",
+   "conditions": [
+    {
+     "attr": "aggregate_suspicious_amount_usd",
+     "op": "lt",
+     "value": 5000
+    },
+    {
+     "attr": "linked_alert_count_90d",
+     "op": "le",
+     "value": 1
+    },
+    {
+     "attr": "analyst_finding",
+     "op": "ne",
+     "value": "unexplained"
+    }
+   ]
+  },
+  {
+   "id": "SAR-R09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-04",
+   "effective_to": null,
+   "conclusion": "eligible",
+   "conditions": [
+    {
+     "attr": "analyst_finding",
+     "op": "eq",
+     "value": "unexplained"
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "internal_news_archive",
+    "sanctions_watchlist_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "SAR narrative eligibility review"
+}

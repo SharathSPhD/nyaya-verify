@@ -1,0 +1,291 @@
+{
+ "name": "t445_ctr_structuring_cash_deposit_review_445",
+ "theme": "Triage of cash-deposit alerts for possible structuring to evade currency transaction report (CTR) filing at the 10,000 USD threshold.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "deposits_9k_to_10k_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "distinct_branches_used_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system"
+  },
+  {
+   "name": "structuring_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "aml_ml_scoring_engine"
+  },
+  {
+   "name": "peer_cash_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "customer_business_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "cash_intensive_retail",
+    "wage_earner",
+    "professional_services",
+    "nonprofit",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_profile"
+  },
+  {
+   "name": "cash_source_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "customer_supporting_documents"
+  },
+  {
+   "name": "ctr_exemption_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ctr_exemption_registry"
+  },
+  {
+   "name": "teller_noted_threshold_avoidance",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "teller_narrative_notes"
+  },
+  {
+   "name": "prior_sar_or_adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_search"
+  }
+ ],
+ "predicate": {
+  "name": "structuring_suspicion",
+  "values": [
+   "structuring_suspected",
+   "no_structuring"
+  ],
+  "decisions": {
+   "structuring_suspected": "Open SAR investigation and prepare suspicious activity report",
+   "no_structuring": "Close alert with documented rationale"
+  },
+  "escalate": "Refer to BSA officer for manual review"
+ },
+ "rules": [
+  {
+   "id": "STRUCT-V-PATTERN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "deposits_9k_to_10k_count_7d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "distinct_branches_used_7d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "STRUCT-V-DOCUMENTED-PEER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "no_structuring",
+   "conditions": [
+    {
+     "attr": "customer_business_type",
+     "op": "in",
+     "value": [
+      "cash_intensive_retail",
+      "nonprofit"
+     ]
+    },
+    {
+     "attr": "cash_source_documented",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_cash_deviation_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "STRUCT-V-EXEMPT-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "no_structuring",
+   "conditions": [
+    {
+     "attr": "ctr_exemption_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_sar_or_adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "STRUCT-I-MODEL-PEER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "structuring_model_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "peer_cash_deviation_ratio",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "STRUCT-I-TELLER-AVOID",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "teller_noted_threshold_avoidance",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "deposits_9k_to_10k_count_7d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "STRUCT-I-BRANCH-SPREAD",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "distinct_branches_used_7d",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "deposits_9k_to_10k_count_7d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "STRUCT-I-BRANCH-SPREAD",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "distinct_branches_used_7d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "deposits_9k_to_10k_count_7d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "structuring_model_score",
+     "op": "ge",
+     "value": 0.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_sar_or_adverse_media_hit",
+   "sources": [
+    "internal_sar_database",
+    "adverse_media_vendor"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "currency transaction report structuring"
+}

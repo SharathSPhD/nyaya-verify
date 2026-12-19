@@ -1,0 +1,369 @@
+{
+ "name": "t770_tbml_documentary_trade_review_770",
+ "theme": "Trade-based money laundering review of documentary trade transactions balancing routing, pricing and phantom-shipment red flags against customs verification and confirmed letters of credit.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "unit_price_deviation_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "trade_price_benchmark_db"
+  },
+  {
+   "name": "commodity_class",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "agricultural",
+    "bulk_metals",
+    "electronics",
+    "textiles",
+    "precious_metals_gems",
+    "dual_use_controlled"
+   ],
+   "pramana": "pratyaksha",
+   "source": "hs_code_classifier"
+  },
+  {
+   "name": "bol_matches_ais_track",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "vessel_ais_tracking"
+  },
+  {
+   "name": "transshipment_hops",
+   "type": "int",
+   "min": 0.0,
+   "max": 8.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "bill_of_lading_parser"
+  },
+  {
+   "name": "customs_clearance_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "customs_authority_attestation"
+  },
+  {
+   "name": "counterparty_relationship_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trade_finance_customer_master"
+  },
+  {
+   "name": "lc_confirmed_by_regulated_bank",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "swift_mt700_confirmations"
+  },
+  {
+   "name": "sanctioned_vessel_or_port_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "vessel_port_sanctions_screening"
+  },
+  {
+   "name": "counterparty_shell_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "entity_risk_model"
+  },
+  {
+   "name": "buyer_seller_common_ownership",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "corporate_registry_extracts"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  }
+ ],
+ "predicate": {
+  "name": "tbml_assessment",
+  "values": [
+   "tbml_suspected",
+   "tbml_not_suspected"
+  ],
+  "decisions": {
+   "tbml_suspected": "hold_transaction_and_open_tbml_investigation",
+   "tbml_not_suspected": "release_transaction_and_close_review"
+  },
+  "escalate": "escalate_to_trade_finance_financial_crime_unit"
+ },
+ "rules": [
+  {
+   "id": "R-PRICE-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "tbml_suspected",
+   "conditions": [
+    {
+     "attr": "unit_price_deviation_pct",
+     "op": "ge",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "R-PRICE-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "tbml_suspected",
+   "conditions": [
+    {
+     "attr": "unit_price_deviation_pct",
+     "op": "ge",
+     "value": 30
+    },
+    {
+     "attr": "commodity_class",
+     "op": "in",
+     "value": [
+      "bulk_metals",
+      "precious_metals_gems",
+      "electronics"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-PHANTOM-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "tbml_suspected",
+   "conditions": [
+    {
+     "attr": "bol_matches_ais_track",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "transshipment_hops",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "R-CLEARED-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "tbml_not_suspected",
+   "conditions": [
+    {
+     "attr": "customs_clearance_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "counterparty_relationship_years",
+     "op": "ge",
+     "value": 7
+    }
+   ]
+  },
+  {
+   "id": "R-LCBANK-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "tbml_not_suspected",
+   "conditions": [
+    {
+     "attr": "lc_confirmed_by_regulated_bank",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctioned_vessel_or_port_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-SHELL-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "tbml_suspected",
+   "conditions": [
+    {
+     "attr": "counterparty_shell_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "buyer_seller_common_ownership",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-ROUTING-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "tbml_suspected",
+   "conditions": [
+    {
+     "attr": "transshipment_hops",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "commodity_class",
+     "op": "in",
+     "value": [
+      "dual_use_controlled",
+      "precious_metals_gems"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-MEDIA-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "tbml_suspected",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "unit_price_deviation_pct",
+     "op": "ge",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "R-ESTAB-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "tbml_not_suspected",
+   "conditions": [
+    {
+     "attr": "counterparty_relationship_years",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "unit_price_deviation_pct",
+     "op": "le",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "R-SANCTION-09",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "tbml_suspected",
+   "conditions": [
+    {
+     "attr": "sanctioned_vessel_or_port_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "trade_press_archive",
+    "customs_enforcement_bulletins"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  },
+  {
+   "attr": "sanctioned_vessel_or_port_hit",
+   "sources": [
+    "ofac_sdn_list",
+    "eu_consolidated_list",
+    "un_security_council_list",
+    "imo_vessel_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "trade-based money laundering review"
+}

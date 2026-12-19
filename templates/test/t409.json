@@ -1,0 +1,353 @@
+{
+ "name": "t409_corporate_counterparty_sanctions_screening_409",
+ "theme": "Adjudicating sanctions screening alerts on corporate counterparties by combining list hits, ownership look-through, jurisdiction exposure and peer-based behavioural signals.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "FuzzyScreen_Engine"
+  },
+  {
+   "name": "exact_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Watchlist_Matching_Service"
+  },
+  {
+   "name": "ownership_sanctioned_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Corporate_Registry_UBO_Extracts"
+  },
+  {
+   "name": "jurisdiction_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "elevated",
+    "high",
+    "embargoed"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Country_Risk_Master"
+  },
+  {
+   "name": "entity_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "operating_company",
+    "holding_shell",
+    "trading_intermediary",
+    "state_owned"
+   ],
+   "pramana": "shabda",
+   "source": "KYB_Onboarding_Documents"
+  },
+  {
+   "name": "years_since_incorporation",
+   "type": "int",
+   "min": 0.0,
+   "max": 150.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Corporate_Registry_Core"
+  },
+  {
+   "name": "verified_license_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Trade_Compliance_Document_Vault"
+  },
+  {
+   "name": "peer_deviation_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Group_Analytics"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Media_Screening_Vendor"
+  }
+ ],
+ "predicate": {
+  "name": "sanctions_exposure",
+  "values": [
+   "sanctions_risk",
+   "no_sanctions_risk"
+  ],
+  "decisions": {
+   "sanctions_risk": "Block onboarding and payments, and file an internal sanctions referral",
+   "no_sanctions_risk": "Close the alert as cleared and release the counterparty"
+  },
+  "escalate": "Refer to the sanctions compliance officer for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "SAN-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "sanctions_risk",
+   "conditions": [
+    {
+     "attr": "exact_list_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SAN-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "no_sanctions_risk",
+   "conditions": [
+    {
+     "attr": "verified_license_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "exact_list_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "SAN-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "sanctions_risk",
+   "conditions": [
+    {
+     "attr": "ownership_sanctioned_pct",
+     "op": "ge",
+     "value": 50
+    },
+    {
+     "attr": "jurisdiction_risk_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "embargoed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SAN-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "no_sanctions_risk",
+   "conditions": [
+    {
+     "attr": "years_since_incorporation",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "entity_type",
+     "op": "eq",
+     "value": "operating_company"
+    },
+    {
+     "attr": "peer_deviation_score",
+     "op": "le",
+     "value": 2.0
+    }
+   ]
+  },
+  {
+   "id": "SAN-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "sanctions_risk",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 85
+    },
+    {
+     "attr": "entity_type",
+     "op": "in",
+     "value": [
+      "holding_shell",
+      "trading_intermediary"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SAN-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "sanctions_risk",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "jurisdiction_risk_tier",
+     "op": "in",
+     "value": [
+      "elevated",
+      "high"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SAN-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "no_sanctions_risk",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 40
+    },
+    {
+     "attr": "exact_list_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SAN-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "sanctions_risk",
+   "conditions": [
+    {
+     "attr": "peer_deviation_score",
+     "op": "ge",
+     "value": 7.0
+    },
+    {
+     "attr": "ownership_sanctioned_pct",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "SAN-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-08-01",
+   "effective_to": null,
+   "conclusion": "no_sanctions_risk",
+   "conditions": [
+    {
+     "attr": "years_since_incorporation",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "jurisdiction_risk_tier",
+     "op": "eq",
+     "value": "low"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "exact_list_hit",
+   "sources": [
+    "OFAC_SDN",
+    "EU_Consolidated_List",
+    "UN_1267_List"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  },
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "WorldCheck_Media",
+    "Factiva_News"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "sanctions screening of corporate counterparties"
+}

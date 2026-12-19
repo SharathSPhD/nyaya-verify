@@ -1,0 +1,323 @@
+{
+ "name": "t735_anti_bribery_payment_review_735",
+ "theme": "Review of outbound third-party and intermediary payments for bribery and corruption risk, with pre-approval, fee-benchmark and deliverable-match controls.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payee_is_government_official",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Government Official and PEP Registry"
+  },
+  {
+   "name": "gift_hospitality_preapproved",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Compliance Gift and Hospitality Register"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Accounts Payable Ledger"
+  },
+  {
+   "name": "deliverable_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP Three-Way Match"
+  },
+  {
+   "name": "intermediary_commission_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Contract Management System"
+  },
+  {
+   "name": "peer_fee_deviation_z",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Vendor Fee Benchmarking Engine"
+  },
+  {
+   "name": "country_cpi_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Transparency International CPI Feed"
+  },
+  {
+   "name": "facilitation_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Corruption Typology ML Scorer"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse Media Screening Vendor"
+  },
+  {
+   "name": "internal_case_history_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Case Management System"
+  }
+ ],
+ "predicate": {
+  "name": "corruption_risk",
+  "values": [
+   "suspicious",
+   "cleared"
+  ],
+  "decisions": {
+   "suspicious": "hold_payment_and_refer_to_anti_corruption_counsel",
+   "cleared": "release_payment"
+  },
+  "escalate": "escalate_to_chief_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "BRB-V1-OFFICIAL-NO-PREAPPROVAL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "payee_is_government_official",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "gift_hospitality_preapproved",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 2500
+    }
+   ]
+  },
+  {
+   "id": "BRB-V2-VERIFIED-BENCHMARKED-FEE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "deliverable_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "intermediary_commission_pct",
+     "op": "le",
+     "value": 8
+    },
+    {
+     "attr": "peer_fee_deviation_z",
+     "op": "le",
+     "value": 1.0
+    }
+   ]
+  },
+  {
+   "id": "BRB-V3-DE-MINIMIS-CLEAN-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "payment_amount_usd",
+     "op": "le",
+     "value": 40
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "internal_case_history_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BRB-I1-HIGH-RISK-COUNTRY-HIGH-COMMISSION",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "country_cpi_score",
+     "op": "le",
+     "value": 35
+    },
+    {
+     "attr": "intermediary_commission_pct",
+     "op": "ge",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "BRB-I2-TYPOLOGY-MODEL-HIGH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "facilitation_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "BRB-I3-ADVERSE-MEDIA-OFFICIAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_is_government_official",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BRB-I4-LARGE-UNMATCHED-INVOICE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "deliverable_verified",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 50000
+    }
+   ]
+  },
+  {
+   "id": "BRB-I5-PRIOR-CASE-FEE-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "internal_case_history_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_fee_deviation_z",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "global_adverse_media_db",
+    "local_language_press_archive",
+    "regulatory_enforcement_releases"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  },
+  {
+   "attr": "internal_case_history_hit",
+   "sources": [
+    "case_management_system",
+    "ethics_hotline_log",
+    "legal_hold_register"
+   ],
+   "min_variants": 2,
+   "window_days": 1095
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "bribery and corruption payment review"
+}

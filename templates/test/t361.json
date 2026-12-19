@@ -1,0 +1,339 @@
+{
+ "name": "t361_msb_aml_alert_review_361",
+ "theme": "Alert review policy for AML monitoring of money service businesses (currency exchangers, transmitters, check cashers, prepaid access sellers) held as customers of a bank.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "msb_license_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "active",
+    "expired",
+    "revoked",
+    "unlicensed"
+   ],
+   "pramana": "pratyaksha",
+   "source": "FinCEN MSB Registry Extract"
+  },
+  {
+   "name": "msb_business_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "currency_exchange",
+    "money_transmitter",
+    "check_casher",
+    "prepaid_access_seller"
+   ],
+   "pramana": "pratyaksha",
+   "source": "KYC Onboarding System"
+  },
+  {
+   "name": "cash_deposits_30d_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core Banking Ledger"
+  },
+  {
+   "name": "structuring_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Transaction Monitoring Model"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer Group Analytics"
+  },
+  {
+   "name": "high_risk_corridor_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Wire Transfer Platform"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse Media Screening Vendor"
+  },
+  {
+   "name": "compliance_audit_passed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Independent AML Audit Report"
+  },
+  {
+   "name": "sar_filed_prior_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Case Management System"
+  },
+  {
+   "name": "sanctions_list_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Sanctions Screening Engine"
+  },
+  {
+   "name": "duplicate_of_closed_alert",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Case Management System"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_for_sar_filing_decision",
+   "not_suspicious": "close_alert_no_further_action"
+  },
+  "escalate": "escalate_to_senior_bsa_investigator"
+ },
+ "rules": [
+  {
+   "id": "MSB-SANC-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2019-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_list_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MSB-DUP-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-03-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_of_closed_alert",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_list_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "MSB-STRUCT-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "cash_deposits_30d_usd",
+     "op": "ge",
+     "value": 500000
+    }
+   ]
+  },
+  {
+   "id": "MSB-CLEAN-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "compliance_audit_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "msb_license_status",
+     "op": "eq",
+     "value": "active"
+    }
+   ]
+  },
+  {
+   "id": "MSB-LIC-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "msb_license_status",
+     "op": "in",
+     "value": [
+      "expired",
+      "revoked",
+      "unlicensed"
+     ]
+    },
+    {
+     "attr": "high_risk_corridor_share_pct",
+     "op": "ge",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "MSB-PEER-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "msb_business_type",
+     "op": "in",
+     "value": [
+      "currency_exchange",
+      "prepaid_access_seller"
+     ]
+    },
+    {
+     "attr": "sar_filed_prior_12m",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "MSB-CORR-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "high_risk_corridor_share_pct",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "cash_deposits_30d_usd",
+     "op": "ge",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "MSB-LOWRISK-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "msb_business_type",
+     "op": "eq",
+     "value": "check_casher"
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "le",
+     "value": 0.2
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "Adverse Media Screening Vendor",
+    "Public Enforcement Actions Database",
+    "Internal Case Notes"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "AML monitoring of money service businesses"
+}

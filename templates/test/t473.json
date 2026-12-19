@@ -1,0 +1,361 @@
+{
+ "name": "t473_first_party_credit_app_fraud_review_473",
+ "theme": "Triage of unsecured credit applications for first-party fraud (misrepresented income or identity, synthetic-style bust-out intent) before booking.",
+ "subject_kind": "application",
+ "attributes": [
+  {
+   "name": "income_overstatement_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payroll_income_verification_api"
+  },
+  {
+   "name": "employer_unverified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "employer_callback_vendor"
+  },
+  {
+   "name": "applications_last_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_inquiries"
+  },
+  {
+   "name": "identity_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "identity_resolution_model"
+  },
+  {
+   "name": "phone_shared_with_other_applicants",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "application_graph_db"
+  },
+  {
+   "name": "address_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "bureau_address_history"
+  },
+  {
+   "name": "first_payment_default",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "loan_servicing_core"
+  },
+  {
+   "name": "bust_out_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "bust_out_ml_scorer"
+  },
+  {
+   "name": "peer_utilization_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "portfolio_peer_benchmarking"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "in_branch_id_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_onboarding_system"
+  },
+  {
+   "name": "payroll_api_verified_income",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payroll_income_verification_api"
+  },
+  {
+   "name": "device_emulator_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  }
+ ],
+ "predicate": {
+  "name": "first_party_fraud_suspicion",
+  "values": [
+   "suspected_fraud",
+   "no_fraud_concern"
+  ],
+  "decisions": {
+   "suspected_fraud": "Hold the application, decline the credit line and refer to the fraud investigations queue",
+   "no_fraud_concern": "Release the application to standard underwriting"
+  },
+  "escalate": "Route to a senior fraud analyst for manual review because firm rules conflict"
+ },
+ "rules": [
+  {
+   "id": "FPF-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "applications_last_30d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "phone_shared_with_other_applicants",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "FPF-001",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "applications_last_30d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "phone_shared_with_other_applicants",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "FPF-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "income_overstatement_ratio",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "device_emulator_detected",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "FPF-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "no_fraud_concern",
+   "conditions": [
+    {
+     "attr": "in_branch_id_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payroll_api_verified_income",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "address_tenure_months",
+     "op": "ge",
+     "value": 24
+    }
+   ]
+  },
+  {
+   "id": "FPF-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "bust_out_pattern_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "peer_utilization_percentile",
+     "op": "ge",
+     "value": 95
+    }
+   ]
+  },
+  {
+   "id": "FPF-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "no_fraud_concern",
+   "conditions": [
+    {
+     "attr": "employer_unverified",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "identity_match_score",
+     "op": "ge",
+     "value": 0.9
+    }
+   ]
+  },
+  {
+   "id": "FPF-006",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "first_payment_default",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "bust_out_pattern_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "FPF-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "employer_unverified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "address_tenure_months",
+     "op": "lt",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "FPF-008",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2025-01-10",
+   "effective_to": null,
+   "conclusion": "no_fraud_concern",
+   "conditions": [
+    {
+     "attr": "identity_match_score",
+     "op": "ge",
+     "value": 0.98
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "bust_out_pattern_score",
+     "op": "lt",
+     "value": 0.1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_db",
+    "sanctions_pep_screening",
+    "court_records_index"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "first-party credit application fraud"
+}

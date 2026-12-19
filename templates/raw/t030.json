@@ -1,0 +1,339 @@
+{
+ "name": "t030_elder_exploitation_alert_review_v30",
+ "theme": "Triage of alerts on possible financial exploitation of older account holders by third parties, agents under power of attorney, or scammers.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 110.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_cif"
+  },
+  {
+   "name": "cumulative_outflow_7d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "new_third_party_payee_added_72h",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_payee_registry"
+  },
+  {
+   "name": "trusted_contact_confirmed_transaction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "trusted_contact_callback_log"
+  },
+  {
+   "name": "cognitive_impairment_flag_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "branch_notes_and_legal_documents"
+  },
+  {
+   "name": "wire_to_foreign_high_risk_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wire_transfer_platform"
+  },
+  {
+   "name": "gift_card_or_crypto_purchase_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_and_crypto_onramp_feed"
+  },
+  {
+   "name": "branch_teller_concern_reported",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "branch_incident_reports"
+  },
+  {
+   "name": "elder_exploitation_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fraud_ml_scoring_service"
+  },
+  {
+   "name": "outflow_vs_peer_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "poa_agent_recently_registered",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "legal_documents_registry"
+  },
+  {
+   "name": "customer_verified_callback_completed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "contact_center_verification_log"
+  },
+  {
+   "name": "adult_protective_services_referral_open",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "aps_referral_tracker"
+  },
+  {
+   "name": "exploitation_complaint_or_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_and_complaint_screening"
+  }
+ ],
+ "predicate": {
+  "name": "exploitation_suspicion",
+  "values": [
+   "suspected_exploitation",
+   "no_exploitation_concern"
+  ],
+  "decisions": {
+   "suspected_exploitation": "place_temporary_hold_and_file_sar",
+   "no_exploitation_concern": "close_alert_no_action"
+  },
+  "escalate": "route_to_elder_abuse_specialist_team"
+ },
+ "rules": [
+  {
+   "id": "EEX-APS-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "adult_protective_services_referral_open",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 65
+    }
+   ]
+  },
+  {
+   "id": "EEX-POA-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-03-01",
+   "effective_to": "2024-12-31",
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "poa_agent_recently_registered",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cumulative_outflow_7d_usd",
+     "op": "ge",
+     "value": 15000
+    }
+   ]
+  },
+  {
+   "id": "EEX-POA-02",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "poa_agent_recently_registered",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cumulative_outflow_7d_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "EEX-PAYEE-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "new_third_party_payee_added_72h",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "outflow_vs_peer_median_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "EEX-VERIFIED-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "trusted_contact_confirmed_transaction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_verified_callback_completed",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EEX-LOWRISK-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-09-15",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "elder_exploitation_model_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "cumulative_outflow_7d_usd",
+     "op": "lt",
+     "value": 2000
+    }
+   ]
+  },
+  {
+   "id": "EEX-COGWIRE-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "cognitive_impairment_flag_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "wire_to_foreign_high_risk_jurisdiction",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EEX-GIFT-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "gift_card_or_crypto_purchase_count_7d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "branch_teller_concern_reported",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "exploitation_complaint_or_media_hit",
+   "sources": [
+    "adverse_media_db",
+    "consumer_complaint_registry",
+    "internal_case_management"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "elder financial exploitation alerts"
+}

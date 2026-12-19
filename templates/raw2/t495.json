@@ -1,0 +1,292 @@
+{
+ "name": "t495_sar_narrative_eligibility_review_495",
+ "theme": "Decide whether an alerted retail banking account has enough substantiated suspicion to proceed to SAR narrative drafting, based on cash-activity patterns, customer responses, and external inquiries.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "structuring_pattern_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TransactionMonitoringSystem"
+  },
+  {
+   "name": "cash_deposits_30d_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBankingLedger"
+  },
+  {
+   "name": "aggregate_cash_30d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBankingLedger"
+  },
+  {
+   "name": "sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SanctionsScreeningEngine"
+  },
+  {
+   "name": "negative_news_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaAggregator"
+  },
+  {
+   "name": "prior_sar_filed_12m",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CaseManagementSystem"
+  },
+  {
+   "name": "kyc_documents_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYCRepository"
+  },
+  {
+   "name": "customer_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "CustomerRiskModel"
+  },
+  {
+   "name": "peer_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerGroupAnalytics"
+  },
+  {
+   "name": "rfi_response_credible",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "RFIPortal"
+  },
+  {
+   "name": "alert_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 365.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CaseManagementSystem"
+  },
+  {
+   "name": "law_enforcement_inquiry",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "LegalRequestsRegister"
+  },
+  {
+   "name": "account_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBankingLedger"
+  },
+  {
+   "name": "high_risk_jurisdiction_counterparty",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PaymentsGateway"
+  }
+ ],
+ "predicate": {
+  "name": "sar_narrative_eligibility",
+  "values": [
+   "eligible",
+   "not_eligible"
+  ],
+  "decisions": {
+   "eligible": "Assign to investigator to draft SAR narrative",
+   "not_eligible": "Close alert with documented rationale and no SAR narrative"
+  },
+  "escalate": "Refer to BSA/AML Officer for manual determination"
+ },
+ "rules": [
+  {
+   "id": "SAR-ELIG-LEA",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "eligible",
+   "conditions": [
+    {
+     "attr": "law_enforcement_inquiry",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SAR-ELIG-STRUCT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "eligible",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposits_30d_count",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "SAR-INELIG-RFI",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_eligible",
+   "conditions": [
+    {
+     "attr": "rfi_response_credible",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "kyc_documents_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SAR-IND-PEER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 4,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "eligible",
+   "conditions": [
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "customer_risk_score",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "SAR-IND-PEER",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 4,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "eligible",
+   "conditions": [
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "high_risk_jurisdiction_counterparty",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SAR-IND-SEASONED-LOWRISK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_eligible",
+   "conditions": [
+    {
+     "attr": "account_tenure_months",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "customer_risk_score",
+     "op": "le",
+     "value": 20
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "negative_news_found",
+   "sources": [
+    "WorldCheck",
+    "Factiva",
+    "InternalCaseNotes"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 6,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "SAR narrative eligibility review"
+}

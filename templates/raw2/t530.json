@@ -1,0 +1,315 @@
+{
+ "name": "t530_spoofing_layering_alert_review_530",
+ "theme": "Review of order-book surveillance alerts for spoofing and layering, weighing cancellation behaviour, opposite-side executions, peer deviation and exchange inquiry status.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cancel_to_order_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OMS_order_event_log"
+  },
+  {
+   "name": "avg_cancel_latency_ms",
+   "type": "int",
+   "min": 0.0,
+   "max": 60000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OMS_order_event_log"
+  },
+  {
+   "name": "opposite_side_fill_after_cancel",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trade_capture_system"
+  },
+  {
+   "name": "layered_price_levels",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_book_replay_engine"
+  },
+  {
+   "name": "spoof_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "surveillance_ml_scorer"
+  },
+  {
+   "name": "peer_cancel_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "venue_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "lit_exchange",
+    "dark_pool",
+    "mtf",
+    "systematic_internaliser"
+   ],
+   "pramana": "pratyaksha",
+   "source": "market_data_reference"
+  },
+  {
+   "name": "client_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "market_maker",
+    "prop_desk",
+    "retail_algo",
+    "institutional_agency"
+   ],
+   "pramana": "pratyaksha",
+   "source": "client_onboarding_system"
+  },
+  {
+   "name": "exchange_inquiry_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "inquiry_open",
+    "cleared"
+   ],
+   "pramana": "shabda",
+   "source": "exchange_correspondence_inbox"
+  },
+  {
+   "name": "linked_prior_case_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_search"
+  }
+ ],
+ "predicate": {
+  "name": "manipulation_concern",
+  "values": [
+   "suspected_spoofing",
+   "no_spoofing_concern"
+  ],
+  "decisions": {
+   "suspected_spoofing": "open_formal_investigation_and_consider_STOR_filing",
+   "no_spoofing_concern": "close_alert_with_rationale_logged"
+  },
+  "escalate": "refer_to_senior_surveillance_officer_for_manual_decision"
+ },
+ "rules": [
+  {
+   "id": "SPF-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_spoofing",
+   "conditions": [
+    {
+     "attr": "cancel_to_order_ratio",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "avg_cancel_latency_ms",
+     "op": "lt",
+     "value": 500
+    }
+   ]
+  },
+  {
+   "id": "SPF-001",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_spoofing",
+   "conditions": [
+    {
+     "attr": "cancel_to_order_ratio",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "avg_cancel_latency_ms",
+     "op": "lt",
+     "value": 300
+    }
+   ]
+  },
+  {
+   "id": "SPF-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_spoofing",
+   "conditions": [
+    {
+     "attr": "opposite_side_fill_after_cancel",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "layered_price_levels",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "SPF-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "no_spoofing_concern",
+   "conditions": [
+    {
+     "attr": "client_segment",
+     "op": "eq",
+     "value": "market_maker"
+    },
+    {
+     "attr": "venue_type",
+     "op": "eq",
+     "value": "lit_exchange"
+    }
+   ]
+  },
+  {
+   "id": "SPF-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-15",
+   "effective_to": null,
+   "conclusion": "suspected_spoofing",
+   "conditions": [
+    {
+     "attr": "spoof_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "SPF-005",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "no_spoofing_concern",
+   "conditions": [
+    {
+     "attr": "exchange_inquiry_status",
+     "op": "eq",
+     "value": "cleared"
+    },
+    {
+     "attr": "linked_prior_case_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SPF-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_spoofing",
+   "conditions": [
+    {
+     "attr": "exchange_inquiry_status",
+     "op": "eq",
+     "value": "inquiry_open"
+    },
+    {
+     "attr": "cancel_to_order_ratio",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "SPF-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-15",
+   "effective_to": null,
+   "conclusion": "suspected_spoofing",
+   "conditions": [
+    {
+     "attr": "peer_cancel_zscore",
+     "op": "ge",
+     "value": 3.5
+    },
+    {
+     "attr": "venue_type",
+     "op": "in",
+     "value": [
+      "mtf",
+      "dark_pool"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "linked_prior_case_found",
+   "sources": [
+    "internal_case_db",
+    "exchange_alert_feed",
+    "regulator_watchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "market manipulation (spoofing) alerts"
+}

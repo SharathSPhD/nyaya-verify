@@ -1,0 +1,332 @@
+{
+ "name": "t432_casino_cage_chip_and_ticket_aml_policy_432",
+ "theme": "Casino and gaming AML alert review focused on cage cash activity, unplayed chip cash-outs, and third-party ticket redemptions.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "cash_in_24h_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "casino_cage_system"
+  },
+  {
+   "name": "structuring_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "aml_behavior_model"
+  },
+  {
+   "name": "unplayed_chip_cashout_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "table_games_tracking"
+  },
+  {
+   "name": "third_party_ticket_redemptions_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "slot_ticket_redemption_log"
+  },
+  {
+   "name": "player_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "standard",
+    "high",
+    "pep_linked"
+   ],
+   "pramana": "anumana",
+   "source": "customer_risk_engine"
+  },
+  {
+   "name": "verified_source_of_wealth",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_document_vault"
+  },
+  {
+   "name": "sanctions_or_adverse_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "screening_hub"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 7300.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "player_loyalty_platform"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_internal_suspicious_activity_report_and_freeze_cage_credit",
+   "not_suspicious": "close_alert_with_documented_rationale"
+  },
+  "escalate": "route_to_mlro_for_manual_adjudication"
+ },
+ "rules": [
+  {
+   "id": "CG-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-02-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_in_24h_usd",
+     "op": "ge",
+     "value": 8000
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "CG-001",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_in_24h_usd",
+     "op": "ge",
+     "value": 6000
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "CG-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "third_party_ticket_redemptions_30d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "unplayed_chip_cashout_pct",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "CG-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_source_of_wealth",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "player_risk_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "standard"
+     ]
+    },
+    {
+     "attr": "sanctions_or_adverse_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CG-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2020-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_or_adverse_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CG-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "unplayed_chip_cashout_pct",
+     "op": "ge",
+     "value": 0.5
+    },
+    {
+     "attr": "player_risk_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "pep_linked"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CG-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-20",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "cash_in_24h_usd",
+     "op": "lt",
+     "value": 3000
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "CG-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-02-05",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "player_risk_tier",
+     "op": "eq",
+     "value": "pep_linked"
+    },
+    {
+     "attr": "verified_source_of_wealth",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "cash_in_24h_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "CG-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "unplayed_chip_cashout_pct",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "third_party_ticket_redemptions_30d",
+     "op": "lt",
+     "value": 1
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctions_or_adverse_hit",
+   "sources": [
+    "world_check",
+    "internal_watchlist",
+    "adverse_media_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "casino and gaming AML"
+}

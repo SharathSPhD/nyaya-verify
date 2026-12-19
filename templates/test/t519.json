@@ -1,0 +1,291 @@
+{
+ "name": "t519_cnp_authorisation_fraud_review_519",
+ "theme": "Card-not-present authorisation review that balances device and velocity risk signals against strong cardholder authentication evidence, with analyst escalation when the two conflict.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "cvv_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_gateway"
+  },
+  {
+   "name": "avs_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "full_match",
+    "partial_match",
+    "no_match",
+    "unavailable"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payment_gateway"
+  },
+  {
+   "name": "three_ds_authenticated",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "three_ds_server"
+  },
+  {
+   "name": "txn_amount_eur",
+   "type": "float",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "authorisation_switch"
+  },
+  {
+   "name": "device_fraud_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "device_risk_engine"
+  },
+  {
+   "name": "shipping_billing_distance_km",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_management_system"
+  },
+  {
+   "name": "cardholder_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 480.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_issuing_platform"
+  },
+  {
+   "name": "txns_last_hour",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "authorisation_switch"
+  },
+  {
+   "name": "ip_country_matches_card_country",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ip_geolocation_service"
+  },
+  {
+   "name": "prior_chargeback_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "chargeback_registry"
+  },
+  {
+   "name": "cardholder_confirmed_via_app",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "mobile_banking_push_service"
+  },
+  {
+   "name": "merchant_peer_amount_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "merchant_category_benchmarks"
+  }
+ ],
+ "predicate": {
+  "name": "fraud_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "decline_and_trigger_step_up_contact",
+   "not_suspicious": "authorise_transaction"
+  },
+  "escalate": "route_to_fraud_analyst_queue"
+ },
+ "rules": [
+  {
+   "id": "CNP-VELOCITY-DEVICE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "device_fraud_score",
+     "op": "ge",
+     "value": 850
+    },
+    {
+     "attr": "txns_last_hour",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "CNP-STRONG-AUTH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "three_ds_authenticated",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cvv_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_chargeback_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CNP-APP-CONFIRMED-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cardholder_confirmed_via_app",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ip_country_matches_card_country",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CNP-GEO-AVS-NEWCARD",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "shipping_billing_distance_km",
+     "op": "gt",
+     "value": 3000
+    },
+    {
+     "attr": "avs_result",
+     "op": "in",
+     "value": [
+      "no_match",
+      "unavailable"
+     ]
+    },
+    {
+     "attr": "cardholder_tenure_months",
+     "op": "lt",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "CNP-HIGH-VALUE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "txn_amount_eur",
+     "op": "gt",
+     "value": 1500
+    }
+   ]
+  },
+  {
+   "id": "CNP-HIGH-VALUE",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "txn_amount_eur",
+     "op": "gt",
+     "value": 800
+    },
+    {
+     "attr": "merchant_peer_amount_ratio",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_chargeback_found",
+   "sources": [
+    "visa_chargeback_registry",
+    "internal_dispute_db"
+   ],
+   "min_variants": 2,
+   "window_days": 540
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "card-not-present fraud authorisation"
+}

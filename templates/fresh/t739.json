@@ -1,0 +1,301 @@
+{
+ "name": "t739_precious_metals_dealer_cash_bullion_alert_policy_739",
+ "theme": "Alert review for a precious metals dealer, weighing cash bullion purchases, structuring signals, sanctions screening and verified refiner status.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "cash_purchase_amount_30d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dealer_pos_ledger"
+  },
+  {
+   "name": "structuring_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "txn_monitoring_model"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail_investor",
+    "jewelry_manufacturer",
+    "industrial_refiner",
+    "coin_reseller",
+    "unclassified"
+   ],
+   "pramana": "pratyaksha",
+   "source": "crm_kyc_profile"
+  },
+  {
+   "name": "metal_form",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "bullion_bars",
+    "minted_coins",
+    "scrap_gold",
+    "jewelry_pieces"
+   ],
+   "pramana": "pratyaksha",
+   "source": "inventory_management_system"
+  },
+  {
+   "name": "payment_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "cash",
+    "wire",
+    "card",
+    "third_party_cheque"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  },
+  {
+   "name": "sanctions_screening_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_engine"
+  },
+  {
+   "name": "kyb_docs_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyb_document_vault"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_sar_referral",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "PM-SAN-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_screening_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PM-TRACEABLE-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "payment_channel",
+     "op": "eq",
+     "value": "card"
+    },
+    {
+     "attr": "sanctions_screening_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "lt",
+     "value": 0.15
+    }
+   ]
+  },
+  {
+   "id": "PM-CASHBULLION-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "payment_channel",
+     "op": "eq",
+     "value": "cash"
+    },
+    {
+     "attr": "cash_purchase_amount_30d_usd",
+     "op": "ge",
+     "value": 50000
+    },
+    {
+     "attr": "metal_form",
+     "op": "in",
+     "value": [
+      "bullion_bars",
+      "minted_coins"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PM-REFINER-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "customer_segment",
+     "op": "eq",
+     "value": "industrial_refiner"
+    },
+    {
+     "attr": "kyb_docs_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "PM-STRUCT-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "payment_channel",
+     "op": "in",
+     "value": [
+      "cash",
+      "third_party_cheque"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PM-SCRAP-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "metal_form",
+     "op": "eq",
+     "value": "scrap_gold"
+    },
+    {
+     "attr": "customer_segment",
+     "op": "eq",
+     "value": "unclassified"
+    },
+    {
+     "attr": "kyb_docs_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PM-LOWPEER-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-06-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_ratio",
+     "op": "le",
+     "value": 0.8
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctions_screening_hit",
+   "sources": [
+    "ofac_sdn",
+    "eu_consolidated_list",
+    "un_security_council_list"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "precious metals dealer monitoring"
+}

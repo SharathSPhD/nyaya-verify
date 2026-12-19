@@ -1,0 +1,312 @@
+{
+ "name": "t327_cross_border_payment_bribery_review_327",
+ "theme": "Review of outbound vendor and intermediary payments for foreign bribery and corruption risk, combining PEP exposure, debarment, jurisdictional risk and fee anomalies.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "recipient_pep_link",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PEP_Screening_Platform"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_AP_Ledger"
+  },
+  {
+   "name": "destination_cpi_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "TI_Corruption_Perceptions_Index"
+  },
+  {
+   "name": "intermediary_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "agent",
+    "consultant",
+    "distributor",
+    "facilitator"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Vendor_Master"
+  },
+  {
+   "name": "contract_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Contract_Repository"
+  },
+  {
+   "name": "description_vagueness_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Invoice_NLP_Classifier"
+  },
+  {
+   "name": "peer_fee_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Benchmark_Service"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse_Media_Provider"
+  },
+  {
+   "name": "debarment_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Debarment_Screening_Service"
+  }
+ ],
+ "predicate": {
+  "name": "bribery_risk",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Hold payment and open an internal corruption referral",
+   "not_suspicious": "Release payment with standard monitoring"
+  },
+  "escalate": "Route to Anti-Corruption Compliance Officer for manual review"
+ },
+ "rules": [
+  {
+   "id": "BC-OVR-DEMINIMIS",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "payment_amount_usd",
+     "op": "le",
+     "value": 50
+    },
+    {
+     "attr": "debarment_list_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BC-DEBARRED-PAYEE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "debarment_list_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BC-PEP-INTERMEDIARY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "recipient_pep_link",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "intermediary_type",
+     "op": "in",
+     "value": [
+      "agent",
+      "facilitator"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "BC-DOCUMENTED-BENCHMARKED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "contract_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_fee_ratio",
+     "op": "le",
+     "value": 1.25
+    }
+   ]
+  },
+  {
+   "id": "BC-IND-HIGHRISK-JURIS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "destination_cpi_score",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 50000
+    }
+   ]
+  },
+  {
+   "id": "BC-IND-VAGUE-NOCONTRACT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "description_vagueness_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "contract_on_file",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BC-IND-FEE-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_fee_ratio",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "intermediary_type",
+     "op": "in",
+     "value": [
+      "agent",
+      "consultant",
+      "facilitator"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "BC-IND-LOWRISK-CLEAN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-11-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "destination_cpi_score",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "recipient_pep_link",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_feed",
+    "local_press_archive",
+    "court_records_index"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "debarment_list_hit",
+   "sources": [
+    "world_bank_debarment",
+    "us_sam_exclusions",
+    "eu_edes_database"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "bribery and corruption payment review"
+}

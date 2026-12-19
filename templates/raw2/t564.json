@@ -1,0 +1,366 @@
+{
+ "name": "t564_retail_aml_cash_wire_monitoring_564",
+ "theme": "Retail account AML transaction-monitoring alert review that weighs cash structuring, rapid wire-outs, peer deviation and KYC evidence to decide whether to refer an alert for suspicious activity reporting.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_deposits_30d_total",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "structuring_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "txn_monitoring_model"
+  },
+  {
+   "name": "account_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "customer_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_system"
+  },
+  {
+   "name": "income_doc_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified",
+    "unverified",
+    "expired"
+   ],
+   "pramana": "shabda",
+   "source": "document_vault"
+  },
+  {
+   "name": "dominant_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch_cash",
+    "atm",
+    "online_transfer",
+    "payroll_ach"
+   ],
+   "pramana": "pratyaksha",
+   "source": "channel_analytics"
+  },
+  {
+   "name": "peer_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_analytics"
+  },
+  {
+   "name": "sanctions_adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "screening_hub"
+  },
+  {
+   "name": "rapid_outbound_wire_after_deposit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_for_sar_filing_review",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "route_to_senior_aml_analyst"
+ },
+ "rules": [
+  {
+   "id": "R01_PAYROLL_CLEAN_CLOSE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "dominant_channel",
+     "op": "eq",
+     "value": "payroll_ach"
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "le",
+     "value": 1.2
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "sanctions_adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R02_STRUCTURING_WIRE_OUT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "rapid_outbound_wire_after_deposit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R03_ESTABLISHED_DOCUMENTED_LOW_RISK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "account_tenure_months",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "income_doc_status",
+     "op": "eq",
+     "value": "verified"
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "eq",
+     "value": "low"
+    }
+   ]
+  },
+  {
+   "id": "R04_BRANCH_CASH_HEAVY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_deposits_30d_total",
+     "op": "ge",
+     "value": 25000
+    },
+    {
+     "attr": "dominant_channel",
+     "op": "eq",
+     "value": "branch_cash"
+    }
+   ]
+  },
+  {
+   "id": "R05_PEER_OUTLIER_WEAK_DOCS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "income_doc_status",
+     "op": "in",
+     "value": [
+      "unverified",
+      "expired"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R06_NEW_HIGH_RISK_ACCOUNT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "customer_risk_tier",
+     "op": "eq",
+     "value": "high"
+    },
+    {
+     "attr": "account_tenure_months",
+     "op": "lt",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "R07_LOW_CASH_DOCUMENTED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "income_doc_status",
+     "op": "eq",
+     "value": "verified"
+    },
+    {
+     "attr": "cash_deposits_30d_total",
+     "op": "lt",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "R08_ATM_CASH_VELOCITY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_deposits_30d_total",
+     "op": "ge",
+     "value": 10000
+    },
+    {
+     "attr": "dominant_channel",
+     "op": "eq",
+     "value": "atm"
+    }
+   ]
+  },
+  {
+   "id": "R08_ATM_CASH_VELOCITY",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_deposits_30d_total",
+     "op": "ge",
+     "value": 8000
+    },
+    {
+     "attr": "dominant_channel",
+     "op": "eq",
+     "value": "atm"
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "R09_SCREENING_HIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2020-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctions_adverse_media_hit",
+   "sources": [
+    "sanctions_list_db",
+    "adverse_media_feed"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 10,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "AML transaction monitoring for retail accounts"
+}

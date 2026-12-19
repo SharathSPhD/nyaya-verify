@@ -1,0 +1,304 @@
+{
+ "name": "t539_chargeback_friendly_fraud_review_539",
+ "theme": "Review of card-not-present chargebacks to separate friendly fraud (cardholder-initiated false disputes) from legitimate disputes, with escalation when firm rules conflict.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "delivery_signed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "carrier_tracking_api"
+  },
+  {
+   "name": "device_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "device_fingerprint_model"
+  },
+  {
+   "name": "disputes_prior_180d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor_dispute_ledger"
+  },
+  {
+   "name": "dispute_reason_code",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "not_received",
+    "not_as_described",
+    "unauthorized",
+    "duplicate",
+    "credit_not_processed"
+   ],
+   "pramana": "pratyaksha",
+   "source": "card_network_dispute_feed"
+  },
+  {
+   "name": "merchant_evidence_quality",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "strong",
+    "partial",
+    "none"
+   ],
+   "pramana": "shabda",
+   "source": "merchant_representment_portal"
+  },
+  {
+   "name": "customer_tenure_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "new",
+    "established",
+    "vip"
+   ],
+   "pramana": "pratyaksha",
+   "source": "crm_core"
+  },
+  {
+   "name": "carrier_exception_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "carrier_exception_registry"
+  },
+  {
+   "name": "dispute_rate_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  }
+ ],
+ "predicate": {
+  "name": "dispute_finding",
+  "values": [
+   "friendly_fraud",
+   "legitimate_dispute"
+  ],
+  "decisions": {
+   "friendly_fraud": "submit_representment_and_contest_chargeback",
+   "legitimate_dispute": "accept_chargeback_and_refund_cardholder"
+  },
+  "escalate": "route_to_senior_chargeback_analyst"
+ },
+ "rules": [
+  {
+   "id": "R-DELIV-SIGNED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "delivery_signed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dispute_reason_code",
+     "op": "eq",
+     "value": "not_received"
+    }
+   ]
+  },
+  {
+   "id": "R-DELIV-SIGNED",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "delivery_signed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dispute_reason_code",
+     "op": "in",
+     "value": [
+      "not_received",
+      "not_as_described"
+     ]
+    },
+    {
+     "attr": "carrier_exception_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-DEVICE-REPEAT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "device_match_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "disputes_prior_180d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "R-EVIDENCE-GAP",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "merchant_evidence_quality",
+     "op": "eq",
+     "value": "none"
+    },
+    {
+     "attr": "dispute_reason_code",
+     "op": "in",
+     "value": [
+      "not_received",
+      "credit_not_processed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-CARRIER-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "carrier_exception_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "delivery_signed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "dispute_rate_vs_peer_ratio",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  },
+  {
+   "id": "R-STRONG-EVIDENCE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "merchant_evidence_quality",
+     "op": "eq",
+     "value": "strong"
+    },
+    {
+     "attr": "device_match_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "R-VIP-CLEAN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "customer_tenure_tier",
+     "op": "eq",
+     "value": "vip"
+    },
+    {
+     "attr": "disputes_prior_180d",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "carrier_exception_found",
+   "sources": [
+    "carrier_exception_registry",
+    "merchant_support_ticket_system"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "chargeback and friendly-fraud review"
+}

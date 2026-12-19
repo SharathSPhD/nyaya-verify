@@ -1,0 +1,386 @@
+{
+ "name": "t192_ewallet_topup_abuse_review_v192",
+ "theme": "Detecting abusive e-wallet top-up behaviour such as card testing, multi-instrument funding and rapid cash-out of topped-up balances, with a protected override for verified, clean wallets.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "distinct_funding_instruments_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wallet_ledger"
+  },
+  {
+   "name": "chargeback_rate_90d",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_disputes_db"
+  },
+  {
+   "name": "cashout_ratio_72h",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wallet_ledger"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "topup_amount_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "prior_abuse_record_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_fraud_db"
+  },
+  {
+   "name": "funding_source_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "card",
+    "bank_transfer",
+    "voucher",
+    "crypto_exchange",
+    "cash_agent"
+   ],
+   "pramana": "pratyaksha",
+   "source": "wallet_ledger"
+  },
+  {
+   "name": "kyc_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "tier_0",
+    "tier_1",
+    "tier_2",
+    "tier_3"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "device_cluster_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "anumana",
+   "source": "device_graph_model"
+  }
+ ],
+ "predicate": {
+  "name": "topup_abuse_assessment",
+  "values": [
+   "suspected_abuse",
+   "no_abuse"
+  ],
+  "decisions": {
+   "suspected_abuse": "Suspend top-ups, hold wallet balance and open an abuse investigation case",
+   "no_abuse": "Close the alert with no action and retain the review record"
+  },
+  "escalate": "Route to senior fraud analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "TOPUP-R01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_abuse",
+   "conditions": [
+    {
+     "attr": "distinct_funding_instruments_7d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "cashout_ratio_72h",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "TOPUP-R02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-15",
+   "effective_to": null,
+   "conclusion": "suspected_abuse",
+   "conditions": [
+    {
+     "attr": "prior_abuse_record_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "device_cluster_risk",
+     "op": "eq",
+     "value": "high"
+    }
+   ]
+  },
+  {
+   "id": "TOPUP-R03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_abuse",
+   "conditions": [
+    {
+     "attr": "funding_source_type",
+     "op": "eq",
+     "value": "card"
+    },
+    {
+     "attr": "chargeback_rate_90d",
+     "op": "ge",
+     "value": 0.05
+    }
+   ]
+  },
+  {
+   "id": "TOPUP-R04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspected_abuse",
+   "conditions": [
+    {
+     "attr": "topup_amount_vs_peer_ratio",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "kyc_tier",
+     "op": "in",
+     "value": [
+      "tier_0",
+      "tier_1"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TOPUP-R05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-20",
+   "effective_to": null,
+   "conclusion": "suspected_abuse",
+   "conditions": [
+    {
+     "attr": "funding_source_type",
+     "op": "in",
+     "value": [
+      "voucher",
+      "cash_agent",
+      "crypto_exchange"
+     ]
+    },
+    {
+     "attr": "device_cluster_risk",
+     "op": "eq",
+     "value": "high"
+    },
+    {
+     "attr": "cashout_ratio_72h",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "TOPUP-R06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_abuse",
+   "conditions": [
+    {
+     "attr": "distinct_funding_instruments_7d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "device_cluster_risk",
+     "op": "eq",
+     "value": "high"
+    }
+   ]
+  },
+  {
+   "id": "TOPUP-R07",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2022-09-15",
+   "effective_to": null,
+   "conclusion": "no_abuse",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    },
+    {
+     "attr": "chargeback_rate_90d",
+     "op": "le",
+     "value": 0.01
+    },
+    {
+     "attr": "cashout_ratio_72h",
+     "op": "le",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "TOPUP-R08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "no_abuse",
+   "conditions": [
+    {
+     "attr": "kyc_tier",
+     "op": "in",
+     "value": [
+      "tier_2",
+      "tier_3"
+     ]
+    },
+    {
+     "attr": "topup_amount_vs_peer_ratio",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "TOPUP-R09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-08-12",
+   "effective_to": null,
+   "conclusion": "no_abuse",
+   "conditions": [
+    {
+     "attr": "funding_source_type",
+     "op": "eq",
+     "value": "bank_transfer"
+    },
+    {
+     "attr": "device_cluster_risk",
+     "op": "eq",
+     "value": "low"
+    },
+    {
+     "attr": "cashout_ratio_72h",
+     "op": "le",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "TOPUP-R10",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-06-01",
+   "effective_to": null,
+   "conclusion": "no_abuse",
+   "conditions": [
+    {
+     "attr": "kyc_tier",
+     "op": "eq",
+     "value": "tier_3"
+    },
+    {
+     "attr": "prior_abuse_record_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "cashout_ratio_72h",
+     "op": "le",
+     "value": 0.6
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_abuse_record_found",
+   "sources": [
+    "consortium_fraud_db",
+    "internal_case_history",
+    "device_graph_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "e-wallet top-up abuse"
+}

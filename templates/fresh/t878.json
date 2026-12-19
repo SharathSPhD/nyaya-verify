@@ -1,0 +1,411 @@
+{
+ "name": "t878_app_scam_payment_review_policy_878",
+ "theme": "Reviewing outbound faster-payment instructions for authorised push payment scams by combining payee risk, customer coaching signals and verification evidence.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payee_account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 7300.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payee_account_registry"
+  },
+  {
+   "name": "payee_name_match_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "exact",
+    "close",
+    "no_match",
+    "unavailable"
+   ],
+   "pramana": "pratyaksha",
+   "source": "confirmation_of_payee_service"
+  },
+  {
+   "name": "payment_purpose_declared",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "family_friends",
+    "goods_services",
+    "investment",
+    "property_purchase",
+    "bill_payment",
+    "other"
+   ],
+   "pramana": "shabda",
+   "source": "customer_payment_declaration"
+  },
+  {
+   "name": "customer_vulnerability_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "temporary",
+    "persistent"
+   ],
+   "pramana": "pratyaksha",
+   "source": "vulnerability_register"
+  },
+  {
+   "name": "payment_amount_gbp",
+   "type": "int",
+   "min": 1.0,
+   "max": 250000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "payee_scam_reports_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "interbank_scam_report_exchange"
+  },
+  {
+   "name": "active_phone_call_during_session",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "mobile_sdk_telemetry"
+  },
+  {
+   "name": "remote_access_tool_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "mobile_sdk_telemetry"
+  },
+  {
+   "name": "coaching_language_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "payment_reference_nlp_model"
+  },
+  {
+   "name": "amount_vs_peer_typical_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "payee_previously_paid_count_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "verified_callback_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "outbound_verification_call_log"
+  },
+  {
+   "name": "payee_in_mule_registry",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "interbank_mule_register"
+  },
+  {
+   "name": "payee_linked_to_scam_domain",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "threat_intel_domain_feed"
+  }
+ ],
+ "predicate": {
+  "name": "scam_likelihood",
+  "values": [
+   "likely_scam",
+   "unlikely_scam"
+  ],
+  "decisions": {
+   "likely_scam": "Hold the payment for 24 hours and deliver a tailored scam warning",
+   "unlikely_scam": "Release the payment"
+  },
+  "escalate": "Refer to the APP scam specialist team for manual review"
+ },
+ "rules": [
+  {
+   "id": "APP-R1",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-10-07",
+   "effective_to": null,
+   "conclusion": "likely_scam",
+   "conditions": [
+    {
+     "attr": "payee_in_mule_registry",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_scam_reports_90d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "APP-R2",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-10-07",
+   "effective_to": null,
+   "conclusion": "likely_scam",
+   "conditions": [
+    {
+     "attr": "remote_access_tool_detected",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "active_phone_call_during_session",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_previously_paid_count_12m",
+     "op": "lt",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "APP-R3",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-10-07",
+   "effective_to": null,
+   "conclusion": "unlikely_scam",
+   "conditions": [
+    {
+     "attr": "payee_name_match_result",
+     "op": "eq",
+     "value": "exact"
+    },
+    {
+     "attr": "payee_account_age_days",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "verified_callback_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_purpose_declared",
+     "op": "in",
+     "value": [
+      "bill_payment",
+      "goods_services"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "APP-R4",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "likely_scam",
+   "conditions": [
+    {
+     "attr": "payment_purpose_declared",
+     "op": "eq",
+     "value": "investment"
+    },
+    {
+     "attr": "payee_linked_to_scam_domain",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_account_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "APP-R5",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "likely_scam",
+   "conditions": [
+    {
+     "attr": "coaching_language_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "amount_vs_peer_typical_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "customer_vulnerability_status",
+     "op": "in",
+     "value": [
+      "temporary",
+      "persistent"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "APP-R6",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "unlikely_scam",
+   "conditions": [
+    {
+     "attr": "payee_previously_paid_count_12m",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "amount_vs_peer_typical_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "APP-R6",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "unlikely_scam",
+   "conditions": [
+    {
+     "attr": "payee_previously_paid_count_12m",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "amount_vs_peer_typical_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "payee_in_mule_registry",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "payee_linked_to_scam_domain",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "APP-R7",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-11-01",
+   "effective_to": null,
+   "conclusion": "unlikely_scam",
+   "conditions": [
+    {
+     "attr": "customer_vulnerability_status",
+     "op": "eq",
+     "value": "none"
+    },
+    {
+     "attr": "payment_amount_gbp",
+     "op": "le",
+     "value": 500
+    },
+    {
+     "attr": "payee_name_match_result",
+     "op": "eq",
+     "value": "exact"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "payee_in_mule_registry",
+   "sources": [
+    "cifas_mule_register",
+    "internal_mule_database",
+    "interbank_scam_report_exchange"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  },
+  {
+   "attr": "payee_linked_to_scam_domain",
+   "sources": [
+    "threat_intel_domain_feed",
+    "fca_warning_list",
+    "regulator_consumer_alerts"
+   ],
+   "min_variants": 2,
+   "window_days": 120
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 8,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "authorised push payment scam review"
+}

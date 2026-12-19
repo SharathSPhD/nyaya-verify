@@ -1,0 +1,287 @@
+{
+ "name": "t421_synthetic_id_onboarding_tax_gap_bank_link_policy_421",
+ "theme": "Triage of new-account applications for synthetic identity fraud, combining tax ID issuance anomalies, thin credit files, document and address checks, and bank-ownership verification.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "tax_id_issue_age_gap_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 25.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TaxIdRegistryCheck"
+  },
+  {
+   "name": "credit_file_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 480.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CreditBureauAPI"
+  },
+  {
+   "name": "shared_phone_application_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ApplicationGraphDB"
+  },
+  {
+   "name": "device_emulator_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "DeviceIntelSDK"
+  },
+  {
+   "name": "identity_synthetic_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "IDRiskModel"
+  },
+  {
+   "name": "document_authenticity_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "authentic",
+    "tampered",
+    "inconclusive",
+    "not_provided"
+   ],
+   "pramana": "shabda",
+   "source": "DocVerifyVendor"
+  },
+  {
+   "name": "address_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "residential_owned",
+    "residential_rented",
+    "mail_drop",
+    "po_box",
+    "commercial"
+   ],
+   "pramana": "shabda",
+   "source": "AddressVerificationService"
+  },
+  {
+   "name": "bank_verified_account_ownership",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OpenBankingGateway"
+  },
+  {
+   "name": "consortium_fraud_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "NationalFraudConsortium"
+  }
+ ],
+ "predicate": {
+  "name": "synthetic_identity_assessment",
+  "values": [
+   "suspected_synthetic",
+   "likely_genuine"
+  ],
+  "decisions": {
+   "suspected_synthetic": "decline_application_and_open_fraud_case",
+   "likely_genuine": "approve_onboarding_standard_limits"
+  },
+  "escalate": "route_to_fraud_ops_manual_review"
+ },
+ "rules": [
+  {
+   "id": "SYN-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "tax_id_issue_age_gap_years",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "lt",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "SYN-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "bank_verified_account_ownership",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "document_authenticity_result",
+     "op": "eq",
+     "value": "authentic"
+    }
+   ]
+  },
+  {
+   "id": "SYN-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "bank_verified_account_ownership",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "ge",
+     "value": 84
+    },
+    {
+     "attr": "consortium_fraud_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SYN-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "consortium_fraud_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SYN-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "shared_phone_application_count_90d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "address_type",
+     "op": "in",
+     "value": [
+      "mail_drop",
+      "po_box"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SYN-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "identity_synthetic_model_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "device_emulator_detected",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SYN-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "credit_file_age_months",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "identity_synthetic_model_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_fraud_hit",
+   "sources": [
+    "NationalFraudConsortium",
+    "InternalFraudCaseDB",
+    "SharedIdentityWatchlist"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "synthetic identity onboarding fraud"
+}

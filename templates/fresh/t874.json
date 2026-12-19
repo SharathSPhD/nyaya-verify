@@ -1,0 +1,363 @@
+{
+ "name": "t874_crypto_travel_rule_alert_policy_874",
+ "theme": "Triage of crypto exchange transfers flagged by travel-rule controls for missing or inconsistent originator and beneficiary information.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "counterparty_vasp_registration",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "licensed_mica_casp",
+    "licensed_other_fatf_aligned",
+    "unlicensed",
+    "unknown"
+   ],
+   "pramana": "shabda",
+   "source": "VASPDirectoryLookup"
+  },
+  {
+   "name": "ivms101_payload_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "complete",
+    "partial",
+    "missing"
+   ],
+   "pramana": "pratyaksha",
+   "source": "TravelRuleGateway"
+  },
+  {
+   "name": "destination_wallet_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "hosted_vasp",
+    "unhosted_self_custody",
+    "contract_or_bridge"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ChainAnalyticsAddressTagger"
+  },
+  {
+   "name": "transfer_value_eur",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExchangeLedger"
+  },
+  {
+   "name": "cumulative_unhosted_7d_eur",
+   "type": "float",
+   "min": 0.0,
+   "max": 2000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExchangeLedger"
+  },
+  {
+   "name": "originator_name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "NameMatchEngine"
+  },
+  {
+   "name": "beneficiary_name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "NameMatchEngine"
+  },
+  {
+   "name": "wallet_ownership_proof_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SignedMessageVerifier"
+  },
+  {
+   "name": "counterparty_vasp_responded_to_rfi",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TravelRuleGateway"
+  },
+  {
+   "name": "sunrise_issue_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "FATFTravelRuleSurveyTracker"
+  },
+  {
+   "name": "customer_account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreCustomerPlatform"
+  },
+  {
+   "name": "prior_confirmed_transfers_to_address",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExchangeLedger"
+  },
+  {
+   "name": "sanctioned_address_exposure_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AddressSanctionsScreening"
+  }
+ ],
+ "predicate": {
+  "name": "travel_rule_concern",
+  "values": [
+   "non_compliant_transfer",
+   "compliant_transfer"
+  ],
+  "decisions": {
+   "non_compliant_transfer": "hold_withdrawal_and_request_originator_beneficiary_data",
+   "compliant_transfer": "release_transfer_and_log_travel_rule_message"
+  },
+  "escalate": "refer_to_vasp_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "TR-04-PROVEN-SELF-CUSTODY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "conclusion": "compliant_transfer",
+   "conditions": [
+    {
+     "attr": "wallet_ownership_proof_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctioned_address_exposure_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "destination_wallet_type",
+     "op": "eq",
+     "value": "unhosted_self_custody"
+    },
+    {
+     "attr": "cumulative_unhosted_7d_eur",
+     "op": "lt",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "TR-03-NO-PAYLOAD-UNLICENSED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-30",
+   "effective_to": null,
+   "conclusion": "non_compliant_transfer",
+   "conditions": [
+    {
+     "attr": "ivms101_payload_status",
+     "op": "eq",
+     "value": "missing"
+    },
+    {
+     "attr": "counterparty_vasp_registration",
+     "op": "in",
+     "value": [
+      "unlicensed",
+      "unknown"
+     ]
+    },
+    {
+     "attr": "transfer_value_eur",
+     "op": "ge",
+     "value": 1000
+    }
+   ]
+  },
+  {
+   "id": "TR-03-RFI-NAMES-MATCHED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-30",
+   "effective_to": null,
+   "conclusion": "compliant_transfer",
+   "conditions": [
+    {
+     "attr": "originator_name_match_score",
+     "op": "ge",
+     "value": 0.92
+    },
+    {
+     "attr": "beneficiary_name_match_score",
+     "op": "ge",
+     "value": 0.92
+    },
+    {
+     "attr": "counterparty_vasp_responded_to_rfi",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TR-02-UNHOSTED-ACCUMULATION",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "non_compliant_transfer",
+   "conditions": [
+    {
+     "attr": "cumulative_unhosted_7d_eur",
+     "op": "ge",
+     "value": 10000
+    },
+    {
+     "attr": "destination_wallet_type",
+     "op": "eq",
+     "value": "unhosted_self_custody"
+    }
+   ]
+  },
+  {
+   "id": "TR-02-UNHOSTED-ACCUMULATION",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "non_compliant_transfer",
+   "conditions": [
+    {
+     "attr": "cumulative_unhosted_7d_eur",
+     "op": "ge",
+     "value": 5000
+    },
+    {
+     "attr": "destination_wallet_type",
+     "op": "eq",
+     "value": "unhosted_self_custody"
+    },
+    {
+     "attr": "wallet_ownership_proof_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TR-02-SUNRISE-NO-RFI-REPLY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "non_compliant_transfer",
+   "conditions": [
+    {
+     "attr": "sunrise_issue_jurisdiction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "transfer_value_eur",
+     "op": "ge",
+     "value": 3000
+    },
+    {
+     "attr": "counterparty_vasp_responded_to_rfi",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TR-01-NEW-ACCOUNT-FIRST-TIME-DEST",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "non_compliant_transfer",
+   "conditions": [
+    {
+     "attr": "customer_account_age_days",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "prior_confirmed_transfers_to_address",
+     "op": "le",
+     "value": 0
+    },
+    {
+     "attr": "destination_wallet_type",
+     "op": "in",
+     "value": [
+      "unhosted_self_custody",
+      "contract_or_bridge"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctioned_address_exposure_found",
+   "sources": [
+    "ofac_sdn_digital_currency_addresses",
+    "eu_consolidated_sanctions_address_map",
+    "chain_analytics_sanctions_oracle"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "crypto exchange travel-rule alerts"
+}

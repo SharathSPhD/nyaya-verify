@@ -1,0 +1,258 @@
+{
+ "name": "t115_synthetic_identity_onboarding_thinfile_screen_v115",
+ "theme": "Screening new retail account applications for synthetic identities built from a real SSN fragment, a thin credit file and shared contact data.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "credit_file_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_header"
+  },
+  {
+   "name": "ssn_dob_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ssa_verification_service"
+  },
+  {
+   "name": "synthetic_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "identity_risk_model"
+  },
+  {
+   "name": "shared_phone_applicant_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "onboarding_application_db"
+  },
+  {
+   "name": "address_peer_velocity_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "address_peer_analytics"
+  },
+  {
+   "name": "liveness_passed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "doc_verification_vendor_log"
+  },
+  {
+   "name": "payroll_link_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "payroll_api_aggregator"
+  },
+  {
+   "name": "prior_identity_conflict_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_and_case_history_search"
+  }
+ ],
+ "predicate": {
+  "name": "synthetic_identity_risk",
+  "values": [
+   "synthetic_suspected",
+   "genuine_identity"
+  ],
+  "decisions": {
+   "synthetic_suspected": "decline_application_and_refer_to_fraud_ops",
+   "genuine_identity": "approve_onboarding"
+  },
+  "escalate": "manual_identity_review"
+ },
+ "rules": [
+  {
+   "id": "SYN-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "synthetic_suspected",
+   "conditions": [
+    {
+     "attr": "ssn_dob_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "lt",
+     "value": 24
+    },
+    {
+     "attr": "liveness_passed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SYN-002",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-15",
+   "effective_to": "2025-09-30",
+   "conclusion": "synthetic_suspected",
+   "conditions": [
+    {
+     "attr": "synthetic_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "shared_phone_applicant_count",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "SYN-002",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "synthetic_suspected",
+   "conditions": [
+    {
+     "attr": "synthetic_model_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "shared_phone_applicant_count",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "SYN-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "synthetic_suspected",
+   "conditions": [
+    {
+     "attr": "address_peer_velocity_ratio",
+     "op": "ge",
+     "value": 6.0
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "lt",
+     "value": 36
+    }
+   ]
+  },
+  {
+   "id": "SYN-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "genuine_identity",
+   "conditions": [
+    {
+     "attr": "payroll_link_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "liveness_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ssn_dob_mismatch",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SYN-005",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "conclusion": "genuine_identity",
+   "conditions": [
+    {
+     "attr": "credit_file_age_months",
+     "op": "ge",
+     "value": 120
+    },
+    {
+     "attr": "synthetic_model_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "prior_identity_conflict_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_identity_conflict_found",
+   "sources": [
+    "credit_bureau_header",
+    "consortium_fraud_db",
+    "internal_case_history"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "synthetic identity onboarding fraud"
+}

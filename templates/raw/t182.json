@@ -1,0 +1,322 @@
+{
+ "name": "t182_friendly_fraud_chargeback_triage_v182",
+ "theme": "Triage of card-not-present chargebacks to separate friendly fraud (cardholder disputes a transaction they made or received) from genuine disputes, using issuer reason codes, delivery and authentication evidence, and behavioural signals.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "dispute_reason_code",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "fraud_unauthorized",
+    "item_not_received",
+    "not_as_described",
+    "duplicate_billing",
+    "credit_not_processed"
+   ],
+   "pramana": "shabda",
+   "source": "Issuer chargeback feed"
+  },
+  {
+   "name": "prior_chargebacks_180d",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Dispute case management system"
+  },
+  {
+   "name": "delivery_confirmed_signed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Carrier tracking API"
+  },
+  {
+   "name": "device_match_historic",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Device fingerprint service"
+  },
+  {
+   "name": "friendly_fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Dispute propensity model"
+  },
+  {
+   "name": "customer_contacted_merchant",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Merchant support ticketing"
+  },
+  {
+   "name": "days_since_purchase",
+   "type": "int",
+   "min": 0.0,
+   "max": 365.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Order management system"
+  },
+  {
+   "name": "peer_refund_rate_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Cohort analytics warehouse"
+  },
+  {
+   "name": "three_ds_authenticated",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payment gateway authorization log"
+  },
+  {
+   "name": "delivery_or_usage_evidence_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Evidence aggregation service"
+  }
+ ],
+ "predicate": {
+  "name": "dispute_validity",
+  "values": [
+   "friendly_fraud",
+   "legitimate_dispute"
+  ],
+  "decisions": {
+   "friendly_fraud": "represent_chargeback_with_compelling_evidence",
+   "legitimate_dispute": "accept_chargeback_and_refund_cardholder"
+  },
+  "escalate": "route_to_senior_dispute_analyst"
+ },
+ "rules": [
+  {
+   "id": "FF-3DS-SIGNED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "three_ds_authenticated",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "delivery_confirmed_signed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dispute_reason_code",
+     "op": "in",
+     "value": [
+      "fraud_unauthorized",
+      "item_not_received"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "LEG-DUP-BILL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "dispute_reason_code",
+     "op": "eq",
+     "value": "duplicate_billing"
+    },
+    {
+     "attr": "delivery_or_usage_evidence_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "FF-SERIAL-DISPUTER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "prior_chargebacks_180d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "FF-SERIAL-DISPUTER",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "prior_chargebacks_180d",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "friendly_fraud_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "LEG-NOT-AS-DESCRIBED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "dispute_reason_code",
+     "op": "eq",
+     "value": "not_as_described"
+    },
+    {
+     "attr": "customer_contacted_merchant",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "days_since_purchase",
+     "op": "le",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "FF-MODEL-KNOWN-DEVICE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "friendly_fraud_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "device_match_historic",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "LEG-NEW-DEVICE-NO-AUTH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "device_match_historic",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "three_ds_authenticated",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "friendly_fraud_model_score",
+     "op": "le",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "FF-PEER-REFUND-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "peer_refund_rate_ratio",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "customer_contacted_merchant",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "delivery_or_usage_evidence_found",
+   "sources": [
+    "carrier_scan_db",
+    "order_portal_logs",
+    "customer_email_archive"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "chargeback and friendly-fraud review"
+}

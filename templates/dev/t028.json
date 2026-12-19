@@ -1,0 +1,350 @@
+{
+ "name": "t028_high_risk_merchant_onboarding_acquirer_review_28",
+ "theme": "Decide whether a high-risk merchant applicant (e.g. online gaming, nutraceuticals, travel resale) should be treated as elevated risk or standard risk at acquiring-bank onboarding.",
+ "subject_kind": "merchant",
+ "attributes": [
+  {
+   "name": "sanctions_screening_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ComplianceScreeningHub"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaAggregator"
+  },
+  {
+   "name": "director_pep_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ComplianceScreeningHub"
+  },
+  {
+   "name": "beneficial_owner_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYBCaseManager"
+  },
+  {
+   "name": "regulated_license_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "LicenseRegistryConnector"
+  },
+  {
+   "name": "prior_terminated_by_acquirer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CardSchemeTerminatedMerchantList"
+  },
+  {
+   "name": "refund_policy_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "MerchantApplicationPortal"
+  },
+  {
+   "name": "business_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CompanyRegistryExtract"
+  },
+  {
+   "name": "website_domain_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 9000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "DomainWhoisService"
+  },
+  {
+   "name": "mcc_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "MCCRiskModel"
+  },
+  {
+   "name": "projected_monthly_volume_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "MerchantApplicationPortal"
+  },
+  {
+   "name": "cross_border_sales_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "MerchantApplicationPortal"
+  },
+  {
+   "name": "chargeback_ratio_peer_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBenchmarkEngine"
+  },
+  {
+   "name": "onboarding_fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "MerchantFraudScoringService"
+  }
+ ],
+ "predicate": {
+  "name": "merchant_onboarding_risk",
+  "values": [
+   "elevated_risk",
+   "standard_risk"
+  ],
+  "decisions": {
+   "elevated_risk": "decline_or_refer_to_enhanced_due_diligence",
+   "standard_risk": "approve_with_standard_monitoring"
+  },
+  "escalate": "route_to_merchant_risk_committee"
+ },
+ "rules": [
+  {
+   "id": "SANC-HIT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "sanctions_screening_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "LIC-CLEAR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "standard_risk",
+   "conditions": [
+    {
+     "attr": "regulated_license_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_screening_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TERM-MATCH-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-03-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "prior_terminated_by_acquirer",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TERM-MATCH-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "prior_terminated_by_acquirer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "chargeback_ratio_peer_percentile",
+     "op": "ge",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "UBO-GAP-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-15",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "beneficial_owner_verified",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "director_pep_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SEASONED-LOW-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-15",
+   "effective_to": null,
+   "conclusion": "standard_risk",
+   "conditions": [
+    {
+     "attr": "business_age_months",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "mcc_risk_score",
+     "op": "le",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "FRAUD-VOL-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "onboarding_fraud_model_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "projected_monthly_volume_usd",
+     "op": "gt",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "NEWSITE-NOREFUND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "website_domain_age_days",
+     "op": "lt",
+     "value": 90
+    },
+    {
+     "attr": "refund_policy_documented",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CLEAN-MEDIA-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "standard_risk",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "onboarding_fraud_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "GlobalNewsScreen",
+    "RegionalCourtRecordsDB",
+    "TradeComplaintsRegistry"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 9,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "merchant onboarding risk (high-risk merchants)"
+}

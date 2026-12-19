@@ -34,8 +34,9 @@ class Savyabhichara:
     def detect(self, ctx: VerificationContext):
         sup = ctx.supporting_rules
         if not sup:
-            opp_cited = any(r.conclusion.value == ctx.opposite for r in ctx.cited_rules)
-            if ctx.cited_rules and not opp_cited:
+            # a thesis with no cited rule concluding it is unlicensed, whatever else is cited;
+            # escalating is always safe, so it needs no licence
+            if not ctx.escalates:
                 yield Finding(self.name, "no_supporting_rule", "udaharana",
                               "no cited rule concludes the thesis", ())
             return
@@ -45,18 +46,25 @@ class Savyabhichara:
                           "thesis rests only on indicator rules, which are not invariable: "
                           + ", ".join(r.id for r in sup), tuple(r.id for r in sup))
             return
-        if any(r.satisfied_by(ctx.stated_facts) for r in vyaptis):
-            return
-        stated = set(ctx.stated_facts)
-        missing = sorted({a for r in vyaptis for a in r.condition_attrs()} - stated)
-        if any(not r.condition_attrs() <= stated for r in vyaptis) and missing:
-            yield Finding(self.name, "incomplete_hetu", "hetu",
-                          f"reason omits conditions of the cited vyapti: {missing}",
-                          tuple(missing))
-        else:
-            yield Finding(self.name, "hetu_fails_condition", "hetu",
-                          "stated reasons do not satisfy the cited vyapti's conditions",
-                          tuple(r.id for r in vyaptis))
+        if not any(r.satisfied_by(ctx.stated_facts) for r in vyaptis):
+            stated = set(ctx.stated_facts)
+            missing = sorted({a for r in vyaptis for a in r.condition_attrs()} - stated)
+            if any(not r.condition_attrs() <= stated for r in vyaptis) and missing:
+                yield Finding(self.name, "incomplete_hetu", "hetu",
+                              f"reason omits conditions of the cited vyapti: {missing}",
+                              tuple(missing))
+            else:
+                yield Finding(self.name, "hetu_fails_condition", "hetu",
+                              "stated reasons do not satisfy the cited vyapti's conditions",
+                              tuple(r.id for r in vyaptis))
+        # review A2: every cited vyapti that supports the thesis must hold on the record
+        eff = {(r.id, r.version) for r in ctx.effective_supporting}
+        bad = [r for r in vyaptis if (r.id, r.version) not in eff and r.in_force(ctx.t)]
+        if bad:
+            yield Finding(self.name, "cited_rule_unsatisfied", "udaharana",
+                          "cited vyapti does not hold on the record: "
+                          + ", ".join(f"{r.id} v{r.version}" for r in bad),
+                          tuple(r.id for r in bad))
 
 
 @register
@@ -66,8 +74,8 @@ class Satpratipaksha:
 
     def detect(self, ctx: VerificationContext):
         top = ctx.max_supporting_priority
-        if top is None:
-            return
+        if top is None or ctx.escalates:
+            return          # unlicensed thesis is savyabhichara; escalation resolves a tie
         for r in ctx.opposing_rules_on_record():
             if r.kind == "vyapti" and r.priority == top and not ctx.rebutted(r.id):
                 yield Finding(self.name, "unrebutted_counter_reason", "hetu",

@@ -1,0 +1,317 @@
+{
+ "name": "t387_elder_exploitation_alert_triage_387",
+ "theme": "Triage of elder financial exploitation alerts on older customers' deposit accounts, weighing coercion reports, payee changes, outflow spikes and verified trusted-payee history.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 110.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_cif"
+  },
+  {
+   "name": "cumulative_outflow_30d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "new_payees_14d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "teller_reported_coercion",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "branch_incident_notes"
+  },
+  {
+   "name": "exploitation_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "elder_abuse_ml_scorer"
+  },
+  {
+   "name": "outflow_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "aps_referral_open",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "aps_referral_registry"
+  },
+  {
+   "name": "callback_verified_by_customer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "contact_center_callback_log"
+  },
+  {
+   "name": "payee_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "prior_exploitation_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_search"
+  }
+ ],
+ "predicate": {
+  "name": "exploitation_suspicion",
+  "values": [
+   "suspected_exploitation",
+   "no_exploitation_concern"
+  ],
+  "decisions": {
+   "suspected_exploitation": "Place temporary hold on outbound payment and open an elder exploitation case",
+   "no_exploitation_concern": "Release payment and close the alert with rationale recorded"
+  },
+  "escalate": "Route to the elder financial abuse specialist team for manual review before any hold or release"
+ },
+ "rules": [
+  {
+   "id": "ELD-OVR-TRUSTED-PAYEE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "callback_verified_by_customer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_tenure_months",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "prior_exploitation_report_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ELD-COERCION-REPORTED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "teller_reported_coercion",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 65
+    },
+    {
+     "attr": "cumulative_outflow_30d_usd",
+     "op": "ge",
+     "value": 3000
+    }
+   ]
+  },
+  {
+   "id": "ELD-APS-PAYEE-SURGE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "aps_referral_open",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "new_payees_14d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "cumulative_outflow_30d_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "ELD-LOWRISK-BASELINE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "exploitation_model_score",
+     "op": "le",
+     "value": 0.15
+    },
+    {
+     "attr": "outflow_vs_peer_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "teller_reported_coercion",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ELD-VELOCITY-FLAG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "cumulative_outflow_30d_usd",
+     "op": "ge",
+     "value": 8000
+    },
+    {
+     "attr": "new_payees_14d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "ELD-VELOCITY-FLAG",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "cumulative_outflow_30d_usd",
+     "op": "ge",
+     "value": 5000
+    },
+    {
+     "attr": "new_payees_14d",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 65
+    },
+    {
+     "attr": "outflow_vs_peer_ratio",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "ELD-MODEL-PEER-DEVIATION",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "exploitation_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "outflow_vs_peer_ratio",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_exploitation_report_found",
+   "sources": [
+    "internal_case_db",
+    "aps_referral_registry",
+    "fincen_314b_shared"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "elder financial exploitation alerts"
+}

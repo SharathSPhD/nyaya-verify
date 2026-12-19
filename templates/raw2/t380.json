@@ -1,0 +1,369 @@
+{
+ "name": "t380_real_estate_purchase_aml_review_380",
+ "theme": "Anti-money-laundering review of residential and commercial real-estate purchases at the escrow and closing stage.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "purchase_price_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 100000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Escrow Ledger"
+  },
+  {
+   "name": "cash_portion_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Escrow Funding System"
+  },
+  {
+   "name": "buyer_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "individual",
+    "company",
+    "trust",
+    "regulated_institution"
+   ],
+   "pramana": "pratyaksha",
+   "source": "KYC Onboarding Platform"
+  },
+  {
+   "name": "buyer_is_pep",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PEP Screening Service"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse Media Screening Vendor"
+  },
+  {
+   "name": "source_of_funds_doc_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Document Verification Portal"
+  },
+  {
+   "name": "mortgage_from_licensed_lender",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Lender Integration Gateway"
+  },
+  {
+   "name": "price_deviation_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Comparable Sales Valuation Model"
+  },
+  {
+   "name": "layering_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Transaction Monitoring Model"
+  }
+ ],
+ "predicate": {
+  "name": "laundering_suspicion",
+  "values": [
+   "suspicious",
+   "cleared"
+  ],
+  "decisions": {
+   "suspicious": "file_sar_review_and_hold_closing",
+   "cleared": "release_funds_to_closing"
+  },
+  "escalate": "route_to_senior_aml_officer"
+ },
+ "rules": [
+  {
+   "id": "RE-CLR-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "buyer_type",
+     "op": "eq",
+     "value": "regulated_institution"
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "buyer_is_pep",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RE-SUS-PEP-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_is_pep",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_portion_pct",
+     "op": "ge",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "RE-CLR-MTG-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "mortgage_from_licensed_lender",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "source_of_funds_doc_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "price_deviation_pct",
+     "op": "le",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "RE-SUS-LAY-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "layering_risk_score",
+     "op": "ge",
+     "value": 85
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RE-CLR-LOW-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-06-15",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "buyer_type",
+     "op": "eq",
+     "value": "individual"
+    },
+    {
+     "attr": "purchase_price_usd",
+     "op": "le",
+     "value": 250000
+    },
+    {
+     "attr": "layering_risk_score",
+     "op": "le",
+     "value": 20
+    }
+   ]
+  },
+  {
+   "id": "RE-IND-MEDIA-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "purchase_price_usd",
+     "op": "ge",
+     "value": 500000
+    }
+   ]
+  },
+  {
+   "id": "RE-IND-PRICE-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "price_deviation_pct",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "buyer_type",
+     "op": "in",
+     "value": [
+      "company",
+      "trust"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "RE-IND-CASH-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_portion_pct",
+     "op": "ge",
+     "value": 30
+    },
+    {
+     "attr": "source_of_funds_doc_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RE-IND-LAY-02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "layering_risk_score",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "purchase_price_usd",
+     "op": "ge",
+     "value": 1000000
+    },
+    {
+     "attr": "cash_portion_pct",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "RE-IND-MTG-02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "mortgage_from_licensed_lender",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_portion_pct",
+     "op": "le",
+     "value": 20
+    },
+    {
+     "attr": "price_deviation_pct",
+     "op": "le",
+     "value": 10
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check",
+    "internal_case_db",
+    "regional_news_archive"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "real-estate purchase AML review"
+}

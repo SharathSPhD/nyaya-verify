@@ -1,0 +1,283 @@
+{
+ "name": "t578_claim_payment_integrity_hold_policy_578",
+ "theme": "Pre-payment review of outpatient and supplier medical claims to separate probable billing fraud from legitimate high-cost claims.",
+ "subject_kind": "claim",
+ "attributes": [
+  {
+   "name": "billed_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_system"
+  },
+  {
+   "name": "provider_specialty",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "physical_therapy",
+    "durable_medical_equipment",
+    "laboratory",
+    "behavioral_health",
+    "primary_care",
+    "radiology"
+   ],
+   "pramana": "pratyaksha",
+   "source": "provider_master_file"
+  },
+  {
+   "name": "submission_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "edi_837",
+    "paper_cms1500",
+    "provider_portal"
+   ],
+   "pramana": "pratyaksha",
+   "source": "claims_intake_gateway"
+  },
+  {
+   "name": "upcoding_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "coding_anomaly_model"
+  },
+  {
+   "name": "peer_billing_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmark_service"
+  },
+  {
+   "name": "provider_on_exclusion_list",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "oig_leie_screening"
+  },
+  {
+   "name": "prior_auth_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "utilization_management_system"
+  },
+  {
+   "name": "records_match_claim",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "submitted_medical_record_review"
+  },
+  {
+   "name": "duplicate_claim_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_history_db"
+  }
+ ],
+ "predicate": {
+  "name": "fraud_suspicion",
+  "values": [
+   "suspected_fraud",
+   "no_fraud"
+  ],
+  "decisions": {
+   "suspected_fraud": "Hold claim and refer to the Special Investigations Unit",
+   "no_fraud": "Release claim for payment in the normal cycle"
+  },
+  "escalate": "Route to a senior payment integrity analyst for manual determination"
+ },
+ "rules": [
+  {
+   "id": "FRAUD-EXCL-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "provider_on_exclusion_list",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CLEAR-VERIFIED-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "no_fraud",
+   "conditions": [
+    {
+     "attr": "provider_on_exclusion_list",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "upcoding_score",
+     "op": "lt",
+     "value": 0.1
+    },
+    {
+     "attr": "prior_auth_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "HIGHVOL-PEER-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "billed_amount_usd",
+     "op": "ge",
+     "value": 25000
+    },
+    {
+     "attr": "peer_billing_ratio",
+     "op": "ge",
+     "value": 4.0
+    }
+   ]
+  },
+  {
+   "id": "DOCS-MATCH-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "no_fraud",
+   "conditions": [
+    {
+     "attr": "prior_auth_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "records_match_claim",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "UPCODE-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "upcoding_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "UPCODE-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "upcoding_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "provider_specialty",
+     "op": "in",
+     "value": [
+      "physical_therapy",
+      "durable_medical_equipment",
+      "laboratory"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PAPER-HIGHAMT-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "submission_channel",
+     "op": "eq",
+     "value": "paper_cms1500"
+    },
+    {
+     "attr": "billed_amount_usd",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "duplicate_claim_found",
+   "sources": [
+    "claims_history_db",
+    "clearinghouse_archive",
+    "payer_partner_exchange"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "healthcare billing fraud"
+}

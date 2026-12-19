@@ -1,0 +1,344 @@
+{
+ "name": "t762_sim_swap_fraud_review_762",
+ "theme": "Digital banking fraud analysts decide whether a recent mobile SIM change on a customer account is account-takeover fraud or a legitimate swap.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "sim_swap_age_hours",
+   "type": "int",
+   "min": 0.0,
+   "max": 720.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Telco_SIM_Change_API"
+  },
+  {
+   "name": "carrier_port_out_pending",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Telco_Number_Portability_Feed"
+  },
+  {
+   "name": "new_device_enrolled_after_swap",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Mobile_Banking_Device_Registry"
+  },
+  {
+   "name": "otp_requests_since_swap",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Authentication_Gateway"
+  },
+  {
+   "name": "failed_login_attempts_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Digital_Banking_Auth_Logs"
+  },
+  {
+   "name": "payee_added_since_swap",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payments_Core"
+  },
+  {
+   "name": "outbound_transfer_pct_of_balance",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payments_Core"
+  },
+  {
+   "name": "device_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Device_Intelligence_Service"
+  },
+  {
+   "name": "behavioral_biometric_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Behavioral_Biometrics_Engine"
+  },
+  {
+   "name": "customer_verified_via_callback",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Contact_Center_Call_Notes"
+  },
+  {
+   "name": "geo_distance_from_home_km",
+   "type": "float",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Mobile_Banking_Session_Logs"
+  },
+  {
+   "name": "swap_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail_store_in_person",
+    "online_self_service",
+    "call_center",
+    "reseller_agent",
+    "esim_remote_activation"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Telco_SIM_Change_API"
+  },
+  {
+   "name": "peer_cohort_txn_velocity_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Cohort_Analytics"
+  },
+  {
+   "name": "telco_fraud_consortium_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Telco_Fraud_Consortium_Feed"
+  }
+ ],
+ "predicate": {
+  "name": "sim_swap_fraud_risk",
+  "values": [
+   "likely_sim_swap_fraud",
+   "likely_legitimate_swap"
+  ],
+  "decisions": {
+   "likely_sim_swap_fraud": "Block OTP-authenticated transfers, revoke the new device binding, and contact the customer on a verified alternate channel",
+   "likely_legitimate_swap": "Release the step-up hold and continue standard transaction monitoring"
+  },
+  "escalate": "Route to the fraud investigations queue for manual analyst review"
+ },
+ "rules": [
+  {
+   "id": "SIM-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-05-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "likely_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "sim_swap_age_hours",
+     "op": "le",
+     "value": 24
+    },
+    {
+     "attr": "new_device_enrolled_after_swap",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SIM-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "likely_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "sim_swap_age_hours",
+     "op": "le",
+     "value": 48
+    },
+    {
+     "attr": "new_device_enrolled_after_swap",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SIM-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "likely_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "telco_fraud_consortium_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "carrier_port_out_pending",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SIM-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-08-15",
+   "effective_to": null,
+   "conclusion": "likely_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "otp_requests_since_swap",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "outbound_transfer_pct_of_balance",
+     "op": "ge",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "SIM-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-08-15",
+   "effective_to": null,
+   "conclusion": "likely_legitimate_swap",
+   "conditions": [
+    {
+     "attr": "customer_verified_via_callback",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "swap_channel",
+     "op": "eq",
+     "value": "retail_store_in_person"
+    }
+   ]
+  },
+  {
+   "id": "SIM-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "likely_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "geo_distance_from_home_km",
+     "op": "ge",
+     "value": 500
+    },
+    {
+     "attr": "device_risk_score",
+     "op": "ge",
+     "value": 75
+    }
+   ]
+  },
+  {
+   "id": "SIM-006",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "likely_legitimate_swap",
+   "conditions": [
+    {
+     "attr": "behavioral_biometric_match_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "peer_cohort_txn_velocity_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "SIM-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "likely_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "failed_login_attempts_24h",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "payee_added_since_swap",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "telco_fraud_consortium_hit",
+   "sources": [
+    "Telco_Fraud_Consortium_Feed",
+    "National_Mule_Registry"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "SIM-swap fraud"
+}

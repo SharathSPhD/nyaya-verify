@@ -1,0 +1,295 @@
+{
+ "name": "t282_payroll_card_load_misuse_review_v282",
+ "theme": "Triage of alerts on employer-funded payroll cards where loads, cash-out patterns, shared identifiers, or employer reports suggest the card is being misused for mule activity or diverted funds.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "employer_verified_active",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payroll_provider_registry"
+  },
+  {
+   "name": "payroll_deposit_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_ledger"
+  },
+  {
+   "name": "non_payroll_load_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_ledger"
+  },
+  {
+   "name": "cash_out_pct_of_load_48h",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "atm_switch_feed"
+  },
+  {
+   "name": "distinct_devices_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "mobile_app_telemetry"
+  },
+  {
+   "name": "cards_sharing_phone_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "ach_return_count_60d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ach_gateway"
+  },
+  {
+   "name": "misuse_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "payroll_card_risk_model"
+  },
+  {
+   "name": "load_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "employer_misuse_report_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "case_management_documents"
+  },
+  {
+   "name": "consortium_hit_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_fraud_db"
+  },
+  {
+   "name": "cardholder_identity_reverified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_platform"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "freeze_card_and_open_sar_review",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "route_to_senior_investigator"
+ },
+ "rules": [
+  {
+   "id": "PCM-NEG-OVERRIDE-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cardholder_identity_reverified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "misuse_model_score",
+     "op": "lt",
+     "value": 0.15
+    }
+   ]
+  },
+  {
+   "id": "PCM-POS-EMPLOYER-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "employer_misuse_report_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "non_payroll_load_share_pct",
+     "op": "ge",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "PCM-POS-SHAREDPHONE-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cards_sharing_phone_count",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "cash_out_pct_of_load_48h",
+     "op": "ge",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "PCM-IND-RETURNS-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2020-11-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "ach_return_count_60d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "non_payroll_load_share_pct",
+     "op": "ge",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "PCM-IND-MODEL-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "misuse_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "PCM-IND-PEER-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "load_vs_peer_ratio",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "distinct_devices_30d",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "PCM-NEG-PAYROLL-07",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2019-07-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "employer_verified_active",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payroll_deposit_count_90d",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_hit_found",
+   "sources": [
+    "consortium_fraud_db",
+    "internal_case_history",
+    "sanctions_adverse_media_screening"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "payroll card misuse"
+}

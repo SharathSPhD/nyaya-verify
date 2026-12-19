@@ -1,0 +1,386 @@
+{
+ "name": "t014_first_party_application_fraud_triage_v14",
+ "theme": "Triage of consumer credit applications for first-party fraud (inflated income, synthetic or coached identity, bust-out intent) using verified-income gaps, device sharing, peer comparison and consortium history.",
+ "subject_kind": "application",
+ "attributes": [
+  {
+   "name": "stated_income_annual",
+   "type": "int",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "loan_origination_system"
+  },
+  {
+   "name": "income_verification_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 2.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "payroll_verification_provider"
+  },
+  {
+   "name": "employment_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "employed",
+    "self_employed",
+    "unemployed",
+    "retired",
+    "student"
+   ],
+   "pramana": "shabda",
+   "source": "loan_origination_system"
+  },
+  {
+   "name": "application_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "online",
+    "branch",
+    "broker",
+    "dealer_portal"
+   ],
+   "pramana": "pratyaksha",
+   "source": "channel_gateway_logs"
+  },
+  {
+   "name": "id_verification_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "pass",
+    "partial",
+    "fail"
+   ],
+   "pramana": "pratyaksha",
+   "source": "identity_proofing_service"
+  },
+  {
+   "name": "shared_device_applicants",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_platform"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "application_fraud_scoring_model"
+  },
+  {
+   "name": "income_peer_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "consortium_fraud_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_fraud_database"
+  }
+ ],
+ "predicate": {
+  "name": "first_party_fraud_suspicion",
+  "values": [
+   "suspected_first_party_fraud",
+   "no_suspicion"
+  ],
+  "decisions": {
+   "suspected_first_party_fraud": "decline_application_and_refer_to_fraud_investigations",
+   "no_suspicion": "release_to_standard_underwriting"
+  },
+  "escalate": "route_to_senior_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "FPF-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "no_suspicion",
+   "conditions": [
+    {
+     "attr": "id_verification_result",
+     "op": "eq",
+     "value": "pass"
+    },
+    {
+     "attr": "income_verification_ratio",
+     "op": "ge",
+     "value": 0.95
+    },
+    {
+     "attr": "consortium_fraud_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "FPF-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-06-15",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "consortium_fraud_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "FPF-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "id_verification_result",
+     "op": "eq",
+     "value": "fail"
+    },
+    {
+     "attr": "income_verification_ratio",
+     "op": "lt",
+     "value": 0.6
+    },
+    {
+     "attr": "application_channel",
+     "op": "in",
+     "value": [
+      "online",
+      "broker"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FPF-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "shared_device_applicants",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "income_peer_zscore",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  },
+  {
+   "id": "FPF-005",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "no_suspicion",
+   "conditions": [
+    {
+     "attr": "employment_status",
+     "op": "in",
+     "value": [
+      "employed",
+      "retired"
+     ]
+    },
+    {
+     "attr": "income_verification_ratio",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "id_verification_result",
+     "op": "eq",
+     "value": "pass"
+    }
+   ]
+  },
+  {
+   "id": "FPF-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "income_peer_zscore",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "employment_status",
+     "op": "eq",
+     "value": "self_employed"
+    }
+   ]
+  },
+  {
+   "id": "FPF-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-04-20",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "stated_income_annual",
+     "op": "ge",
+     "value": 150000
+    },
+    {
+     "attr": "income_verification_ratio",
+     "op": "lt",
+     "value": 0.75
+    },
+    {
+     "attr": "application_channel",
+     "op": "eq",
+     "value": "dealer_portal"
+    }
+   ]
+  },
+  {
+   "id": "FPF-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-08-05",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "employment_status",
+     "op": "eq",
+     "value": "unemployed"
+    },
+    {
+     "attr": "stated_income_annual",
+     "op": "ge",
+     "value": 40000
+    },
+    {
+     "attr": "income_verification_ratio",
+     "op": "lt",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "FPF-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-11-12",
+   "effective_to": null,
+   "conclusion": "no_suspicion",
+   "conditions": [
+    {
+     "attr": "employment_status",
+     "op": "eq",
+     "value": "retired"
+    },
+    {
+     "attr": "income_verification_ratio",
+     "op": "ge",
+     "value": 1.0
+    },
+    {
+     "attr": "stated_income_annual",
+     "op": "lt",
+     "value": 60000
+    }
+   ]
+  },
+  {
+   "id": "FPF-010",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_fraud_hit",
+   "sources": [
+    "consortium_fraud_database",
+    "internal_case_management"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 10,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "first-party credit application fraud"
+}

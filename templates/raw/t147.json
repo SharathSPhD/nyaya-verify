@@ -1,0 +1,284 @@
+{
+ "name": "t147_cash_intensive_business_deposit_review_147",
+ "theme": "Alert review of cash-intensive small businesses (arcades, car washes, retail, restaurants) for structuring and unexplained cash deposit volumes.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "monthly_cash_deposit_total_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "peer_cash_ratio_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmarking_engine"
+  },
+  {
+   "name": "structuring_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "transaction_monitoring_model"
+  },
+  {
+   "name": "cash_deposit_branch_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system"
+  },
+  {
+   "name": "business_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "restaurant_bar",
+    "laundromat_carwash",
+    "convenience_retail",
+    "vending_arcade",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_onboarding_system"
+  },
+  {
+   "name": "kyc_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "pratyaksha",
+   "source": "customer_risk_rating_system"
+  },
+  {
+   "name": "cash_source_evidence",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "self_declared",
+    "documented_pos_reconciliation"
+   ],
+   "pramana": "shabda",
+   "source": "customer_supplied_documents"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening_vendor"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_suspicious_activity_report_referral",
+   "not_suspicious": "close_alert_with_rationale"
+  },
+  "escalate": "route_to_senior_financial_crime_investigator"
+ },
+ "rules": [
+  {
+   "id": "CASH-STRUCT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "cash_deposit_branch_count_7d",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "CASH-STRUCT-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "cash_deposit_branch_count_7d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "CASH-PEER-02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_cash_ratio_zscore",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "kyc_risk_tier",
+     "op": "in",
+     "value": [
+      "medium",
+      "high"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CASH-LOWRISK-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "peer_cash_ratio_zscore",
+     "op": "lt",
+     "value": 1.5
+    },
+    {
+     "attr": "kyc_risk_tier",
+     "op": "eq",
+     "value": "low"
+    }
+   ]
+  },
+  {
+   "id": "CASH-SECTOR-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "business_type",
+     "op": "in",
+     "value": [
+      "vending_arcade",
+      "laundromat_carwash"
+     ]
+    },
+    {
+     "attr": "monthly_cash_deposit_total_usd",
+     "op": "ge",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "CASH-LOWVOL-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2020-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "monthly_cash_deposit_total_usd",
+     "op": "lt",
+     "value": 10000
+    },
+    {
+     "attr": "kyc_risk_tier",
+     "op": "eq",
+     "value": "low"
+    }
+   ]
+  },
+  {
+   "id": "CASH-CLEARED-06",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-10-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cash_source_evidence",
+     "op": "eq",
+     "value": "documented_pos_reconciliation"
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_screening_vendor",
+    "sanctions_pep_screening",
+    "internal_case_history"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "cash-intensive business monitoring"
+}

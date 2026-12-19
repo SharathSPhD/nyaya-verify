@@ -1,0 +1,405 @@
+{
+ "name": "t558_sim_swap_takeover_review_558",
+ "theme": "Alert review for SIM-swap account takeover, where a recent SIM change is followed by new-device logins, OTP abuse and payee additions on retail and business banking accounts.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "sim_change_within_72h",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "telco_sim_change_api"
+  },
+  {
+   "name": "new_device_login",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_registry"
+  },
+  {
+   "name": "otp_resend_count_1h",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "auth_gateway_logs"
+  },
+  {
+   "name": "new_payee_added_post_swap",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_core"
+  },
+  {
+   "name": "amount_vs_90d_avg_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_behavior_analytics"
+  },
+  {
+   "name": "telco_swap_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "telco_risk_model"
+  },
+  {
+   "name": "callback_verified_by_customer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "contact_centre_callback_notes"
+  },
+  {
+   "name": "channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mobile_app",
+    "web",
+    "ussd",
+    "atm"
+   ],
+   "pramana": "pratyaksha",
+   "source": "channel_gateway"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail",
+    "sme",
+    "private",
+    "student"
+   ],
+   "pramana": "pratyaksha",
+   "source": "crm"
+  },
+  {
+   "name": "geo_distance_from_home_km",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ip_geolocation_service"
+  },
+  {
+   "name": "device_blacklist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_blacklist_internal"
+  },
+  {
+   "name": "telco_fraud_feed_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "telco_fraud_consortium"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  }
+ ],
+ "predicate": {
+  "name": "takeover_assessment",
+  "values": [
+   "sim_swap_fraud",
+   "legitimate_activity"
+  ],
+  "decisions": {
+   "sim_swap_fraud": "Freeze outbound payments, revoke SMS-OTP binding and open a fraud case",
+   "legitimate_activity": "Close the alert with no action and log the rationale"
+  },
+  "escalate": "Route to a senior fraud analyst for manual review with a call to the customer on a verified number"
+ },
+ "rules": [
+  {
+   "id": "SS-OVR-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "legitimate_activity",
+   "conditions": [
+    {
+     "attr": "sim_change_within_72h",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "telco_swap_risk_score",
+     "op": "le",
+     "value": 0.1
+    },
+    {
+     "attr": "otp_resend_count_1h",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "SS-BLK-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "device_blacklist_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sim_change_within_72h",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "amount_vs_90d_avg_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "SS-POS-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "sim_change_within_72h",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "new_device_login",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "new_payee_added_post_swap",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SS-NEG-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "legitimate_activity",
+   "conditions": [
+    {
+     "attr": "callback_verified_by_customer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "customer_segment",
+     "op": "in",
+     "value": [
+      "private",
+      "sme"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SS-IND-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "otp_resend_count_1h",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "new_device_login",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SS-IND-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "telco_swap_risk_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "geo_distance_from_home_km",
+     "op": "ge",
+     "value": 500
+    },
+    {
+     "attr": "telco_fraud_feed_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SS-IND-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "legitimate_activity",
+   "conditions": [
+    {
+     "attr": "callback_verified_by_customer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "amount_vs_90d_avg_ratio",
+     "op": "lt",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "SS-VEL-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "amount_vs_90d_avg_ratio",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "sim_change_within_72h",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SS-VEL-008",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "amount_vs_90d_avg_ratio",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "sim_change_within_72h",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "channel",
+     "op": "in",
+     "value": [
+      "mobile_app",
+      "ussd"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "telco_fraud_feed_hit",
+   "sources": [
+    "telco_fraud_consortium",
+    "internal_swap_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  },
+  {
+   "attr": "device_blacklist_hit",
+   "sources": [
+    "device_blacklist_internal",
+    "shared_mule_device_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "SIM-swap fraud"
+}

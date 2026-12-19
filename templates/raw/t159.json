@@ -1,0 +1,282 @@
+{
+ "name": "t159_correspondent_respondent_bank_review_nested_exposure",
+ "theme": "Periodic and onboarding due diligence on respondent banks in USD correspondent banking, weighing sanctions exposure, jurisdiction risk, nested relationships, shell-bank likelihood and the quality of the respondent's own supervision and documentation.",
+ "subject_kind": "respondent_bank_relationship",
+ "attributes": [
+  {
+   "name": "fatf_high_risk_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CountryRiskRegistry"
+  },
+  {
+   "name": "sanctions_screening_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SanctionsScreeningEngine"
+  },
+  {
+   "name": "shell_bank_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "EntityRiskModel"
+  },
+  {
+   "name": "nested_relationship_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PaymentsMessagingGateway"
+  },
+  {
+   "name": "questionnaire_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 120.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "DDQRepository"
+  },
+  {
+   "name": "peer_volume_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBenchmarkAnalytics"
+  },
+  {
+   "name": "adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaAggregator"
+  },
+  {
+   "name": "supervised_by_recognised_regulator",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "RegulatorRegistryFeed"
+  },
+  {
+   "name": "onsite_review_completed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "DDCaseManagement"
+  }
+ ],
+ "predicate": {
+  "name": "relationship_risk",
+  "values": [
+   "unacceptable_risk",
+   "acceptable_risk"
+  ],
+  "decisions": {
+   "unacceptable_risk": "Decline onboarding or restrict the correspondent relationship and open an internal referral",
+   "acceptable_risk": "Approve or renew the relationship under standard monitoring"
+  },
+  "escalate": "Refer to the Correspondent Banking Risk Committee for manual determination"
+ },
+ "rules": [
+  {
+   "id": "CB-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "supervised_by_recognised_regulator",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_screening_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "fatf_high_risk_jurisdiction",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CB-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2019-06-15",
+   "effective_to": null,
+   "conclusion": "unacceptable_risk",
+   "conditions": [
+    {
+     "attr": "sanctions_screening_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CB-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "unacceptable_risk",
+   "conditions": [
+    {
+     "attr": "shell_bank_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "nested_relationship_count",
+     "op": "gt",
+     "value": 5
+    },
+    {
+     "attr": "peer_volume_deviation_ratio",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "CB-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "onsite_review_completed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "questionnaire_age_months",
+     "op": "le",
+     "value": 12
+    },
+    {
+     "attr": "peer_volume_deviation_ratio",
+     "op": "le",
+     "value": 2.0
+    },
+    {
+     "attr": "nested_relationship_count",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "CB-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "unacceptable_risk",
+   "conditions": [
+    {
+     "attr": "questionnaire_age_months",
+     "op": "gt",
+     "value": 24
+    },
+    {
+     "attr": "nested_relationship_count",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "fatf_high_risk_jurisdiction",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CB-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "onsite_review_completed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "supervised_by_recognised_regulator",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "shell_bank_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_found",
+   "sources": [
+    "GlobalNewsScreen",
+    "RegulatoryEnforcementDB",
+    "LocalLanguagePressArchive"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "correspondent banking due diligence"
+}

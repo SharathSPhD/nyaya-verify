@@ -1,0 +1,323 @@
+{
+ "name": "t713_employee_expense_fraud_reimbursement_screen_713",
+ "theme": "Screening of employee expense reimbursement claims for fabricated, duplicated, or policy-evading spend before payout.",
+ "subject_kind": "expense_claim",
+ "attributes": [
+  {
+   "name": "receipt_ocr_mismatch_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ReceiptOCR_Model"
+  },
+  {
+   "name": "merchant_on_restricted_list",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "VendorMaster"
+  },
+  {
+   "name": "card_feed_match_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CorporateCardFeed"
+  },
+  {
+   "name": "manager_attestation_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ApprovalWorkflow"
+  },
+  {
+   "name": "claim_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExpenseMgmt"
+  },
+  {
+   "name": "peer_spend_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBenchmarkEngine"
+  },
+  {
+   "name": "submissions_last_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExpenseMgmt"
+  },
+  {
+   "name": "duplicate_claim_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ClaimDedupService"
+  },
+  {
+   "name": "prior_policy_violation_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "HRCaseDB"
+  }
+ ],
+ "predicate": {
+  "name": "expense_fraud_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "hold_reimbursement_and_refer_to_forensic_audit",
+   "not_suspicious": "release_reimbursement"
+  },
+  "escalate": "escalate_to_senior_expense_auditor"
+ },
+ "rules": [
+  {
+   "id": "EXP-R1-FABRICATED-RECEIPT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "receipt_ocr_mismatch_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "merchant_on_restricted_list",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EXP-R2-VERIFIED-LOW-VALUE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "card_feed_match_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "manager_attestation_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "le",
+     "value": 250
+    }
+   ]
+  },
+  {
+   "id": "EXP-R3-CLEAN-ROUTINE-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "submissions_last_30d",
+     "op": "le",
+     "value": 2
+    },
+    {
+     "attr": "peer_spend_zscore",
+     "op": "lt",
+     "value": 0.5
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "lt",
+     "value": 40
+    },
+    {
+     "attr": "prior_policy_violation_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EXP-R4-PEER-OUTLIER-HIGH-SPEND",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 500
+    },
+    {
+     "attr": "peer_spend_zscore",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  },
+  {
+   "id": "EXP-R4-PEER-OUTLIER-HIGH-SPEND",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 350
+    },
+    {
+     "attr": "peer_spend_zscore",
+     "op": "ge",
+     "value": 2.0
+    },
+    {
+     "attr": "submissions_last_30d",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "EXP-R5-REPEAT-OFFENDER-LARGE-CLAIM",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "prior_policy_violation_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 200
+    }
+   ]
+  },
+  {
+   "id": "EXP-R6-DUPLICATE-UNMATCHED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "card_feed_match_confirmed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EXP-R7-ATTESTED-IN-LINE-WITH-PEERS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "manager_attestation_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_spend_zscore",
+     "op": "lt",
+     "value": 0.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "duplicate_claim_found",
+   "sources": [
+    "expense_claims_db",
+    "card_transaction_db",
+    "erp_ap_ledger"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "prior_policy_violation_found",
+   "sources": [
+    "hr_case_db",
+    "internal_audit_db"
+   ],
+   "min_variants": 2,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 8,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "employee expense fraud"
+}

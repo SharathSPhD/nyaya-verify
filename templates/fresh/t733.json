@@ -1,0 +1,446 @@
+{
+ "name": "t733_insider_trading_surveillance_policy_733_preannouncement",
+ "theme": "Reviewing equity-trade surveillance alerts around material corporate announcements to decide whether a trade shows suspected insider trading.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "days_before_material_announcement",
+   "type": "int",
+   "min": 0.0,
+   "max": 365.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trade_surveillance_engine"
+  },
+  {
+   "name": "trade_notional_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 100000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_management_system"
+  },
+  {
+   "name": "is_designated_insider",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "insider_register"
+  },
+  {
+   "name": "on_restricted_list_at_trade",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "restricted_list_service"
+  },
+  {
+   "name": "preclearance_approved",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "compliance_preclearance_system"
+  },
+  {
+   "name": "trade_under_prior_adopted_plan",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trading_plan_registry"
+  },
+  {
+   "name": "abnormal_return_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "event_study_model"
+  },
+  {
+   "name": "size_vs_peer_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 25.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "insider_contact_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "communications_surveillance"
+  },
+  {
+   "name": "coordinated_related_account_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "account_link_graph_analytics"
+  },
+  {
+   "name": "prior_sar_count_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  },
+  {
+   "name": "instrument_is_broad_index_etf",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "security_master"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_account_system"
+  },
+  {
+   "name": "exchange_inquiry_referral",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "exchange_regulatory_inbox"
+  }
+ ],
+ "predicate": {
+  "name": "insider_trading_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "open_investigation_and_prepare_suspicious_transaction_report",
+   "not_suspicious": "close_alert_with_documented_rationale"
+  },
+  "escalate": "escalate_to_senior_compliance_officer_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "R-INSIDER-WINDOW",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "is_designated_insider",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "days_before_material_announcement",
+     "op": "le",
+     "value": 5
+    },
+    {
+     "attr": "preclearance_approved",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-PLAN-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "trade_under_prior_adopted_plan",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "trade_notional_usd",
+     "op": "le",
+     "value": 250000
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    }
+   ]
+  },
+  {
+   "id": "R-INDEX-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "instrument_is_broad_index_etf",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "on_restricted_list_at_trade",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "exchange_inquiry_referral",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-RESTRICTED-CONTACT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "on_restricted_list_at_trade",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "insider_contact_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "days_before_material_announcement",
+     "op": "le",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "R-ABNORMAL-RETURN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "abnormal_return_pct",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "size_vs_peer_zscore",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "days_before_material_announcement",
+     "op": "le",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "R-ABNORMAL-RETURN",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "abnormal_return_pct",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "size_vs_peer_zscore",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "days_before_material_announcement",
+     "op": "le",
+     "value": 20
+    },
+    {
+     "attr": "trade_under_prior_adopted_plan",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-COORDINATED-ACCOUNTS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "coordinated_related_account_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "size_vs_peer_zscore",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "days_before_material_announcement",
+     "op": "le",
+     "value": 45
+    }
+   ]
+  },
+  {
+   "id": "R-SAR-HISTORY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "prior_sar_count_12m",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "abnormal_return_pct",
+     "op": "ge",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "R-NEW-ACCOUNT-BURST",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "le",
+     "value": 60
+    },
+    {
+     "attr": "trade_notional_usd",
+     "op": "ge",
+     "value": 500000
+    },
+    {
+     "attr": "days_before_material_announcement",
+     "op": "le",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "R-PRECLEARED-LOW-SIGNAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "preclearance_approved",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "size_vs_peer_zscore",
+     "op": "le",
+     "value": 1
+    },
+    {
+     "attr": "abnormal_return_pct",
+     "op": "le",
+     "value": 5
+    },
+    {
+     "attr": "insider_contact_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "insider_contact_found",
+   "sources": [
+    "email_surveillance",
+    "chat_archive",
+    "voice_recordings_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "coordinated_related_account_found",
+   "sources": [
+    "account_link_graph",
+    "kyc_related_party_registry",
+    "broker_dealer_blue_sheet"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 10,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "insider trading surveillance"
+}

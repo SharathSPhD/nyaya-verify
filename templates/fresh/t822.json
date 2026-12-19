@@ -1,0 +1,320 @@
+{
+ "name": "t822_correspondent_rma_due_diligence",
+ "theme": "Periodic due diligence on respondent banks holding correspondent relationships, weighing structural exposure against relationship maturity and documentation quality.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "jurisdiction_cpi_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CorruptionPerceptionFeed"
+  },
+  {
+   "name": "downstream_nested_respondents",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SWIFTRMALog"
+  },
+  {
+   "name": "shell_bank_indicator_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "EntityResolutionModel"
+  },
+  {
+   "name": "wolfsberg_cbddq_current",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "WolfsbergQuestionnaireVault"
+  },
+  {
+   "name": "regulator_enforcement_action_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "RegulatoryActionsScreening"
+  },
+  {
+   "name": "payable_through_accounts_offered",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBankingProductCatalog"
+  },
+  {
+   "name": "rma_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 360.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "RMAContractRegister"
+  },
+  {
+   "name": "rfi_overdue_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 180.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "RFITracker"
+  },
+  {
+   "name": "peer_alert_rate_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "RespondentPeerBenchmark"
+  }
+ ],
+ "predicate": {
+  "name": "relationship_risk",
+  "values": [
+   "high_risk_relationship",
+   "acceptable_relationship"
+  ],
+  "decisions": {
+   "high_risk_relationship": "Suspend new activity under the RMA and open enhanced due diligence with exit assessment",
+   "acceptable_relationship": "Renew relationship on the standard review cycle"
+  },
+  "escalate": "Refer to correspondent banking risk committee for senior decision"
+ },
+ "rules": [
+  {
+   "id": "CB-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "acceptable_relationship",
+   "conditions": [
+    {
+     "attr": "wolfsberg_cbddq_current",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "regulator_enforcement_action_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "shell_bank_indicator_score",
+     "op": "le",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "CB-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2019-09-01",
+   "effective_to": null,
+   "conclusion": "high_risk_relationship",
+   "conditions": [
+    {
+     "attr": "shell_bank_indicator_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "CB-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-01-20",
+   "effective_to": null,
+   "conclusion": "high_risk_relationship",
+   "conditions": [
+    {
+     "attr": "payable_through_accounts_offered",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "downstream_nested_respondents",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "rfi_overdue_days",
+     "op": "ge",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "CB-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-01-20",
+   "effective_to": null,
+   "conclusion": "acceptable_relationship",
+   "conditions": [
+    {
+     "attr": "rma_age_months",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "peer_alert_rate_ratio",
+     "op": "le",
+     "value": 1.2
+    },
+    {
+     "attr": "jurisdiction_cpi_score",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "CB-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "high_risk_relationship",
+   "conditions": [
+    {
+     "attr": "jurisdiction_cpi_score",
+     "op": "le",
+     "value": 30
+    },
+    {
+     "attr": "downstream_nested_respondents",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "CB-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-02-01",
+   "effective_to": null,
+   "conclusion": "high_risk_relationship",
+   "conditions": [
+    {
+     "attr": "rfi_overdue_days",
+     "op": "ge",
+     "value": 45
+    },
+    {
+     "attr": "peer_alert_rate_ratio",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  },
+  {
+   "id": "CB-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-02-01",
+   "effective_to": null,
+   "conclusion": "high_risk_relationship",
+   "conditions": [
+    {
+     "attr": "payable_through_accounts_offered",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "wolfsberg_cbddq_current",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CB-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-02-01",
+   "effective_to": null,
+   "conclusion": "acceptable_relationship",
+   "conditions": [
+    {
+     "attr": "rma_age_months",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "rfi_overdue_days",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "CB-09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "high_risk_relationship",
+   "conditions": [
+    {
+     "attr": "regulator_enforcement_action_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "regulator_enforcement_action_found",
+   "sources": [
+    "fincen_enforcement_db",
+    "fca_enforcement_register",
+    "mas_enforcement_actions"
+   ],
+   "min_variants": 2,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "correspondent banking due diligence"
+}

@@ -1,0 +1,365 @@
+{
+ "name": "t404_atm_jackpotting_cashout_review_404",
+ "theme": "Triage of ATM jackpotting malware and coordinated cash-out alerts using terminal telemetry, physical sensors, cash reconciliation and vendor service records.",
+ "subject_kind": "atm_terminal",
+ "attributes": [
+  {
+   "name": "malware_signature_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_EDR"
+  },
+  {
+   "name": "cash_out_without_card_session",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Switch_Journal"
+  },
+  {
+   "name": "xfs_anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ATM_Telemetry_Model"
+  },
+  {
+   "name": "dispenses_last_15min",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Switch_Journal"
+  },
+  {
+   "name": "chassis_opened_off_window",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Door_Sensor"
+  },
+  {
+   "name": "usb_peripheral_event",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_EDR"
+  },
+  {
+   "name": "atm_location_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "bank_branch",
+    "retail_standalone",
+    "transit_hub",
+    "drive_up"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Asset_Registry"
+  },
+  {
+   "name": "peer_dispense_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Benchmark_Engine"
+  },
+  {
+   "name": "firmware_attestation_valid",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Mgmt_Console"
+  },
+  {
+   "name": "reconciliation_variance_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Cash_Recon_Ledger"
+  },
+  {
+   "name": "field_service_ticket_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Vendor_Ticketing"
+  },
+  {
+   "name": "threat_intel_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ATM_ISAC_Feed"
+  }
+ ],
+ "predicate": {
+  "name": "cashout_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "take_atm_offline_and_dispatch_forensic_team",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_fraud_operations_lead"
+ },
+ "rules": [
+  {
+   "id": "JP-MAL-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "malware_signature_detected",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_out_without_card_session",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "JP-CLEAN-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "firmware_attestation_valid",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "reconciliation_variance_usd",
+     "op": "le",
+     "value": 50
+    },
+    {
+     "attr": "threat_intel_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "JP-DOOR-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": "2025-08-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "chassis_opened_off_window",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "usb_peripheral_event",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "JP-DOOR-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "chassis_opened_off_window",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "usb_peripheral_event",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dispenses_last_15min",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "JP-XFS-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "xfs_anomaly_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "dispenses_last_15min",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "JP-SVC-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "field_service_ticket_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "chassis_opened_off_window",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "JP-PEER-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_dispense_ratio",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "atm_location_type",
+     "op": "in",
+     "value": [
+      "retail_standalone",
+      "transit_hub"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "JP-BRANCH-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "atm_location_type",
+     "op": "eq",
+     "value": "bank_branch"
+    },
+    {
+     "attr": "peer_dispense_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "xfs_anomaly_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "JP-RECON-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-11-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "reconciliation_variance_usd",
+     "op": "ge",
+     "value": 10000
+    },
+    {
+     "attr": "threat_intel_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "threat_intel_match",
+   "sources": [
+    "ATM_ISAC_feed",
+    "internal_incident_db",
+    "card_scheme_alerts"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "ATM jackpotting and cash-out alerts"
+}

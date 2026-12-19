@@ -1,0 +1,316 @@
+{
+ "name": "t193_bnpl_checkout_fraud_review_v193",
+ "theme": "Review of buy-now-pay-later checkout approvals for first-party and third-party fraud, using device linkage, identity verification, model score, and peer-basket comparison.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "device_account_link_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_graph"
+  },
+  {
+   "name": "identity_verification_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "passed",
+    "failed",
+    "not_performed"
+   ],
+   "pramana": "shabda",
+   "source": "idv_vendor_api"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "bnpl_risk_model"
+  },
+  {
+   "name": "order_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "web",
+    "app",
+    "in_store_qr"
+   ],
+   "pramana": "pratyaksha",
+   "source": "checkout_gateway"
+  },
+  {
+   "name": "merchant_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "prohibited"
+   ],
+   "pramana": "shabda",
+   "source": "merchant_onboarding_file"
+  },
+  {
+   "name": "basket_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "prior_completed_repayments",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "loan_servicing_ledger"
+  },
+  {
+   "name": "shipping_address_changed_after_approval",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_management_system"
+  },
+  {
+   "name": "consortium_fraud_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_fraud_exchange"
+  }
+ ],
+ "predicate": {
+  "name": "fraud_suspicion",
+  "values": [
+   "suspected_fraud",
+   "likely_genuine"
+  ],
+  "decisions": {
+   "suspected_fraud": "decline_order_and_refer_to_fraud_investigations",
+   "likely_genuine": "approve_and_release_order_for_shipment"
+  },
+  "escalate": "route_to_manual_review_queue"
+ },
+ "rules": [
+  {
+   "id": "R-CONSORTIUM-HIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "consortium_fraud_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-DEVICE-RING",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-06-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "device_account_link_count",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "R-DEVICE-RING",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "device_account_link_count",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "identity_verification_result",
+     "op": "ne",
+     "value": "passed"
+    }
+   ]
+  },
+  {
+   "id": "R-MODEL-VERY-HIGH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-02-15",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.93
+    }
+   ]
+  },
+  {
+   "id": "R-ADDRESS-SWAP-RISKY-MERCHANT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "shipping_address_changed_after_approval",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "merchant_risk_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "prohibited"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-BASKET-OUTLIER-WEB",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "basket_vs_peer_ratio",
+     "op": "ge",
+     "value": 6.0
+    },
+    {
+     "attr": "order_channel",
+     "op": "eq",
+     "value": "web"
+    }
+   ]
+  },
+  {
+   "id": "R-PROHIBITED-MERCHANT-NO-IDV",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "merchant_risk_tier",
+     "op": "eq",
+     "value": "prohibited"
+    },
+    {
+     "attr": "identity_verification_result",
+     "op": "eq",
+     "value": "not_performed"
+    }
+   ]
+  },
+  {
+   "id": "R-SEASONED-VERIFIED-BORROWER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "prior_completed_repayments",
+     "op": "ge",
+     "value": 12
+    },
+    {
+     "attr": "identity_verification_result",
+     "op": "eq",
+     "value": "passed"
+    }
+   ]
+  },
+  {
+   "id": "R-INSTORE-LOW-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "order_channel",
+     "op": "eq",
+     "value": "in_store_qr"
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "le",
+     "value": 0.15
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_fraud_hit",
+   "sources": [
+    "consortium_fraud_exchange",
+    "internal_blocklist",
+    "device_graph"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 9,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "BNPL fraud review"
+}

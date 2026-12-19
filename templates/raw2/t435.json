@@ -1,0 +1,368 @@
+{
+ "name": "t435_payroll_card_cash_out_misuse_policy_435",
+ "theme": "Triage of alerts on prepaid payroll cards for mule-style cash-out, ghost-employer funding and rapid post-activation withdrawal patterns.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "daily_atm_withdrawal_total",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor_ledger"
+  },
+  {
+   "name": "distinct_atms_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor_ledger"
+  },
+  {
+   "name": "employer_account_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "active",
+    "suspended",
+    "terminated",
+    "unknown"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payroll_platform"
+  },
+  {
+   "name": "dominant_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "pos_retail",
+    "atm_cash",
+    "ecommerce",
+    "p2p_transfer"
+   ],
+   "pramana": "pratyaksha",
+   "source": "card_processor_ledger"
+  },
+  {
+   "name": "payroll_deposit_matches_employer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payroll_platform"
+  },
+  {
+   "name": "cardholder_identity_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_document_vendor"
+  },
+  {
+   "name": "mule_network_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "graph_analytics_model"
+  },
+  {
+   "name": "peer_cash_out_percentile",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_benchmarking"
+  },
+  {
+   "name": "sanctions_or_adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "screening_hub"
+  },
+  {
+   "name": "prior_fraud_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_fraud_db"
+  },
+  {
+   "name": "days_since_card_activation",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_management_system"
+  }
+ ],
+ "predicate": {
+  "name": "misuse_suspicion",
+  "values": [
+   "suspicious",
+   "legitimate"
+  ],
+  "decisions": {
+   "suspicious": "freeze_card_and_open_investigation",
+   "legitimate": "close_alert_no_action"
+  },
+  "escalate": "route_to_senior_financial_crime_analyst"
+ },
+ "rules": [
+  {
+   "id": "PC-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "mule_network_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "distinct_atms_24h",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "PC-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "employer_account_status",
+     "op": "eq",
+     "value": "active"
+    },
+    {
+     "attr": "payroll_deposit_matches_employer",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PC-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-03-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "daily_atm_withdrawal_total",
+     "op": "ge",
+     "value": 3000
+    },
+    {
+     "attr": "days_since_card_activation",
+     "op": "le",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "PC-003",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "daily_atm_withdrawal_total",
+     "op": "ge",
+     "value": 5000
+    },
+    {
+     "attr": "days_since_card_activation",
+     "op": "le",
+     "value": 14
+    }
+   ]
+  },
+  {
+   "id": "PC-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_cash_out_percentile",
+     "op": "ge",
+     "value": 95
+    },
+    {
+     "attr": "dominant_channel",
+     "op": "eq",
+     "value": "atm_cash"
+    }
+   ]
+  },
+  {
+   "id": "PC-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "cardholder_identity_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_cash_out_percentile",
+     "op": "le",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "PC-006",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_or_adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PC-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "prior_fraud_report_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "daily_atm_withdrawal_total",
+     "op": "lt",
+     "value": 500
+    }
+   ]
+  },
+  {
+   "id": "PC-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "dominant_channel",
+     "op": "eq",
+     "value": "p2p_transfer"
+    },
+    {
+     "attr": "days_since_card_activation",
+     "op": "le",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "PC-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "employer_account_status",
+     "op": "eq",
+     "value": "active"
+    },
+    {
+     "attr": "dominant_channel",
+     "op": "eq",
+     "value": "pos_retail"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctions_or_adverse_media_hit",
+   "sources": [
+    "sanctions_list_db",
+    "adverse_media_db",
+    "pep_registry"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  },
+  {
+   "attr": "prior_fraud_report_found",
+   "sources": [
+    "consortium_fraud_db",
+    "internal_case_db"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "payroll card misuse"
+}

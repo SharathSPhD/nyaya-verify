@@ -1,0 +1,379 @@
+{
+ "name": "t251_atm_jackpotting_cashout_review_v251",
+ "theme": "Triage of ATM jackpotting (malware-forced dispense) and coordinated cash-out alerts across the bank's ATM estate, with a maintenance-verified override toward closure.",
+ "subject_kind": "device",
+ "attributes": [
+  {
+   "name": "jackpot_malware_hash_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_EDR_Agent"
+  },
+  {
+   "name": "linked_prior_cashout_case",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Case_Management_DB"
+  },
+  {
+   "name": "dispense_without_host_auth",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Journal_XFS_Log"
+  },
+  {
+   "name": "service_door_open_event",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Sensor_Telemetry"
+  },
+  {
+   "name": "tamper_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ATM_Health_Anomaly_Model"
+  },
+  {
+   "name": "distinct_cards_cashout_1h",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payment_Switch_Auth_Log"
+  },
+  {
+   "name": "cash_dispensed_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Fleet_Peer_Benchmark"
+  },
+  {
+   "name": "verified_maintenance_ticket",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CIT_Vendor_Service_Portal"
+  },
+  {
+   "name": "cassette_emptied_pct_1h",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Cash_Management_System"
+  },
+  {
+   "name": "atm_site_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "bank_branch_lobby",
+    "offsite_standalone",
+    "retail_partner",
+    "drive_up"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ATM_Asset_Registry"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "lock_atm_dispatch_field_team_and_open_fraud_case",
+   "not_suspicious": "close_alert_with_rationale"
+  },
+  "escalate": "escalate_to_physical_security_and_fraud_ops_lead"
+ },
+ "rules": [
+  {
+   "id": "JP-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "dispense_without_host_auth",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "service_door_open_event",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "JP-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "dispense_without_host_auth",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cassette_emptied_pct_1h",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "tamper_risk_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "JP-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "jackpot_malware_hash_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CO-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "distinct_cards_cashout_1h",
+     "op": "ge",
+     "value": 12
+    },
+    {
+     "attr": "cash_dispensed_vs_peer_ratio",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "CO-002",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "atm_site_type",
+     "op": "in",
+     "value": [
+      "offsite_standalone",
+      "drive_up"
+     ]
+    },
+    {
+     "attr": "service_door_open_event",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CO-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "linked_prior_cashout_case",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "distinct_cards_cashout_1h",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "CO-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "tamper_risk_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "cassette_emptied_pct_1h",
+     "op": "ge",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "NEG-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_maintenance_ticket",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "service_door_open_event",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "tamper_risk_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "NEG-002",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cash_dispensed_vs_peer_ratio",
+     "op": "lt",
+     "value": 1.5
+    },
+    {
+     "attr": "distinct_cards_cashout_1h",
+     "op": "le",
+     "value": 3
+    },
+    {
+     "attr": "atm_site_type",
+     "op": "in",
+     "value": [
+      "bank_branch_lobby",
+      "retail_partner"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "NEG-OVR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_maintenance_ticket",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dispense_without_host_auth",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "jackpot_malware_hash_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "jackpot_malware_hash_match",
+   "sources": [
+    "ATM_EDR_Agent",
+    "ThreatIntel_IOC_Feed"
+   ],
+   "min_variants": 2,
+   "window_days": 7
+  },
+  {
+   "attr": "linked_prior_cashout_case",
+   "sources": [
+    "Case_Management_DB",
+    "Consortium_Fraud_DB"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "ATM jackpotting and cash-out alerts"
+}

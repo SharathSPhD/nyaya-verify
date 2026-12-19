@@ -1,0 +1,285 @@
+{
+ "name": "t791_cross_border_remittance_monitoring_791",
+ "theme": "Monitoring of outbound consumer remittances for mule-network, fan-out and sanctions risk, with a de minimis clearance override and a declared-family-relationship mitigant.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "send_amount_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 250000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Remittance_Core"
+  },
+  {
+   "name": "destination_corridor_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "sanctioned_adjacent"
+   ],
+   "pramana": "shabda",
+   "source": "FATF_Jurisdiction_Feed"
+  },
+  {
+   "name": "sender_txn_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Remittance_Core"
+  },
+  {
+   "name": "distinct_beneficiaries_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Remittance_Core"
+  },
+  {
+   "name": "sender_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 240.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Customer_Master"
+  },
+  {
+   "name": "beneficiary_relationship_declared",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Sender_Declaration_Form"
+  },
+  {
+   "name": "mule_network_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Graph_Analytics_Engine"
+  },
+  {
+   "name": "sanctions_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Screening_Engine"
+  },
+  {
+   "name": "beneficiary_adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Media_Screening_Service"
+  }
+ ],
+ "predicate": {
+  "name": "remittance_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "hold_payment_and_file_STR",
+   "not_suspicious": "release_payment"
+  },
+  "escalate": "escalate_to_financial_crime_analyst"
+ },
+ "rules": [
+  {
+   "id": "RM-NEG-DEMINIMIS-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "send_amount_usd",
+     "op": "le",
+     "value": 500
+    },
+    {
+     "attr": "sanctions_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RM-POS-SANCTIONS-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2019-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RM-POS-MULE-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "mule_network_score",
+     "op": "ge",
+     "value": 85
+    },
+    {
+     "attr": "destination_corridor_risk",
+     "op": "in",
+     "value": [
+      "high",
+      "sanctioned_adjacent"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "RM-NEG-FAMILY-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-04-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "beneficiary_relationship_declared",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sender_tenure_months",
+     "op": "ge",
+     "value": 24
+    }
+   ]
+  },
+  {
+   "id": "RM-IND-FANOUT-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "distinct_beneficiaries_30d",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "sender_txn_count_7d",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "RM-IND-FANOUT-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "distinct_beneficiaries_30d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "sender_txn_count_7d",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "RM-IND-ADVERSE-BENEF-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "beneficiary_adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "send_amount_usd",
+     "op": "ge",
+     "value": 2000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctions_hit",
+   "sources": [
+    "OFAC_SDN",
+    "UN_1267_List",
+    "EU_Consolidated_List"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  },
+  {
+   "attr": "beneficiary_adverse_media_hit",
+   "sources": [
+    "Global_Media_Index",
+    "Regional_Press_Archive"
+   ],
+   "min_variants": 2,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "cross-border remittance monitoring"
+}

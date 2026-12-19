@@ -1,0 +1,298 @@
+{
+ "name": "t853_ctr_structuring_alert_triage_853",
+ "theme": "Triage of cash-deposit alerts to decide whether a pattern of sub-$10,000 deposits is deliberate structuring to avoid currency transaction reporting.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_deposits_under_10k_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Teller_Cash_Ledger"
+  },
+  {
+   "name": "aggregate_cash_deposits_7d_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 2000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Teller_Cash_Ledger"
+  },
+  {
+   "name": "distinct_branches_used_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Branch_Txn_Log"
+  },
+  {
+   "name": "third_party_depositor_share",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_and_Teller_Logs"
+  },
+  {
+   "name": "cash_intensive_business_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CDD_File_Repository"
+  },
+  {
+   "name": "teller_evasion_remark_logged",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Teller_Incident_Notes"
+  },
+  {
+   "name": "expected_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Profile_Benchmark"
+  },
+  {
+   "name": "structuring_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "TM_Structuring_Model"
+  },
+  {
+   "name": "prior_sar_or_314a_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Fin_Intel_Matching_Service"
+  }
+ ],
+ "predicate": {
+  "name": "structuring_suspicion",
+  "values": [
+   "structuring_suspected",
+   "no_structuring"
+  ],
+  "decisions": {
+   "structuring_suspected": "refer_to_sar_investigation",
+   "no_structuring": "close_alert_no_action"
+  },
+  "escalate": "route_to_aml_investigations_lead"
+ },
+ "rules": [
+  {
+   "id": "CTR-R01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "cash_deposits_under_10k_count_7d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "aggregate_cash_deposits_7d_usd",
+     "op": "ge",
+     "value": 40000
+    }
+   ]
+  },
+  {
+   "id": "CTR-R01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "cash_deposits_under_10k_count_7d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "aggregate_cash_deposits_7d_usd",
+     "op": "ge",
+     "value": 18000
+    },
+    {
+     "attr": "teller_evasion_remark_logged",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "third_party_depositor_share",
+     "op": "ge",
+     "value": 0.25
+    }
+   ]
+  },
+  {
+   "id": "CTR-R03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "cash_deposits_under_10k_count_7d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "aggregate_cash_deposits_7d_usd",
+     "op": "ge",
+     "value": 30000
+    },
+    {
+     "attr": "distinct_branches_used_7d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "CTR-R04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "no_structuring",
+   "conditions": [
+    {
+     "attr": "cash_intensive_business_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "expected_volume_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "structuring_model_score",
+     "op": "lt",
+     "value": 0.35
+    }
+   ]
+  },
+  {
+   "id": "CTR-R05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-08-15",
+   "effective_to": null,
+   "conclusion": "no_structuring",
+   "conditions": [
+    {
+     "attr": "cash_intensive_business_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "teller_evasion_remark_logged",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "prior_sar_or_314a_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CTR-R06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-07-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "structuring_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "third_party_depositor_share",
+     "op": "ge",
+     "value": 0.4
+    }
+   ]
+  },
+  {
+   "id": "CTR-R07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-12",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "teller_evasion_remark_logged",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "expected_volume_ratio",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_sar_or_314a_match",
+   "sources": [
+    "internal_sar_archive",
+    "fincen_314a_matches",
+    "law_enforcement_inquiry_log"
+   ],
+   "min_variants": 2,
+   "window_days": 540
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "currency transaction report structuring"
+}

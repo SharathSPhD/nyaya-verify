@@ -1,0 +1,356 @@
+{
+ "name": "t582_bribery_corruption_outbound_payment_review_582",
+ "theme": "Review of outbound third-party and intermediary payments for bribery and corruption risk before release, combining PEP, jurisdiction, documentation and peer-deviation signals.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "recipient_is_pep",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PEP_Screening_Service"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AP_ERP_Ledger"
+  },
+  {
+   "name": "vague_consulting_description",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Invoice_Document_Parser"
+  },
+  {
+   "name": "intermediary_dd_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Third_Party_Risk_Model"
+  },
+  {
+   "name": "country_cpi_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Jurisdiction_Reference_Data"
+  },
+  {
+   "name": "payment_to_offshore_account",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Bank_Payment_Gateway"
+  },
+  {
+   "name": "hospitality_register_approved",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Gifts_Hospitality_Register"
+  },
+  {
+   "name": "contract_with_deliverables_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Contract_Management_System"
+  },
+  {
+   "name": "peer_amount_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Benchmark_Engine"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse_Media_Aggregator"
+  },
+  {
+   "name": "prior_investigation_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Compliance_Case_Management"
+  }
+ ],
+ "predicate": {
+  "name": "corruption_risk",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "hold_payment_and_file_internal_corruption_report",
+   "not_suspicious": "release_payment"
+  },
+  "escalate": "refer_to_anti_bribery_compliance_committee"
+ },
+ "rules": [
+  {
+   "id": "BRB-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "recipient_is_pep",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_to_offshore_account",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "contract_with_deliverables_on_file",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BRB-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "hospitality_register_approved",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "le",
+     "value": 500
+    },
+    {
+     "attr": "intermediary_dd_score",
+     "op": "ge",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "BRB-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "country_cpi_score",
+     "op": "lt",
+     "value": 35
+    },
+    {
+     "attr": "vague_consulting_description",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 50000
+    }
+   ]
+  },
+  {
+   "id": "BRB-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_amount_deviation_ratio",
+     "op": "ge",
+     "value": 4.0
+    },
+    {
+     "attr": "payment_to_offshore_account",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BRB-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "contract_with_deliverables_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_amount_deviation_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "country_cpi_score",
+     "op": "ge",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "BRB-006",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_investigation_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "gt",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "BRB-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "intermediary_dd_score",
+     "op": "lt",
+     "value": 40
+    },
+    {
+     "attr": "vague_consulting_description",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BRB-008",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "contract_with_deliverables_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "intermediary_dd_score",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "prior_investigation_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "World_Check",
+    "Dow_Jones_Adverse_Media",
+    "Internal_News_Monitor"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "prior_investigation_hit",
+   "sources": [
+    "Compliance_Case_Management",
+    "Whistleblower_Hotline_Reports"
+   ],
+   "min_variants": 2,
+   "window_days": 1095
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 8,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "bribery and corruption payment review"
+}

@@ -1,0 +1,274 @@
+{
+ "name": "t470_app_scam_payment_hold_review_470",
+ "theme": "Decide whether an outbound faster-payment should be held as a suspected authorised push payment scam or released, using payee history, confirmation-of-payee outcome, live-session telemetry and a scam model score.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payee_account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 7300.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Beneficiary bank onboarding data via consortium feed"
+  },
+  {
+   "name": "cop_match_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "full_match",
+    "partial_match",
+    "no_match",
+    "unavailable"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Confirmation of Payee service"
+  },
+  {
+   "name": "payment_amount_gbp",
+   "type": "float",
+   "min": 0.0,
+   "max": 250000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payments Gateway"
+  },
+  {
+   "name": "payee_prior_payments_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core Banking Transaction History"
+  },
+  {
+   "name": "customer_vulnerability_flag",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "potential",
+    "confirmed"
+   ],
+   "pramana": "shabda",
+   "source": "Customer Vulnerability Register"
+  },
+  {
+   "name": "payment_purpose",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "invoice",
+    "property_purchase",
+    "investment",
+    "family_support",
+    "goods_online",
+    "other"
+   ],
+   "pramana": "shabda",
+   "source": "Customer-declared purpose at payment entry"
+  },
+  {
+   "name": "scam_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "APP Scam Scoring Model v4"
+  },
+  {
+   "name": "payee_mule_intel_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Mule Intelligence Aggregator"
+  },
+  {
+   "name": "active_call_during_session",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Digital Banking Session Telemetry"
+  }
+ ],
+ "predicate": {
+  "name": "app_scam_suspicion",
+  "values": [
+   "scam_suspected",
+   "no_scam_concern"
+  ],
+  "decisions": {
+   "scam_suspected": "Hold payment and contact customer through a verified channel for scam-warning conversation",
+   "no_scam_concern": "Release payment with standard confirmation warning"
+  },
+  "escalate": "Refer to senior APP fraud analyst for manual review before any release or hold decision"
+ },
+ "rules": [
+  {
+   "id": "APP-LIVECALL-HIGHSCORE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "active_call_during_session",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "scam_model_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "APP-TRUSTED-PAYEE-COP",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "no_scam_concern",
+   "conditions": [
+    {
+     "attr": "payee_prior_payments_count",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "cop_match_result",
+     "op": "eq",
+     "value": "full_match"
+    }
+   ]
+  },
+  {
+   "id": "APP-NEWPAYEE-LARGE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "payee_account_age_days",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "payment_amount_gbp",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "APP-NEWPAYEE-LARGE",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "payee_account_age_days",
+     "op": "lt",
+     "value": 14
+    },
+    {
+     "attr": "payment_amount_gbp",
+     "op": "ge",
+     "value": 3000
+    }
+   ]
+  },
+  {
+   "id": "APP-VULNERABLE-HIGHRISK-PURPOSE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "scam_suspected",
+   "conditions": [
+    {
+     "attr": "customer_vulnerability_flag",
+     "op": "in",
+     "value": [
+      "potential",
+      "confirmed"
+     ]
+    },
+    {
+     "attr": "payment_purpose",
+     "op": "in",
+     "value": [
+      "investment",
+      "property_purchase"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "APP-LOWVALUE-CLEAN-PAYEE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "no_scam_concern",
+   "conditions": [
+    {
+     "attr": "payee_mule_intel_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "payment_amount_gbp",
+     "op": "lt",
+     "value": 1000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "payee_mule_intel_hit",
+   "sources": [
+    "Cifas National Fraud Database",
+    "Internal confirmed-mule list",
+    "Inter-bank mule intelligence consortium"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 6,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "authorised push payment scam review"
+}

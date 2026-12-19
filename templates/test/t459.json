@@ -1,0 +1,406 @@
+{
+ "name": "t459_retail_sanctions_name_screening_459",
+ "theme": "Disposition of fuzzy name-screening alerts for retail customers against consolidated sanctions lists, balancing identifier evidence against demographic and history-based clearing signals.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ScreeningEngine"
+  },
+  {
+   "name": "dob_exact_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking_KYC"
+  },
+  {
+   "name": "nationality_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking_KYC"
+  },
+  {
+   "name": "national_id_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ScreeningEngine"
+  },
+  {
+   "name": "residence_sanctioned_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking_KYC"
+  },
+  {
+   "name": "alias_match_only",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ScreeningEngine"
+  },
+  {
+   "name": "name_commonness_percentile",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "NamePopulationBenchmark"
+  },
+  {
+   "name": "age_gap_vs_listing_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 80.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking_KYC"
+  },
+  {
+   "name": "prior_cleared_same_entry",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AlertCaseHistory"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "MediaScreeningVendor"
+  },
+  {
+   "name": "pep_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PEP_Database"
+  },
+  {
+   "name": "relationship_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking_Accounts"
+  },
+  {
+   "name": "transliteration_variant_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ScreeningEngine"
+  },
+  {
+   "name": "kyc_document_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "DocumentVerificationVendor"
+  }
+ ],
+ "predicate": {
+  "name": "sanctions_match",
+  "values": [
+   "true_match",
+   "false_positive"
+  ],
+  "decisions": {
+   "true_match": "Freeze account activity, block pending transactions and refer to the Sanctions Officer for reporting",
+   "false_positive": "Discharge the alert with documented rationale and resume normal processing"
+  },
+  "escalate": "Route to a senior sanctions analyst for manual dual-review before any disposition"
+ },
+ "rules": [
+  {
+   "id": "SCR-ID-EXACT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "national_id_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 85
+    }
+   ]
+  },
+  {
+   "id": "SCR-CLEAR-DEMOG",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "age_gap_vs_listing_years",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "prior_cleared_same_entry",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "kyc_document_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SCR-DOB-NAT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "dob_exact_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "nationality_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 92
+    }
+   ]
+  },
+  {
+   "id": "SCR-COMMON-NAME",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "name_commonness_percentile",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 75
+    },
+    {
+     "attr": "dob_exact_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SCR-NAME-HIGH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "SCR-NAME-HIGH",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 88
+    },
+    {
+     "attr": "nationality_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "alias_match_only",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SCR-IND-JURIS-MEDIA",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "residence_sanctioned_jurisdiction",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SCR-IND-PEP-NAME",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "pep_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "SCR-IND-TENURE-ALIAS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "relationship_tenure_months",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "alias_match_only",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "SCR-IND-TRANSLIT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "transliteration_variant_count",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 85
+    },
+    {
+     "attr": "dob_exact_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "MediaScreeningVendor",
+    "InternalCaseDB",
+    "OfficialGazetteArchive"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 10,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "sanctions name screening of retail customers"
+}

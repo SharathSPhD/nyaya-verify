@@ -31,7 +31,8 @@ def build_gold(case: Case, pack: DomainPack) -> Argument | None:
         e = rec.entry(subject, c.attr)
         hetu.append(Hetu(id=f"h{i}", subject=subject, attr=c.attr, value=e.value,
                          evidence_refs=[e.evidence_id]))
-    rebuttals = [Rebuttal(rule_id=r.id, reason=f"defeated by higher-priority {rule.id}")
+    rebuttals = [Rebuttal(rule_id=r.id, reason=f"defeated by higher-priority {rule.id}",
+                       ground="lower_priority")
                  for r in rules if r.conclusion.value != thesis]
     absence = []
     for piy in pack.absence_requirements:

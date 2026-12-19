@@ -1,0 +1,290 @@
+{
+ "name": "t029_chargeback_friendly_fraud_review_p29",
+ "theme": "Distinguishing friendly fraud (cardholder disputes a charge they authorized or received) from legitimate chargebacks, to decide whether to represent the chargeback or accept it.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "prior_disputes_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dispute_ledger"
+  },
+  {
+   "name": "delivery_confirmed_signed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "carrier_tracking"
+  },
+  {
+   "name": "device_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "device_graph_model"
+  },
+  {
+   "name": "dispute_reason_code",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "fraud_unauthorized",
+    "item_not_received",
+    "not_as_described",
+    "duplicate_charge",
+    "subscription_cancelled"
+   ],
+   "pramana": "shabda",
+   "source": "issuer_dispute_feed"
+  },
+  {
+   "name": "customer_tenure_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "new",
+    "established",
+    "loyal"
+   ],
+   "pramana": "pratyaksha",
+   "source": "crm_customer_master"
+  },
+  {
+   "name": "merchant_vertical",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "digital_goods",
+    "physical_goods",
+    "travel",
+    "subscription"
+   ],
+   "pramana": "pratyaksha",
+   "source": "merchant_registry"
+  },
+  {
+   "name": "refund_issued_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_gateway_refunds"
+  },
+  {
+   "name": "merchant_contact_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "crm_tickets"
+  }
+ ],
+ "predicate": {
+  "name": "friendly_fraud_likelihood",
+  "values": [
+   "friendly_fraud",
+   "legitimate_dispute"
+  ],
+  "decisions": {
+   "friendly_fraud": "represent_chargeback_with_compelling_evidence",
+   "legitimate_dispute": "accept_chargeback_and_refund_cardholder"
+  },
+  "escalate": "route_to_senior_dispute_analyst"
+ },
+ "rules": [
+  {
+   "id": "FF-DELIVERY-DEVICE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "delivery_confirmed_signed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "device_match_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "FF-DELIVERY-DEVICE",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "delivery_confirmed_signed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "device_match_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "dispute_reason_code",
+     "op": "in",
+     "value": [
+      "fraud_unauthorized",
+      "item_not_received"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "LD-LOYAL-CLEAN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "dispute_reason_code",
+     "op": "eq",
+     "value": "fraud_unauthorized"
+    },
+    {
+     "attr": "customer_tenure_tier",
+     "op": "eq",
+     "value": "loyal"
+    },
+    {
+     "attr": "prior_disputes_90d",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "LD-SUB-CANCEL-IGNORED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "dispute_reason_code",
+     "op": "eq",
+     "value": "subscription_cancelled"
+    },
+    {
+     "attr": "merchant_contact_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "refund_issued_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "FF-SERIAL-DISPUTER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "prior_disputes_90d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "merchant_contact_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "FF-NEW-DIGITAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-08-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "customer_tenure_tier",
+     "op": "eq",
+     "value": "new"
+    },
+    {
+     "attr": "merchant_vertical",
+     "op": "eq",
+     "value": "digital_goods"
+    },
+    {
+     "attr": "device_match_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "refund_issued_found",
+   "sources": [
+    "payment_gateway_refunds",
+    "merchant_erp"
+   ],
+   "min_variants": 2,
+   "window_days": 45
+  },
+  {
+   "attr": "merchant_contact_found",
+   "sources": [
+    "crm_tickets",
+    "email_gateway",
+    "call_center_logs"
+   ],
+   "min_variants": 2,
+   "window_days": 60
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "chargeback and friendly-fraud review"
+}

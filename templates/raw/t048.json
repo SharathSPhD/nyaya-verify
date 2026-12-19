@@ -1,0 +1,423 @@
+{
+ "name": "t048_sim_swap_account_takeover_triage_v48",
+ "theme": "Triage of post-SIM-swap activity on retail banking accounts to decide whether the swap is part of an account takeover or a legitimate customer-initiated change.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "hours_since_sim_change",
+   "type": "int",
+   "min": 0.0,
+   "max": 720.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "telco_provisioning_api"
+  },
+  {
+   "name": "sim_change_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail_store",
+    "online_portal",
+    "call_center",
+    "agent_proxy"
+   ],
+   "pramana": "pratyaksha",
+   "source": "telco_crm"
+  },
+  {
+   "name": "id_verification_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "passed_in_person",
+    "passed_document",
+    "failed",
+    "not_performed"
+   ],
+   "pramana": "shabda",
+   "source": "carrier_kyc_attestation"
+  },
+  {
+   "name": "customer_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "new_device_enrolled_after_swap",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "mobile_banking_platform"
+  },
+  {
+   "name": "otp_sms_login_after_swap",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "digital_auth_gateway"
+  },
+  {
+   "name": "new_payee_added_after_swap",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "outbound_pct_of_balance",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "device_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "device_intelligence_engine"
+  },
+  {
+   "name": "behavioral_biometric_match",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "behavioral_biometrics_service"
+  },
+  {
+   "name": "customer_confirmed_swap_via_callback",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "contact_center_callback_log"
+  },
+  {
+   "name": "txn_amount_vs_peer_p95_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_analytics_platform"
+  },
+  {
+   "name": "prior_fraud_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "fraud_case_db"
+  }
+ ],
+ "predicate": {
+  "name": "sim_swap_fraud_suspicion",
+  "values": [
+   "suspected_takeover",
+   "legitimate_swap"
+  ],
+  "decisions": {
+   "suspected_takeover": "freeze_outbound_payments_and_open_fraud_case",
+   "legitimate_swap": "close_alert_and_release_monitoring"
+  },
+  "escalate": "route_to_senior_fraud_analyst_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "SSF-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_takeover",
+   "conditions": [
+    {
+     "attr": "hours_since_sim_change",
+     "op": "le",
+     "value": 24
+    },
+    {
+     "attr": "new_payee_added_after_swap",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "outbound_pct_of_balance",
+     "op": "ge",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "SSF-002",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-06-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspected_takeover",
+   "conditions": [
+    {
+     "attr": "hours_since_sim_change",
+     "op": "le",
+     "value": 72
+    },
+    {
+     "attr": "new_device_enrolled_after_swap",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SSF-002",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspected_takeover",
+   "conditions": [
+    {
+     "attr": "hours_since_sim_change",
+     "op": "le",
+     "value": 48
+    },
+    {
+     "attr": "new_device_enrolled_after_swap",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "device_risk_score",
+     "op": "ge",
+     "value": 600
+    }
+   ]
+  },
+  {
+   "id": "SSF-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "legitimate_swap",
+   "conditions": [
+    {
+     "attr": "customer_confirmed_swap_via_callback",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "id_verification_result",
+     "op": "in",
+     "value": [
+      "passed_in_person",
+      "passed_document"
+     ]
+    },
+    {
+     "attr": "prior_fraud_report_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SSF-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_takeover",
+   "conditions": [
+    {
+     "attr": "sim_change_channel",
+     "op": "eq",
+     "value": "agent_proxy"
+    },
+    {
+     "attr": "behavioral_biometric_match",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "hours_since_sim_change",
+     "op": "le",
+     "value": 48
+    }
+   ]
+  },
+  {
+   "id": "SSF-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "suspected_takeover",
+   "conditions": [
+    {
+     "attr": "device_risk_score",
+     "op": "ge",
+     "value": 750
+    },
+    {
+     "attr": "otp_sms_login_after_swap",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SSF-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_takeover",
+   "conditions": [
+    {
+     "attr": "txn_amount_vs_peer_p95_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "new_payee_added_after_swap",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SSF-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "legitimate_swap",
+   "conditions": [
+    {
+     "attr": "customer_tenure_months",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "behavioral_biometric_match",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "new_payee_added_after_swap",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SSF-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "legitimate_swap",
+   "conditions": [
+    {
+     "attr": "sim_change_channel",
+     "op": "eq",
+     "value": "retail_store"
+    },
+    {
+     "attr": "id_verification_result",
+     "op": "eq",
+     "value": "passed_in_person"
+    },
+    {
+     "attr": "outbound_pct_of_balance",
+     "op": "lt",
+     "value": 20
+    }
+   ]
+  },
+  {
+   "id": "SSF-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-10",
+   "effective_to": null,
+   "conclusion": "suspected_takeover",
+   "conditions": [
+    {
+     "attr": "id_verification_result",
+     "op": "in",
+     "value": [
+      "failed",
+      "not_performed"
+     ]
+    },
+    {
+     "attr": "otp_sms_login_after_swap",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_tenure_months",
+     "op": "lt",
+     "value": 12
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_fraud_report_found",
+   "sources": [
+    "fraud_case_db",
+    "consortium_mule_registry",
+    "carrier_fraud_exchange"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "SIM-swap fraud"
+}

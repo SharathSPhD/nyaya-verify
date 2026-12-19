@@ -1,0 +1,337 @@
+{
+ "name": "t767_pep_screening_onboarding_decision_767",
+ "theme": "Determination of politically exposed person status for new customers at onboarding, balancing database hits, self-declaration, lookback period, and wealth documentation.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "pep_list_name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "PEPScreeningEngine"
+  },
+  {
+   "name": "pep_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "domestic_pep",
+    "foreign_pep",
+    "intl_org_official",
+    "family_or_associate"
+   ],
+   "pramana": "shabda",
+   "source": "ThirdPartyPEPFeed"
+  },
+  {
+   "name": "months_since_leaving_office",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ThirdPartyPEPFeed"
+  },
+  {
+   "name": "declared_pep_self_attestation",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OnboardingPortal"
+  },
+  {
+   "name": "date_of_birth_matches_pep_record",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYCCore"
+  },
+  {
+   "name": "close_associate_graph_link",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "RelationshipGraphModel"
+  },
+  {
+   "name": "expected_monthly_inflow_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OnboardingPortal"
+  },
+  {
+   "name": "source_of_wealth_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "DocumentManagement"
+  },
+  {
+   "name": "pep_registry_hit_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PEPRegistryIndex"
+  },
+  {
+   "name": "sanctions_or_adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaVendor"
+  }
+ ],
+ "predicate": {
+  "name": "pep_status",
+  "values": [
+   "pep_confirmed",
+   "not_pep"
+  ],
+  "decisions": {
+   "pep_confirmed": "apply_enhanced_due_diligence_and_require_senior_management_approval",
+   "not_pep": "proceed_with_standard_due_diligence"
+  },
+  "escalate": "refer_to_compliance_officer_for_manual_pep_determination"
+ },
+ "rules": [
+  {
+   "id": "PEP-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-04-03",
+   "effective_to": null,
+   "conclusion": "not_pep",
+   "conditions": [
+    {
+     "attr": "date_of_birth_matches_pep_record",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "pep_registry_hit_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "declared_pep_self_attestation",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PEP-DECL-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "declared_pep_self_attestation",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "months_since_leaving_office",
+     "op": "le",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "PEP-LOWEXP-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-03-07",
+   "effective_to": null,
+   "conclusion": "not_pep",
+   "conditions": [
+    {
+     "attr": "pep_tier",
+     "op": "eq",
+     "value": "none"
+    },
+    {
+     "attr": "expected_monthly_inflow_usd",
+     "op": "lt",
+     "value": 25000
+    },
+    {
+     "attr": "source_of_wealth_documented",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PEP-ASSOC-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-04",
+   "effective_to": "2025-09-30",
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "close_associate_graph_link",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "pep_list_name_match_score",
+     "op": "ge",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "PEP-ASSOC-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "close_associate_graph_link",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "pep_tier",
+     "op": "in",
+     "value": [
+      "family_or_associate",
+      "domestic_pep",
+      "foreign_pep"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PEP-MATCH-IND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-07-18",
+   "effective_to": null,
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "pep_list_name_match_score",
+     "op": "ge",
+     "value": 88
+    },
+    {
+     "attr": "date_of_birth_matches_pep_record",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PEP-INFLOW-IND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "expected_monthly_inflow_usd",
+     "op": "ge",
+     "value": 250000
+    },
+    {
+     "attr": "source_of_wealth_documented",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "sanctions_or_adverse_media_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PEP-CLR-IND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "not_pep",
+   "conditions": [
+    {
+     "attr": "pep_list_name_match_score",
+     "op": "lt",
+     "value": 60
+    },
+    {
+     "attr": "sanctions_or_adverse_media_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "pep_registry_hit_found",
+   "sources": [
+    "commercial_pep_db",
+    "government_gazette_index",
+    "parliament_member_registry"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  },
+  {
+   "attr": "sanctions_or_adverse_media_found",
+   "sources": [
+    "adverse_media_vendor_db",
+    "court_records_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "PEP screening at onboarding"
+}

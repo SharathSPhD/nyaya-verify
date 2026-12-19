@@ -1,0 +1,411 @@
+{
+ "name": "t506_atm_jackpotting_cashout_review_v506",
+ "theme": "Triage of ATM jackpotting and coordinated cash-out alerts by combining device-level tampering evidence, dispense behaviour, and field-service context.",
+ "subject_kind": "atm_terminal",
+ "attributes": [
+  {
+   "name": "malware_signature_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "edr_endpoint_security"
+  },
+  {
+   "name": "usb_or_external_device_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "atm_peripheral_event_log"
+  },
+  {
+   "name": "cash_dispensed_without_card_auth",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "atm_switch_journal"
+  },
+  {
+   "name": "dispense_count_10min",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "atm_switch_journal"
+  },
+  {
+   "name": "cash_cassette_depletion_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "atm_cash_management_system"
+  },
+  {
+   "name": "atm_cabinet_door_open_event",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "atm_physical_sensor_feed"
+  },
+  {
+   "name": "jackpot_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "terminal_anomaly_model"
+  },
+  {
+   "name": "peer_atm_dispense_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "service_technician_ticket_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "scheduled_visit",
+    "emergency_visit"
+   ],
+   "pramana": "shabda",
+   "source": "field_service_vendor_portal"
+  },
+  {
+   "name": "atm_location_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch_lobby",
+    "offsite_retail",
+    "transit_hub",
+    "drive_up"
+   ],
+   "pramana": "pratyaksha",
+   "source": "asset_registry"
+  },
+  {
+   "name": "cit_replenishment_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "cit_vendor_manifest"
+  },
+  {
+   "name": "mule_card_cluster_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_fraud_case_db"
+  }
+ ],
+ "predicate": {
+  "name": "jackpot_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "take_atm_offline_and_file_sar",
+   "not_suspicious": "close_alert_with_note"
+  },
+  "escalate": "route_to_fraud_investigator"
+ },
+ "rules": [
+  {
+   "id": "R-MALWARE-FORCED-DISPENSE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "malware_signature_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "usb_or_external_device_detected",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_dispensed_without_card_auth",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-VENDOR-SERVICE-WINDOW",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "service_technician_ticket_status",
+     "op": "in",
+     "value": [
+      "scheduled_visit",
+      "emergency_visit"
+     ]
+    },
+    {
+     "attr": "cit_replenishment_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "atm_cabinet_door_open_event",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-CLEAN-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "malware_signature_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "mule_card_cluster_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "jackpot_model_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "dispense_count_10min",
+     "op": "le",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "R-MULE-BURST",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": "2024-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "mule_card_cluster_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dispense_count_10min",
+     "op": "ge",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "R-MULE-BURST",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "mule_card_cluster_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dispense_count_10min",
+     "op": "ge",
+     "value": 28
+    },
+    {
+     "attr": "cash_cassette_depletion_pct",
+     "op": "ge",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "R-HIGH-SCORE-EXPOSED-SITE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "jackpot_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "atm_location_type",
+     "op": "in",
+     "value": [
+      "offsite_retail",
+      "transit_hub"
+     ]
+    },
+    {
+     "attr": "atm_cabinet_door_open_event",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-PEER-OUTLIER-DEPLETION",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "dispense_count_10min",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "cash_cassette_depletion_pct",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "peer_atm_dispense_ratio",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "R-ROUTINE-REPLENISH-LOW-DEPLETION",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cit_replenishment_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_cassette_depletion_pct",
+     "op": "le",
+     "value": 40
+    },
+    {
+     "attr": "peer_atm_dispense_ratio",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "R-BRANCH-LOBBY-BASELINE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "atm_location_type",
+     "op": "eq",
+     "value": "branch_lobby"
+    },
+    {
+     "attr": "peer_atm_dispense_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "jackpot_model_score",
+     "op": "lt",
+     "value": 0.4
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "malware_signature_match",
+   "sources": [
+    "edr_endpoint_security",
+    "vendor_threat_feed",
+    "atm_software_integrity_scanner"
+   ],
+   "min_variants": 2,
+   "window_days": 7
+  },
+  {
+   "attr": "mule_card_cluster_hit",
+   "sources": [
+    "card_fraud_case_db",
+    "consortium_mule_list"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "ATM jackpotting and cash-out alerts"
+}

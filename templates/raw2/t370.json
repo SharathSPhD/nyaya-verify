@@ -1,0 +1,282 @@
+{
+ "name": "t370_synthetic_identity_onboarding_triage_v370",
+ "theme": "Triage of new-account applications for synthetic identity fraud using bureau depth, identity-cluster linkage, device signals and document verification.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "identity_cluster_size",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "link_analysis_graph"
+  },
+  {
+   "name": "device_emulator_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  },
+  {
+   "name": "document_verification_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "pass",
+    "fail",
+    "inconclusive"
+   ],
+   "pramana": "shabda",
+   "source": "idv_vendor_api"
+  },
+  {
+   "name": "credit_file_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed"
+  },
+  {
+   "name": "bureau_tradeline_authorized_user_only",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed"
+  },
+  {
+   "name": "synthetic_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "synthetic_id_ml_model"
+  },
+  {
+   "name": "ssn_issuance_lag_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ssn_verification_service"
+  },
+  {
+   "name": "email_domain_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "email_intelligence_service"
+  },
+  {
+   "name": "applicant_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "online",
+    "mobile_app",
+    "branch",
+    "broker_api"
+   ],
+   "pramana": "pratyaksha",
+   "source": "onboarding_platform"
+  },
+  {
+   "name": "peer_income_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "fraud_consortium_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fraud_consortium_exchange"
+  }
+ ],
+ "predicate": {
+  "name": "synthetic_identity_risk",
+  "values": [
+   "suspected_synthetic",
+   "likely_genuine"
+  ],
+  "decisions": {
+   "suspected_synthetic": "Decline onboarding and open a synthetic identity investigation",
+   "likely_genuine": "Approve onboarding with standard first-90-day monitoring"
+  },
+  "escalate": "Route to senior fraud analyst for manual identity review"
+ },
+ "rules": [
+  {
+   "id": "SYN-LINK-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "identity_cluster_size",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "device_emulator_detected",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "GEN-DEPTH-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "document_verification_result",
+     "op": "eq",
+     "value": "pass"
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "ge",
+     "value": 84
+    },
+    {
+     "attr": "bureau_tradeline_authorized_user_only",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SYN-ML-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-06-15",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "synthetic_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "SYN-SSN-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "ssn_issuance_lag_years",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "email_domain_age_days",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "applicant_channel",
+     "op": "in",
+     "value": [
+      "online",
+      "broker_api"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "GEN-PEER-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "peer_income_deviation_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "fraud_consortium_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SYN-DOC-006",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2021-05-01",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "document_verification_result",
+     "op": "eq",
+     "value": "fail"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "fraud_consortium_hit",
+   "sources": [
+    "fraud_consortium_exchange",
+    "internal_watchlist",
+    "adverse_media_screening"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "synthetic identity onboarding fraud"
+}

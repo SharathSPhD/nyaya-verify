@@ -1,0 +1,280 @@
+{
+ "name": "t297_crs_fatca_offshore_tax_evasion_indicator_review_v297",
+ "theme": "Review of CRS/FATCA self-certification and offshore-flow alerts to decide whether a retail or private-banking customer shows tax-evasion indicators that warrant escalation to tax compliance.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "tax_residency_countries_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 8.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CRS_self_cert_registry"
+  },
+  {
+   "name": "self_cert_mismatch_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CRS_indicia_engine"
+  },
+  {
+   "name": "us_indicia_without_w9",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "FATCA_indicia_engine"
+  },
+  {
+   "name": "offshore_inbound_transfers_12m_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_payments_ledger"
+  },
+  {
+   "name": "evasion_model_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "tax_risk_scoring_model"
+  },
+  {
+   "name": "peer_offshore_flow_percentile",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_segment_analytics"
+  },
+  {
+   "name": "adverse_media_tax_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "screening_vendor_feed"
+  },
+  {
+   "name": "tax_clearance_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "tax_authority_certificate_portal"
+  }
+ ],
+ "predicate": {
+  "name": "tax_evasion_suspicion",
+  "values": [
+   "suspected_evasion",
+   "no_evasion_indicated"
+  ],
+  "decisions": {
+   "suspected_evasion": "file_tax_evasion_referral_and_restrict_account_reporting_review",
+   "no_evasion_indicated": "close_alert_with_documented_rationale"
+  },
+  "escalate": "refer_to_tax_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "TAX-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "offshore_inbound_transfers_12m_usd",
+     "op": "ge",
+     "value": 250000
+    },
+    {
+     "attr": "self_cert_mismatch_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TAX-001",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "offshore_inbound_transfers_12m_usd",
+     "op": "ge",
+     "value": 150000
+    },
+    {
+     "attr": "self_cert_mismatch_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TAX-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "us_indicia_without_w9",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "tax_clearance_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TAX-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "offshore_inbound_transfers_12m_usd",
+     "op": "ge",
+     "value": 500000
+    },
+    {
+     "attr": "peer_offshore_flow_percentile",
+     "op": "ge",
+     "value": 95
+    }
+   ]
+  },
+  {
+   "id": "TAX-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "no_evasion_indicated",
+   "conditions": [
+    {
+     "attr": "tax_clearance_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "evasion_model_score",
+     "op": "le",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "TAX-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "tax_residency_countries_count",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "TAX-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "peer_offshore_flow_percentile",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "adverse_media_tax_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TAX-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "no_evasion_indicated",
+   "conditions": [
+    {
+     "attr": "tax_clearance_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_tax_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_tax_hit",
+   "sources": [
+    "screening_vendor_feed",
+    "internal_case_db",
+    "press_archive"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "tax-evasion indicator review (CRS/FATCA)"
+}

@@ -1,0 +1,398 @@
+{
+ "name": "t893_cross_border_remittance_risk_policy_893",
+ "theme": "Alert review for retail cross-border remittances, distinguishing mule-collector and sanctions-exposed flows from legitimate family support transfers.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "transfer_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 250000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_switch"
+  },
+  {
+   "name": "destination_corridor_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "prohibited_adjacent"
+   ],
+   "pramana": "pratyaksha",
+   "source": "corridor_risk_matrix"
+  },
+  {
+   "name": "sender_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "mobile_app",
+    "agent_network",
+    "web"
+   ],
+   "pramana": "pratyaksha",
+   "source": "channel_gateway"
+  },
+  {
+   "name": "transfers_to_same_beneficiary_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "remittance_ledger"
+  },
+  {
+   "name": "distinct_senders_per_beneficiary_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "remittance_ledger"
+  },
+  {
+   "name": "sender_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 240.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "sender_income_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_income_benchmarking"
+  },
+  {
+   "name": "beneficiary_name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "name_matching_model"
+  },
+  {
+   "name": "sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  },
+  {
+   "name": "documented_family_relationship",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_management_system"
+  },
+  {
+   "name": "purpose_code_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "purpose_classifier"
+  },
+  {
+   "name": "new_device_login",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  },
+  {
+   "name": "prior_cleared_transfers_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "alert_case_history"
+  }
+ ],
+ "predicate": {
+  "name": "remittance_risk",
+  "values": [
+   "high_risk",
+   "low_risk"
+  ],
+  "decisions": {
+   "high_risk": "hold_transfer_and_file_str",
+   "low_risk": "release_transfer"
+  },
+  "escalate": "refer_to_remittance_compliance_lead"
+ },
+ "rules": [
+  {
+   "id": "RM-FAMILY-DOCUMENTED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "documented_family_relationship",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RM-SANCTIONS-HIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-05-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RM-MULE-COLLECTOR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "distinct_senders_per_beneficiary_30d",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "transfers_to_same_beneficiary_7d",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "RM-SEASONED-SENDER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "sender_tenure_months",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "prior_cleared_transfers_90d",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "RM-HIGH-CORRIDOR-AMOUNT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "destination_corridor_risk",
+     "op": "eq",
+     "value": "high"
+    },
+    {
+     "attr": "transfer_amount_usd",
+     "op": "ge",
+     "value": 3000
+    }
+   ]
+  },
+  {
+   "id": "RM-INCOME-DEVIATION-DEVICE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "sender_income_deviation_ratio",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "new_device_login",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RM-PURPOSE-NAME-MISMATCH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-08-15",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "purpose_code_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "beneficiary_name_match_score",
+     "op": "le",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "RM-BRANCH-SMALL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "sender_channel",
+     "op": "eq",
+     "value": "branch"
+    },
+    {
+     "attr": "transfer_amount_usd",
+     "op": "le",
+     "value": 500
+    }
+   ]
+  },
+  {
+   "id": "RM-AGENT-REPEAT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "sender_channel",
+     "op": "eq",
+     "value": "agent_network"
+    },
+    {
+     "attr": "transfers_to_same_beneficiary_7d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "RM-ADVERSE-MEDIA-CORRIDOR",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "destination_corridor_risk",
+     "op": "in",
+     "value": [
+      "medium",
+      "high"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctions_screen_hit",
+   "sources": [
+    "ofac_sdn",
+    "eu_consolidated_list",
+    "un_security_council_list"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  },
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "internal_case_notes"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "cross-border remittance monitoring"
+}

@@ -1,0 +1,394 @@
+{
+ "name": "t511_corporate_counterparty_sanctions_screening_v511",
+ "theme": "Adjudicating sanctions screening alerts on corporate counterparties, combining list-match evidence, ownership look-through, jurisdiction exposure and prior clearance history.",
+ "subject_kind": "counterparty",
+ "attributes": [
+  {
+   "name": "name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fuzzy_name_screening_engine"
+  },
+  {
+   "name": "tax_id_exact_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_list_identifier_index"
+  },
+  {
+   "name": "sanctioned_ownership_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "corporate_registry_ubo_extract"
+  },
+  {
+   "name": "jurisdiction_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "embargoed"
+   ],
+   "pramana": "pratyaksha",
+   "source": "country_risk_master"
+  },
+  {
+   "name": "entity_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "operating_company",
+    "holding_company",
+    "shell_vehicle",
+    "state_owned",
+    "trust"
+   ],
+   "pramana": "shabda",
+   "source": "kyb_onboarding_file"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_aggregator"
+  },
+  {
+   "name": "sanctioned_vessel_link",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "maritime_intelligence_feed"
+  },
+  {
+   "name": "prior_cleared_reviews",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  },
+  {
+   "name": "license_exemption_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "trade_licence_document_store"
+  },
+  {
+   "name": "peer_txn_deviation",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  }
+ ],
+ "predicate": {
+  "name": "sanctions_exposure",
+  "values": [
+   "potential_match",
+   "no_match"
+  ],
+  "decisions": {
+   "potential_match": "freeze_activity_and_open_sanctions_case",
+   "no_match": "release_alert_and_log_clearance"
+  },
+  "escalate": "route_to_sanctions_officer_for_manual_adjudication"
+ },
+ "rules": [
+  {
+   "id": "R-EXACT-ID-HIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "tax_id_exact_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "R-LICENSED-TRUSTED-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "no_match",
+   "conditions": [
+    {
+     "attr": "license_exemption_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_cleared_reviews",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "entity_type",
+     "op": "in",
+     "value": [
+      "operating_company",
+      "state_owned"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-CLEAN-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "no_match",
+   "conditions": [
+    {
+     "attr": "tax_id_exact_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 40
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "sanctioned_vessel_link",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-UBO-50-PCT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "sanctioned_ownership_pct",
+     "op": "ge",
+     "value": 50
+    },
+    {
+     "attr": "license_exemption_on_file",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-OWNERSHIP-OPAQUE-STRUCTURE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "sanctioned_ownership_pct",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "entity_type",
+     "op": "in",
+     "value": [
+      "holding_company",
+      "shell_vehicle",
+      "trust"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-HIGH-RISK-GEO-DEVIATION",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "jurisdiction_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "embargoed"
+     ]
+    },
+    {
+     "attr": "peer_txn_deviation",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "R-NEAR-MATCH-MEDIA",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 75
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "jurisdiction_tier",
+     "op": "ne",
+     "value": "low"
+    }
+   ]
+  },
+  {
+   "id": "R-HISTORY-FP-CLEAR",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "no_match",
+   "conditions": [
+    {
+     "attr": "prior_cleared_reviews",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 85
+    },
+    {
+     "attr": "jurisdiction_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "medium"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-HISTORY-FP-CLEAR",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "no_match",
+   "conditions": [
+    {
+     "attr": "prior_cleared_reviews",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 70
+    },
+    {
+     "attr": "jurisdiction_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "medium"
+     ]
+    },
+    {
+     "attr": "peer_txn_deviation",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_aggregator",
+    "internal_case_archive"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "sanctioned_vessel_link",
+   "sources": [
+    "maritime_intelligence_feed",
+    "port_call_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "sanctions screening of corporate counterparties"
+}

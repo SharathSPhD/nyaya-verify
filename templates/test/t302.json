@@ -1,0 +1,361 @@
+{
+ "name": "t302_atm_jackpotting_cashout_review_302",
+ "theme": "Triage of ATM jackpotting (malware or black-box forced dispense) and coordinated card cash-out alerts, with a maintenance override that closes alerts as benign.",
+ "subject_kind": "atm_terminal",
+ "attributes": [
+  {
+   "name": "dispense_without_host_auth",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "atm_switch_journal"
+  },
+  {
+   "name": "xfs_unusual_command_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "atm_endpoint_security_agent"
+  },
+  {
+   "name": "usb_or_external_device_event",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "atm_device_log"
+  },
+  {
+   "name": "cabinet_door_open_during_dispense",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "atm_sensor_telemetry"
+  },
+  {
+   "name": "atm_service_ticket_open",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "field_service_system"
+  },
+  {
+   "name": "cit_replenishment_within_30min",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "cash_logistics_portal"
+  },
+  {
+   "name": "dispense_count_10min",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "atm_switch_journal"
+  },
+  {
+   "name": "total_cash_dispensed_usd_1h",
+   "type": "float",
+   "min": 0.0,
+   "max": 100000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "atm_switch_journal"
+  },
+  {
+   "name": "cash_out_distinct_cards_2h",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "issuer_processor_feed"
+  },
+  {
+   "name": "foreign_card_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "issuer_processor_feed"
+  },
+  {
+   "name": "jackpot_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "atm_fraud_ml_scoring"
+  },
+  {
+   "name": "peer_atm_dispense_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "threat_intel_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "external_threat_bulletin_feed"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "benign"
+  ],
+  "decisions": {
+   "suspicious": "lock_atm_and_open_fraud_case",
+   "benign": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_atm_fraud_tier2"
+ },
+ "rules": [
+  {
+   "id": "ATM-OVR-MAINT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "benign",
+   "conditions": [
+    {
+     "attr": "atm_service_ticket_open",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cit_replenishment_within_30min",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "xfs_unusual_command_detected",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ATM-JACK-HOSTLESS-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "dispense_without_host_auth",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "xfs_unusual_command_detected",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATM-CASHOUT-MASS-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_out_distinct_cards_2h",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "total_cash_dispensed_usd_1h",
+     "op": "ge",
+     "value": 15000
+    },
+    {
+     "attr": "foreign_card_share_pct",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "ATM-MODEL-PEER-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "jackpot_model_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "peer_atm_dispense_ratio",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "ATM-LOWACT-BENIGN-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "benign",
+   "conditions": [
+    {
+     "attr": "dispense_count_10min",
+     "op": "le",
+     "value": 5
+    },
+    {
+     "attr": "total_cash_dispensed_usd_1h",
+     "op": "le",
+     "value": 1500
+    },
+    {
+     "attr": "jackpot_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "ATM-PHYS-USB-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "usb_or_external_device_event",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cabinet_door_open_during_dispense",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATM-CARDBURST-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-20",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_out_distinct_cards_2h",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "foreign_card_share_pct",
+     "op": "ge",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "ATM-INTEL-HIT-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "threat_intel_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATM-DOMESTIC-NORMAL-09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "benign",
+   "conditions": [
+    {
+     "attr": "foreign_card_share_pct",
+     "op": "lt",
+     "value": 10
+    },
+    {
+     "attr": "peer_atm_dispense_ratio",
+     "op": "lt",
+     "value": 2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "threat_intel_hit",
+   "sources": [
+    "external_threat_bulletin_feed",
+    "card_scheme_issuer_alerts",
+    "internal_fraud_case_db"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "ATM jackpotting and cash-out alerts"
+}

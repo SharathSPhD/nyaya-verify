@@ -1,0 +1,397 @@
+{
+ "name": "t883_insurance_claim_fraud_triage_883",
+ "theme": "Triage incoming property, auto and injury insurance claims to decide which go to the special investigations unit and which can be paid straight through.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "claim_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "auto_collision",
+    "auto_theft",
+    "property_water",
+    "property_fire",
+    "bodily_injury"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Claims_Admin_System"
+  },
+  {
+   "name": "reporting_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "agent_portal",
+    "call_center",
+    "mobile_app",
+    "attorney_submitted"
+   ],
+   "pramana": "pratyaksha",
+   "source": "FNOL_Gateway"
+  },
+  {
+   "name": "days_since_policy_inception",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Policy_Admin_System"
+  },
+  {
+   "name": "claim_amount_to_coverage_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.5,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Policy_Admin_System"
+  },
+  {
+   "name": "network_link_analysis_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Link_Analysis_Engine"
+  },
+  {
+   "name": "repair_estimate_to_regional_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 5.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Estimate_Benchmark_Service"
+  },
+  {
+   "name": "police_report_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Law_Enforcement_Report_Feed"
+  },
+  {
+   "name": "siu_watchlist_party_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SIU_Watchlist_Search"
+  },
+  {
+   "name": "duplicate_claim_for_same_loss_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Claims_History_Search"
+  }
+ ],
+ "predicate": {
+  "name": "claim_fraud_suspicion",
+  "values": [
+   "siu_referral_warranted",
+   "straight_through_eligible"
+  ],
+  "decisions": {
+   "siu_referral_warranted": "refer_claim_to_special_investigations_unit",
+   "straight_through_eligible": "release_claim_to_straight_through_adjudication"
+  },
+  "escalate": "assign_senior_claims_adjuster_review"
+ },
+ "rules": [
+  {
+   "id": "ICF-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "siu_referral_warranted",
+   "conditions": [
+    {
+     "attr": "days_since_policy_inception",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "claim_amount_to_coverage_ratio",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "ICF-02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "siu_referral_warranted",
+   "conditions": [
+    {
+     "attr": "reporting_channel",
+     "op": "eq",
+     "value": "attorney_submitted"
+    },
+    {
+     "attr": "claim_type",
+     "op": "eq",
+     "value": "bodily_injury"
+    },
+    {
+     "attr": "days_since_policy_inception",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "ICF-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "siu_referral_warranted",
+   "conditions": [
+    {
+     "attr": "repair_estimate_to_regional_median_ratio",
+     "op": "ge",
+     "value": 1.6
+    },
+    {
+     "attr": "claim_type",
+     "op": "in",
+     "value": [
+      "auto_collision",
+      "property_water"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ICF-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "siu_referral_warranted",
+   "conditions": [
+    {
+     "attr": "network_link_analysis_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "siu_watchlist_party_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ICF-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "siu_referral_warranted",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_for_same_loss_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_to_coverage_ratio",
+     "op": "ge",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "ICF-06",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "straight_through_eligible",
+   "conditions": [
+    {
+     "attr": "police_report_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "repair_estimate_to_regional_median_ratio",
+     "op": "le",
+     "value": 1.15
+    },
+    {
+     "attr": "days_since_policy_inception",
+     "op": "ge",
+     "value": 365
+    },
+    {
+     "attr": "duplicate_claim_for_same_loss_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ICF-07",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "straight_through_eligible",
+   "conditions": [
+    {
+     "attr": "claim_amount_to_coverage_ratio",
+     "op": "le",
+     "value": 0.1
+    },
+    {
+     "attr": "siu_watchlist_party_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "duplicate_claim_for_same_loss_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "police_report_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ICF-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "siu_referral_warranted",
+   "conditions": [
+    {
+     "attr": "network_link_analysis_score",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "claim_type",
+     "op": "in",
+     "value": [
+      "auto_theft",
+      "property_fire"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ICF-09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "straight_through_eligible",
+   "conditions": [
+    {
+     "attr": "days_since_policy_inception",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "claim_amount_to_coverage_ratio",
+     "op": "le",
+     "value": 0.25
+    },
+    {
+     "attr": "siu_watchlist_party_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ICF-10",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-10-01",
+   "effective_to": null,
+   "conclusion": "straight_through_eligible",
+   "conditions": [
+    {
+     "attr": "reporting_channel",
+     "op": "eq",
+     "value": "mobile_app"
+    },
+    {
+     "attr": "claim_type",
+     "op": "eq",
+     "value": "auto_collision"
+    },
+    {
+     "attr": "repair_estimate_to_regional_median_ratio",
+     "op": "le",
+     "value": 1.0
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "siu_watchlist_party_found",
+   "sources": [
+    "Internal_SIU_Case_DB",
+    "NICB_ISO_ClaimSearch",
+    "State_Fraud_Bureau_Registry"
+   ],
+   "min_variants": 3,
+   "window_days": 1825
+  },
+  {
+   "attr": "duplicate_claim_for_same_loss_found",
+   "sources": [
+    "ISO_ClaimSearch",
+    "Internal_Claims_History"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 10,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "insurance claim fraud triage"
+}

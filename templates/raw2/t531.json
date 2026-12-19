@@ -1,0 +1,325 @@
+{
+ "name": "t531_bribery_corruption_payment_review_v531",
+ "theme": "Review of outbound third-party payments for bribery and corruption risk, covering government-linked payees, intermediaries, gifts and hospitality, and tender-timing anomalies.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payee_is_government_official_linked",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ThirdPartyDueDiligence_DB"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AP_ERP"
+  },
+  {
+   "name": "paid_to_offshore_account",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Treasury_PaymentHub"
+  },
+  {
+   "name": "invoice_supported_by_contract",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Contract_Repository"
+  },
+  {
+   "name": "intermediary_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ThirdPartyRisk_Model"
+  },
+  {
+   "name": "country_cpi_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "TI_CPI_Feed"
+  },
+  {
+   "name": "gift_hospitality_value_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "GiftsRegister"
+  },
+  {
+   "name": "pre_approval_obtained",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Compliance_Approvals"
+  },
+  {
+   "name": "days_since_tender_award",
+   "type": "int",
+   "min": 0.0,
+   "max": 720.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Procurement_System"
+  },
+  {
+   "name": "peer_deviation_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBenchmark_Analytics"
+  },
+  {
+   "name": "whistleblower_report_linked",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "EthicsHotline_Cases"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMedia_Screening"
+  },
+  {
+   "name": "vendor_onboarded_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Vendor_Master"
+  }
+ ],
+ "predicate": {
+  "name": "bribery_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Hold payment and open anti-corruption investigation",
+   "not_suspicious": "Release payment with standard record retention"
+  },
+  "escalate": "Refer to Anti-Corruption Compliance Committee for manual review"
+ },
+ "rules": [
+  {
+   "id": "VYP-PREAPPROVED-DEMINIMIS",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "pre_approval_obtained",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "gift_hospitality_value_usd",
+     "op": "lt",
+     "value": 150
+    }
+   ]
+  },
+  {
+   "id": "VYP-OFFICIAL-OFFSHORE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "payee_is_government_official_linked",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "paid_to_offshore_account",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "VYP-CONTRACTED-INLINE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "invoice_supported_by_contract",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_deviation_pct",
+     "op": "le",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "IND-INTERMEDIARY-HIGHRISK-JURIS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "intermediary_risk_score",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "country_cpi_score",
+     "op": "le",
+     "value": 35
+    }
+   ]
+  },
+  {
+   "id": "IND-NEWVENDOR-LARGE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "vendor_onboarded_days",
+     "op": "lt",
+     "value": 90
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "IND-NEWVENDOR-LARGE",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "vendor_onboarded_days",
+     "op": "lt",
+     "value": 60
+    },
+    {
+     "attr": "peer_deviation_pct",
+     "op": "ge",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "IND-POST-TENDER-LARGE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "days_since_tender_award",
+     "op": "le",
+     "value": 30
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 100000
+    }
+   ]
+  },
+  {
+   "id": "IND-WHISTLEBLOWER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "whistleblower_report_linked",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "AdverseMedia_Screening",
+    "Internal_Investigations_DB",
+    "Regulator_Enforcement_Lists"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "bribery and corruption payment review"
+}

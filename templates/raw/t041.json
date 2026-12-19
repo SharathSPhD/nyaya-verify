@@ -1,0 +1,283 @@
+{
+ "name": "t041_loan_stacking_rapid_multi_lender_review_v41",
+ "theme": "Detect borrowers who take several new credit facilities from different lenders within days, before the bureau reports catch up, so that the new loan is not disbursed against hidden obligations.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "new_tradelines_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed"
+  },
+  {
+   "name": "stacking_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "stacking_ml_scorer"
+  },
+  {
+   "name": "peer_velocity_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "consortium_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "lender_consortium_db"
+  },
+  {
+   "name": "undisclosed_obligation_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "bank_statement_aggregator"
+  },
+  {
+   "name": "product_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "personal_loan",
+    "bnpl",
+    "auto_loan",
+    "credit_card"
+   ],
+   "pramana": "pratyaksha",
+   "source": "loan_origination_system"
+  },
+  {
+   "name": "origination_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "broker",
+    "direct_digital",
+    "partner_api"
+   ],
+   "pramana": "pratyaksha",
+   "source": "loan_origination_system"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "new_to_credit",
+    "thin_file",
+    "established",
+    "prime_longstanding"
+   ],
+   "pramana": "pratyaksha",
+   "source": "core_banking_crm"
+  }
+ ],
+ "predicate": {
+  "name": "stacking_risk",
+  "values": [
+   "stacking_suspected",
+   "no_stacking"
+  ],
+  "decisions": {
+   "stacking_suspected": "hold_disbursement_and_refer_to_fraud_ops",
+   "no_stacking": "release_for_standard_underwriting"
+  },
+  "escalate": "route_to_senior_credit_risk_reviewer"
+ },
+ "rules": [
+  {
+   "id": "STK-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "new_tradelines_30d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "stacking_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "STK-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "new_tradelines_30d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "stacking_model_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "product_type",
+     "op": "in",
+     "value": [
+      "personal_loan",
+      "bnpl"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "STK-002",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "peer_velocity_ratio",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "origination_channel",
+     "op": "in",
+     "value": [
+      "broker",
+      "partner_api"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "STK-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "consortium_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "undisclosed_obligation_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "STK-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "no_stacking",
+   "conditions": [
+    {
+     "attr": "stacking_model_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "new_tradelines_30d",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "STK-005",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "no_stacking",
+   "conditions": [
+    {
+     "attr": "customer_segment",
+     "op": "eq",
+     "value": "prime_longstanding"
+    },
+    {
+     "attr": "consortium_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "undisclosed_obligation_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_hit",
+   "sources": [
+    "experian_cb",
+    "crif_highmark",
+    "internal_los_dedupe"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  },
+  {
+   "attr": "undisclosed_obligation_found",
+   "sources": [
+    "aa_bank_statements",
+    "payroll_feed"
+   ],
+   "min_variants": 2,
+   "window_days": 45
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "loan stacking detection"
+}

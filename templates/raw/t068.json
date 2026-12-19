@@ -1,0 +1,358 @@
+{
+ "name": "t068_outpatient_claims_siu_referral_policy_68",
+ "theme": "Triage of adjudicated outpatient and DME claims flagged by pre-payment analytics to decide whether to refer them to the Special Investigations Unit (SIU) or clear them for payment.",
+ "subject_kind": "claim",
+ "attributes": [
+  {
+   "name": "claim_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_system"
+  },
+  {
+   "name": "peer_billing_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "provider_peer_benchmarking_engine"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "prepayment_fraud_model"
+  },
+  {
+   "name": "services_billed_same_day",
+   "type": "int",
+   "min": 0.0,
+   "max": 80.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_system"
+  },
+  {
+   "name": "exclusion_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "exclusion_screening_service"
+  },
+  {
+   "name": "provider_specialty",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "primary_care",
+    "radiology",
+    "physical_therapy",
+    "dme_supplier",
+    "behavioral_health",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "provider_enrollment_registry"
+  },
+  {
+   "name": "enrollment_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "active",
+    "provisional",
+    "suspended",
+    "revoked"
+   ],
+   "pramana": "pratyaksha",
+   "source": "provider_enrollment_registry"
+  },
+  {
+   "name": "documentation_review_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "supported",
+    "partially_supported",
+    "unsupported"
+   ],
+   "pramana": "shabda",
+   "source": "external_medical_record_reviewer"
+  }
+ ],
+ "predicate": {
+  "name": "billing_fraud_suspicion",
+  "values": [
+   "suspected_fraud",
+   "no_fraud_concern"
+  ],
+  "decisions": {
+   "suspected_fraud": "suspend_payment_and_refer_to_siu",
+   "no_fraud_concern": "release_claim_for_payment"
+  },
+  "escalate": "route_to_senior_investigator_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "SIU-EXCL-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "exclusion_list_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SIU-UNSUP-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "documentation_review_result",
+     "op": "eq",
+     "value": "unsupported"
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "SIU-UNSUP-02",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "documentation_review_result",
+     "op": "eq",
+     "value": "unsupported"
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 10000
+    },
+    {
+     "attr": "enrollment_status",
+     "op": "in",
+     "value": [
+      "provisional",
+      "suspended",
+      "revoked"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SIU-UPCODE-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "peer_billing_zscore",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "services_billed_same_day",
+     "op": "ge",
+     "value": 24
+    }
+   ]
+  },
+  {
+   "id": "SIU-MODEL-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "provider_specialty",
+     "op": "in",
+     "value": [
+      "dme_supplier",
+      "physical_therapy",
+      "behavioral_health"
+     ]
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "SIU-VOLUME-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "services_billed_same_day",
+     "op": "ge",
+     "value": 30
+    },
+    {
+     "attr": "peer_billing_zscore",
+     "op": "ge",
+     "value": 2.0
+    }
+   ]
+  },
+  {
+   "id": "CLR-DOCOK-06",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "no_fraud_concern",
+   "conditions": [
+    {
+     "attr": "documentation_review_result",
+     "op": "eq",
+     "value": "supported"
+    },
+    {
+     "attr": "enrollment_status",
+     "op": "eq",
+     "value": "active"
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.4
+    }
+   ]
+  },
+  {
+   "id": "CLR-OVR-07",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "no_fraud_concern",
+   "conditions": [
+    {
+     "attr": "exclusion_list_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "documentation_review_result",
+     "op": "eq",
+     "value": "supported"
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.1
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "lt",
+     "value": 750
+    }
+   ]
+  },
+  {
+   "id": "CLR-PEER-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "no_fraud_concern",
+   "conditions": [
+    {
+     "attr": "provider_specialty",
+     "op": "in",
+     "value": [
+      "primary_care",
+      "radiology"
+     ]
+    },
+    {
+     "attr": "peer_billing_zscore",
+     "op": "lt",
+     "value": 0.5
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "exclusion_list_hit",
+   "sources": [
+    "OIG_LEIE",
+    "SAM_gov",
+    "state_medicaid_exclusion_list"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "healthcare billing fraud"
+}

@@ -1,0 +1,329 @@
+{
+ "name": "t389_shell_company_ubo_review_v389",
+ "theme": "Beneficial-ownership review of suspected shell companies, weighing opacity structures against documentary proof of real ownership and operations.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "layers_of_ownership",
+   "type": "int",
+   "min": 0.0,
+   "max": 12.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_registry_graph"
+  },
+  {
+   "name": "offshore_jurisdiction_layers",
+   "type": "int",
+   "min": 0.0,
+   "max": 8.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_registry_graph"
+  },
+  {
+   "name": "nominee_director_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "registry_filings_extract"
+  },
+  {
+   "name": "registered_address_shared_company_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "address_intelligence_db"
+  },
+  {
+   "name": "shell_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "shell_detection_model_v4"
+  },
+  {
+   "name": "employee_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "payroll_declaration_upload"
+  },
+  {
+   "name": "ubo_verified_by_notarized_doc",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_document_vault"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "screening_hub"
+  },
+  {
+   "name": "peer_revenue_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "sector_peer_benchmark"
+  },
+  {
+   "name": "months_since_incorporation",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_registry"
+  },
+  {
+   "name": "registry_audited_accounts_filed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_registry"
+  },
+  {
+   "name": "bearer_shares_issued",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_registry"
+  },
+  {
+   "name": "declared_ubo_pct_total",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_onboarding_form"
+  }
+ ],
+ "predicate": {
+  "name": "shell_risk",
+  "values": [
+   "shell_confirmed",
+   "ownership_transparent"
+  ],
+  "decisions": {
+   "shell_confirmed": "freeze_onboarding_and_file_sar",
+   "ownership_transparent": "clear_ubo_review"
+  },
+  "escalate": "route_to_senior_beneficial_ownership_analyst"
+ },
+ "rules": [
+  {
+   "id": "SHELL-BEARER-GAP",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "shell_confirmed",
+   "conditions": [
+    {
+     "attr": "bearer_shares_issued",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "declared_ubo_pct_total",
+     "op": "lt",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "SHELL-OPACITY-CHAIN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-06-15",
+   "effective_to": null,
+   "conclusion": "shell_confirmed",
+   "conditions": [
+    {
+     "attr": "nominee_director_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "layers_of_ownership",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "offshore_jurisdiction_layers",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "registered_address_shared_company_count",
+     "op": "ge",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "TRANSPARENT-DOCUMENTED-OPS",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-06-15",
+   "effective_to": null,
+   "conclusion": "ownership_transparent",
+   "conditions": [
+    {
+     "attr": "ubo_verified_by_notarized_doc",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "registry_audited_accounts_filed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "employee_count",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "months_since_incorporation",
+     "op": "ge",
+     "value": 36
+    }
+   ]
+  },
+  {
+   "id": "TRANSPARENT-CLEAN-SIMPLE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "ownership_transparent",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "shell_model_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "layers_of_ownership",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "SHELL-MODEL-HIGH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "shell_confirmed",
+   "conditions": [
+    {
+     "attr": "shell_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "SHELL-THIN-REVENUE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "shell_confirmed",
+   "conditions": [
+    {
+     "attr": "peer_revenue_ratio",
+     "op": "lt",
+     "value": 0.15
+    },
+    {
+     "attr": "employee_count",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "TRANSPARENT-SEASONED-PEER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-05-01",
+   "effective_to": null,
+   "conclusion": "ownership_transparent",
+   "conditions": [
+    {
+     "attr": "months_since_incorporation",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "peer_revenue_ratio",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check",
+    "internal_watchlist",
+    "adverse_media_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "shell company beneficial-ownership review"
+}

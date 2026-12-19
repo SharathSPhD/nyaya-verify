@@ -1,0 +1,372 @@
+{
+ "name": "t496_ctr_structuring_cash_pattern_review_496",
+ "theme": "Triage of alerts for possible structuring of cash deposits to avoid currency transaction report (CTR) filing, using deposit patterns, customer context, and screening results.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_deposits_7d_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "max_single_cash_deposit_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 200000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "aggregate_cash_5d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "near_threshold_deposit_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_engine"
+  },
+  {
+   "name": "multi_branch_same_day",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail",
+    "cash_intensive_business",
+    "nonprofit",
+    "government_entity"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_profile"
+  },
+  {
+   "name": "cash_source_docs_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_management_system"
+  },
+  {
+   "name": "ml_structuring_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "structuring_model_v3"
+  },
+  {
+   "name": "peer_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "watchlist_screening"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "news_screening_vendor"
+  },
+  {
+   "name": "deposit_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "teller",
+    "atm",
+    "night_drop"
+   ],
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system"
+  },
+  {
+   "name": "account_tenure_band",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "lt_90d",
+    "90d_to_2y",
+    "gt_2y"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_profile"
+  }
+ ],
+ "predicate": {
+  "name": "structuring_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Open case and refer to SAR filing review",
+   "not_suspicious": "Close alert with documented rationale"
+  },
+  "escalate": "Route to senior BSA officer for manual review"
+ },
+ "rules": [
+  {
+   "id": "R-NEARTHRESH-MULTIBRANCH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "near_threshold_deposit_count",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "multi_branch_same_day",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-DOCUMENTED-SOURCE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cash_source_docs_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_segment",
+     "op": "in",
+     "value": [
+      "cash_intensive_business",
+      "nonprofit"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-WATCHLIST-CASH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "watchlist_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "aggregate_cash_5d_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "R-GOV-CLEAR-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "customer_segment",
+     "op": "eq",
+     "value": "government_entity"
+    },
+    {
+     "attr": "watchlist_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-ML-HIGH-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "ml_structuring_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "R-VELOCITY-AGG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "aggregate_cash_5d_usd",
+     "op": "ge",
+     "value": 10000
+    },
+    {
+     "attr": "cash_deposits_7d_count",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "R-VELOCITY-AGG",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "aggregate_cash_5d_usd",
+     "op": "ge",
+     "value": 15000
+    },
+    {
+     "attr": "cash_deposits_7d_count",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "R-NEW-ACCT-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "account_tenure_band",
+     "op": "eq",
+     "value": "lt_90d"
+    }
+   ]
+  },
+  {
+   "id": "R-LOW-PEER-SMALL-CASH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "max_single_cash_deposit_usd",
+     "op": "lt",
+     "value": 3000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "news_screening_vendor",
+    "internal_case_notes_db",
+    "fincen_314b_responses"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  },
+  {
+   "attr": "watchlist_hit",
+   "sources": [
+    "ofac_screening",
+    "internal_watchlist",
+    "fincen_314a_list"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 9,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "currency transaction report structuring"
+}

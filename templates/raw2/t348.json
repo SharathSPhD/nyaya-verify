@@ -1,0 +1,357 @@
+{
+ "name": "t348_crs_fatca_tax_evasion_indicator_review_348",
+ "theme": "Review of CRS/FATCA self-certification, indicia and offshore-flow alerts to decide whether an account shows tax-evasion indicators.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "tax_residency_changes_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CRS_SelfCert_Registry"
+  },
+  {
+   "name": "us_indicia_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "FATCA_Indicia_Engine"
+  },
+  {
+   "name": "w8_w9_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Tax_Document_Vault"
+  },
+  {
+   "name": "offshore_cash_deposits_90d",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core_Banking_Ledger"
+  },
+  {
+   "name": "offshore_haven_transfer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Flow_Analytics_Platform"
+  },
+  {
+   "name": "foreign_authority_inquiry_open",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Regulatory_Correspondence_Log"
+  },
+  {
+   "name": "crs_self_cert_valid",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CRS_SelfCert_Registry"
+  },
+  {
+   "name": "tin_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "valid",
+    "missing",
+    "invalid_format",
+    "exempt_documented"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Tax_Document_Vault"
+  },
+  {
+   "name": "peer_deviation_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Group_Benchmarking"
+  },
+  {
+   "name": "tax_evasion_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Tax_Risk_Model_v4"
+  },
+  {
+   "name": "reactivated_after_dormancy",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Account_Lifecycle_System"
+  },
+  {
+   "name": "tax_clearance_letter_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Tax_Document_Vault"
+  },
+  {
+   "name": "treaty_exempt_entity",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Entity_Classification_Registry"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse_Media_Screening"
+  }
+ ],
+ "predicate": {
+  "name": "tax_evasion_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "File internal tax-evasion referral and queue for CRS/FATCA reporting review",
+   "not_suspicious": "Close alert with no referral and retain rationale in case file"
+  },
+  "escalate": "Escalate to tax compliance officer for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "TX-EXEMPT-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "tin_status",
+     "op": "eq",
+     "value": "exempt_documented"
+    },
+    {
+     "attr": "treaty_exempt_entity",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TX-OFFSHORE-FLOW",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "offshore_haven_transfer_ratio",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "offshore_cash_deposits_90d",
+     "op": "ge",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "TX-CLEAN-CERT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "crs_self_cert_valid",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "tax_clearance_letter_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "tax_residency_changes_12m",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "TX-INQUIRY-NOTIN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-03-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "foreign_authority_inquiry_open",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "tin_status",
+     "op": "in",
+     "value": [
+      "missing",
+      "invalid_format"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TX-MODEL-HIGH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "tax_evasion_model_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "TX-US-INDICIA-GAP",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "us_indicia_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "w8_w9_on_file",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "tax_residency_changes_12m",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "TX-DORMANT-REACT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "reactivated_after_dormancy",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_deviation_score",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "TX-PEER-NORMAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_score",
+     "op": "le",
+     "value": 2
+    },
+    {
+     "attr": "crs_self_cert_valid",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check",
+    "internal_adverse_db",
+    "news_aggregator"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "tax-evasion indicator review (CRS/FATCA)"
+}

@@ -1,0 +1,401 @@
+{
+ "name": "t070_insider_trading_alert_triage_mnpi_window_v70",
+ "theme": "Triage of equity trade surveillance alerts for possible trading on material non-public information (MNPI) by employees and insiders around corporate events.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "days_to_material_event",
+   "type": "int",
+   "min": 0.0,
+   "max": 90.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trade_surveillance_db"
+  },
+  {
+   "name": "notional_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_management_system"
+  },
+  {
+   "name": "on_insider_list",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "insider_list_registry"
+  },
+  {
+   "name": "preclearance_approved",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "compliance_preclearance_system"
+  },
+  {
+   "name": "under_10b5_1_plan",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trading_plan_registry"
+  },
+  {
+   "name": "position_pct_of_adv",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "market_data_warehouse"
+  },
+  {
+   "name": "anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "surveillance_ml_engine"
+  },
+  {
+   "name": "peer_volume_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmark_engine"
+  },
+  {
+   "name": "whistleblower_tip",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ethics_hotline_cases"
+  },
+  {
+   "name": "employee_role",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "executive",
+    "finance_staff",
+    "legal_staff",
+    "it_staff",
+    "other_staff",
+    "external_contractor"
+   ],
+   "pramana": "pratyaksha",
+   "source": "hr_system"
+  },
+  {
+   "name": "comms_mnpi_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "comms_surveillance_lexicon"
+  },
+  {
+   "name": "related_party_trade_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_relationship_graph"
+  },
+  {
+   "name": "first_time_in_issuer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trade_surveillance_db"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_suspicious_activity_report_and_restrict_account",
+   "not_suspicious": "close_alert_with_rationale"
+  },
+  "escalate": "refer_to_compliance_committee"
+ },
+ "rules": [
+  {
+   "id": "INS-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "under_10b5_1_plan",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "preclearance_approved",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "whistleblower_tip",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "comms_mnpi_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "INS-HIT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "on_insider_list",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "days_to_material_event",
+     "op": "le",
+     "value": 5
+    },
+    {
+     "attr": "notional_usd",
+     "op": "ge",
+     "value": 250000
+    },
+    {
+     "attr": "preclearance_approved",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "INS-TIP-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "whistleblower_tip",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "comms_mnpi_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "days_to_material_event",
+     "op": "le",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "INS-CLR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "preclearance_approved",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "anomaly_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "related_party_trade_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "position_pct_of_adv",
+     "op": "lt",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "INS-ANM-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "anomaly_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "peer_volume_zscore",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "days_to_material_event",
+     "op": "le",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "INS-ROL-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "employee_role",
+     "op": "in",
+     "value": [
+      "executive",
+      "finance_staff",
+      "legal_staff"
+     ]
+    },
+    {
+     "attr": "first_time_in_issuer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "position_pct_of_adv",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "INS-VOL-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_zscore",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "notional_usd",
+     "op": "ge",
+     "value": 500000
+    },
+    {
+     "attr": "days_to_material_event",
+     "op": "le",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "INS-VOL-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_zscore",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "notional_usd",
+     "op": "ge",
+     "value": 1000000
+    },
+    {
+     "attr": "days_to_material_event",
+     "op": "le",
+     "value": 20
+    },
+    {
+     "attr": "related_party_trade_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "related_party_trade_found",
+   "sources": [
+    "comms_archive",
+    "beneficial_ownership_db",
+    "kyc_relationship_graph"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 8,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "insider trading surveillance"
+}

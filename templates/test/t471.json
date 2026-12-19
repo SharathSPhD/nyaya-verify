@@ -1,0 +1,318 @@
+{
+ "name": "t471_mule_account_pass_through_review_471",
+ "theme": "Triage of alerts on retail accounts suspected of being money mule accounts, based on pass-through flows, sender fan-in, device sharing, model score and KYC standing.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "pass_through_ratio_48h",
+   "type": "float",
+   "min": 0.0,
+   "max": 2.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "distinct_senders_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "shared_device_accounts",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 12000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "mule_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "mule_ml_scoring_engine"
+  },
+  {
+   "name": "peer_cash_out_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "kyc_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified",
+    "pending",
+    "expired",
+    "mismatch"
+   ],
+   "pramana": "shabda",
+   "source": "kyc_document_vault"
+  },
+  {
+   "name": "mule_network_link_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_mule_registry"
+  }
+ ],
+ "predicate": {
+  "name": "mule_suspicion",
+  "values": [
+   "likely_mule",
+   "not_mule"
+  ],
+  "decisions": {
+   "likely_mule": "Place outbound restriction on the account and file a suspicious transaction report",
+   "not_mule": "Close the alert with no action and record the rationale"
+  },
+  "escalate": "Route to a senior financial-crime analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "MU-NEG-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 2000
+    },
+    {
+     "attr": "kyc_status",
+     "op": "eq",
+     "value": "verified"
+    },
+    {
+     "attr": "mule_network_link_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "MU-POS-FLOW-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "likely_mule",
+   "conditions": [
+    {
+     "attr": "pass_through_ratio_48h",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "distinct_senders_7d",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "shared_device_accounts",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "MU-NEG-PROFILE-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "mule_model_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "kyc_status",
+     "op": "eq",
+     "value": "verified"
+    },
+    {
+     "attr": "peer_cash_out_zscore",
+     "op": "lt",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "MU-POS-NET-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "likely_mule",
+   "conditions": [
+    {
+     "attr": "mule_network_link_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mule_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "MU-IND-AGE-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "likely_mule",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "distinct_senders_7d",
+     "op": "ge",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "MU-IND-AGE-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "likely_mule",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 45
+    },
+    {
+     "attr": "distinct_senders_7d",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "pass_through_ratio_48h",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "MU-IND-ZSCORE-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "likely_mule",
+   "conditions": [
+    {
+     "attr": "peer_cash_out_zscore",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "kyc_status",
+     "op": "in",
+     "value": [
+      "expired",
+      "mismatch"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "MU-IND-LOWRISK-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "shared_device_accounts",
+     "op": "le",
+     "value": 1
+    },
+    {
+     "attr": "distinct_senders_7d",
+     "op": "le",
+     "value": 5
+    },
+    {
+     "attr": "pass_through_ratio_48h",
+     "op": "lt",
+     "value": 0.4
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "mule_network_link_found",
+   "sources": [
+    "consortium_mule_registry",
+    "internal_case_db",
+    "fiu_shared_typologies"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "mule account detection"
+}

@@ -1,0 +1,311 @@
+{
+ "name": "t576_check_deposit_fraud_triage_576",
+ "theme": "Triage of suspected counterfeit, altered, or duplicate-presented check deposits across mobile, ATM, and teller channels before funds are released.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "deposit_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 250000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "micr_line_valid",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "check_imaging_platform"
+  },
+  {
+   "name": "image_alteration_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "image_forensics_model"
+  },
+  {
+   "name": "endorsement_name_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ocr_endorsement_reader"
+  },
+  {
+   "name": "deposit_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mobile_rdc",
+    "atm",
+    "branch_teller",
+    "mail"
+   ],
+   "pramana": "pratyaksha",
+   "source": "channel_gateway"
+  },
+  {
+   "name": "payer_confirmation_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "confirmed",
+    "unconfirmed",
+    "denied",
+    "not_requested"
+   ],
+   "pramana": "shabda",
+   "source": "paying_bank_verification_desk"
+  },
+  {
+   "name": "positive_pay_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "issuer_positive_pay_file"
+  },
+  {
+   "name": "duplicate_presentment_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "check_image_dedup_db"
+  },
+  {
+   "name": "prior_returned_items_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "returns_ledger"
+  },
+  {
+   "name": "funds_withdrawn_pct_24h",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "peer_deposit_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  }
+ ],
+ "predicate": {
+  "name": "fraud_suspicion",
+  "values": [
+   "suspected_fraud",
+   "not_suspected"
+  ],
+  "decisions": {
+   "suspected_fraud": "place_extended_hold_and_open_investigation",
+   "not_suspected": "release_funds_per_standard_availability"
+  },
+  "escalate": "route_to_senior_fraud_analyst_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "CDF-CONF-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspected",
+   "conditions": [
+    {
+     "attr": "payer_confirmation_status",
+     "op": "eq",
+     "value": "confirmed"
+    },
+    {
+     "attr": "positive_pay_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "duplicate_presentment_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CDF-DUP-PRESENT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "duplicate_presentment_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "deposit_channel",
+     "op": "in",
+     "value": [
+      "mobile_rdc",
+      "atm"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CDF-IMG-TAMPER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "image_alteration_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "micr_line_valid",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CDF-SEASONED-LOW",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspected",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 1825
+    },
+    {
+     "attr": "prior_returned_items_90d",
+     "op": "eq",
+     "value": 0
+    },
+    {
+     "attr": "peer_deposit_ratio",
+     "op": "le",
+     "value": 2.0
+    }
+   ]
+  },
+  {
+   "id": "CDF-NEW-DRAIN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "funds_withdrawn_pct_24h",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "deposit_channel",
+     "op": "eq",
+     "value": "mobile_rdc"
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "CDF-ENDORSE-OUTSIZE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-20",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "endorsement_name_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "deposit_amount_usd",
+     "op": "ge",
+     "value": 5000
+    },
+    {
+     "attr": "peer_deposit_ratio",
+     "op": "ge",
+     "value": 5.0
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "duplicate_presentment_found",
+   "sources": [
+    "check_image_dedup_db",
+    "interbank_presentment_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "check deposit fraud"
+}

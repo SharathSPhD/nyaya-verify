@@ -1,0 +1,339 @@
+{
+ "name": "t153_retail_sanctions_name_screening_alert_disposition_v153",
+ "theme": "Disposition of fuzzy name-match alerts raised when screening retail customers against consolidated sanctions lists, separating true matches from false positives.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "FuzzyNameMatcher"
+  },
+  {
+   "name": "dob_match",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "exact",
+    "partial",
+    "mismatch",
+    "unavailable"
+   ],
+   "pramana": "pratyaksha",
+   "source": "CoreBanking_CIF"
+  },
+  {
+   "name": "nationality_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking_CIF"
+  },
+  {
+   "name": "list_source",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "OFAC_SDN",
+    "UN_consolidated",
+    "EU_consolidated",
+    "UK_OFSI",
+    "other_local"
+   ],
+   "pramana": "pratyaksha",
+   "source": "SanctionsListManager"
+  },
+  {
+   "name": "id_document_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_DocumentStore"
+  },
+  {
+   "name": "customer_age_years",
+   "type": "int",
+   "min": 18.0,
+   "max": 110.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking_CIF"
+  },
+  {
+   "name": "age_gap_to_listed_entry_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "SanctionsListManager"
+  },
+  {
+   "name": "prior_alert_cleared_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CaseManagement"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "NewsScreeningVendor"
+  },
+  {
+   "name": "alias_hit_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AliasSearchEngine"
+  },
+  {
+   "name": "customer_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "anumana",
+   "source": "CustomerRiskScoringModel"
+  },
+  {
+   "name": "resides_in_sanctioned_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking_CIF"
+  }
+ ],
+ "predicate": {
+  "name": "sanctions_match",
+  "values": [
+   "true_match",
+   "false_positive"
+  ],
+  "decisions": {
+   "true_match": "freeze_accounts_and_file_sanctions_report",
+   "false_positive": "close_alert_with_documented_rationale"
+  },
+  "escalate": "escalate_to_sanctions_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "SCR-ID-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "id_document_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dob_match",
+     "op": "eq",
+     "value": "exact"
+    }
+   ]
+  },
+  {
+   "id": "SCR-DOB-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "dob_match",
+     "op": "eq",
+     "value": "mismatch"
+    },
+    {
+     "attr": "nationality_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SCR-SCORE-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 92
+    },
+    {
+     "attr": "list_source",
+     "op": "in",
+     "value": [
+      "OFAC_SDN",
+      "UN_consolidated"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SCR-MEDIA-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "resides_in_sanctioned_jurisdiction",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SCR-ALIAS-005",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "alias_hit_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 75
+    }
+   ]
+  },
+  {
+   "id": "SCR-PRIOR-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-06-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "prior_alert_cleared_count",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "SCR-PRIOR-006",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "prior_alert_cleared_count",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "eq",
+     "value": "low"
+    }
+   ]
+  },
+  {
+   "id": "SCR-AGEGAP-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "age_gap_to_listed_entry_years",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "id_document_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "alias_hit_found",
+   "sources": [
+    "OFAC_SDN",
+    "UN_consolidated",
+    "EU_consolidated"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "sanctions name screening of retail customers"
+}

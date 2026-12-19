@@ -1,0 +1,292 @@
+{
+ "name": "t213_cnp_authorisation_device_and_authentication_screen",
+ "theme": "Real-time authorisation screening of card-not-present e-commerce transactions using 3-D Secure outcome, device blocklist evidence, velocity and peer-relative spend.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "threeds_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "authenticated",
+    "attempted",
+    "failed",
+    "not_enrolled",
+    "not_performed"
+   ],
+   "pramana": "pratyaksha",
+   "source": "3DS_Access_Control_Server"
+  },
+  {
+   "name": "merchant_category_group",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "digital_goods",
+    "travel",
+    "luxury_retail",
+    "grocery_household",
+    "gambling",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Acquirer_Authorisation_Feed"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Realtime_Fraud_Scoring_Engine"
+  },
+  {
+   "name": "txn_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Card_Authorisation_Switch"
+  },
+  {
+   "name": "txns_last_hour",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Velocity_Counter_Store"
+  },
+  {
+   "name": "billing_shipping_distance_km",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Address_Geocoding_Service"
+  },
+  {
+   "name": "stored_credential_token_present",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Token_Vault"
+  },
+  {
+   "name": "amount_vs_peer_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Cohort_Analytics"
+  },
+  {
+   "name": "device_blocklist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Consortium_Device_Intelligence"
+  }
+ ],
+ "predicate": {
+  "name": "cnp_fraud_assessment",
+  "values": [
+   "fraud_likely",
+   "fraud_unlikely"
+  ],
+  "decisions": {
+   "fraud_likely": "decline_authorisation",
+   "fraud_unlikely": "approve_authorisation"
+  },
+  "escalate": "route_to_manual_fraud_review_queue"
+ },
+ "rules": [
+  {
+   "id": "CNP-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "fraud_unlikely",
+   "conditions": [
+    {
+     "attr": "threeds_result",
+     "op": "eq",
+     "value": "authenticated"
+    },
+    {
+     "attr": "device_blocklist_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.25
+    }
+   ]
+  },
+  {
+   "id": "CNP-BLK-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-09-15",
+   "effective_to": null,
+   "conclusion": "fraud_likely",
+   "conditions": [
+    {
+     "attr": "device_blocklist_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "threeds_result",
+     "op": "in",
+     "value": [
+      "failed",
+      "not_enrolled",
+      "not_performed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CNP-TOK-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-05-10",
+   "effective_to": null,
+   "conclusion": "fraud_unlikely",
+   "conditions": [
+    {
+     "attr": "stored_credential_token_present",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "txn_amount_usd",
+     "op": "lt",
+     "value": 150
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.4
+    }
+   ]
+  },
+  {
+   "id": "CNP-VEL-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-11-01",
+   "effective_to": null,
+   "conclusion": "fraud_likely",
+   "conditions": [
+    {
+     "attr": "txns_last_hour",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "merchant_category_group",
+     "op": "in",
+     "value": [
+      "digital_goods",
+      "gambling"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CNP-GEO-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-20",
+   "effective_to": null,
+   "conclusion": "fraud_likely",
+   "conditions": [
+    {
+     "attr": "billing_shipping_distance_km",
+     "op": "gt",
+     "value": 2000
+    },
+    {
+     "attr": "amount_vs_peer_median_ratio",
+     "op": "gt",
+     "value": 4
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "CNP-GRC-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-02-03",
+   "effective_to": null,
+   "conclusion": "fraud_unlikely",
+   "conditions": [
+    {
+     "attr": "merchant_category_group",
+     "op": "eq",
+     "value": "grocery_household"
+    },
+    {
+     "attr": "amount_vs_peer_median_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "device_blocklist_hit",
+   "sources": [
+    "consortium_device_db",
+    "internal_blocklist",
+    "chargeback_history_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "card-not-present fraud authorisation"
+}

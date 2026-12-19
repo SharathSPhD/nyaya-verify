@@ -1,0 +1,307 @@
+{
+ "name": "t429_bribery_payment_review_cash_official_vs_documented_poli",
+ "theme": "Review of outbound third-party payments for bribery and corruption risk, balancing hard red flags (cash-like payments to officials) against documented, legally pre-approved low-commission payments.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payee_pep_linked",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PEP_Screening_System"
+  },
+  {
+   "name": "official_relationship",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "indirect",
+    "direct"
+   ],
+   "pramana": "shabda",
+   "source": "Third_Party_Due_Diligence_Questionnaire"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payments_Ledger"
+  },
+  {
+   "name": "destination_cpi_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Transparency_CPI_Feed"
+  },
+  {
+   "name": "intermediary_commission_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Contract_Management_System"
+  },
+  {
+   "name": "has_supporting_invoice",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Accounts_Payable_DMS"
+  },
+  {
+   "name": "facilitation_keyword_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payment_Memo_Text_Scanner"
+  },
+  {
+   "name": "pre_approved_by_legal",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Legal_Approval_Workflow"
+  },
+  {
+   "name": "payment_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "wire",
+    "card",
+    "check",
+    "cash_equivalent",
+    "bearer_instrument"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Treasury_Payment_Gateway"
+  },
+  {
+   "name": "peer_amount_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Group_Analytics"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse_Media_Aggregator"
+  },
+  {
+   "name": "bribery_model_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ABC_Risk_Scoring_Model"
+  }
+ ],
+ "predicate": {
+  "name": "bribery_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Hold payment and open anti-bribery investigation case",
+   "not_suspicious": "Release payment and log review as cleared"
+  },
+  "escalate": "Route to Chief Compliance Officer for manual anti-corruption review"
+ },
+ "rules": [
+  {
+   "id": "ABC-CASH-OFFICIAL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "official_relationship",
+     "op": "eq",
+     "value": "direct"
+    },
+    {
+     "attr": "payment_channel",
+     "op": "in",
+     "value": [
+      "cash_equivalent",
+      "bearer_instrument"
+     ]
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "ABC-DOCUMENTED-APPROVED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "has_supporting_invoice",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "pre_approved_by_legal",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "intermediary_commission_pct",
+     "op": "le",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "ABC-DE-MINIMIS-CLEAN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "payment_amount_usd",
+     "op": "le",
+     "value": 500
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "bribery_model_score",
+     "op": "le",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "ABC-HIGHRISK-COMMISSION",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "destination_cpi_score",
+     "op": "lt",
+     "value": 40
+    },
+    {
+     "attr": "intermediary_commission_pct",
+     "op": "gt",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "ABC-HIGHRISK-COMMISSION",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "destination_cpi_score",
+     "op": "lt",
+     "value": 45
+    },
+    {
+     "attr": "intermediary_commission_pct",
+     "op": "gt",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "ABC-FACILITATION-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "facilitation_keyword_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_amount_deviation_ratio",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "global_news_db",
+    "enforcement_actions_db",
+    "litigation_records_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "bribery and corruption payment review"
+}

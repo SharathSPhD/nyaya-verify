@@ -5,7 +5,7 @@ import random
 from datetime import timedelta
 
 from ..core.facts import resolve_record
-from ..core.model import Argument, Case, Evidence, Hetu, Rebuttal, RuleRef
+from ..core.model import Argument, Case, Evidence, Hetu, Nigamana, Rebuttal, RuleRef
 from ..core.pack import DomainPack
 from .faults import _copy, _inject_satisfying, _opposing, _still_only, satisfying_value
 
@@ -63,9 +63,9 @@ def reordered(case, arg, pack, rng):
     return case, arg
 
 
-@decoy("rebutted_counter")
-def rebutted_counter(case, arg, pack, rng):
-    """An equal-priority counter-rule holds but the agent rebuts it explicitly: not a fault."""
+@decoy("escalated_counter")
+def escalated_counter(case, arg, pack, rng):
+    """An equal-priority counter-rule holds and the agent escalates: the correct handling (review B2)."""
     from .faults import _cited
     cited = _cited(arg, pack)
     for r in _opposing(arg, pack, case, lambda r: r.priority == cited.priority):
@@ -80,7 +80,11 @@ def rebutted_counter(case, arg, pack, rng):
                     and x.satisfied_by(facts) and x.conclusion.predicate == cited.conclusion.predicate]
         if stronger or not _still_only(c2, a2, pack, [r]):
             continue
-        a2.rebuttals.append(Rebuttal(rule_id=r.id, reason="analyst documented why it does not apply"))
+        subj = a2.pratijna.subject                 # a decoy must stay sound: injected evidence
+        if any(rec.value(a.subject or subj, a.pratiyogin) for a in a2.absence_claims):
+            continue                               # must not contradict a claimed absence
+        a2.nigamana = Nigamana(decision=pack.escalate_decision)
+        a2.narrative = "Equal-priority counter-rule holds; escalated for adjudication."
         return c2, a2
     return None
 

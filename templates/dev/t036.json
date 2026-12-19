@@ -1,0 +1,316 @@
+{
+ "name": "t036_sar_narrative_eligibility_review_v36",
+ "theme": "Decide whether a flagged retail or small-business account relationship has enough documented suspicion to proceed to SAR narrative drafting, with a firm override for cases supported by verified legitimate-source documentation.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "structuring_pattern_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_engine"
+  },
+  {
+   "name": "cash_deposits_30d_total",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "model_typology_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "typology_ml_scoring_service"
+  },
+  {
+   "name": "peer_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening_vendor"
+  },
+  {
+   "name": "documented_legitimate_source",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_document_repository"
+  },
+  {
+   "name": "customer_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "pep_high"
+   ],
+   "pramana": "pratyaksha",
+   "source": "customer_risk_rating_system"
+  },
+  {
+   "name": "alert_origin",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "rule_scenario",
+    "model_alert",
+    "employee_referral",
+    "law_enforcement_request"
+   ],
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  }
+ ],
+ "predicate": {
+  "name": "sar_eligibility",
+  "values": [
+   "sar_eligible",
+   "not_sar_eligible"
+  ],
+  "decisions": {
+   "sar_eligible": "open_sar_narrative_drafting_task",
+   "not_sar_eligible": "close_alert_with_documented_rationale"
+  },
+  "escalate": "refer_to_bsa_officer_for_manual_determination"
+ },
+ "rules": [
+  {
+   "id": "SAR-STRUCT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "sar_eligible",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposits_30d_total",
+     "op": "ge",
+     "value": 20000
+    }
+   ]
+  },
+  {
+   "id": "SAR-STRUCT-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "sar_eligible",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposits_30d_total",
+     "op": "ge",
+     "value": 15000
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "ne",
+     "value": "low"
+    }
+   ]
+  },
+  {
+   "id": "SAR-LEA-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "sar_eligible",
+   "conditions": [
+    {
+     "attr": "alert_origin",
+     "op": "eq",
+     "value": "law_enforcement_request"
+    },
+    {
+     "attr": "model_typology_score",
+     "op": "ge",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "NOSAR-DOC-OVR-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_sar_eligible",
+   "conditions": [
+    {
+     "attr": "documented_legitimate_source",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "alert_origin",
+     "op": "ne",
+     "value": "law_enforcement_request"
+    },
+    {
+     "attr": "structuring_pattern_flag",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SAR-MODEL-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "sar_eligible",
+   "conditions": [
+    {
+     "attr": "model_typology_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "NOSAR-LOWRISK-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_sar_eligible",
+   "conditions": [
+    {
+     "attr": "customer_risk_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "medium"
+     ]
+    },
+    {
+     "attr": "cash_deposits_30d_total",
+     "op": "lt",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "SAR-MEDIA-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "sar_eligible",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "pep_high"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "NOSAR-PEER-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "not_sar_eligible",
+   "conditions": [
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "lt",
+     "value": 1.5
+    },
+    {
+     "attr": "model_typology_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_screening_vendor",
+    "sanctions_watchlist_db",
+    "internal_case_history"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "SAR narrative eligibility review"
+}

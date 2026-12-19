@@ -1,0 +1,348 @@
+{
+ "name": "t825_cnp_fraud_authorisation_p825",
+ "theme": "Real-time authorisation decisions on card-not-present e-commerce transactions balancing device, authentication, cardholder confirmation and compromise-intelligence signals.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "txn_amount_eur",
+   "type": "float",
+   "min": 0.0,
+   "max": 25000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "authorisation_switch"
+  },
+  {
+   "name": "velocity_cards_per_device_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  },
+  {
+   "name": "billing_shipping_distance_km",
+   "type": "float",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "address_verification_service"
+  },
+  {
+   "name": "three_ds_authenticated",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "three_ds_directory_server"
+  },
+  {
+   "name": "avs_cvv_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "issuer_host_authorisation_log"
+  },
+  {
+   "name": "merchant_category_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "moderate",
+    "elevated",
+    "high_risk_digital_goods"
+   ],
+   "pramana": "pratyaksha",
+   "source": "merchant_master_data"
+  },
+  {
+   "name": "device_trust_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "device_reputation_model"
+  },
+  {
+   "name": "customer_tenure_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 9000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_customer_master"
+  },
+  {
+   "name": "prior_chargeback_count_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "chargeback_management_system"
+  },
+  {
+   "name": "cardholder_confirmed_via_app",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "mobile_banking_push_service"
+  },
+  {
+   "name": "card_on_compromised_list",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "card_scheme_compromise_feed"
+  },
+  {
+   "name": "credential_dump_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "darkweb_monitoring_vendor"
+  },
+  {
+   "name": "channel_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "web_checkout",
+    "mobile_app_wallet",
+    "recurring_token",
+    "phone_order_moto"
+   ],
+   "pramana": "pratyaksha",
+   "source": "authorisation_switch"
+  }
+ ],
+ "predicate": {
+  "name": "fraud_likelihood",
+  "values": [
+   "likely_fraud",
+   "likely_genuine"
+  ],
+  "decisions": {
+   "likely_fraud": "decline_authorisation_and_trigger_step_up_contact",
+   "likely_genuine": "approve_authorisation"
+  },
+  "escalate": "queue_for_manual_fraud_review"
+ },
+ "rules": [
+  {
+   "id": "CNP-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-05-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "likely_fraud",
+   "conditions": [
+    {
+     "attr": "velocity_cards_per_device_24h",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "billing_shipping_distance_km",
+     "op": "ge",
+     "value": 3000
+    },
+    {
+     "attr": "three_ds_authenticated",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CNP-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "likely_fraud",
+   "conditions": [
+    {
+     "attr": "velocity_cards_per_device_24h",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "billing_shipping_distance_km",
+     "op": "ge",
+     "value": 2500
+    },
+    {
+     "attr": "three_ds_authenticated",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "txn_amount_eur",
+     "op": "ge",
+     "value": 150
+    }
+   ]
+  },
+  {
+   "id": "CNP-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "cardholder_confirmed_via_app",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "three_ds_authenticated",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "avs_cvv_mismatch",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "card_on_compromised_list",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CNP-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "customer_tenure_days",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "prior_chargeback_count_12m",
+     "op": "eq",
+     "value": 0
+    },
+    {
+     "attr": "device_trust_score",
+     "op": "ge",
+     "value": 850
+    },
+    {
+     "attr": "channel_type",
+     "op": "in",
+     "value": [
+      "recurring_token",
+      "mobile_app_wallet"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CNP-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "likely_fraud",
+   "conditions": [
+    {
+     "attr": "merchant_category_risk",
+     "op": "in",
+     "value": [
+      "elevated",
+      "high_risk_digital_goods"
+     ]
+    },
+    {
+     "attr": "device_trust_score",
+     "op": "le",
+     "value": 300
+    }
+   ]
+  },
+  {
+   "id": "CNP-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "likely_fraud",
+   "conditions": [
+    {
+     "attr": "credential_dump_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "txn_amount_eur",
+     "op": "ge",
+     "value": 500
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "card_on_compromised_list",
+   "sources": [
+    "visa_compromise_feed",
+    "mastercard_ethoca_alerts"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "credential_dump_hit",
+   "sources": [
+    "darkweb_monitoring_vendor",
+    "internal_fraud_intel_db",
+    "issuer_consortium_hotlist"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "card-not-present fraud authorisation"
+}

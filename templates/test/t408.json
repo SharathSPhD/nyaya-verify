@@ -1,0 +1,402 @@
+{
+ "name": "t408_retail_sanctions_name_screening_p408",
+ "theme": "Disposition of sanctions name-screening alerts on retail customers, combining identifier corroboration, list authority and prior-clearance history.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fuzzy_name_screening_engine"
+  },
+  {
+   "name": "dob_exact_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_kyc_system"
+  },
+  {
+   "name": "passport_number_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_kyc_system"
+  },
+  {
+   "name": "id_document_conflict",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "document_verification_service"
+  },
+  {
+   "name": "list_source",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "OFAC_SDN",
+    "EU_consolidated",
+    "UN_1267",
+    "UK_OFSI",
+    "internal_watchlist"
+   ],
+   "pramana": "shabda",
+   "source": "sanctions_list_provider"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mass_retail",
+    "affluent",
+    "student",
+    "pensioner"
+   ],
+   "pramana": "pratyaksha",
+   "source": "crm_platform"
+  },
+  {
+   "name": "transliteration_script",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "latin",
+    "cyrillic",
+    "arabic",
+    "cjk"
+   ],
+   "pramana": "pratyaksha",
+   "source": "core_kyc_system"
+  },
+  {
+   "name": "customer_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "prior_cleared_same_alert",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  },
+  {
+   "name": "residence_country_matches_listed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_kyc_system"
+  },
+  {
+   "name": "name_frequency_per_100k",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "customer_base_name_statistics"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  },
+  {
+   "name": "listed_entry_is_individual",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "sanctions_list_provider"
+  }
+ ],
+ "predicate": {
+  "name": "sanctions_match",
+  "values": [
+   "true_match",
+   "false_positive"
+  ],
+  "decisions": {
+   "true_match": "Freeze account, block transactions and file sanctions report",
+   "false_positive": "Discard alert, record rationale and release the customer"
+  },
+  "escalate": "Route to sanctions compliance officer for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "SNS-TM-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 98
+    },
+    {
+     "attr": "list_source",
+     "op": "in",
+     "value": [
+      "UN_1267",
+      "OFAC_SDN"
+     ]
+    },
+    {
+     "attr": "id_document_conflict",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SNS-TM-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-06-15",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "passport_number_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dob_exact_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SNS-FP-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "prior_cleared_same_alert",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_tenure_months",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "listed_entry_is_individual",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SNS-FP-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "id_document_conflict",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dob_exact_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "SNS-FP-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "dob_exact_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 85
+    }
+   ]
+  },
+  {
+   "id": "SNS-TM-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-11-01",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "residence_country_matches_listed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SNS-TM-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2019-07-01",
+   "effective_to": null,
+   "conclusion": "true_match",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 88
+    },
+    {
+     "attr": "dob_exact_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SNS-FP-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-20",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "transliteration_script",
+     "op": "in",
+     "value": [
+      "cyrillic",
+      "arabic",
+      "cjk"
+     ]
+    },
+    {
+     "attr": "name_frequency_per_100k",
+     "op": "ge",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "SNS-FP-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-01-15",
+   "effective_to": null,
+   "conclusion": "false_positive",
+   "conditions": [
+    {
+     "attr": "customer_segment",
+     "op": "in",
+     "value": [
+      "student",
+      "pensioner"
+     ]
+    },
+    {
+     "attr": "residence_country_matches_listed",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 92
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "internal_case_db",
+    "regulatory_enforcement_feed"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "sanctions name screening of retail customers"
+}

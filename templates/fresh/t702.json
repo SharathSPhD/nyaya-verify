@@ -1,0 +1,358 @@
+{
+ "name": "t702_ewallet_topup_abuse_review_702",
+ "theme": "Review of alerts for e-wallet top-up abuse, where wallets are funded through rotating instruments and cashed out quickly or used as mule conduits.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "topup_count_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wallet_ledger"
+  },
+  {
+   "name": "distinct_funding_instruments_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_instrument_store"
+  },
+  {
+   "name": "cashout_ratio_24h",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wallet_ledger"
+  },
+  {
+   "name": "shared_device_accounts",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "device_graph_engine"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "kyc_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "tier0_unverified",
+    "tier1_basic",
+    "tier2_full"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "issuer_chargeback_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "card_network_dispute_feed"
+  },
+  {
+   "name": "mule_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_mule_registry"
+  },
+  {
+   "name": "peer_topup_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmark_engine"
+  },
+  {
+   "name": "payroll_autotopup_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "employer_payroll_attestation"
+  }
+ ],
+ "predicate": {
+  "name": "topup_abuse_suspicion",
+  "values": [
+   "abuse_suspected",
+   "no_abuse"
+  ],
+  "decisions": {
+   "abuse_suspected": "freeze_topups_and_open_fincrime_case",
+   "no_abuse": "release_hold_and_close_alert"
+  },
+  "escalate": "route_to_senior_fincrime_analyst"
+ },
+ "rules": [
+  {
+   "id": "TUA-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "abuse_suspected",
+   "conditions": [
+    {
+     "attr": "distinct_funding_instruments_7d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "cashout_ratio_24h",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "topup_count_24h",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "TUA-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "no_abuse",
+   "conditions": [
+    {
+     "attr": "kyc_tier",
+     "op": "eq",
+     "value": "tier2_full"
+    },
+    {
+     "attr": "payroll_autotopup_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    }
+   ]
+  },
+  {
+   "id": "TUA-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-06-15",
+   "effective_to": null,
+   "conclusion": "abuse_suspected",
+   "conditions": [
+    {
+     "attr": "mule_list_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "shared_device_accounts",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "kyc_tier",
+     "op": "ne",
+     "value": "tier2_full"
+    }
+   ]
+  },
+  {
+   "id": "TUA-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2025-01-10",
+   "effective_to": null,
+   "conclusion": "no_abuse",
+   "conditions": [
+    {
+     "attr": "kyc_tier",
+     "op": "eq",
+     "value": "tier2_full"
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 1095
+    },
+    {
+     "attr": "issuer_chargeback_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "peer_topup_zscore",
+     "op": "lt",
+     "value": 1.0
+    }
+   ]
+  },
+  {
+   "id": "TUA-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "abuse_suspected",
+   "conditions": [
+    {
+     "attr": "topup_count_24h",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 14
+    }
+   ]
+  },
+  {
+   "id": "TUA-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "abuse_suspected",
+   "conditions": [
+    {
+     "attr": "peer_topup_zscore",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "kyc_tier",
+     "op": "eq",
+     "value": "tier0_unverified"
+    }
+   ]
+  },
+  {
+   "id": "TUA-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-03-01",
+   "effective_to": null,
+   "conclusion": "abuse_suspected",
+   "conditions": [
+    {
+     "attr": "shared_device_accounts",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "TUA-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-05-20",
+   "effective_to": null,
+   "conclusion": "abuse_suspected",
+   "conditions": [
+    {
+     "attr": "issuer_chargeback_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "distinct_funding_instruments_7d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "TUA-09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-11-05",
+   "effective_to": null,
+   "conclusion": "no_abuse",
+   "conditions": [
+    {
+     "attr": "payroll_autotopup_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cashout_ratio_24h",
+     "op": "le",
+     "value": 0.1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "issuer_chargeback_found",
+   "sources": [
+    "card_network_dispute_feed",
+    "issuer_chargeback_ledger",
+    "internal_dispute_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "mule_list_hit",
+   "sources": [
+    "consortium_mule_registry",
+    "internal_watchlist",
+    "law_enforcement_referrals"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "e-wallet top-up abuse"
+}

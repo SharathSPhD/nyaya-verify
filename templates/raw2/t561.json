@@ -1,0 +1,280 @@
+{
+ "name": "t561_retail_sanctions_name_screening_policy_561",
+ "theme": "Disposition of name-screening alerts for retail customers against sanctions lists, balancing hard identifier matches against long-standing cleared relationships.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ScreeningEngine"
+  },
+  {
+   "name": "dob_exact_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_Core"
+  },
+  {
+   "name": "id_document_number_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_Core"
+  },
+  {
+   "name": "alias_match_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ScreeningEngine"
+  },
+  {
+   "name": "nationality_sanctioned_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_Core"
+  },
+  {
+   "name": "customer_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CustomerMaster"
+  },
+  {
+   "name": "prior_false_positive_cleared_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CaseManagement"
+  },
+  {
+   "name": "peer_name_frequency_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "CustomerPopulationAnalytics"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "MediaScreeningVendor"
+  },
+  {
+   "name": "secondary_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "WatchlistAggregator"
+  }
+ ],
+ "predicate": {
+  "name": "sanctions_match_risk",
+  "values": [
+   "potential_match",
+   "no_match"
+  ],
+  "decisions": {
+   "potential_match": "Freeze onboarding or transactions pending sanctions officer review and prepare a true-match investigation file",
+   "no_match": "Discharge the alert as a false positive and record the rationale in case management"
+  },
+  "escalate": "Route to a senior sanctions analyst for manual adjudication because conflicting firm rules apply"
+ },
+ "rules": [
+  {
+   "id": "SAN-ID-DOB-CONFIRMED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "id_document_number_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dob_exact_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SAN-CLR-ESTABLISHED-CLEARED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "no_match",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 60
+    },
+    {
+     "attr": "prior_false_positive_cleared_count",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "customer_tenure_months",
+     "op": "ge",
+     "value": 36
+    }
+   ]
+  },
+  {
+   "id": "SAN-IND-HIGH-SCORE-ALIAS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 85
+    },
+    {
+     "attr": "alias_match_count",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "SAN-IND-RARE-NAME-JURISDICTION",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "nationality_sanctioned_jurisdiction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_name_frequency_percentile",
+     "op": "lt",
+     "value": 20
+    }
+   ]
+  },
+  {
+   "id": "SAN-IND-COMMON-NAME-CLEAR",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "no_match",
+   "conditions": [
+    {
+     "attr": "peer_name_frequency_percentile",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "dob_exact_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SAN-IND-COMMON-NAME-CLEAR",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "no_match",
+   "conditions": [
+    {
+     "attr": "peer_name_frequency_percentile",
+     "op": "ge",
+     "value": 95
+    },
+    {
+     "attr": "dob_exact_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 80
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "MediaScreeningVendor",
+    "InternalNewsArchive"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  },
+  {
+   "attr": "secondary_list_hit",
+   "sources": [
+    "WatchlistAggregator",
+    "InternalPEPList",
+    "RegulatorBulletinFeed"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "sanctions name screening of retail customers"
+}

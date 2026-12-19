@@ -1,0 +1,289 @@
+{
+ "name": "t109_crypto_travel_rule_transfer_screening_109",
+ "theme": "Review of outbound crypto exchange transfers flagged by Travel Rule screening, deciding whether to hold for investigation or release.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "originator_info_complete",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "travel_rule_messaging_gateway"
+  },
+  {
+   "name": "beneficiary_vasp_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "hosted_licensed",
+    "hosted_unlicensed",
+    "unhosted_wallet",
+    "high_risk_jurisdiction"
+   ],
+   "pramana": "pratyaksha",
+   "source": "vasp_due_diligence_registry"
+  },
+  {
+   "name": "transfer_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 10000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "exchange_ledger"
+  },
+  {
+   "name": "beneficiary_name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "name_matching_engine"
+  },
+  {
+   "name": "wallet_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "blockchain_analytics_vendor"
+  },
+  {
+   "name": "transfers_24h_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "exchange_ledger"
+  },
+  {
+   "name": "sanctions_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_service"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "counterparty_attestation_received",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "counterparty_vasp_attestation_inbox"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "hold_transfer_and_open_investigation_case",
+   "not_suspicious": "release_transfer_and_close_alert"
+  },
+  "escalate": "refer_to_senior_compliance_analyst"
+ },
+ "rules": [
+  {
+   "id": "TR-CLEAR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "beneficiary_vasp_status",
+     "op": "eq",
+     "value": "hosted_licensed"
+    },
+    {
+     "attr": "wallet_risk_score",
+     "op": "le",
+     "value": 10
+    },
+    {
+     "attr": "sanctions_list_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TR-SANC-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_list_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TR-UNHOST-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "beneficiary_vasp_status",
+     "op": "eq",
+     "value": "unhosted_wallet"
+    },
+    {
+     "attr": "transfer_amount_usd",
+     "op": "ge",
+     "value": 3000
+    },
+    {
+     "attr": "originator_info_complete",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TR-ATTEST-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_attestation_received",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "beneficiary_name_match_score",
+     "op": "ge",
+     "value": 0.95
+    },
+    {
+     "attr": "transfer_amount_usd",
+     "op": "lt",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "TR-VELOCITY-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "wallet_risk_score",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "transfers_24h_count",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "TR-PEER-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "transfer_amount_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "TR-NAMEOK-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "beneficiary_name_match_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "wallet_risk_score",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctions_list_hit",
+   "sources": [
+    "ofac_sdn",
+    "eu_consolidated_list",
+    "un_security_council_list",
+    "internal_watchlist"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "crypto exchange travel-rule alerts"
+}

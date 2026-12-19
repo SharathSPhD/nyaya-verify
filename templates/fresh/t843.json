@@ -1,0 +1,464 @@
+{
+ "name": "t843_payroll_card_misuse_policy_843",
+ "theme": "Detection of mule use and off-cycle cash extraction on prepaid payroll cards, with trust carve-outs for verified employer-funded cards.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "employer_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "staffing_agency",
+    "gig_platform",
+    "direct_employer",
+    "unknown"
+   ],
+   "pramana": "pratyaksha",
+   "source": "employer_onboarding_system"
+  },
+  {
+   "name": "card_activation_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "employer_portal",
+    "retail_kiosk",
+    "mobile_app",
+    "call_center"
+   ],
+   "pramana": "pratyaksha",
+   "source": "card_issuing_platform"
+  },
+  {
+   "name": "funding_source_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "payroll_batch",
+    "ad_hoc_employer_topup",
+    "third_party_transfer",
+    "cash_load"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payroll_card_processor"
+  },
+  {
+   "name": "monthly_loaded_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payroll_card_processor"
+  },
+  {
+   "name": "atm_cash_withdrawal_share",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_transaction_ledger"
+  },
+  {
+   "name": "distinct_cards_same_device_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_store"
+  },
+  {
+   "name": "cardholder_ssn_matches_employer_hris",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "employer_hris_attestation"
+  },
+  {
+   "name": "days_since_last_payroll_batch",
+   "type": "int",
+   "min": 0.0,
+   "max": 365.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payroll_card_processor"
+  },
+  {
+   "name": "cardholder_tenure_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_issuing_platform"
+  },
+  {
+   "name": "foreign_atm_withdrawals_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_transaction_ledger"
+  },
+  {
+   "name": "spend_vs_wage_band_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_wage_band_benchmark"
+  },
+  {
+   "name": "mule_network_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "graph_risk_model"
+  },
+  {
+   "name": "employer_adverse_regulatory_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "regulatory_screening_service"
+  },
+  {
+   "name": "linked_fraud_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "network_fraud_reports"
+  }
+ ],
+ "predicate": {
+  "name": "misuse",
+  "values": [
+   "misuse_suspected",
+   "no_misuse"
+  ],
+  "decisions": {
+   "misuse_suspected": "freeze_card_and_open_investigation",
+   "no_misuse": "dismiss_alert_with_note"
+  },
+  "escalate": "escalate_to_fraud_operations_lead"
+ },
+ "rules": [
+  {
+   "id": "PC-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-04-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "misuse_suspected",
+   "conditions": [
+    {
+     "attr": "distinct_cards_same_device_30d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "atm_cash_withdrawal_share",
+     "op": "ge",
+     "value": 0.9
+    }
+   ]
+  },
+  {
+   "id": "PC-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "misuse_suspected",
+   "conditions": [
+    {
+     "attr": "distinct_cards_same_device_30d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "atm_cash_withdrawal_share",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "funding_source_type",
+     "op": "in",
+     "value": [
+      "third_party_transfer",
+      "cash_load"
+     ]
+    },
+    {
+     "attr": "mule_network_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "PC-02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "misuse_suspected",
+   "conditions": [
+    {
+     "attr": "foreign_atm_withdrawals_7d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "cardholder_tenure_days",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "PC-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "no_misuse",
+   "conditions": [
+    {
+     "attr": "funding_source_type",
+     "op": "eq",
+     "value": "payroll_batch"
+    },
+    {
+     "attr": "days_since_last_payroll_batch",
+     "op": "le",
+     "value": 16
+    }
+   ]
+  },
+  {
+   "id": "PC-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "misuse_suspected",
+   "conditions": [
+    {
+     "attr": "mule_network_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "card_activation_channel",
+     "op": "in",
+     "value": [
+      "retail_kiosk",
+      "call_center"
+     ]
+    },
+    {
+     "attr": "monthly_loaded_usd",
+     "op": "ge",
+     "value": 8000
+    }
+   ]
+  },
+  {
+   "id": "PC-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "no_misuse",
+   "conditions": [
+    {
+     "attr": "cardholder_ssn_matches_employer_hris",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "employer_type",
+     "op": "in",
+     "value": [
+      "direct_employer",
+      "staffing_agency"
+     ]
+    },
+    {
+     "attr": "cardholder_tenure_days",
+     "op": "ge",
+     "value": 180
+    },
+    {
+     "attr": "spend_vs_wage_band_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "PC-06",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "no_misuse",
+   "conditions": [
+    {
+     "attr": "employer_adverse_regulatory_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "linked_fraud_report_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "funding_source_type",
+     "op": "eq",
+     "value": "payroll_batch"
+    },
+    {
+     "attr": "cardholder_ssn_matches_employer_hris",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PC-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-08-01",
+   "effective_to": null,
+   "conclusion": "misuse_suspected",
+   "conditions": [
+    {
+     "attr": "spend_vs_wage_band_ratio",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "atm_cash_withdrawal_share",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "PC-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "misuse_suspected",
+   "conditions": [
+    {
+     "attr": "employer_type",
+     "op": "eq",
+     "value": "unknown"
+    },
+    {
+     "attr": "funding_source_type",
+     "op": "eq",
+     "value": "ad_hoc_employer_topup"
+    },
+    {
+     "attr": "days_since_last_payroll_batch",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "monthly_loaded_usd",
+     "op": "ge",
+     "value": 4000
+    }
+   ]
+  },
+  {
+   "id": "PC-09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-08-01",
+   "effective_to": null,
+   "conclusion": "no_misuse",
+   "conditions": [
+    {
+     "attr": "card_activation_channel",
+     "op": "eq",
+     "value": "employer_portal"
+    },
+    {
+     "attr": "cardholder_tenure_days",
+     "op": "ge",
+     "value": 365
+    },
+    {
+     "attr": "distinct_cards_same_device_30d",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "employer_adverse_regulatory_hit",
+   "sources": [
+    "labor_dept_enforcement_db",
+    "ofac_sdn",
+    "consumer_complaint_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "linked_fraud_report_found",
+   "sources": [
+    "network_fraud_reports",
+    "internal_dispute_db"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 10,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "payroll card misuse"
+}

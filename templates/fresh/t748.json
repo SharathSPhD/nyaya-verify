@@ -1,0 +1,383 @@
+{
+ "name": "t748_maritime_sanctions_evasion_vessel_call_review_748",
+ "theme": "Screening vessel calls and voyages for sanctions evasion typologies such as AIS dark activity, ship-to-ship transfers, shadow-registry flags, opaque ownership and above-cap pricing.",
+ "subject_kind": "vessel_call",
+ "attributes": [
+  {
+   "name": "ais_dark_hours_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 720.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AIS_Tracking_Platform"
+  },
+  {
+   "name": "sts_transfer_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "STS_Event_Monitor"
+  },
+  {
+   "name": "flag_state_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "shadow_registry"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Flag_Registry_DB"
+  },
+  {
+   "name": "vessel_class",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "crude_tanker",
+    "product_tanker",
+    "bulk_carrier",
+    "container",
+    "general_cargo"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Vessel_Master_Data"
+  },
+  {
+   "name": "ownership_opacity_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Beneficial_Ownership_Model"
+  },
+  {
+   "name": "price_vs_cap_pct",
+   "type": "float",
+   "min": -60.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Commodity_Price_Benchmark"
+  },
+  {
+   "name": "bill_of_lading_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Trade_Doc_Repository"
+  },
+  {
+   "name": "pi_club_ig_member",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "IG_PI_Club_Registry"
+  },
+  {
+   "name": "adverse_screening_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Sanctions_Screening_Engine"
+  }
+ ],
+ "predicate": {
+  "name": "evasion_risk",
+  "values": [
+   "suspected_evasion",
+   "no_evasion"
+  ],
+  "decisions": {
+   "suspected_evasion": "freeze_port_services_and_file_sanctions_report",
+   "no_evasion": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_sanctions_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "SHIP-R01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "ais_dark_hours_30d",
+     "op": "ge",
+     "value": 72
+    },
+    {
+     "attr": "flag_state_risk_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "shadow_registry"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SHIP-R01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "ais_dark_hours_30d",
+     "op": "ge",
+     "value": 48
+    },
+    {
+     "attr": "flag_state_risk_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "shadow_registry"
+     ]
+    },
+    {
+     "attr": "vessel_class",
+     "op": "in",
+     "value": [
+      "crude_tanker",
+      "product_tanker"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SHIP-R02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "ais_dark_hours_30d",
+     "op": "ge",
+     "value": 96
+    },
+    {
+     "attr": "sts_transfer_count_90d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "SHIP-R03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "no_evasion",
+   "conditions": [
+    {
+     "attr": "pi_club_ig_member",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "bill_of_lading_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "price_vs_cap_pct",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "SHIP-R04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "no_evasion",
+   "conditions": [
+    {
+     "attr": "adverse_screening_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "flag_state_risk_tier",
+     "op": "eq",
+     "value": "low"
+    },
+    {
+     "attr": "ais_dark_hours_30d",
+     "op": "le",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "SHIP-R05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "adverse_screening_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ownership_opacity_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "SHIP-R06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "price_vs_cap_pct",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "ownership_opacity_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "SHIP-R07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "no_evasion",
+   "conditions": [
+    {
+     "attr": "pi_club_ig_member",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "flag_state_risk_tier",
+     "op": "eq",
+     "value": "low"
+    }
+   ]
+  },
+  {
+   "id": "SHIP-R08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "sts_transfer_count_90d",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "vessel_class",
+     "op": "in",
+     "value": [
+      "crude_tanker",
+      "product_tanker"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SHIP-R09",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "no_evasion",
+   "conditions": [
+    {
+     "attr": "vessel_class",
+     "op": "in",
+     "value": [
+      "container",
+      "general_cargo"
+     ]
+    },
+    {
+     "attr": "flag_state_risk_tier",
+     "op": "eq",
+     "value": "low"
+    },
+    {
+     "attr": "ownership_opacity_score",
+     "op": "le",
+     "value": 0.3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_screening_hit",
+   "sources": [
+    "OFAC_SDN_List",
+    "EU_Consolidated_Sanctions",
+    "UK_OFSI_Consolidated",
+    "Equasis_Vessel_History"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "vessel and shipping sanctions evasion"
+}

@@ -1,0 +1,310 @@
+{
+ "name": "t234_elder_exploitation_trusted_contact_override_v234",
+ "theme": "Triage of alerts for suspected financial exploitation of older customers, where a verified trusted-contact confirmation with a clean payee check overrides positive findings.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 110.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_cif"
+  },
+  {
+   "name": "new_payee_count_14d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_ledger"
+  },
+  {
+   "name": "outflow_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "exploitation_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "elder_risk_model_v3"
+  },
+  {
+   "name": "teller_concern_note",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "branch_case_notes"
+  },
+  {
+   "name": "trusted_contact_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "trusted_contact_registry"
+  },
+  {
+   "name": "payee_on_scam_watchlist",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "scam_payee_screening"
+  },
+  {
+   "name": "aps_report_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "aps_referral_feed"
+  }
+ ],
+ "predicate": {
+  "name": "exploitation_assessment",
+  "values": [
+   "exploitation_suspected",
+   "no_exploitation_concern"
+  ],
+  "decisions": {
+   "exploitation_suspected": "place_temporary_hold_and_open_elder_exploitation_case",
+   "no_exploitation_concern": "close_alert_with_documented_rationale"
+  },
+  "escalate": "refer_to_senior_elder_protection_specialist"
+ },
+ "rules": [
+  {
+   "id": "ELD-N-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "trusted_contact_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_on_scam_watchlist",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ELD-P-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "exploitation_suspected",
+   "conditions": [
+    {
+     "attr": "payee_on_scam_watchlist",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 65
+    }
+   ]
+  },
+  {
+   "id": "ELD-P-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "exploitation_suspected",
+   "conditions": [
+    {
+     "attr": "aps_report_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "new_payee_count_14d",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "ELD-P-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "exploitation_suspected",
+   "conditions": [
+    {
+     "attr": "exploitation_model_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "teller_concern_note",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ELD-I-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "exploitation_suspected",
+   "conditions": [
+    {
+     "attr": "teller_concern_note",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 75
+    }
+   ]
+  },
+  {
+   "id": "ELD-I-02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-08-20",
+   "effective_to": null,
+   "conclusion": "exploitation_suspected",
+   "conditions": [
+    {
+     "attr": "outflow_vs_peer_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "new_payee_count_14d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "ELD-I-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "exploitation_suspected",
+   "conditions": [
+    {
+     "attr": "exploitation_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "ELD-N-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "exploitation_model_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "outflow_vs_peer_ratio",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "ELD-N-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2020-05-04",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "customer_age",
+     "op": "lt",
+     "value": 60
+    },
+    {
+     "attr": "exploitation_model_score",
+     "op": "lt",
+     "value": 0.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "aps_report_on_file",
+   "sources": [
+    "aps_referral_feed",
+    "internal_sar_history",
+    "branch_incident_log"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "payee_on_scam_watchlist",
+   "sources": [
+    "shared_314b_scam_list",
+    "internal_scam_payee_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 9,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "elder financial exploitation alerts"
+}

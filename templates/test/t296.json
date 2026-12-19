@@ -1,0 +1,357 @@
+{
+ "name": "t296_loan_stacking_rapid_multi_lender_review_v296",
+ "theme": "Detect borrowers who take several unsecured loans from different lenders in a short window before the new debts appear on bureau reports, so that disbursement is held or released accordingly.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "inquiries_last_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed"
+  },
+  {
+   "name": "new_tradelines_last_45d",
+   "type": "int",
+   "min": 0.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed"
+  },
+  {
+   "name": "new_credit_to_income_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "underwriting_engine"
+  },
+  {
+   "name": "application_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "broker",
+    "online_direct",
+    "embedded_partner"
+   ],
+   "pramana": "pratyaksha",
+   "source": "loan_origination_system"
+  },
+  {
+   "name": "employment_verification_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified",
+    "unverified",
+    "conflicting"
+   ],
+   "pramana": "shabda",
+   "source": "employer_verification_service"
+  },
+  {
+   "name": "income_source_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "salaried",
+    "self_employed",
+    "gig",
+    "retired"
+   ],
+   "pramana": "shabda",
+   "source": "income_document_review"
+  },
+  {
+   "name": "undisclosed_obligation_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "open_banking_aggregator"
+  },
+  {
+   "name": "peer_velocity_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_model"
+  }
+ ],
+ "predicate": {
+  "name": "loan_stacking_risk",
+  "values": [
+   "stacking_suspected",
+   "stacking_not_indicated"
+  ],
+  "decisions": {
+   "stacking_suspected": "hold_disbursement_and_refer_to_credit_fraud_unit",
+   "stacking_not_indicated": "proceed_with_standard_disbursement"
+  },
+  "escalate": "route_to_senior_credit_risk_analyst"
+ },
+ "rules": [
+  {
+   "id": "LS-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "new_tradelines_last_45d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "undisclosed_obligation_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "LS-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "stacking_not_indicated",
+   "conditions": [
+    {
+     "attr": "inquiries_last_30d",
+     "op": "le",
+     "value": 1
+    },
+    {
+     "attr": "new_tradelines_last_45d",
+     "op": "eq",
+     "value": 0
+    },
+    {
+     "attr": "undisclosed_obligation_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "LS-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "new_credit_to_income_ratio",
+     "op": "ge",
+     "value": 3.5
+    },
+    {
+     "attr": "inquiries_last_30d",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "LS-08",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "stacking_not_indicated",
+   "conditions": [
+    {
+     "attr": "employment_verification_status",
+     "op": "eq",
+     "value": "verified"
+    },
+    {
+     "attr": "income_source_type",
+     "op": "eq",
+     "value": "salaried"
+    },
+    {
+     "attr": "new_credit_to_income_ratio",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "LS-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "new_tradelines_last_45d",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "peer_velocity_percentile",
+     "op": "ge",
+     "value": 75
+    }
+   ]
+  },
+  {
+   "id": "LS-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "stacking_not_indicated",
+   "conditions": [
+    {
+     "attr": "employment_verification_status",
+     "op": "eq",
+     "value": "verified"
+    },
+    {
+     "attr": "new_credit_to_income_ratio",
+     "op": "le",
+     "value": 2.0
+    }
+   ]
+  },
+  {
+   "id": "LS-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "peer_velocity_percentile",
+     "op": "ge",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "LS-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-02-03",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "application_channel",
+     "op": "in",
+     "value": [
+      "broker",
+      "embedded_partner"
+     ]
+    },
+    {
+     "attr": "inquiries_last_30d",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "LS-09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-11-01",
+   "effective_to": null,
+   "conclusion": "stacking_not_indicated",
+   "conditions": [
+    {
+     "attr": "application_channel",
+     "op": "eq",
+     "value": "branch"
+    },
+    {
+     "attr": "inquiries_last_30d",
+     "op": "le",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "LS-10",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "income_source_type",
+     "op": "in",
+     "value": [
+      "gig",
+      "self_employed"
+     ]
+    },
+    {
+     "attr": "employment_verification_status",
+     "op": "ne",
+     "value": "verified"
+    },
+    {
+     "attr": "inquiries_last_30d",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "undisclosed_obligation_found",
+   "sources": [
+    "credit_bureau_feed",
+    "loan_consortium_registry",
+    "open_banking_aggregator"
+   ],
+   "min_variants": 2,
+   "window_days": 45
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "loan stacking detection"
+}

@@ -1,0 +1,347 @@
+{
+ "name": "t555_cash_intensive_business_alert_triage_555",
+ "theme": "Triage of transaction-monitoring alerts on cash-intensive small businesses such as laundromats, car washes and vending operators, balancing structuring red flags against verified legitimate cash cycles.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "cash_deposit_30d_total",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "deposits_below_ctr_threshold_count_14d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "tm_engine"
+  },
+  {
+   "name": "structuring_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ml_structuring_model"
+  },
+  {
+   "name": "third_party_cash_deposits_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system"
+  },
+  {
+   "name": "peer_cash_deviation_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "business_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "laundromat",
+    "restaurant",
+    "car_wash",
+    "convenience_store",
+    "vending_operator",
+    "parking_operator",
+    "other"
+   ],
+   "pramana": "shabda",
+   "source": "kyc_onboarding_form"
+  },
+  {
+   "name": "cash_handling_licence_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "licence_registry_extract"
+  },
+  {
+   "name": "pos_sales_reconciles_with_deposits",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "merchant_acquiring_reconciliation"
+  },
+  {
+   "name": "armored_car_pickup_contracted",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "cash_logistics_contract_file"
+  },
+  {
+   "name": "account_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 300.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "sanctions_or_pep_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "screening_platform"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Refer case to financial intelligence unit for SAR filing assessment",
+   "not_suspicious": "Close alert with documented rationale"
+  },
+  "escalate": "Route to senior AML investigator for manual review"
+ },
+ "rules": [
+  {
+   "id": "CASH-SCREEN-HIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_or_pep_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposit_30d_total",
+     "op": "ge",
+     "value": 100000
+    }
+   ]
+  },
+  {
+   "id": "CASH-STRUCT-CONFIRMED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "deposits_below_ctr_threshold_count_14d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "third_party_cash_deposits_count_30d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "CASH-LEGIT-CYCLE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "pos_sales_reconciles_with_deposits",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "armored_car_pickup_contracted",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_months",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "cash_handling_licence_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CASH-SMURF-LIGHT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2021-05-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "deposits_below_ctr_threshold_count_14d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "CASH-SMURF-LIGHT",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "deposits_below_ctr_threshold_count_14d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.65
+    },
+    {
+     "attr": "third_party_cash_deposits_count_30d",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "CASH-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_cash_deviation_zscore",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "business_type",
+     "op": "in",
+     "value": [
+      "laundromat",
+      "car_wash",
+      "vending_operator"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CASH-MATURE-PEER-NORM",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "account_age_months",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "peer_cash_deviation_zscore",
+     "op": "le",
+     "value": 1
+    },
+    {
+     "attr": "pos_sales_reconciles_with_deposits",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctions_or_pep_match",
+   "sources": [
+    "screening_platform",
+    "internal_watchlist",
+    "pep_database"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "news_archive_search",
+    "court_records_index"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "cash-intensive business monitoring"
+}

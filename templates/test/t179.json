@@ -1,0 +1,314 @@
+{
+ "name": "t179_cross_border_remittance_corridor_review_179",
+ "theme": "Alert review for cross-border consumer remittances, combining structuring behaviour, corridor risk, and peer-volume anomalies, with a trusted payroll-corridor clearance override.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "remitter_sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_engine"
+  },
+  {
+   "name": "beneficiary_country_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "corridor_risk_model"
+  },
+  {
+   "name": "structuring_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "remittance_ledger"
+  },
+  {
+   "name": "total_sent_30d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "remittance_ledger"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "kyc_document_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_vendor_portal"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "news_aggregator"
+  },
+  {
+   "name": "distinct_beneficiaries_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "remittance_ledger"
+  },
+  {
+   "name": "verified_payroll_corridor",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_onboarding_registry"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_for_suspicious_activity_report",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_senior_investigator"
+ },
+ "rules": [
+  {
+   "id": "SANC-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2019-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "remitter_sanctions_screen_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PAYROLL-CLEAR-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_payroll_corridor",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "kyc_document_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "remitter_sanctions_screen_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "structuring_count_7d",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "STRUCT-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_count_7d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "distinct_beneficiaries_30d",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "STRUCT-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_count_7d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "distinct_beneficiaries_30d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "total_sent_30d_usd",
+     "op": "ge",
+     "value": 8000
+    }
+   ]
+  },
+  {
+   "id": "HIGHRISK-FANOUT-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "beneficiary_country_risk_score",
+     "op": "ge",
+     "value": 75
+    },
+    {
+     "attr": "distinct_beneficiaries_30d",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "LOWPEER-VERIFIED-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "kyc_document_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ADVERSE-VOLUME-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "total_sent_30d_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "SMALLVOL-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2021-07-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "total_sent_30d_usd",
+     "op": "lt",
+     "value": 1500
+    },
+    {
+     "attr": "structuring_count_7d",
+     "op": "eq",
+     "value": 0
+    },
+    {
+     "attr": "kyc_document_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "sanctions_watchlist_db",
+    "news_aggregator",
+    "internal_case_db"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 8,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "cross-border remittance monitoring"
+}

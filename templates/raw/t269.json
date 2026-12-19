@@ -1,0 +1,274 @@
+{
+ "name": "t269_first_party_credit_application_misrepresentation_review",
+ "theme": "Triage of consumer credit applications for first-party fraud, such as inflated income, bust-out intent and tampered income documents, before underwriting approval.",
+ "subject_kind": "application",
+ "attributes": [
+  {
+   "name": "income_stated_to_verified_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "PayrollVerify_IncomeModel"
+  },
+  {
+   "name": "application_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "web",
+    "mobile",
+    "broker"
+   ],
+   "pramana": "pratyaksha",
+   "source": "LoanOrigination_System"
+  },
+  {
+   "name": "employment_verification_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified",
+    "unverifiable",
+    "mismatch"
+   ],
+   "pramana": "shabda",
+   "source": "EmployerVerification_Vendor"
+  },
+  {
+   "name": "first_party_fraud_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "FraudScore_Engine"
+  },
+  {
+   "name": "applicants_sharing_address_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ApplicationGraph_DB"
+  },
+  {
+   "name": "bureau_file_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CreditBureau_Feed"
+  },
+  {
+   "name": "income_doc_tamper_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "DocForensics_Vendor"
+  },
+  {
+   "name": "prior_bust_out_record",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Consortium_BustOut_Registry"
+  }
+ ],
+ "predicate": {
+  "name": "first_party_fraud_suspicion",
+  "values": [
+   "suspected_first_party_fraud",
+   "no_fraud_concern"
+  ],
+  "decisions": {
+   "suspected_first_party_fraud": "decline_application_and_refer_to_fraud_investigations",
+   "no_fraud_concern": "release_to_standard_underwriting"
+  },
+  "escalate": "manual_fraud_analyst_review"
+ },
+ "rules": [
+  {
+   "id": "FPF-INCOME-INFLATION",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "income_stated_to_verified_ratio",
+     "op": "ge",
+     "value": 1.5
+    },
+    {
+     "attr": "employment_verification_status",
+     "op": "eq",
+     "value": "mismatch"
+    }
+   ]
+  },
+  {
+   "id": "FPF-INCOME-INFLATION",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "income_stated_to_verified_ratio",
+     "op": "ge",
+     "value": 1.35
+    },
+    {
+     "attr": "application_channel",
+     "op": "in",
+     "value": [
+      "broker",
+      "web"
+     ]
+    },
+    {
+     "attr": "employment_verification_status",
+     "op": "ne",
+     "value": "verified"
+    }
+   ]
+  },
+  {
+   "id": "FPF-BUSTOUT-HISTORY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "prior_bust_out_record",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "first_party_fraud_score",
+     "op": "ge",
+     "value": 600
+    }
+   ]
+  },
+  {
+   "id": "FPF-DOC-TAMPER-CLUSTER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "income_doc_tamper_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "applicants_sharing_address_30d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "FPF-CLEAN-VERIFIED-LOWSCORE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "no_fraud_concern",
+   "conditions": [
+    {
+     "attr": "employment_verification_status",
+     "op": "eq",
+     "value": "verified"
+    },
+    {
+     "attr": "first_party_fraud_score",
+     "op": "lt",
+     "value": 300
+    }
+   ]
+  },
+  {
+   "id": "FPF-OVERRIDE-SEASONED-CLEAN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "no_fraud_concern",
+   "conditions": [
+    {
+     "attr": "employment_verification_status",
+     "op": "eq",
+     "value": "verified"
+    },
+    {
+     "attr": "bureau_file_age_months",
+     "op": "ge",
+     "value": 84
+    },
+    {
+     "attr": "prior_bust_out_record",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "income_doc_tamper_flag",
+   "sources": [
+    "DocForensics_Vendor",
+    "PayrollVerify_IncomeModel"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  },
+  {
+   "attr": "prior_bust_out_record",
+   "sources": [
+    "Consortium_BustOut_Registry",
+    "InternalCardLedger",
+    "CreditBureau_Alerts"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "first-party credit application fraud"
+}

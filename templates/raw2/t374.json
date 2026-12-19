@@ -1,0 +1,387 @@
+{
+ "name": "t374_healthcare_claim_fraud_triage_374",
+ "theme": "Triage of outpatient and DME provider claims for billing fraud such as upcoding, phantom visits, and billing under suspended licenses.",
+ "subject_kind": "claim",
+ "attributes": [
+  {
+   "name": "billed_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_system"
+  },
+  {
+   "name": "provider_specialty",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "family_medicine",
+    "pediatrics",
+    "cardiology",
+    "physical_therapy",
+    "behavioral_health",
+    "dme_supplier"
+   ],
+   "pramana": "pratyaksha",
+   "source": "provider_registry"
+  },
+  {
+   "name": "claim_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "professional",
+    "facility",
+    "pharmacy",
+    "dme"
+   ],
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_system"
+  },
+  {
+   "name": "provider_license_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "active",
+    "suspended",
+    "revoked",
+    "expired"
+   ],
+   "pramana": "shabda",
+   "source": "state_licensing_board_feed"
+  },
+  {
+   "name": "em_level5_ratio_vs_peers",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmark_engine"
+  },
+  {
+   "name": "units_per_day_billed",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_system"
+  },
+  {
+   "name": "patient_visit_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ehr_checkin_reconciliation"
+  },
+  {
+   "name": "duplicate_claim_within_30d",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_dedup_service"
+  },
+  {
+   "name": "provider_on_oig_exclusion_list",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "oig_leie_extract"
+  },
+  {
+   "name": "prior_auth_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "utilization_mgmt_system"
+  },
+  {
+   "name": "ml_billing_anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "claims_anomaly_model_v4"
+  },
+  {
+   "name": "whistleblower_tip_received",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "siu_hotline_intake"
+  },
+  {
+   "name": "prior_overpayment_finding",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "recovery_audit_archive"
+  }
+ ],
+ "predicate": {
+  "name": "fraud_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "hold_payment_and_refer_to_siu",
+   "not_suspicious": "release_claim_for_payment"
+  },
+  "escalate": "route_to_senior_siu_analyst"
+ },
+ "rules": [
+  {
+   "id": "CLM-NEG-OVR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "ml_billing_anomaly_score",
+     "op": "lt",
+     "value": 0.05
+    },
+    {
+     "attr": "provider_on_oig_exclusion_list",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "duplicate_claim_within_30d",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CLM-POS-LIC",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "provider_license_status",
+     "op": "in",
+     "value": [
+      "suspended",
+      "revoked",
+      "expired"
+     ]
+    },
+    {
+     "attr": "patient_visit_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CLM-NEG-PA",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "prior_auth_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "billed_amount_usd",
+     "op": "lt",
+     "value": 1500
+    },
+    {
+     "attr": "claim_type",
+     "op": "eq",
+     "value": "pharmacy"
+    }
+   ]
+  },
+  {
+   "id": "CLM-IND-UPCODE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "em_level5_ratio_vs_peers",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "ml_billing_anomaly_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "CLM-IND-UNITS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "units_per_day_billed",
+     "op": "gt",
+     "value": 14
+    },
+    {
+     "attr": "claim_type",
+     "op": "eq",
+     "value": "professional"
+    }
+   ]
+  },
+  {
+   "id": "CLM-IND-UNITS",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "units_per_day_billed",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "claim_type",
+     "op": "in",
+     "value": [
+      "professional",
+      "dme"
+     ]
+    },
+    {
+     "attr": "patient_visit_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CLM-IND-TIP",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "whistleblower_tip_received",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_overpayment_finding",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CLM-IND-LOWRISK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "provider_specialty",
+     "op": "in",
+     "value": [
+      "family_medicine",
+      "pediatrics"
+     ]
+    },
+    {
+     "attr": "em_level5_ratio_vs_peers",
+     "op": "lt",
+     "value": 1.2
+    },
+    {
+     "attr": "ml_billing_anomaly_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "whistleblower_tip_received",
+   "sources": [
+    "siu_hotline_intake",
+    "compliance_email_archive",
+    "payer_complaint_portal"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "prior_overpayment_finding",
+   "sources": [
+    "recovery_audit_archive",
+    "payer_audit_history",
+    "state_medicaid_fraud_unit_referrals"
+   ],
+   "min_variants": 2,
+   "window_days": 1095
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "healthcare billing fraud"
+}

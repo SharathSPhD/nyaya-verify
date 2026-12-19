@@ -1,0 +1,284 @@
+{
+ "name": "t481_npo_transaction_review_policy_481",
+ "theme": "Review of outbound charity and NPO transfers for terrorist-financing, sanctions-diversion and sham-charity risk.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "beneficiary_jurisdiction_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "sanctioned_adjacent"
+   ],
+   "pramana": "pratyaksha",
+   "source": "PaymentHub"
+  },
+  {
+   "name": "npo_registration_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified",
+    "lapsed",
+    "unregistered"
+   ],
+   "pramana": "shabda",
+   "source": "CharityRegistryFeed"
+  },
+  {
+   "name": "cash_funded_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreLedger"
+  },
+  {
+   "name": "donor_concentration_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "DonorGraphModel"
+  },
+  {
+   "name": "peer_outflow_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "NPOPeerBenchmarking"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaDB"
+  },
+  {
+   "name": "audited_accounts_filed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CharityRegistryFeed"
+  },
+  {
+   "name": "transfer_amount_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PaymentHub"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_internal_escalation_and_hold_payment_for_sar_assessment",
+   "not_suspicious": "close_alert_and_release_payment"
+  },
+  "escalate": "route_to_senior_npo_compliance_officer_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "NPO-SANCTIONS-CASH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "beneficiary_jurisdiction_risk",
+     "op": "eq",
+     "value": "sanctioned_adjacent"
+    },
+    {
+     "attr": "cash_funded_share_pct",
+     "op": "ge",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "NPO-VERIFIED-CLEAN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "npo_registration_status",
+     "op": "eq",
+     "value": "verified"
+    },
+    {
+     "attr": "audited_accounts_filed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "donor_concentration_score",
+     "op": "le",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "NPO-MEDIA-RISKGEO",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 4,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "beneficiary_jurisdiction_risk",
+     "op": "in",
+     "value": [
+      "high",
+      "sanctioned_adjacent"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "NPO-LAPSED-LARGE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "npo_registration_status",
+     "op": "in",
+     "value": [
+      "lapsed",
+      "unregistered"
+     ]
+    },
+    {
+     "attr": "transfer_amount_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "NPO-CASH-HEAVY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-03-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_funded_share_pct",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "transfer_amount_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "NPO-CASH-HEAVY",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_funded_share_pct",
+     "op": "ge",
+     "value": 35
+    },
+    {
+     "attr": "transfer_amount_usd",
+     "op": "ge",
+     "value": 7500
+    }
+   ]
+  },
+  {
+   "id": "NPO-PEER-CONCENTRATED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_outflow_ratio",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "donor_concentration_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "AdverseMediaDB",
+    "SanctionsWatchlist",
+    "RegulatorEnforcementDB"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "charity and NPO transaction review"
+}

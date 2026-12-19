@@ -1,0 +1,368 @@
+{
+ "name": "t038_pb_sow_review_unexplained_wealth_v38",
+ "theme": "Private banking source-of-wealth review that decides whether a client's declared wealth origin is substantiated or must be escalated for enhanced review.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "documentation_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "self_declared",
+    "third_party_attested",
+    "independently_verified"
+   ],
+   "pramana": "shabda",
+   "source": "DocumentVault"
+  },
+  {
+   "name": "wealth_origin",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "employment",
+    "business_sale",
+    "inheritance",
+    "investment_returns",
+    "real_estate",
+    "other"
+   ],
+   "pramana": "shabda",
+   "source": "KYCProfile"
+  },
+  {
+   "name": "jurisdiction_risk_band",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "anumana",
+   "source": "CountryRiskModel"
+  },
+  {
+   "name": "unexplained_wealth_gap_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "WealthReconciliationModel"
+  },
+  {
+   "name": "sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ScreeningEngine"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AdverseMediaScreen"
+  },
+  {
+   "name": "enforcement_record_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "RegulatoryEnforcementIndex"
+  },
+  {
+   "name": "probate_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CourtRecordsFeed"
+  },
+  {
+   "name": "peer_wealth_percentile",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBenchmarkEngine"
+  },
+  {
+   "name": "relationship_tenure_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking"
+  },
+  {
+   "name": "cash_deposits_90d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking"
+  },
+  {
+   "name": "third_party_funding_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PaymentsLedger"
+  },
+  {
+   "name": "pep_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ScreeningEngine"
+  },
+  {
+   "name": "prior_sow_alerts_24m",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CaseManagement"
+  }
+ ],
+ "predicate": {
+  "name": "sow_concern",
+  "values": [
+   "source_unsubstantiated",
+   "source_substantiated"
+  ],
+  "decisions": {
+   "source_unsubstantiated": "Place a hold on new inflows and open an enhanced source-of-wealth review",
+   "source_substantiated": "Close the review and record the source of wealth as substantiated"
+  },
+  "escalate": "Refer to the MLRO and the private banking compliance committee for manual determination"
+ },
+ "rules": [
+  {
+   "id": "SOW-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "source_substantiated",
+   "conditions": [
+    {
+     "attr": "documentation_tier",
+     "op": "eq",
+     "value": "independently_verified"
+    },
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SOW-GAP-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "source_unsubstantiated",
+   "conditions": [
+    {
+     "attr": "unexplained_wealth_gap_pct",
+     "op": "gt",
+     "value": 40
+    },
+    {
+     "attr": "documentation_tier",
+     "op": "eq",
+     "value": "self_declared"
+    }
+   ]
+  },
+  {
+   "id": "SOW-GAP-02",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "source_unsubstantiated",
+   "conditions": [
+    {
+     "attr": "unexplained_wealth_gap_pct",
+     "op": "gt",
+     "value": 30
+    },
+    {
+     "attr": "documentation_tier",
+     "op": "in",
+     "value": [
+      "self_declared",
+      "third_party_attested"
+     ]
+    },
+    {
+     "attr": "jurisdiction_risk_band",
+     "op": "in",
+     "value": [
+      "medium",
+      "high"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SOW-INH-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "source_substantiated",
+   "conditions": [
+    {
+     "attr": "wealth_origin",
+     "op": "eq",
+     "value": "inheritance"
+    },
+    {
+     "attr": "probate_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SOW-PEER-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "source_unsubstantiated",
+   "conditions": [
+    {
+     "attr": "peer_wealth_percentile",
+     "op": "ge",
+     "value": 97
+    },
+    {
+     "attr": "third_party_funding_share_pct",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "SOW-PEPCASH-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "source_unsubstantiated",
+   "conditions": [
+    {
+     "attr": "pep_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposits_90d_usd",
+     "op": "gt",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "SOW-TENURE-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "source_substantiated",
+   "conditions": [
+    {
+     "attr": "relationship_tenure_years",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "prior_sow_alerts_24m",
+     "op": "le",
+     "value": 0
+    },
+    {
+     "attr": "enforcement_record_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "GlobalNewsArchive",
+    "LocalPressIndex",
+    "RegulatoryBulletins"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  },
+  {
+   "attr": "enforcement_record_hit",
+   "sources": [
+    "RegulatoryEnforcementIndex",
+    "CourtRecordsFeed"
+   ],
+   "min_variants": 2,
+   "window_days": 1825
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "private banking source-of-wealth review"
+}

@@ -1,0 +1,357 @@
+{
+ "name": "t300_cash_intensive_merchant_deposit_review_v300",
+ "theme": "Alert review of cash-intensive small businesses (laundromats, car washes, restaurants, vending operators) for structuring, turnover mismatch and rapid cash movement.",
+ "subject_kind": "merchant",
+ "attributes": [
+  {
+   "name": "cash_deposit_total_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "cash_to_declared_turnover_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "merchant_profile_analytics"
+  },
+  {
+   "name": "structuring_pattern_count_14d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "transaction_monitoring_engine"
+  },
+  {
+   "name": "business_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "restaurant",
+    "laundromat",
+    "car_wash",
+    "convenience_store",
+    "vending_operator",
+    "parking_operator",
+    "other"
+   ],
+   "pramana": "shabda",
+   "source": "kyc_onboarding_file"
+  },
+  {
+   "name": "declared_turnover_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_verification_service"
+  },
+  {
+   "name": "deposit_branch_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system"
+  },
+  {
+   "name": "ml_anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "behavioral_anomaly_model"
+  },
+  {
+   "name": "pos_card_sales_reconciled",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "acquirer_settlement_feed"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "third_party_cash_deposits",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "deposit_slip_capture"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "rapid_outflow_ratio_72h",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "prior_sar_count_24m",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_for_SAR_filing_review",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_senior_financial_crime_analyst"
+ },
+ "rules": [
+  {
+   "id": "CIB-STRUCT-OUTFLOW",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_count_14d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "rapid_outflow_ratio_72h",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "CIB-RECONCILED-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "declared_turnover_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "pos_card_sales_reconciled",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "structuring_pattern_count_14d",
+     "op": "lt",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "CIB-THIRDPARTY-MULTIBRANCH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "third_party_cash_deposits",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "deposit_branch_count_7d",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "CIB-SEASONED-LOWSCORE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 1825
+    },
+    {
+     "attr": "ml_anomaly_score",
+     "op": "lt",
+     "value": 0.35
+    },
+    {
+     "attr": "pos_card_sales_reconciled",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CIB-TURNOVER-MISMATCH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_deposit_total_30d",
+     "op": "gt",
+     "value": 250000
+    },
+    {
+     "attr": "cash_to_declared_turnover_ratio",
+     "op": "gt",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "CIB-TURNOVER-MISMATCH",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_deposit_total_30d",
+     "op": "gt",
+     "value": 400000
+    },
+    {
+     "attr": "cash_to_declared_turnover_ratio",
+     "op": "ge",
+     "value": 1.8
+    },
+    {
+     "attr": "declared_turnover_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CIB-HIGHRISK-SECTOR-ANOMALY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "ml_anomaly_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "business_type",
+     "op": "in",
+     "value": [
+      "laundromat",
+      "car_wash",
+      "vending_operator"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CIB-MEDIA-PRIORSAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_sar_count_24m",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check",
+    "internal_news_screen",
+    "sanctions_watchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "cash-intensive business monitoring"
+}

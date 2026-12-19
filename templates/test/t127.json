@@ -1,0 +1,382 @@
+{
+ "name": "t127_precious_metals_dealer_alert_policy_127",
+ "theme": "Alert review for a bullion and precious metals dealer, covering cash structuring, sanctions proximity, third-party funding and peer-volume outliers, with a verified-clean override that closes low-risk alerts.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "cash_tendered_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dealer_pos_ledger"
+  },
+  {
+   "name": "bullion_purchase_value_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 20000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dealer_pos_ledger"
+  },
+  {
+   "name": "sub_threshold_txn_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_engine"
+  },
+  {
+   "name": "customer_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "anumana",
+   "source": "kyc_risk_scoring_model"
+  },
+  {
+   "name": "payment_method",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "wire",
+    "cash",
+    "card",
+    "crypto_exchange",
+    "cheque"
+   ],
+   "pramana": "pratyaksha",
+   "source": "dealer_pos_ledger"
+  },
+  {
+   "name": "product_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "coins",
+    "bars",
+    "scrap_gold",
+    "jewelry"
+   ],
+   "pramana": "pratyaksha",
+   "source": "inventory_system"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  },
+  {
+   "name": "sanctions_proximity_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "sanctions_screening_engine"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "third_party_payer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_gateway_records"
+  },
+  {
+   "name": "same_day_buy_sell",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dealer_pos_ledger"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "id_verified_in_person",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_onboarding_system"
+  },
+  {
+   "name": "source_of_funds_doc_valid",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_verification_vendor"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_suspicious_activity_report",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_mlro_review"
+ },
+ "rules": [
+  {
+   "id": "STRUCT-CASH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sub_threshold_txn_count_7d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "payment_method",
+     "op": "eq",
+     "value": "cash"
+    }
+   ]
+  },
+  {
+   "id": "STRUCT-CASH",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sub_threshold_txn_count_7d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "payment_method",
+     "op": "eq",
+     "value": "cash"
+    },
+    {
+     "attr": "cash_tendered_30d",
+     "op": "gt",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "SANCTIONS-PROX",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_proximity_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "ADVERSE-HIGHRISK-NOSOF",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "eq",
+     "value": "high"
+    },
+    {
+     "attr": "source_of_funds_doc_valid",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "THIRDPARTY-FUNDING",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "third_party_payer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_method",
+     "op": "in",
+     "value": [
+      "crypto_exchange",
+      "cash"
+     ]
+    },
+    {
+     "attr": "bullion_purchase_value_30d",
+     "op": "gt",
+     "value": 20000
+    }
+   ]
+  },
+  {
+   "id": "PEER-OUTLIER-NEWACCT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "same_day_buy_sell",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 180
+    }
+   ]
+  },
+  {
+   "id": "CLEARED-VERIFIED-CLEAN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "sanctions_proximity_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "id_verified_in_person",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CARD-JEWELRY-RETAIL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "payment_method",
+     "op": "eq",
+     "value": "card"
+    },
+    {
+     "attr": "product_category",
+     "op": "eq",
+     "value": "jewelry"
+    },
+    {
+     "attr": "sanctions_proximity_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "internal_case_db",
+    "sanctions_watchlist_archive"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "precious metals dealer monitoring"
+}

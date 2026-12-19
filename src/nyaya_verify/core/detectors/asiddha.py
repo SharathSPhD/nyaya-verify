@@ -8,11 +8,11 @@ from ..findings import Finding
 from .base import register
 
 
-def same(a, b) -> bool:
+def same(a, b, rel_tol: float = 1e-9, abs_tol: float = 1e-9) -> bool:
     if isinstance(a, bool) or isinstance(b, bool):
         return a is b or a == b and type(a) is type(b)
     if isinstance(a, (int, float)) and isinstance(b, (int, float)):
-        return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)
+        return math.isclose(a, b, rel_tol=rel_tol, abs_tol=abs_tol)
     return a == b
 
 
@@ -41,9 +41,16 @@ class SvarupaAsiddha:
 
     def detect(self, ctx: VerificationContext):
         ids = ctx.case.entity_ids()
+        rt, at = getattr(ctx.config, "rel_tol", 1e-9), getattr(ctx.config, "abs_tol", 1e-9)
         for h in ctx.argument.hetu:
             if h.subject not in ids:
                 continue  # ashraya covers it
+            if ctx.record.is_contested(h.subject, h.attr):
+                c = ctx.record.contested[(h.subject, h.attr)]
+                yield Finding(self.name, "tied_evidence", "upanaya",
+                              f"hetu {h.id} relies on {h.attr}, which equally strong evidence "
+                              f"{[e.evidence_id for e in c]} reports with conflicting values; "
+                              f"the fact is not established", (h.id, *[e.evidence_id for e in c]))
             if not h.evidence_refs:
                 yield Finding(self.name, "unbound_hetu", "upanaya",
                               f"hetu {h.id} ({h.attr}) cites no evidence", (h.id,))
@@ -57,10 +64,40 @@ class SvarupaAsiddha:
                     yield Finding(self.name, "not_in_evidence", "upanaya",
                                   f"evidence {ref} says nothing about {h.subject}.{h.attr}",
                                   (h.id, ref))
-                elif not same(ev.facts[h.attr], h.value):
+                elif not same(ev.facts[h.attr], h.value, rt, at):
                     yield Finding(self.name, "fabricated_value", "upanaya",
                                   f"hetu {h.id} states {h.attr}={h.value!r} but evidence {ref} "
                                   f"records {ev.facts[h.attr]!r}", (h.id, ref))
+        yield from self.rebuttal_findings(ctx, self.name)
+
+
+    @staticmethod
+    def rebuttal_findings(ctx: VerificationContext, name: str):
+        top = ctx.max_supporting_priority
+        for rb in ctx.argument.rebuttals:
+            if not rb.ground:
+                if getattr(ctx.config, "rebuttal_requires_ground", False):
+                    yield Finding(name, "untyped_rebuttal", "rebuttal",
+                                  f"rebuttal of {rb.rule_id} gives free text only; no checkable ground",
+                                  (rb.rule_id,))
+                continue
+            versions = [r for r in ctx.pack.rules if r.id == rb.rule_id]
+            live = [r for r in versions if r.in_force(ctx.t)]
+            rival = max(live, key=lambda r: r.version) if live else None
+            if rb.ground == "not_in_force":
+                ok = rival is None and bool(versions)
+            elif rival is None:
+                ok = False
+            elif rb.ground == "conditions_unmet":
+                ok = not rival.satisfied_by(ctx.subject_record)
+            elif rb.ground == "lower_priority":
+                ok = top is not None and rival.priority < top
+            else:
+                ok = False
+            if not ok:
+                yield Finding(name, "rebuttal_ground_false", "rebuttal",
+                              f"rebuttal of {rb.rule_id} claims {rb.ground!r}, which the record and "
+                              f"policy do not support", (rb.rule_id,))
 
 
 @register

@@ -1,0 +1,294 @@
+{
+ "name": "t295_bnpl_checkout_first_order_fraud_review_v295",
+ "theme": "Review of buy-now-pay-later checkout applications for synthetic identity, application-velocity and account-takeover fraud, weighing device and bureau signals against proven repayment history.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "device_account_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_graph_service"
+  },
+  {
+   "name": "shipping_address_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "checkout_order_db"
+  },
+  {
+   "name": "first_order_value",
+   "type": "float",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "checkout_order_db"
+  },
+  {
+   "name": "identity_verification_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "idv_vendor_model"
+  },
+  {
+   "name": "bnpl_application_velocity_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_decision_engine"
+  },
+  {
+   "name": "prior_successful_installments",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "loan_servicing_ledger"
+  },
+  {
+   "name": "bureau_synthetic_id_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "credit_bureau_api"
+  },
+  {
+   "name": "email_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "email_intelligence_provider"
+  },
+  {
+   "name": "chargeback_history_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "disputes_db"
+  },
+  {
+   "name": "peer_basket_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "merchant_peer_analytics"
+  },
+  {
+   "name": "consortium_fraud_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fraud_consortium_gateway"
+  },
+  {
+   "name": "issuer_3ds_passed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_gateway"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "fraud_suspected",
+   "legitimate"
+  ],
+  "decisions": {
+   "fraud_suspected": "decline_credit_line_and_hold_order_for_manual_investigation",
+   "legitimate": "approve_bnpl_and_release_order"
+  },
+  "escalate": "route_to_senior_bnpl_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "BNPL-LEG-PROVEN-REPAYER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "prior_successful_installments",
+     "op": "ge",
+     "value": 12
+    },
+    {
+     "attr": "chargeback_history_flag",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "consortium_fraud_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BNPL-FRD-SYNTH-DEVICE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "bureau_synthetic_id_score",
+     "op": "ge",
+     "value": 850
+    },
+    {
+     "attr": "device_account_count_30d",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "BNPL-FRD-VELOCITY-ADDR",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "bnpl_application_velocity_24h",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "shipping_address_mismatch",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BNPL-LEG-STRONG-IDENTITY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "identity_verification_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "email_age_days",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "issuer_3ds_passed",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BNPL-FRD-OUTSIZED-NEW-EMAIL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-01-10",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "peer_basket_deviation_ratio",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "first_order_value",
+     "op": "ge",
+     "value": 1500
+    },
+    {
+     "attr": "email_age_days",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "BNPL-LEG-LOW-VALUE-3DS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-05-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "issuer_3ds_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "first_order_value",
+     "op": "lt",
+     "value": 300
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_fraud_hit",
+   "sources": [
+    "fraud_consortium_gateway",
+    "internal_blocklist_db",
+    "merchant_shared_negative_file"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "BNPL fraud review"
+}

@@ -1,0 +1,341 @@
+{
+ "name": "t336_elder_exploitation_alert_review_v336",
+ "theme": "Triage of alerts about possible financial exploitation of older account holders, combining branch reports, payment patterns, trusted-contact confirmations and model scores.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 110.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_cif"
+  },
+  {
+   "name": "cash_withdrawal_30d_total",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "deposit_ledger"
+  },
+  {
+   "name": "new_signer_added_14d",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "account_maintenance_db"
+  },
+  {
+   "name": "new_payee_wire_amount",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wire_desk_system"
+  },
+  {
+   "name": "exploitation_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "elder_risk_model_v4"
+  },
+  {
+   "name": "teller_coercion_report",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "branch_incident_log"
+  },
+  {
+   "name": "trusted_contact_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "trusted_contact_callback_records"
+  },
+  {
+   "name": "peer_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "age_cohort_analytics"
+  },
+  {
+   "name": "account_relationship",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "sole_owner",
+    "joint_with_family",
+    "joint_with_nonfamily",
+    "poa_agent"
+   ],
+   "pramana": "pratyaksha",
+   "source": "account_master"
+  },
+  {
+   "name": "alert_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "online",
+    "atm",
+    "wire_desk"
+   ],
+   "pramana": "pratyaksha",
+   "source": "alert_management_system"
+  }
+ ],
+ "predicate": {
+  "name": "exploitation_suspicion",
+  "values": [
+   "exploitation_suspected",
+   "no_exploitation_concern"
+  ],
+  "decisions": {
+   "exploitation_suspected": "open_adult_protection_case_and_place_temporary_hold_review",
+   "no_exploitation_concern": "close_alert_with_documented_rationale"
+  },
+  "escalate": "refer_to_senior_adult_protection_analyst_for_manual_decision"
+ },
+ "rules": [
+  {
+   "id": "TELLER-COERCION",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "exploitation_suspected",
+   "conditions": [
+    {
+     "attr": "teller_coercion_report",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 65
+    }
+   ]
+  },
+  {
+   "id": "TRUSTED-CONTACT-OK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "trusted_contact_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "OUT-OF-SCOPE-LOW-RISK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "customer_age",
+     "op": "lt",
+     "value": 60
+    },
+    {
+     "attr": "exploitation_model_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "WIRE-NEWPAYEE-SIGNER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "exploitation_suspected",
+   "conditions": [
+    {
+     "attr": "new_payee_wire_amount",
+     "op": "ge",
+     "value": 10000
+    },
+    {
+     "attr": "new_signer_added_14d",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "WIRE-NEWPAYEE-SIGNER",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "exploitation_suspected",
+   "conditions": [
+    {
+     "attr": "new_payee_wire_amount",
+     "op": "ge",
+     "value": 25000
+    },
+    {
+     "attr": "new_signer_added_14d",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CASH-BURST",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "exploitation_suspected",
+   "conditions": [
+    {
+     "attr": "cash_withdrawal_30d_total",
+     "op": "ge",
+     "value": 9000
+    },
+    {
+     "attr": "alert_channel",
+     "op": "in",
+     "value": [
+      "branch",
+      "atm"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "MODEL-HIGH-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "exploitation_suspected",
+   "conditions": [
+    {
+     "attr": "exploitation_model_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "POA-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "exploitation_suspected",
+   "conditions": [
+    {
+     "attr": "account_relationship",
+     "op": "eq",
+     "value": "poa_agent"
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "FAMILY-JOINT-NORMAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "account_relationship",
+     "op": "eq",
+     "value": "joint_with_family"
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "lt",
+     "value": 1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "teller_coercion_report",
+   "sources": [
+    "branch_incident_log",
+    "call_center_notes",
+    "adult_protective_services_referrals"
+   ],
+   "min_variants": 2,
+   "window_days": 60
+  },
+  {
+   "attr": "new_signer_added_14d",
+   "sources": [
+    "account_maintenance_db",
+    "poa_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 14
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 9,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "elder financial exploitation alerts"
+}

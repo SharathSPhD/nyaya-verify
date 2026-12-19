@@ -1,0 +1,293 @@
+{
+ "name": "t418_ato_session_takeover_triage_v418",
+ "theme": "Triage of online-banking account takeover alerts by combining credential-change events, device and session signals, carrier SIM-swap checks, and customer or branch verification.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "new_device_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  },
+  {
+   "name": "password_reset_last_24h",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "identity_provider_log"
+  },
+  {
+   "name": "payee_added_last_24h",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_core"
+  },
+  {
+   "name": "failed_logins_1h",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "auth_gateway"
+  },
+  {
+   "name": "geo_velocity_kmh",
+   "type": "float",
+   "min": 0.0,
+   "max": 3000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "geo_risk_engine"
+  },
+  {
+   "name": "behavioral_anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "session_biometrics_model"
+  },
+  {
+   "name": "callback_confirmed_by_customer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "contact_center_crm"
+  },
+  {
+   "name": "mfa_method",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "push",
+    "sms_otp",
+    "hardware_token",
+    "biometric",
+    "none"
+   ],
+   "pramana": "pratyaksha",
+   "source": "auth_gateway"
+  },
+  {
+   "name": "amount_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "sim_swap_recent",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "carrier_sim_swap_feed"
+  },
+  {
+   "name": "in_branch_reverification",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system"
+  }
+ ],
+ "predicate": {
+  "name": "takeover_risk",
+  "values": [
+   "likely_takeover",
+   "legitimate_user"
+  ],
+  "decisions": {
+   "likely_takeover": "freeze_session_and_force_credential_reset",
+   "legitimate_user": "close_alert_no_action"
+  },
+  "escalate": "route_to_fraud_analyst_queue"
+ },
+ "rules": [
+  {
+   "id": "ATO-R1",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "password_reset_last_24h",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_added_last_24h",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "new_device_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATO-R2",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "legitimate_user",
+   "conditions": [
+    {
+     "attr": "callback_confirmed_by_customer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mfa_method",
+     "op": "in",
+     "value": [
+      "hardware_token",
+      "biometric"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ATO-R3",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "failed_logins_1h",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "geo_velocity_kmh",
+     "op": "gt",
+     "value": 800
+    }
+   ]
+  },
+  {
+   "id": "ATO-R3",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "failed_logins_1h",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "geo_velocity_kmh",
+     "op": "gt",
+     "value": 600
+    },
+    {
+     "attr": "behavioral_anomaly_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "ATO-R4",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-08-15",
+   "effective_to": null,
+   "conclusion": "legitimate_user",
+   "conditions": [
+    {
+     "attr": "sim_swap_recent",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "behavioral_anomaly_score",
+     "op": "le",
+     "value": 0.2
+    },
+    {
+     "attr": "amount_vs_peer_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "ATO-R5",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "legitimate_user",
+   "conditions": [
+    {
+     "attr": "in_branch_reverification",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "geo_velocity_kmh",
+     "op": "lt",
+     "value": 100
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sim_swap_recent",
+   "sources": [
+    "carrier_sim_swap_feed",
+    "telco_consortium_db"
+   ],
+   "min_variants": 2,
+   "window_days": 14
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "account takeover detection"
+}

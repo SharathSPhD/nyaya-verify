@@ -1,0 +1,326 @@
+{
+ "name": "t139_ctr_structuring_alert_triage_139",
+ "theme": "Triage of alerts for possible structuring of cash deposits to evade Currency Transaction Report (CTR) filing at the $10,000 threshold.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "deposits_just_under_10k_count_5d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "aggregate_cash_7d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "branches_used_3d",
+   "type": "int",
+   "min": 0.0,
+   "max": 12.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "teller_platform"
+  },
+  {
+   "name": "structuring_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "aml_ml_scoring_service"
+  },
+  {
+   "name": "peer_cash_multiple",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail",
+    "cash_intensive_business",
+    "nonprofit",
+    "government_entity"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_master"
+  },
+  {
+   "name": "deposit_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "teller",
+    "atm",
+    "night_drop",
+    "armored_car_pickup"
+   ],
+   "pramana": "pratyaksha",
+   "source": "channel_event_log"
+  },
+  {
+   "name": "prior_sar_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sar_case_repository"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "third_party_media_screening"
+  }
+ ],
+ "predicate": {
+  "name": "structuring_suspicion",
+  "values": [
+   "structuring_suspected",
+   "no_structuring"
+  ],
+  "decisions": {
+   "structuring_suspected": "Open SAR investigation case and flag the account for enhanced monitoring",
+   "no_structuring": "Close the alert with documented rationale"
+  },
+  "escalate": "Route to BSA/AML officer for manual review"
+ },
+ "rules": [
+  {
+   "id": "STRUCT-PATTERN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": "2025-03-31",
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "deposits_just_under_10k_count_5d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "aggregate_cash_7d_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "STRUCT-PATTERN",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "deposits_just_under_10k_count_5d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "aggregate_cash_7d_usd",
+     "op": "ge",
+     "value": 20000
+    },
+    {
+     "attr": "branches_used_3d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "REPEAT-SAR-SUBJECT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "prior_sar_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "deposits_just_under_10k_count_5d",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "aggregate_cash_7d_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "ML-SCORE-HIGH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-15",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "structuring_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "PEER-OUTLIER-CASH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "peer_cash_multiple",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "deposit_channel",
+     "op": "in",
+     "value": [
+      "teller",
+      "atm"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "MULTI-BRANCH-SPREAD",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "branches_used_3d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "deposits_just_under_10k_count_5d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "ARMORED-CAR-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "no_structuring",
+   "conditions": [
+    {
+     "attr": "deposit_channel",
+     "op": "eq",
+     "value": "armored_car_pickup"
+    },
+    {
+     "attr": "customer_segment",
+     "op": "eq",
+     "value": "cash_intensive_business"
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "GOV-ENTITY-LOW-ACTIVITY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "no_structuring",
+   "conditions": [
+    {
+     "attr": "customer_segment",
+     "op": "eq",
+     "value": "government_entity"
+    },
+    {
+     "attr": "deposits_just_under_10k_count_5d",
+     "op": "lt",
+     "value": 2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_sar_on_file",
+   "sources": [
+    "sar_case_repository",
+    "legacy_case_archive"
+   ],
+   "min_variants": 2,
+   "window_days": 730
+  },
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "third_party_media_screening",
+    "internal_watchlist_notes",
+    "law_enforcement_314a_list"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "currency transaction report structuring"
+}

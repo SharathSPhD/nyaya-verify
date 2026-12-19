@@ -1,0 +1,320 @@
+{
+ "name": "t042_crs_fatca_tax_evasion_indicator_review_v42",
+ "theme": "Review of CRS/FATCA self-certification, indicia and offshore-balance signals to decide whether an account should be referred for tax-evasion review.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "account_holder_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "individual",
+    "entity_passive_nfe",
+    "entity_active_nfe",
+    "trust"
+   ],
+   "pramana": "pratyaksha",
+   "source": "KYC_Core"
+  },
+  {
+   "name": "self_cert_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "valid",
+    "missing",
+    "expired",
+    "contradicted"
+   ],
+   "pramana": "pratyaksha",
+   "source": "CRS_SelfCert_Registry"
+  },
+  {
+   "name": "jurisdiction_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "standard",
+    "elevated",
+    "listed"
+   ],
+   "pramana": "shabda",
+   "source": "OECD_Jurisdiction_Feed"
+  },
+  {
+   "name": "us_indicia_present",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "FATCA_Indicia_Engine"
+  },
+  {
+   "name": "tax_authority_inquiry",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Tax_Authority_Request_Log"
+  },
+  {
+   "name": "adverse_media_tax_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Media_Screening_Hub"
+  },
+  {
+   "name": "offshore_balance_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core_Banking_Ledger"
+  },
+  {
+   "name": "residency_change_count_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Customer_Profile_History"
+  },
+  {
+   "name": "evasion_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "TaxRisk_ML_Scorer"
+  },
+  {
+   "name": "peer_deviation_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Cohort_Analytics"
+  }
+ ],
+ "predicate": {
+  "name": "tax_evasion_suspicion",
+  "values": [
+   "refer_for_tax_review",
+   "no_tax_concern"
+  ],
+  "decisions": {
+   "refer_for_tax_review": "Open a tax-compliance case and refer the account to the Tax Reporting Officer for CRS/FATCA review",
+   "no_tax_concern": "Close the alert with documented rationale and retain the self-certification evidence"
+  },
+  "escalate": "Escalate to the Head of Tax Compliance for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "TAX-CLEAR-DOCUMENTED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "no_tax_concern",
+   "conditions": [
+    {
+     "attr": "self_cert_status",
+     "op": "eq",
+     "value": "valid"
+    },
+    {
+     "attr": "adverse_media_tax_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "tax_authority_inquiry",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TAX-SELFCERT-CONTRADICTED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "refer_for_tax_review",
+   "conditions": [
+    {
+     "attr": "self_cert_status",
+     "op": "eq",
+     "value": "contradicted"
+    },
+    {
+     "attr": "us_indicia_present",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TAX-AUTHORITY-INQUIRY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-03-01",
+   "effective_to": null,
+   "conclusion": "refer_for_tax_review",
+   "conditions": [
+    {
+     "attr": "tax_authority_inquiry",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TAX-OFFSHORE-BALANCE-JURIS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "refer_for_tax_review",
+   "conditions": [
+    {
+     "attr": "offshore_balance_usd",
+     "op": "ge",
+     "value": 250000
+    },
+    {
+     "attr": "jurisdiction_tier",
+     "op": "in",
+     "value": [
+      "elevated",
+      "listed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TAX-ACTIVE-NFE-LOWRISK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "no_tax_concern",
+   "conditions": [
+    {
+     "attr": "account_holder_type",
+     "op": "eq",
+     "value": "entity_active_nfe"
+    },
+    {
+     "attr": "evasion_model_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "residency_change_count_12m",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "TAX-RESIDENCY-CHURN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2019-09-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "refer_for_tax_review",
+   "conditions": [
+    {
+     "attr": "residency_change_count_12m",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "TAX-RESIDENCY-CHURN",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "refer_for_tax_review",
+   "conditions": [
+    {
+     "attr": "residency_change_count_12m",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "jurisdiction_tier",
+     "op": "ne",
+     "value": "standard"
+    }
+   ]
+  },
+  {
+   "id": "TAX-MODEL-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "refer_for_tax_review",
+   "conditions": [
+    {
+     "attr": "evasion_model_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_tax_hit",
+   "sources": [
+    "World_Check",
+    "Internal_Case_DB",
+    "Press_Archive"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "tax-evasion indicator review (CRS/FATCA)"
+}

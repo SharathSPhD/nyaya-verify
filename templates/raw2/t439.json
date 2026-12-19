@@ -1,0 +1,359 @@
+{
+ "name": "t439_romance_investment_scam_victim_triage_439",
+ "theme": "Triage of outbound payment alerts to decide whether the sender is likely a victim of a romance or investment scam, using payee, channel, coaching and peer-behaviour signals.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "new_payee_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_payee_registry"
+  },
+  {
+   "name": "cumulative_transfers_30d_to_payee",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_ledger"
+  },
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_master"
+  },
+  {
+   "name": "payee_destination_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "domestic_bank",
+    "crypto_exchange",
+    "money_transfer_operator",
+    "foreign_bank"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  },
+  {
+   "name": "contact_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "dating_app",
+    "social_media_ad",
+    "messaging_group",
+    "none_known"
+   ],
+   "pramana": "shabda",
+   "source": "customer_interview_notes"
+  },
+  {
+   "name": "customer_coaching_signal",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "scripted_answers",
+    "third_party_on_call"
+   ],
+   "pramana": "shabda",
+   "source": "branch_and_call_centre_notes"
+  },
+  {
+   "name": "mule_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "payee_mule_risk_model"
+  },
+  {
+   "name": "payee_confirmed_known_in_person",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "callback_verification_form"
+  },
+  {
+   "name": "peer_amount_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "payee_scam_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "scam_report_search"
+  }
+ ],
+ "predicate": {
+  "name": "victim_likelihood",
+  "values": [
+   "likely_victim",
+   "unlikely_victim"
+  ],
+  "decisions": {
+   "likely_victim": "Place payment on hold and start victim outreach call",
+   "unlikely_victim": "Close alert with no action"
+  },
+  "escalate": "Route to senior fraud analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "RSV-PATTERN-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "contact_channel",
+     "op": "in",
+     "value": [
+      "dating_app",
+      "messaging_group"
+     ]
+    },
+    {
+     "attr": "cumulative_transfers_30d_to_payee",
+     "op": "ge",
+     "value": 5000
+    },
+    {
+     "attr": "new_payee_age_days",
+     "op": "le",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "RSV-KNOWN-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "unlikely_victim",
+   "conditions": [
+    {
+     "attr": "payee_confirmed_known_in_person",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mule_model_score",
+     "op": "le",
+     "value": 0.2
+    },
+    {
+     "attr": "peer_amount_ratio",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "RSV-CLEAR-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-06-15",
+   "effective_to": null,
+   "conclusion": "unlikely_victim",
+   "conditions": [
+    {
+     "attr": "cumulative_transfers_30d_to_payee",
+     "op": "le",
+     "value": 250
+    },
+    {
+     "attr": "payee_scam_report_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "customer_coaching_signal",
+     "op": "eq",
+     "value": "none"
+    }
+   ]
+  },
+  {
+   "id": "RSV-CRYPTO-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "payee_destination_type",
+     "op": "eq",
+     "value": "crypto_exchange"
+    },
+    {
+     "attr": "contact_channel",
+     "op": "in",
+     "value": [
+      "dating_app",
+      "social_media_ad"
+     ]
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 55
+    }
+   ]
+  },
+  {
+   "id": "RSV-COACH-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "customer_coaching_signal",
+     "op": "in",
+     "value": [
+      "scripted_answers",
+      "third_party_on_call"
+     ]
+    },
+    {
+     "attr": "mule_model_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "RSV-NEWPAYEE-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "new_payee_age_days",
+     "op": "le",
+     "value": 14
+    },
+    {
+     "attr": "cumulative_transfers_30d_to_payee",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "RSV-NEWPAYEE-06",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "new_payee_age_days",
+     "op": "le",
+     "value": 21
+    },
+    {
+     "attr": "cumulative_transfers_30d_to_payee",
+     "op": "ge",
+     "value": 7500
+    },
+    {
+     "attr": "payee_destination_type",
+     "op": "in",
+     "value": [
+      "crypto_exchange",
+      "money_transfer_operator"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "RSV-ROUTINE-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "unlikely_victim",
+   "conditions": [
+    {
+     "attr": "customer_age",
+     "op": "le",
+     "value": 40
+    },
+    {
+     "attr": "peer_amount_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "payee_destination_type",
+     "op": "eq",
+     "value": "domestic_bank"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "payee_scam_report_found",
+   "sources": [
+    "consortium_scam_registry",
+    "internal_case_db",
+    "regulator_warning_list"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "romance and investment scam victim detection"
+}

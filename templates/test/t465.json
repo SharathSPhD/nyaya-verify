@@ -1,0 +1,335 @@
+{
+ "name": "t465_correspondent_respondent_bank_due_diligence_465",
+ "theme": "Periodic and onboarding due diligence on respondent banks in correspondent banking relationships, deciding whether a relationship stays at standard risk or is treated as high risk.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "sanctions_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Sanctions screening engine"
+  },
+  {
+   "name": "shell_bank_indicator",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Bank registry and licence verification"
+  },
+  {
+   "name": "respondent_fatf_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "not_listed",
+    "grey_list",
+    "black_list"
+   ],
+   "pramana": "pratyaksha",
+   "source": "FATF jurisdiction list feed"
+  },
+  {
+   "name": "cbddq_completed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Respondent Wolfsberg CBDDQ submission"
+  },
+  {
+   "name": "aml_program_audit_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Third-party AML program audit report"
+  },
+  {
+   "name": "nested_relationship_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payments platform nested-flow analysis"
+  },
+  {
+   "name": "pep_ownership_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Beneficial ownership registry"
+  },
+  {
+   "name": "regulator_enforcement_action_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Regulatory enforcement and adverse media search"
+  },
+  {
+   "name": "peer_volume_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer group benchmarking tool"
+  },
+  {
+   "name": "respondent_risk_model_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Respondent bank risk scoring model"
+  },
+  {
+   "name": "years_in_relationship",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core banking relationship master"
+  }
+ ],
+ "predicate": {
+  "name": "relationship_risk",
+  "values": [
+   "standard_risk",
+   "high_risk"
+  ],
+  "decisions": {
+   "standard_risk": "Continue or approve the relationship with standard periodic monitoring",
+   "high_risk": "Apply enhanced due diligence, restrict services, or decline/exit the relationship"
+  },
+  "escalate": "Refer to Correspondent Banking Risk Committee for manual determination"
+ },
+ "rules": [
+  {
+   "id": "R-CB-SANCTION",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2019-06-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "sanctions_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-CB-SHELL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2019-06-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "shell_bank_indicator",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-CB-STD",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "standard_risk",
+   "conditions": [
+    {
+     "attr": "aml_program_audit_score",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "cbddq_completed",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-CB-STD",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "standard_risk",
+   "conditions": [
+    {
+     "attr": "aml_program_audit_score",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "cbddq_completed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "years_in_relationship",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "R-CB-NESTED-PEP",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "nested_relationship_count",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "pep_ownership_pct",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "R-CB-FATF",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "respondent_fatf_status",
+     "op": "in",
+     "value": [
+      "grey_list",
+      "black_list"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-CB-PEER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "peer_volume_deviation_ratio",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "respondent_risk_model_score",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "R-CB-CLEAN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "standard_risk",
+   "conditions": [
+    {
+     "attr": "regulator_enforcement_action_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "respondent_risk_model_score",
+     "op": "le",
+     "value": 30
+    },
+    {
+     "attr": "respondent_fatf_status",
+     "op": "eq",
+     "value": "not_listed"
+    }
+   ]
+  },
+  {
+   "id": "R-CB-NOQ",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "cbddq_completed",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "years_in_relationship",
+     "op": "lt",
+     "value": 2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "regulator_enforcement_action_found",
+   "sources": [
+    "OFAC enforcement actions database",
+    "FinCEN enforcement actions",
+    "Home regulator enforcement bulletins"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "correspondent banking due diligence"
+}

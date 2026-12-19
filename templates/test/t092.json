@@ -1,0 +1,335 @@
+{
+ "name": "t092_loan_stacking_rapid_multi_lender_review_v92",
+ "theme": "Detect applicants who take on several new credit obligations from different lenders in a short window, before the bureau data reflects the full debt load.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "credit_inquiries_14d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_inquiry_feed"
+  },
+  {
+   "name": "new_loans_opened_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "bureau_tradeline_feed"
+  },
+  {
+   "name": "new_debt_to_annual_income_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "affordability_engine"
+  },
+  {
+   "name": "undisclosed_obligation_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "bureau_and_open_banking_reconciliation"
+  },
+  {
+   "name": "declared_other_loans",
+   "type": "int",
+   "min": 0.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "loan_application_form"
+  },
+  {
+   "name": "employment_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "salaried",
+    "self_employed",
+    "gig_worker",
+    "unemployed_or_other"
+   ],
+   "pramana": "shabda",
+   "source": "loan_application_form"
+  },
+  {
+   "name": "application_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "web",
+    "mobile_app",
+    "broker",
+    "partner_api"
+   ],
+   "pramana": "pratyaksha",
+   "source": "loan_origination_system"
+  },
+  {
+   "name": "bureau_score",
+   "type": "int",
+   "min": 300.0,
+   "max": 900.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_score_feed"
+  },
+  {
+   "name": "peer_velocity_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "stacking_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "stacking_ml_model"
+  }
+ ],
+ "predicate": {
+  "name": "loan_stacking_risk",
+  "values": [
+   "stacking_suspected",
+   "no_stacking"
+  ],
+  "decisions": {
+   "stacking_suspected": "hold_disbursal_and_refer_to_credit_fraud_analyst",
+   "no_stacking": "proceed_with_standard_underwriting"
+  },
+  "escalate": "escalate_to_senior_credit_risk_officer"
+ },
+ "rules": [
+  {
+   "id": "STK-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-01-16",
+   "effective_to": null,
+   "conclusion": "no_stacking",
+   "conditions": [
+    {
+     "attr": "undisclosed_obligation_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "credit_inquiries_14d",
+     "op": "le",
+     "value": 2
+    },
+    {
+     "attr": "stacking_model_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "STK-002",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "credit_inquiries_14d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "declared_other_loans",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "STK-002",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "credit_inquiries_14d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "declared_other_loans",
+     "op": "le",
+     "value": 0
+    },
+    {
+     "attr": "application_channel",
+     "op": "in",
+     "value": [
+      "broker",
+      "partner_api"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "STK-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "undisclosed_obligation_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "new_loans_opened_30d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "new_debt_to_annual_income_ratio",
+     "op": "gt",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "STK-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "stacking_model_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "STK-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-05-15",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "peer_velocity_percentile",
+     "op": "ge",
+     "value": 95
+    },
+    {
+     "attr": "employment_type",
+     "op": "in",
+     "value": [
+      "gig_worker",
+      "self_employed"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "STK-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-16",
+   "effective_to": null,
+   "conclusion": "no_stacking",
+   "conditions": [
+    {
+     "attr": "bureau_score",
+     "op": "ge",
+     "value": 750
+    },
+    {
+     "attr": "new_loans_opened_30d",
+     "op": "le",
+     "value": 1
+    },
+    {
+     "attr": "employment_type",
+     "op": "eq",
+     "value": "salaried"
+    }
+   ]
+  },
+  {
+   "id": "STK-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "new_loans_opened_30d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "credit_inquiries_14d",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "undisclosed_obligation_found",
+   "sources": [
+    "credit_bureau_primary",
+    "credit_bureau_secondary",
+    "open_banking_aggregator"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "loan stacking detection"
+}

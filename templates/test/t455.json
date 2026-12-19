@@ -1,0 +1,386 @@
+{
+ "name": "t455_atm_jackpotting_cashout_review_455",
+ "theme": "Review of ATM jackpotting malware and coordinated cash-out alerts using terminal telemetry, vendor attestations and peer-fleet comparison.",
+ "subject_kind": "terminal",
+ "attributes": [
+  {
+   "name": "malware_signature_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Endpoint_Security"
+  },
+  {
+   "name": "unauthorized_dispense_commands",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Host_Switch_Logs"
+  },
+  {
+   "name": "cabinet_opened_event",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Hardware_Telemetry"
+  },
+  {
+   "name": "usb_device_inserted",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Hardware_Telemetry"
+  },
+  {
+   "name": "remote_session_active",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Remote_Mgmt_Console"
+  },
+  {
+   "name": "cash_dispensed_total_15min",
+   "type": "float",
+   "min": 0.0,
+   "max": 100000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Cash_Ledger"
+  },
+  {
+   "name": "max_denomination_streak",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Cash_Ledger"
+  },
+  {
+   "name": "host_authorized_dispense_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Host_Switch_Logs"
+  },
+  {
+   "name": "terminal_anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Fleet_Anomaly_Model"
+  },
+  {
+   "name": "peer_dispense_multiple",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Fleet_Peer_Benchmark"
+  },
+  {
+   "name": "field_service_ticket_open",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Vendor_Work_Order_Portal"
+  },
+  {
+   "name": "vendor_attestation_clean",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Vendor_Firmware_Attestation"
+  },
+  {
+   "name": "threat_intel_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Threat_Intel_Aggregator"
+  },
+  {
+   "name": "atm_in_supervisor_test_mode",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Remote_Mgmt_Console"
+  }
+ ],
+ "predicate": {
+  "name": "jackpotting_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Lock terminal remotely, dispatch security team, and file a suspicious activity referral",
+   "not_suspicious": "Close alert with documented rationale and resume normal terminal monitoring"
+  },
+  "escalate": "Route to senior ATM fraud analyst and physical security lead for manual joint review"
+ },
+ "rules": [
+  {
+   "id": "JP-01-TESTMODE-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "atm_in_supervisor_test_mode",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_dispensed_total_15min",
+     "op": "le",
+     "value": 0
+    },
+    {
+     "attr": "remote_session_active",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "JP-02-MALWARE-DISPENSE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "malware_signature_detected",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "unauthorized_dispense_commands",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "JP-03-VENDOR-SERVICE-CLEAN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "field_service_ticket_open",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "vendor_attestation_clean",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "threat_intel_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "JP-04-UNAUTH-CASHOUT-PATTERN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-11-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "host_authorized_dispense_ratio",
+     "op": "le",
+     "value": 0.1
+    },
+    {
+     "attr": "cash_dispensed_total_15min",
+     "op": "ge",
+     "value": 5000
+    },
+    {
+     "attr": "max_denomination_streak",
+     "op": "ge",
+     "value": 20
+    }
+   ]
+  },
+  {
+   "id": "JP-05-THREATINTEL-STREAK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "threat_intel_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "max_denomination_streak",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "JP-06-USB-CABINET",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "usb_device_inserted",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cabinet_opened_event",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "JP-07-HIGH-ANOMALY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "terminal_anomaly_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "JP-08-REMOTE-UNAUTH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-08-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "remote_session_active",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "host_authorized_dispense_ratio",
+     "op": "lt",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "JP-09-NORMAL-PROFILE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "host_authorized_dispense_ratio",
+     "op": "ge",
+     "value": 0.95
+    },
+    {
+     "attr": "terminal_anomaly_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "JP-10-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_dispense_multiple",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "threat_intel_hit",
+   "sources": [
+    "Threat_Intel_Aggregator",
+    "Card_Scheme_Fraud_Feed",
+    "Law_Enforcement_Bulletins"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "ATM jackpotting and cash-out alerts"
+}

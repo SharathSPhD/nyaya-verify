@@ -95,6 +95,9 @@ class Nigamana(BaseModel):
 class Rebuttal(BaseModel):
     rule_id: str
     reason: str = ""
+    # Optional typed ground, checkable against the record: lower_priority | conditions_unmet |
+    # not_in_force. Free-text reason stays unverified; a typed ground that is false is a fault.
+    ground: str | None = None
 
 
 class AbsenceClaim(BaseModel):
@@ -113,3 +116,10 @@ class Argument(BaseModel):
     rebuttals: list[Rebuttal] = Field(default_factory=list)
     absence_claims: list[AbsenceClaim] = Field(default_factory=list)
     narrative: str = ""
+
+
+class HistoryCase(BaseModel):
+    """A past, outcome-labelled case: the data a vyapti is tested against (upadhi audit)."""
+    facts: dict[str, FactValue]
+    outcome: str
+    cited: str | None = None   # id of the rule the adjudicated decision relied on

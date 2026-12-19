@@ -49,6 +49,8 @@ def test_oracle_calls_gold_arguments_clean(domain):
 
 
 CASE_RECORD = ("badhita", "kalatita", "satpratipaksha", "anupalabdhi")
+# adversarial and pivot-round operators postdate the case-record oracle and are argument-level: the oracle does not model them
+ARGUMENT_LEVEL = {"negative_without_search", "false_rebuttal_ground", "empty_argument", "reasons_without_rule", "decoy_citation", "junk_rebuttal", "tied_evidence"}
 
 
 @pytest.mark.parametrize("domain", DOMAINS)
@@ -57,6 +59,8 @@ def test_oracle_confirms_every_seeded_case_record_fault(domain):
     n = 0
     for case, gold in worlds:
         for name, (hv, _, fn) in OPERATORS.items():
+            if name in ARGUMENT_LEVEL:
+                continue
             out = fn(case, gold, pack, random.Random(1))
             if out is not None and out[2].hetvabhasa in CASE_RECORD:
                 n += 1
