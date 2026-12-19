@@ -113,7 +113,7 @@ def build_world(cfg: Config) -> World:
         s = _wchoice(rng, sec_names, sec_w)
         _, cs, mult = SECTORS[s]
         j = js[c]
-        rev = min(lognormal(rng, j.median_monthly_income * mult, 0.8) * rng.paretovariate(1.3), j.median_monthly_income * mult * 400)
+        rev = min(lognormal(rng, j.median_monthly_income * mult, 0.8) * rng.paretovariate(1.3), j.median_monthly_income * mult * 60)
         biz.append(Business(f"BZ{i + 1:05d}", c, names.company_name(rng, j.region), s, rev, cs))
     world.businesses = biz
     biz_by_c: dict[str, list] = {}
@@ -243,10 +243,10 @@ def run_baseline(world: World) -> None:
                 x = lognormal(rng, b.revenue * 0.12, 0.7)
                 led.add(when(rng.randrange(days)), b.account, q.account, x, "wire" if x > 5000 and rng.random() < 0.6 else "ACH")
         if b.sector == "import_export":
-            for _ in range(_poisson(rng, 1.0 * days / 30)):
+            for _ in range(_poisson(rng, 0.6 * days / 30)):
                 pc = _wchoice(rng, sorted(world._biz_by_c), [js[c].trade_gdp * js[c].pop ** 0.3 for c in sorted(world._biz_by_c)])
                 q = rng.choice(world._biz_by_c[pc])
-                led.add(when(rng.randrange(days)), b.account, q.account, lognormal(rng, b.revenue * 0.4, 0.7), "wire")
+                led.add(when(rng.randrange(days)), b.account, q.account, lognormal(rng, b.revenue * 0.12, 0.7), "wire")
 
 
 def _poisson(rng, lam: float) -> int:

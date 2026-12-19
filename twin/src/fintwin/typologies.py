@@ -17,6 +17,13 @@ DECOYS = ["payroll_fan_out", "rent_fan_in", "cash_intensive_business", "reimburs
           "charity_fan_in", "seasonal_cash_peak", "genuine_trade_payment"]
 
 
+def evasion_level(org) -> str:
+    """Bucketed org sophistication: how hard the scheme tries to stay under simple rules."""
+    if org is None:
+        return "none"
+    return "low" if org.sophistication < 0.34 else "medium" if org.sophistication < 0.67 else "high"
+
+
 class Sim:
     def __init__(self, world: World):
         self.w, self.rng, self.led = world, random.Random(f"{world.cfg.seed}:crime"), world.led
@@ -98,6 +105,7 @@ class Sim:
         s = {"scheme_id": sid, "kind": kind, "typology": typ, "accounts": list(dict.fromkeys(accounts)), "txn_ids": tids,
              "n_txns": len(tids), "total_amount": round(sum(r["amount"] for r in rows), 2), "start": days[0], "end": days[-1],
              "red_flags": flags, "expected_sar": kind == "laundering", "facts": facts, "org": org,
+             "evasion": evasion_level(next((o for o in self.w.orgs if o.oid == org), None)),
              "countries": list(dict.fromkeys(self.w.acct_country[a] for a in accounts if a in self.w.acct_country))}
         self.led.schemes.append(s)
         return s
@@ -107,12 +115,14 @@ class Sim:
         rng = self.rng
         mule = self.pick_person("civilian", org.country if rng.random() < 0.7 else None)
         ben = self.new_shell(self.hub_country(org), org, org.members[0]) if rng.random() < 0.6 else self.pick_biz()
-        lo = 0.85 + 0.05 * (1 - org.sophistication)
+        lv = evasion_level(org)
+        lo = {"low": 0.9, "medium": 0.8, "high": 0.55}[lv]       # high: deposits well under the reporting band
+        hi = {"low": 0.99, "medium": 0.99, "high": 0.9}[lv]
         tids = []
         d = d0
         for _ in range(rng.randint(4, 8)):
-            d += rng.randint(1, 2 + int(2 * org.sophistication))
-            tids.append(self.led.add(self.when(d), mule.account, mule.account, rng.uniform(lo, 0.99) * THRESHOLD, "cash_deposit"))
+            d += rng.randint(1, 2 + int(4 * org.sophistication))
+            tids.append(self.led.add(self.when(d), mule.account, mule.account, rng.uniform(lo, hi) * THRESHOLD, "cash_deposit"))
         tot = sum(self._amt(t) for t in tids)
         tids.append(self.led.add(self.when(d + 10), mule.account, ben.account, tot * 0.97, "wire"))
         self.sid_cur = self.sid()
@@ -126,9 +136,12 @@ class Sim:
         senders = [self.pick_person("civilian", org.country if rng.random() < 0.8 else None) for _ in range(k)]
         col = self.pick_person("civilian", org.country)
         ben = self.new_shell(self.hub_country(org), org, org.members[0])
-        tids = [self.led.add(self.when(d0 + rng.uniform(0, 3)), s.account, col.account, rng.uniform(2000, 8500), "wire") for s in senders]
+        lv = evasion_level(org)
+        span = {"low": 3, "medium": 6, "high": 10}[lv]
+        amt = {"low": (2000, 8500), "medium": (1200, 4000), "high": (400, 1800)}[lv]
+        tids = [self.led.add(self.when(d0 + rng.uniform(0, span)), s.account, col.account, rng.uniform(*amt), "wire") for s in senders]
         tot = sum(self._amt(t) for t in tids)
-        tids.append(self.led.add(self.when(d0 + 4), col.account, ben.account, tot * 0.96, "wire"))
+        tids.append(self.led.add(self.when(d0 + span + 1), col.account, ben.account, tot * 0.96, "wire"))
         self.sid_cur = self.sid()
         return self.scheme("smurfing_fan_in", "laundering", tids, [col.account, ben.account] + [s.account for s in senders],
                            ["many_unrelated_senders", "short_window", "immediate_forwarding"],
@@ -172,11 +185,14 @@ class Sim:
         mule = self.pick_person("civilian", org.country)
         src = self.pick_biz()
         dst = self.new_shell(self.hub_country(org), org, org.members[0])
+        lv = evasion_level(org)
+        delay = {"low": 0.3, "medium": 0.9, "high": 1.8}[lv]
+        keep = {"low": 0.97, "medium": 0.93, "high": 0.88}[lv]
         tids = []
         for r in range(rng.randint(3, 6)):
             x = rng.uniform(5000, 30000)
-            tids.append(self.led.add(self.when(d0 + r * 2), src.account, mule.account, x, "wire"))
-            tids.append(self.led.add(self.when(d0 + r * 2 + 0.3), mule.account, dst.account, x * 0.97, "wire"))
+            tids.append(self.led.add(self.when(d0 + r * 4), src.account, mule.account, x, "wire"))
+            tids.append(self.led.add(self.when(d0 + r * 4 + delay), mule.account, dst.account, x * keep, "wire"))
         self.sid_cur = self.sid()
         return self.scheme("rapid_pass_through", "laundering", tids, [mule.account, src.account, dst.account],
                            ["funds_forwarded_within_hours", "pass_through_ratio_over_0.9"],
