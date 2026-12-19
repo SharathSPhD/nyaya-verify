@@ -21,6 +21,13 @@ Messages, LangGraph, plain JSON), pack lint / test / compile-once, hash-chained 
 metrics. Start at [docs/QUICKSTART.md](docs/QUICKSTART.md); then [INTEGRATION](docs/INTEGRATION.md),
 [PACKS](docs/PACKS.md), [AUDIT](docs/AUDIT.md). One runnable example per domain: `examples/run.py`.
 
+## RegTech modules (software + ML tiers)
+
+Deterministic screening (fuzzy/phonetic/transliteration), AML monitoring (rules + graph) and fraud engines,
+one ML model per module, exposed as REST (`/v1/regtech/*`) and MCP tools whose outputs are evidence for the
+agent before verification. Process map: [docs/PROCESS_MAP.md](docs/PROCESS_MAP.md); method survey:
+[docs/REGTECH_RESEARCH.md](docs/REGTECH_RESEARCH.md); train with `nyaya regtech --out models/regtech`.
+
 ## Platform shape
 
 ```
