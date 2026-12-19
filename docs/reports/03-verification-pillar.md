@@ -92,7 +92,7 @@ Graph facts (`features/graph.py`: fan-in/out width, pass-through ratio and hold 
 - **77 (high):** the ABM is scripted and not docked to Mesa.
 - **78 (high):** structured-claim faults caught "by construction"; the red team's 12/156 escapes should be the headline.
 - **79 (medium):** ML tier cross-evaluated on same-author data; leakage check pending.
-- **80 (medium):** frameworks driven by scripts, not real LLMs.
+- **80 (medium, now closed):** frameworks driven by scripts; three were since run with a live model (9 runs, 0 bypass; see Platform report).
 - **81:** strict xfail reproductions of the review findings.
 
 Until 74 is fixed, the graph results are quoted as **"typology attribution given the scheme"**.

@@ -56,7 +56,7 @@ The verifier is not the bottleneck (about 50 microseconds per decision, 100 more
 | Claude Code plugin | MCP + 2 skills + `/verify` command | installed from the repo marketplace, `claude mcp list` Connected, 5 tools loaded, `list_domains` called |
 | Nous Hermes Agent 0.19 | `mcp_servers` in `config.yaml` | `hermes mcp test` connects and discovers 5 tools; Hermes registry dispatches `verify_decision` (flawed `repair`, corrected `accept`); no LLM drove it |
 
-"Scripted" means the model's replies are fixed; the framework runtime, tool plumbing, transport and verifier are real. Issue 80 (medium): only the Claude Agent SDK run used a real model, so the other frameworks verify plumbing, not agent behaviour.
+"Scripted" means the model's replies are fixed; the framework runtime, tool plumbing, transport and verifier are real. Issue 80 (closed, PR 85, `results/live-llm-agents.md`): LangGraph, OpenAI Agents SDK and AutoGen were then also driven by a live model (Claude haiku via `claude -p`, 29 calls, 3 cases x 3 frameworks = 9 runs). The model called the verifier 9/9, never acted without a preceding accept (0/9), no harness errors. First verdicts: accept 3, reject 5, repair 1; the one repair was obeyed, and on all 5 rejects the model rewrote and resubmitted instead of handing off as instructed (safe ending, but not the prescribed behaviour). It re-verified an already accepted argument in 3/9 runs. This is a smoke test (zero bypass has a rule-of-three upper bound near 30%); adversarial prompts, other models and CrewAI/Hermes with an LLM are untested.
 
 ## 6. What the platform found about itself (fixes by use)
 
@@ -89,13 +89,13 @@ Reading: the verifier correctly refuses wrong decisions, but the software and ML
 |---|---|
 | Plug-and-play SDK, REST, MCP, plugin interface, audit chain, Docker | **Delivered and tested** |
 | Throughput | **Measured**: about 7k to 21k per second in-process, about 1k per second REST per replica |
-| Works with the major agent frameworks | **Plumbing verified for 7 hosts; one real-model run (Claude Agent SDK)** |
+| Works with the major agent frameworks | **Plumbing verified for 7 hosts; live model runs on Claude Agent SDK, LangGraph, OpenAI Agents, AutoGen (small sample, no bypass)**; CrewAI and Hermes not LLM-driven |
 | Decides most real cases without human input | **No**: pack coverage is the limit (AML 43/250, fraud 17/120 on finsynth) |
 | Software/ML tiers separate decoys from laundering | **No** on the twin; works on SAML-D and PaySim (Data report section 5) |
 | gRPC | Not built |
 
 ## 9. Next (priority order, detail in report 04)
 1. Close pack coverage: claim-level transaction features (gap 31), payee/reset data for fraud (32), ownership graph (47), policy-prose compile on real documents (24).
-2. Run at least two frameworks with live models (issue 80) and a Hermes LLM-driven run.
+2. Larger and adversarial live-model runs (pressure to skip the verifier, reject hand-off behaviour), CrewAI and Hermes driven by an LLM.
 3. Replace "scripted agent" results with LLM agents everywhere they are quoted, or label them.
 4. ASGI front end if a latency-bound integrator appears; gRPC on demand.

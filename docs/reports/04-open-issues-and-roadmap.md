@@ -18,7 +18,7 @@ Status as of 2026-12-19. Source of truth is the GitHub issue list (labels `revie
 | 77 | high | Data | Custom ABM not validated against Mesa; laundering is scripted injection | Mesa 3 slice, docking (KS tests), sensitivity analysis, ODD; state plainly that schemes are scripted |
 | 78 | high | Verification, Data | Fault recall is by construction (structured-field perturbations, shared phrase list) | LLM-written natural faults at scale, natural-language-only claims, red-team escapes (12/156) as headline |
 | 79 | medium | Platform, Data | ML tier trained on finsynth, evaluated on twin, same author; SAML-D leakage unchecked | split by account and time; cross-author benchmark |
-| 80 | medium | Platform | Framework integrations driven by scripts | two frameworks with live models; a Hermes run driven by an LLM |
+| 80 | closed | Platform | Framework integrations driven by scripts | closed by PR 85: LangGraph, OpenAI Agents, AutoGen live (9 runs, 0 bypass). Follow-ups: adversarial prompts, Hermes and CrewAI with an LLM |
 | 81 | n/a | all | xfail reproductions of the review findings | each xfail flips to pass as its issue is fixed |
 
 ## Open gap issues (platform finds, research fixes)
@@ -33,7 +33,7 @@ Status as of 2026-12-19. Source of truth is the GitHub issue list (labels `revie
 
 **Platform**
 1. Close coverage gaps 30, 31, 32, 47 with features that read raw transactions, payee and reset data, ownership.
-2. Live-LLM runs for two or more frameworks; label scripted runs everywhere they are quoted.
+2. Done for three frameworks (small sample); next adversarial and larger runs, Hermes and CrewAI with an LLM; keep labelling scripted runs.
 3. Leakage-safe ML evaluation (79); ASGI front end and gRPC only on demand.
 
 **Verification**
