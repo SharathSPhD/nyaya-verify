@@ -33,10 +33,11 @@ def run_pair(seed: int, n: int, days: int, params=None):
     mm = TwinModel(w, seed=seed * 101 + 1, params=params)
     mm.run(days)
     t_mesa = time.time() - t0
-    mesa_rows = [(d, s, t, a, f) for d, s, t, a, f in mm.txns]
+    mesa_rows, st_m = mm.settled()
     t0 = time.time()
     run_baseline(w)
     t_cust = time.time() - t0
+    st_c = dict(w.settlement_stats)
     from fintwin.model import EPOCH
     cust_rows = [((datetime_to_day(t["ts"], EPOCH)), t["src_account"], t["dst_account"], t["amount"], t["payment_format"]) for t in w.led.txns]
     # same-population replicates (engine rng only) give the noise floor for 'same model, same population'
@@ -48,7 +49,8 @@ def run_pair(seed: int, n: int, days: int, params=None):
     run_baseline(w)
     cust_rep = [((datetime_to_day(t["ts"], EPOCH)), t["src_account"], t["dst_account"], t["amount"], t["payment_format"]) for t in w.led.txns]
     w.cfg.seed = seed
-    mm.rep_rows = (cust_rep, list(mrep.txns))
+    mm.rep_rows = (cust_rep, mrep.settled()[0])
+    mm.stats = (st_c, st_m)
     return w, cust_rows, mesa_rows, t_cust, t_mesa, mm
 
 
@@ -98,7 +100,10 @@ def main(seeds=8, n=3000, days=150, out="twin/results/mesa-docking.json"):
     runs = []
     for s in range(1, seeds + 1):
         w, cr, mr, tc, tm, mm = run_pair(s, n, days)
-        runs.append(dict(custom=metrics(w, cr, days), mesa=metrics(w, mr, days), t_custom=tc, t_mesa=tm,
+        dr = lambda st: st.get("declined_total", 0) / max(1, st["executed"] + st.get("declined_total", 0))  # noqa: E731
+        mc, mm_ = metrics(w, cr, days), metrics(w, mr, days)
+        mc["decline_rate"], mm_["decline_rate"] = dr(mm.stats[0]), dr(mm.stats[1])
+        runs.append(dict(custom=mc, mesa=mm_, t_custom=tc, t_mesa=tm,
                          custom_rep=metrics(w, mm.rep_rows[0], days), mesa_rep=metrics(w, mm.rep_rows[1], days)))
         print("seed", s, "custom", len(cr), "mesa", len(mr), flush=True)
     res = {"seeds": seeds, "n_persons": n, "days": days, "tests": {}}
@@ -133,7 +138,7 @@ def main(seeds=8, n=3000, days=150, out="twin/results/mesa-docking.json"):
     for key in ("od", "idg"):
         res["tests"][f"{key}_degree_ks"] = floor_test(lambda a, b, key=key: ks(a[key], b[key]))
     # 3 scalar stylised facts
-    margins = {"benford_mad": 0.001, "vol_gini": 0.01, "deg_ratio": 0.05, "cash_vs_excl": 0.05}   # stated tolerances (absolute; deg_ratio relative)
+    margins = {"benford_mad": 0.001, "vol_gini": 0.01, "deg_ratio": 0.05, "cash_vs_excl": 0.05, "decline_rate": 0.005}   # stated tolerances (absolute; deg_ratio relative)
     for k, mg in margins.items():
         c = np.array([r["custom"][k] for r in runs])
         m = np.array([r["mesa"][k] for r in runs])

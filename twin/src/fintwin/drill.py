@@ -29,7 +29,7 @@ def _ix(w) -> dict:
           "msgs": msgs, "bank": {b["bic"]: b for b in w.eco_banks}, "bank_id": {b["bank_id"]: b for b in w.eco_banks},
           "scheme": {s["scheme_id"]: s for s in w.led.schemes}, "msg_by_id": {m["message_id"]: m for m in w.eco_messages},
           "inv_by_tx": {i["txn_id"]: i for i in w.eco_invoices}, "docs": {d["invoice_id"]: d for d in w.eco_trade_docs},
-          "ret": {r["txn_id"]: r for r in w.eco_returns}, "cb": {c["txn_id"]: c for c in w.eco_chargebacks}, "alerts_by_tx": alerts_by_tx,
+          "cb": {c["txn_id"]: c for c in w.eco_chargebacks}, "alerts_by_tx": alerts_by_tx,
           "alert": {a["alert_id"]: a for a in w.eco_reporting["alerts"]}}
     w._drill = ix
     return ix
@@ -110,7 +110,7 @@ def transaction(w, tid: str) -> dict | None:
     sch = ix["scheme"].get(t["scheme_id"]) if t["scheme_id"] else None
     return {"transaction": t, "rail": ix["rail"].get(tid), "messages": [{k: v for k, v in m.items() if k != "body"} for m in ix["msgs"].get(tid, [])],
             "src_bank": ix["bank_id"].get(ix["acct"][t["src_account"]]["bank_id"]), "dst_bank": ix["bank_id"].get(ix["acct"][t["dst_account"]]["bank_id"]),
-            "trade_invoice": inv, "trade_documents": ix["docs"].get(inv["invoice_id"]) if inv else None, "dd_return": ix["ret"].get(tid), "chargeback": ix["cb"].get(tid),
+            "trade_invoice": inv, "trade_documents": ix["docs"].get(inv["invoice_id"]) if inv else None, "chargeback": ix["cb"].get(tid),
             "tm_alerts": [ix["alert"][a] for a in ix["alerts_by_tx"].get(tid, [])],
             "scheme": {k: v for k, v in sch.items() if k not in ("txn_ids",)} if sch else None}
 

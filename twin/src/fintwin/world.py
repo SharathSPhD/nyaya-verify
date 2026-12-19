@@ -31,6 +31,8 @@ class Config:
     card_share: float = 0.5               # share of persons with a card in the card-network view
     sanction_evasion: int = 6
     persist_world: bool = True
+    adaptive: bool = False                # opt-in: organisations learn their evasion style from a monitor's alerts (adaptation.py)
+    adaptive_epochs: int = 4
     variants: bool = False                # opt-in graph-visible evasion variants (split-hop cycles, long-dwell pass-through)
 
 
@@ -170,7 +172,14 @@ CARD_PER_MONTH = 4.0     # card purchases per cardholder-month (illustrative)
 
 def run_baseline(world: World) -> None:
     """Lawful economy: payroll, rent, P2P, cash, supplier trade, remittances, cash-business deposits."""
-    cfg, js, led = world.cfg, world.js, world.led
+    cfg, js = world.cfg, world.js
+    intents: list = []
+
+    class _Intent:                                     # agents propose payments; settlement executes them against balances
+        @staticmethod
+        def add(day, src, dst, amount, fmt="wire"):
+            intents.append((day, src, dst, amount, fmt))
+    led = _Intent
     rng = random.Random(f"{cfg.seed}:baseline")
     days = cfg.days
     persons, biz, pid, bid = world.persons, world.businesses, world._pid, world._bid
@@ -267,6 +276,20 @@ def run_baseline(world: World) -> None:
                 pc = _wchoice(rng, sorted(world._biz_by_c), [js[c].trade_gdp * js[c].pop ** 0.3 for c in sorted(world._biz_by_c)])
                 q = rng.choice(world._biz_by_c[pc])
                 led.add(t, b.account, q.account, lognormal(rng, b.revenue * 0.12, 0.7), "wire")
+    settle_baseline(world, intents)
+
+
+def settle_baseline(world, intents) -> None:
+    """Execute the proposed lawful payments against balances (settlement.py) and write the executed ones to the ledger in time order."""
+    from .settlement import opening_balance, settle
+    opening = {a["account_id"]: opening_balance(a["monthly_income"]) for a in world.led.accounts}
+    constrained = {p.account for p in world.persons}
+    executed, declines, stats, _ = settle(intents, opening, constrained)
+    for d, s_, t_, a_, f_ in executed:
+        world.led.add(d, s_, t_, a_, f_)
+    world.opening_balance = opening
+    world.declines = [{"attempt_id": f"A{i + 1:07d}", **x} for i, x in enumerate(declines)]
+    world.settlement_stats = stats
 
 
 def _poisson(rng, lam: float) -> int:
