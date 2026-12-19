@@ -111,3 +111,11 @@ into verifier arguments. `python -m nyaya_verify.connectors.benchmark` scores th
 agents through the dataset with the verifier in the loop. First honest findings: the AML pack can justify only
 43 of 250 labelled cases and fraud 17 of 120 (missing typology rules and missing payee/reset data), while
 screening justifies 690 of 817.
+
+## Data pillar, route 2: the ABM digital twin (`twin/`)
+An independent app (own API and map frontend, `fintwin serve`) that simulates a socio-geo-economic financial world
+from open statistics and emits finsynth-schema releases. `nyaya_verify.connectors.fintwin.FintwinDataset`
+(entry point `nyaya_verify.datasets:fintwin`) reads a release directory or pulls one from a running twin
+(`url=` or `NYAYA_FINTWIN_URL`), then behaves exactly like the finsynth connector, including twin-only typologies
+(`shell_layering`, `mule_app_scam`, `sanctions_evasion`, `cash_commingling`). `vet(ds)` reports per-typology
+pack coverage; the latest run is in `results/fintwin-vet.md`. See `twin/README.md`, `twin/docs/`.

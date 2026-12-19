@@ -93,6 +93,17 @@ class FinsynthDataset:
         self.root = Path(root) if root else _default_root()
         self.fs = builtin_features()
 
+    @cached_property
+    def _geo(self) -> dict:
+        """(lat, lon) by ISO2: the release's own geo/jurisdictions.csv when present (twin releases cover ~200
+        countries), else the small built-in table."""
+        g = dict(_CENTROID)
+        f = self.root / "geo" / "jurisdictions.csv"
+        if f.exists():
+            for r in _csv(f):
+                g[r["iso2"]] = (float(r["lat"]), float(r["lon"]))
+        return g
+
     # ------------------------------------------------------------------ screening
     @cached_property
     def _scr(self):
@@ -225,18 +236,18 @@ class FinsynthDataset:
         ev_tx = in_scen[-1]
         t = datetime.fromisoformat(ev_tx["ts"]) + timedelta(minutes=1)
         prior = [x for x in hist if x["ts"] < in_scen[0]["ts"] and x["scenario_id"] != scen["scenario_id"]]
-        home = _CENTROID.get(card["home_country"], (0.0, 0.0))
+        home = self._geo.get(card["home_country"], (0.0, 0.0))
         last = prior[-1] if prior else None
         acct = {"opened": (T0 - timedelta(days=400)).date().isoformat(), "country": card["home_country"],
                 "known_devices": sorted({card["device_id"], *(x["device_id"] for x in prior)}),
                 "known_payees": [], "avg_payment": float(card["avg_ticket"]),
                 "event": {"ts": ev_tx["ts"], "device_id": ev_tx["device_id"], "payee": "unknown",
                           "amount": float(ev_tx["amount"]),
-                          "geo": list(_CENTROID.get(ev_tx["country"], home)),
+                          "geo": list(self._geo.get(ev_tx["country"], home)),
                           "customer_confirmed": False, "three_ds_passed": ev_tx["channel"] != "cnp"},
                 "last_login": {"ts": last["ts"] if last else (datetime.fromisoformat(ev_tx["ts"])
                                                               - timedelta(days=1)).isoformat(),
-                               "geo": list(_CENTROID.get(last["country"], home) if last else home)},
+                               "geo": list(self._geo.get(last["country"], home) if last else home)},
                 "last_password_reset": None, "media_hits": []}
         A = Entity(id="A", kind="account", attributes=acct)
         ev = self.fs.materialise(["new_device", "amount_vs_avg_ratio", "geo_velocity_kmh",

@@ -11,7 +11,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "${{ matrix.python }}"}
       - run: pip install -e ".[dev]"
-      - run: ruff check src/nyaya_verify/{sdk,audit,schema,server,packtools,builtin,observability,plugins,openapi,client,mcp_server,datasets}.py src/nyaya_verify/adapters/frameworks.py src/nyaya_verify/integrations src/nyaya_verify/regtech
+      - run: ruff check src/nyaya_verify/{sdk,audit,schema,server,packtools,builtin,observability,plugins,openapi,client,mcp_server,datasets}.py src/nyaya_verify/connectors/fintwin.py src/nyaya_verify/adapters/frameworks.py src/nyaya_verify/integrations src/nyaya_verify/regtech
       - run: pytest -q
   frameworks:
     runs-on: ubuntu-latest
@@ -82,3 +82,21 @@ jobs:
         run: |
           for d in a b; do finsynth --policies-only --templates templates --policy-splits dev --outcome-splits dev --out /tmp/pol_$d >/dev/null; done
           diff /tmp/pol_a/MANIFEST.json /tmp/pol_b/MANIFEST.json
+  twin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -e ".[dev]" -e dataset[dev] -e twin[dev]
+      - run: pytest -q twin tests/test_fintwin_connector.py
+      - name: release reproducibility (checked-in tiny release must match a fresh build)
+        run: |
+          fintwin generate --size tiny --seed 7 --out /tmp/twin-fresh >/dev/null
+          diff <(python -c "import json;print(json.dumps(json.load(open('/tmp/twin-fresh/MANIFEST.json')),sort_keys=True))") <(python -c "import json;print(json.dumps(json.load(open('twin/releases/v0.1-tiny/MANIFEST.json')),sort_keys=True))")
+      - name: API and frontend smoke test
+        run: |
+          fintwin serve --port 8800 --home /tmp/twin-home & 
+          for i in $(seq 30); do curl -sf localhost:8800/healthz && break; sleep 1; done
+          curl -sf localhost:8800/ | grep -q "<canvas"
+          curl -sf "localhost:8800/v1/vet" | python -c "import json,sys;assert json.load(sys.stdin)['accepted']"
