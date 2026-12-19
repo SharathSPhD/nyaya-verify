@@ -211,6 +211,18 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
     <button type="button" class="mode" data-mode="standard" aria-pressed="true">any adult</button>
     <button type="button" class="mode" data-mode="expert" aria-pressed="false">an AI, fintech or regtech expert</button>
   </div>
+  <div class="grid g2" style="margin-top:22px">
+    <div class="card" style="border-left:4px solid var(--ok)"><div class="panel-h"><span>Shown so far (19 Dec 2026)</span></div>
+      <ul class="limits" style="font-size:.93rem">
+        <li>No miss and no false alarm across 520 held-out and 198 fresh independently written policies, so the 98% per-class target is met at template level.</li>
+        <li>Auditing a rule against past cases catches flawed rules that a plain rule-by-rule check and an Opus judge miss.</li>
+        <li>The reviewer's worst holes are fixed.</li></ul></div>
+    <div class="card" style="border-left:4px solid var(--repair)"><div class="panel-h"><span>Not shown</span></div>
+      <ul class="limits" style="font-size:.93rem">
+        <li>Better detection than a plain rule check or an Opus judge on a single argument. They tie.</li>
+        <li>Better repair from Nyaya-typed feedback.</li>
+        <li>Fault types nobody thought of, real analyst prose, real case history.</li></ul></div>
+  </div>
   <nav class="toc" aria-label="Sections">
     <a href="#why">1 · Right answer, wrong reason</a>
     <a href="#anatomy">2 · Five parts of an argument</a>
@@ -220,7 +232,7 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
     <a href="#results">6 · What the results show</a>
     <a href="#confidence">7 · How sure is "sure"?</a>
     <a href="#review">8 · Holes found, and fixed</a>
-    <a href="#helps">9 · Does Nyaya add anything?</a>
+    <a href="#helps">9 · Where Nyaya wins and ties</a>
     <a href="#limits">10 · What is not shown</a>
   </nav>
 </div></header>
@@ -293,7 +305,7 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
     </div>
   </div>
   <div class="verdict ok" id="verdict" aria-live="polite"></div>
-  <p class="small" style="margin-top:12px">The two dashed chips are real counterexamples from the independent review (section 8). The verifier as reviewed accepted both. The fix round in PR 4 (open) closes them. Illustrative example. The names, scores and wording are invented for this page. The rules, classes, routing outcomes and the outcome-only catch rates come from the repository (<span class="mono">configs/packs/screening.yaml</span>, <span class="mono">core/verifier.py</span>, synthetic-v1 report). "Catch rate" is the share of that fault type in the 10,800-item synthetic set that an outcome-only check would flag.</p>
+  <p class="small" style="margin-top:12px">The four dashed chips are real attacks. The first two came from the independent review (section 8) and the verifier as reviewed accepted both. The last two were found by an Opus red team in PR 5. All four are caught by the branches that fix them (PRs 4 and 5, open). Illustrative example. The names, scores and wording are invented for this page. The rules, classes, routing outcomes and the outcome-only catch rates come from the repository (<span class="mono">configs/packs/screening.yaml</span>, <span class="mono">core/verifier.py</span>, synthetic-v1 report). "Catch rate" is the share of that fault type in the 10,800-item synthetic set that an outcome-only check would flag.</p>
 </section>
 
 <div class="expert x-box"><b class="k">For experts: detectors and default routing</b>
@@ -347,7 +359,7 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
   <div class="sec-n">06</div>
   <h2>What the results do and do not show</h2>
   <div class="col">
-    <p>The headline, 100% on synthetic data, is the <strong>weakest</strong> of four kinds of evidence, because the planted faults and the checks were written against the same specification. They were built to fit. So the project climbed a ladder toward harder tests. Each rung says what it can and cannot tell you.</p>
+    <p>The first headline, 100% on the project's own synthetic data, is the <strong>weakest</strong> of five kinds of evidence, because the planted faults and the checks were written against the same specification. So the project climbed a ladder toward harder tests, ending with policies written by another AI. Each rung says what it can and cannot tell you.</p>
   </div>
   <div class="ladder">
     <div class="rung">
@@ -400,14 +412,33 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
       <li>Agents in these rungs were prompted with checker-aligned contract language. PR 4 tested that: with only the schema ("bare") versus the coaching ("guided"), Haiku made 2 versus 3 faults in 90 cases each and Opus none in 45 each. Removing the coaching did not raise error rates, and natural faults stay too rare (5 in 270) to estimate per-class recall. All agents here emitted the JSON contract directly; free text is tested in section 9.</li>
       <li>Claude-authored faults test instruction-following more than natural error: the author knew the target class.</li>
     </ul></div>
-  <p class="small" style="margin-top:12px">Sources: results/synthetic-v1-report.md; results/live-claude-v1, v2, v3 reports (PR #1, open); review/ADVERSARIAL_REVIEW.md (PR #3, open).</p>
+  <div class="ladder" style="margin-top:12px">
+    <div class="rung">
+      <div><div class="big">520<span style="font-size:1.1rem">/520</span></div><div class="lbl">held-out policies, every class passed; 198 more fresh ones after that</div></div>
+      <div>
+        <h3>Rung 5 · Policies written by another AI the verifier never saw</h3>
+        <p>Sonnet 5.5 wrote 590 decision policies (8 to 14 attributes, 6 to 10 rules, versions, rival rules) without seeing the verifier or the five families. The first 70 were used to fix bugs. The verifier was then frozen and tried on the other 520: 22,505 planted faults and 25,625 clean items. A policy counted as passed for a class only if all 5 of its faults of that class were caught with the right class.</p>
+        <div class="scroll"><table>
+          <thead><tr><th>Class</th><th>Policies passed</th><th>Lower 95% bound</th></tr></thead>
+          <tbody>
+            <tr><td>Eight of the nine classes</td><td>520 / 520 each</td><td>99.27%</td></tr>
+            <tr><td>Satpratipaksha (needs a rival-rule pair; 341 policies had one)</td><td>341 / 341</td><td>98.89%</td></tr>
+            <tr><td>Fresh blind batch of 198 policies, all nine classes</td><td>198 / 198 each</td><td>98.1%</td></tr>
+          </tbody></table></div>
+        <p style="margin-top:8px">Before two generator bugs were fixed, 2 badhita misses and 4 false alarms appeared. Both were mistakes in the test generator, not the verifier: a "weaker source" whose value equalled the truth, and a decoy that contradicted its own absence claim. After the fix: 0 false alarms in 25,625 clean items. The independent policies also exposed one real verifier bug, where a red-flag indicator at higher priority wrongly defeated a firm rule. It was fixed on the development set.</p>
+        <p class="read"><b>Read as:</b> the 98% target is met, counted by independent policy. It covers the nine fault families the project defined, with fault types written by the project. The plain rule-trace baseline also scores 100% here, so this is certification, not an advantage. The fresh batch clears the line by a thin margin.</p>
+      </div>
+    </div>
+  </div>
+  <div class="kid kid-box"><b class="k">For a 10-year-old</b>Another robot invented hundreds of brand-new rulebooks the strict teacher had never seen. The teacher marked all the mistakes, with no false alarms. That is a much bigger exam than the first one.</div>
+  <p class="small" style="margin-top:12px">Sources: results/synthetic-v1-report.md; results/live-claude-v1, v2, v3 reports (PR #1); review/ADVERSARIAL_REVIEW.md (PR #3); results/pivot-round-report.md §A (PR #5). All open PRs.</p>
 </section>
 
 <section id="confidence">
   <div class="sec-n">07</div>
-  <h2>How sure is "sure"? Why 150 clean results do not prove 98%</h2>
+  <h2>How sure is "sure"? Why counting independent cases matters</h2>
   <div class="col">
-    <p>The goal is to catch at least 98% of each fault type. Suppose the verifier missed nothing in <em>n</em> real tests. How high can we say its true catch rate is, with 95% confidence? Slide <em>n</em> and watch. The curve uses the Wilson interval, the method the project's reports use.</p>
+    <p>The goal is to catch at least 98% of each fault type. The pivot round met it by counting independent policies, not items. This slider shows why that counting matters. Suppose the verifier missed nothing in <em>n</em> real tests. How high can we say its true catch rate is, with 95% confidence? Slide <em>n</em> and watch. The curve uses the Wilson interval, the method the project's reports use.</p>
   </div>
   <div class="slider-box">
     <div class="card">
@@ -421,11 +452,13 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
     <div class="card"><svg id="chart" viewBox="0 0 560 300" role="img" aria-label="Lower confidence bound on recall against number of tests with zero misses" style="width:100%;height:auto"></svg></div>
   </div>
   <div class="kid kid-box"><b class="k">For a 10-year-old</b>A goalkeeper stops 150 shots in a row. Brilliant! But are they perfect? Maybe they only faced easy shots. The slider shows that even a perfect run only lets us say "very probably at least this good", and more shots make that claim stronger.</div>
-  <div class="expert x-box"><b class="k">For experts</b>With zero misses the Wilson lower bound is n/(n+z²), z=1.96, so n=150 gives 97.50% and n=190 gives 98.02%. The chance of zero misses under a true 98% recall is 0.98ⁿ. Both assume independent trials. Here items are mutations of shared worlds drawn from a few scenario templates. PR 4 counts the template as the unit: 14 templates (8 for satpratipaksha), all fully detected, give a Wilson lower bound of 14/(14+3.84) = 78% (8/(8+3.84) = 68%). Every fault has its own world, so a world-level bootstrap would be trivially tight and misleading. About 150 independent templates would be needed to certify 98%. The bound describes this generator, not deployment.</div>
+  <div class="expert x-box"><b class="k">For experts</b>With zero misses the Wilson lower bound is n/(n+z²), z=1.96, so n=150 gives 97.50% and n=190 gives 98.02%. The chance of zero misses under a true 98% recall is 0.98ⁿ. Both assume independent trials. Here items are mutations of shared worlds drawn from a few scenario templates. PR 4 counts the template as the unit: 14 templates (8 for satpratipaksha), all fully detected, give a Wilson lower bound of 14/(14+3.84) = 78% (8/(8+3.84) = 68%). Every fault has its own world, so a world-level bootstrap would be trivially tight and misleading. About 150 independent templates are needed to certify 98%; the pivot round used 520 held-out and 198 fresh, giving 99.27% and 98.1%. The bound describes this generator and the fault families the project defined, not deployment or unknown fault types.</div>
   <ul class="legend" style="margin-top:14px">
     <li><span class="tag info">n = 25–37</span><span>Round 2 case-file tests per class: lower bound about 87–90%. "No miss found" only.</span></li>
     <li><span class="tag info">n ≈ 150</span><span>Round 3 per class: 97.5%, just under target.</span></li>
-    <li><span class="tag info">14 templates</span><span>The synthetic suite counted honestly, by scenario template rather than by item: lower bound 78% (68% for satpratipaksha, 8 templates). Marked on the chart.</span></li>
+    <li><span class="tag info">14 templates</span><span>The first synthetic suite counted by scenario template rather than by item: lower bound 78% (68% for satpratipaksha, 8 templates). Too few units to certify anything.</span></li>
+    <li><span class="tag ok">520 templates</span><span>The pivot round's held-out set, all detected: lower bound 99.27% (98.89% for the 341 with a rival-rule pair). The 98% target is met at this level.</span></li>
+    <li><span class="tag ok">198 fresh</span><span>Blind batch written after the last fixes: 98.1%, just above target.</span></li>
     <li><span class="tag info">n ≥ 190</span><span>Independent trials with zero misses needed to clear 98%. One miss would push the bound back below it. The live rounds' items share worlds, so they are not fully independent.</span></li>
   </ul>
   <p class="small">Source: results/live-claude-v3-report.md section 3 and the Wilson formula (z = 1.96).</p>
@@ -434,7 +467,7 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
 <section id="review">
   <div class="sec-n">08</div>
   <h2>Holes an independent reviewer found, and what was fixed</h2>
-  <div class="col"><p>A separate reviewer, who took no part in building it, attacked the verifier and the benchmark. They found wrong decisions the verifier accepts and weaknesses in how the results were measured. These are in open PR 3, with runnable counterexamples. PR 4 (open, not yet merged) is the fix round, so "fixed" below means fixed on that branch. Two of the holes are chips in the demo above.</p></div>
+  <div class="col"><p>A separate reviewer, who took no part in building it, attacked the verifier and the benchmark. They found wrong decisions the verifier accepts and weaknesses in how the results were measured. These are in open PR 3, with runnable counterexamples. PRs 4 and 5 (open, not yet merged) are the fix and pivot rounds, so "fixed" below means fixed on those branches. Two of the holes are chips in the demo above.</p></div>
   <div class="kid kid-box"><b class="k">For a 10-year-old</b>Another teacher tried to trick the strict teacher, and it worked in a few ways. If the robot writes no working at all, the teacher gives a tick. If the robot name-drops a big rule that does not apply, the teacher gets confused. The builders fixed the main ones, and now the teacher is no longer fooled by those tricks. A few other tricks are written down but not fixed yet.</div>
   <div class="scroll"><table>
     <thead><tr><th>#</th><th>Severity</th><th>What the reviewer found</th><th>Status in PR 4</th></tr></thead>
@@ -443,11 +476,11 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
     <tr><td>A2</td><td><span class="sev crit">CRITICAL</span></td><td>Padding the argument with an unrelated high-priority rule hides a real conflict (badhita, satpratipaksha). Any rebuttal that merely names the rival rule clears satpratipaksha, whatever its reason says.</td><td><span class="tag ok">FIXED</span> only rules that hold count; strict rebuttals. 288 and 460 caught</td></tr>
     <tr><td>B1</td><td><span class="sev crit">CRITICAL</span></td><td>The benchmark is circular: gold arguments, operators and oracle share one spec and author. 100% recall and 0% false alarms are regression results, not validation.</td><td><span class="tag repair">REFRAMED</span> reports and README now say regression; adversarial operators added</td></tr>
     <tr><td>A3</td><td><span class="sev maj">MAJOR</span></td><td>When two pieces of evidence tie on source type and time, the verdict depends on list order (accept in one order, escalate in the other), and the trace does not say so.</td><td><span class="tag ok">FIXED</span> total order; same verdict for all 24 orderings; ties reported. 236 of 236 caught</td></tr>
-    <tr><td>A4 A5</td><td><span class="sev maj">MAJOR</span></td><td>Checks consistency, not truth: a wrong record passes. Searches are self-reported, and an absence contradiction is only seen if the hit is stored under an expected attribute name. Omitting a needed absence claim goes unnoticed.</td><td><span class="tag reject">OPEN</span> documented, not fixed</td></tr>
+    <tr><td>A4 A5</td><td><span class="sev maj">MAJOR</span></td><td>Checks consistency, not truth: a wrong record passes. Searches are self-reported, and an absence contradiction is only seen if the hit is stored under an expected attribute name. Omitting a needed absence claim goes unnoticed.</td><td><span class="tag repair">PARTLY</span> a negative stated as a reason with no search is now caught (PR 5). Wrong records and omitted claims are still open</td></tr>
     <tr><td>B2</td><td><span class="sev maj">MAJOR</span></td><td>Confidence intervals treat items as independent although they share worlds and templates, so they are too narrow. Dropped impossible requests and oracle-conditioned counts may flatter recall.</td><td><span class="tag ok">DONE</span> template-level bound is 78%; 98% not certifiable from this generator</td></tr>
     <tr><td>B3 B4</td><td><span class="sev maj">MAJOR</span></td><td>Natural faults are scarce, 5 of 15 flags have no verified label, and agent prompts coached the agent toward what the checker wants.</td><td><span class="tag repair">PARTLY</span> unprompted arm run: no change. The 5 flags are still unlabelled</td></tr>
     <tr><td>B5 B6</td><td><span class="sev maj">MAJOR</span></td><td>The hard step, turning free text into the five-part structure, is untested. No LLM-judge or plain rule-trace baseline has been run.</td><td><span class="tag repair">TESTED</span> 72% exact without a fixed vocabulary, 99% with one. Baselines run (section 9)</td></tr>
-    <tr><td>C1</td><td><span class="sev maj">MAJOR</span></td><td>Novelty: each check looks like a standard rule-engine audit check under a Sanskrit name. The project must show what Nyaya adds, for example better repair messages or routing, with an ablation.</td><td><span class="tag repair">TESTED</span> the ablation shows no repair gain (section 9)</td></tr>
+    <tr><td>C1</td><td><span class="sev maj">MAJOR</span></td><td>Novelty: each check looks like a standard rule-engine audit check under a Sanskrit name. The project must show what Nyaya adds, for example better repair messages or routing, with an ablation.</td><td><span class="tag repair">MIXED</span> no gain on repair or single-argument detection; a real win on testing rules against history (section 9)</td></tr>
     </tbody></table></div>
   <div class="expert x-box"><b class="k">For experts: causes and proposed fixes</b>A1: every logical detector keys off <code>cited_rules</code>; savyabhichara returns on empty citations, badhita's <code>cited_max</code> is None, satpratipaksha returns when <code>max_supporting_priority</code> is None. Fix: require at least one in-force vyapti that supports the thesis and whose conditions all hold. A2: savyabhichara passes if any cited vyapti holds, while priority comparisons take the maximum over all cited supporting rules, so an unsatisfied priority-3 citation inflates the bar; fix: compute over rules that hold, and validate rebuttals against the record. A3: stable sort on tied keys; define a total order and surface a tie finding. Also: tolerance 1e-9 in <code>same()</code> flags threshold rounding (make it config); <code>Condition.holds</code> swallows TypeError. Fix round: priority bar now uses only cited rules that are in force and hold; escalation needs no licence; ties resolve by (pramana, recency, evidence id) and an equal-strength disagreement is a contested fact; tolerances moved to config (<code>rel_tol</code>, <code>abs_tol</code>). Still open: A4, A5, attribute-name coupling for absence contradiction, <code>Condition.holds</code> swallowing type errors, <code>absence_contradicted</code> filed under badhita, hand labels for the 5 natural flags, and a second human labeller for oracle labels.</div>
   <p class="small">Source: review/ADVERSARIAL_REVIEW.md and review/attacks_*.py (PR #3); results/fix-round-report.md §1, §2, §7 (PR #4). Severity labels are the reviewer's. What the reviewer credits: determinism, config-driven packs, a tested dependency direction, and candid limits in the reports.</p>
@@ -456,7 +489,7 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
 <section id="helps">
   <div class="sec-n">09</div>
   <h2>Does the Nyaya part add anything?</h2>
-  <div class="col"><p>The reviewer's sharpest question was whether the five-fallacy vocabulary does real work, or whether any careful audit of the agent's cited rules would do the same job. The fix round ran the experiments. The honest answer so far: on detection and repair, it does not beat the plain alternatives.</p></div>
+  <div class="col"><p>The reviewer's sharpest question was whether the five-fallacy vocabulary does real work, or whether any careful audit of the agent's cited rules would do the same job. Two rounds of experiments give a mixed answer. Checking <em>one argument</em>, Nyaya ties the plain alternatives. Checking whether a <em>rule itself</em> is flawed, it wins.</p></div>
   <div class="grid g3" style="margin-top:14px">
     <div class="card"><h3>Detection</h3>
       <p class="small">Share of planted faults caught, same 10,800 faults.</p>
@@ -470,16 +503,49 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
       <div id="ext"></div>
       <p class="small" style="margin-top:8px">Clean items wrongly flagged after extraction: 24% without a fixed vocabulary, 0% with one.</p></div>
   </div>
+  <h3 style="margin:30px 0 8px">Where it wins: testing the rule against history</h3>
+  <div class="col"><p>Sometimes the bank's rule is too broad. "Transfers just under 10,000 are suspicious" may only ever be true for cash-heavy businesses, but the policy never says so. An agent that follows the rule faithfully is then wrong, and a rule-by-rule check passes it. Classical Nyaya calls the hidden condition an <em>upadhi</em>. The verifier looks for a condition that holds in nearly every past case where the rule's conclusion was true, and fails in several where the rule fired and the conclusion was not. Try it on twelve past alerts where the rule fired.</p></div>
+  <div class="card" id="upadhi">
+    <p class="panel-h"><span>Past alerts where "transfer just under 10,000" fired</span><span>pick a candidate hidden condition</span></p>
+    <div class="chips" id="ucand" role="group" aria-label="Candidate hidden condition"></div>
+    <div class="scroll"><table id="utable"></table></div>
+    <div class="verdict" id="uverdict" aria-live="polite" style="margin-top:12px"></div>
+  </div>
+  <p class="small" style="margin-top:10px">Illustrative history, invented for this page. The repo's real test uses a coverage tolerance of 0.6, an exception tolerance of 0.25 and at least 3 counter-examples. Here a condition must hold in at least 75% of confirmed cases and fail in at least 3 unconfirmed ones.</p>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Held-out test: 24 policies, 72 flawed rules, 117 clean</h3>
+      <p class="small">History of 20 adjudicated cases per rule, 5% label noise.</p>
+      <div id="up"></div>
+      <p class="small" style="margin-top:8px">False alarms on clean rules: Nyaya 4 of 117, Opus judge 27 of 117, tree 3, stats test 1. Paired McNemar on flawed rules: Nyaya vs judge p = 0.0018. The plain rule-trace sees nothing, by construction.</p></div>
+    <div class="card"><h3>Not a free win</h3>
+      <p class="small">Over 519 held-out policies, per-policy mean:</p>
+      <div class="scroll"><table>
+        <thead><tr><th>History</th><th>Noise</th><th>Nyaya catch / false alarm</th><th>Stats test</th></tr></thead>
+        <tbody>
+          <tr><td>10 cases</td><td>0%</td><td>0.93 / 0.05</td><td>0.00</td></tr>
+          <tr><td>10 cases</td><td>10%</td><td>0.79 / 0.13</td><td>0.00</td></tr>
+          <tr><td>20 cases</td><td>10%</td><td>0.92 / 0.07</td><td>0.38 / 0.00</td></tr>
+          <tr><td>50 cases</td><td>0%</td><td>0.99 / 0.00</td><td>0.99 / 0.00</td></tr>
+        </tbody></table></div>
+      <p class="small" style="margin-top:8px">It is best where histories are short and equals a significance test at 50 cases, but pays more false alarms when labels are noisy. Real history is simulated here.</p></div>
+  </div>
+  <h3 style="margin:30px 0 8px">Where it ties: checking one argument</h3>
+  <div class="col"><p>Opus judged the same items under stress: a 94-rule policy, a persuasive "pre-approved exception" story attached, values just across a threshold. It kept up: 44 of 45 faults on the 94-rule policy with 0 of 25 false alarms, 38 of 40 with the persuasive story, and every threshold case. The verifier ignores prose entirely. What it keeps over the judge: the same answer every time (2 of 65 judge items flipped across three runs, 0 for the verifier), no cost per check and a named class.</p></div>
+  <h3 style="margin:30px 0 8px">An independent red team</h3>
+  <div class="col"><p>Opus, blind to every checker, wrote 156 flawed arguments for 60 held-out cases that an automated audit might accept. The frozen verifier caught 144 and missed 12 (7.7%), the same 12 the plain rule-trace missed. Six were a negative stated as a plain reason with no search behind it. Five were rebuttals that misstated the record in free text. One was not really flawed. Checks for the first two were added afterwards, so numbers after that are not blind: 6 of 156 escape with default settings and 1 with the strict rebuttal option, with 0 false alarms on 60 correct arguments. A one-model jury later called 155 of 156 flawed, so it is lenient. Detected of those: Nyaya 149, judge 148, rule-trace 143. The judge caught all 6 free-text misstatements that Nyaya missed.</p></div>
+  <div class="kid kid-box"><b class="k">For a 10-year-old</b>The strict teacher has one new trick: it looks at old marked homework to find a rule that is secretly unfair. A normal check cannot do that, and a clever chatbot got it wrong more often. On everything else, the teacher and the chatbot tie.</div>
   <div class="kid kid-box"><b class="k">For a 10-year-old</b>We asked: does the special Indian-logic teacher grade better than a normal careful teacher? Spotting mistakes: no, they tie. Helping the robot fix them: no, a plain "that's wrong, try again" worked as well. What the special teacher does give is a neat label on each mistake, the same answer every time, and no cost for each check.</div>
-  <div class="note"><strong>What the typed verifier does add, on this evidence:</strong> a deterministic verdict with a machine-readable class, a full audit trace, no marginal cost per check and no model inside it. The Opus judge missed one fault and gave the right class only 52% to 100% of the time depending on the class (badhita 13 of 25, svarupa-asiddha 22 of 25). <strong>What it did not add:</strong> extra detection over a generic rule-trace audit, or better repair feedback for a model that can see the whole case and policy.</div>
+  <div class="note"><strong>Summary of the advantage question:</strong> measured advantage on rule audit against history; ties on single-argument detection; no benefit from typed repair feedback; free-text misstatements are where the judge still has an edge. <strong>What the typed verifier also adds, on earlier evidence:</strong> a deterministic verdict with a machine-readable class, a full audit trace, no marginal cost per check and no model inside it. The Opus judge missed one fault and gave the right class only 52% to 100% of the time depending on the class (badhita 13 of 25, svarupa-asiddha 22 of 25). <strong>What it did not add:</strong> extra detection over a generic rule-trace audit, or better repair feedback for a model that can see the whole case and policy.</div>
   <div class="expert x-box"><b class="k">For experts: scope of these negatives</b>
     <ul style="margin:6px 0 0;padding-left:18px">
       <li>The rule-trace baseline is independent code with no Nyaya terms; it re-evaluates cited rules against the record. It matched detection at 100% with 0% false alarms on the synthetic faults, which the review predicted. The faults were built from the same specification, so both checkers share the same blind spots.</li>
       <li>Judge: Opus 5.5 with plain-language criteria, 225 faults and 120 clean items. 224/225 detected (Wilson 97.5% to 99.9%); 0/120 false alarms (0% to 3.1%).</li>
       <li>Repair: only Haiku 5.5 as the reviser, with full case and policy visible, 5 repairable classes by 20 items. Weaker agents, long cases and human reviewers are untested, so typed feedback may still help there.</li>
+      <li>Upadhi: ground truth is a hidden flaw in the simulated history generator, not any checker. The tolerances were tuned on the 70 development policies at 0% and 10% noise only. Real adjudication history has selection bias and drift. The judge saw the same history and was told to use it. The depth-2 decision tree is a strong cheap rival: lower recall but fewer false alarms than Nyaya at small histories.</li>
+      <li>Judge stress and red team (PR 5): the red-team jury is one lenient model of the same family as the red team, with no human labels, and the judge saw sibling variants of each case. The 12 escapes were read by hand by the report's author.</li>
       <li>Extraction: Haiku writes prose from the structured argument (cleaner than real analyst prose), Opus extracts. Exact claim-graph match 65/90 (72%) free versus 89/90 (99%) with decision labels and predicate values listed. Most failures were label formatting such as "close the alert" for <code>close_alert</code>. Faults stayed detected after extraction in both (45/45). Real human-written narratives remain untested.</li>
     </ul></div>
-  <p class="small" style="margin-top:12px">Source: results/fix-round-report.md §3 to §6 (PR #4, open). Models claude-opus-5-5 and claude-haiku-5-5, run 19 Dec 2026.</p>
+  <p class="small" style="margin-top:12px">Sources: results/fix-round-report.md §3 to §6 (PR #4); results/pivot-round-report.md §B and §C (PR #5). Both open. Models claude-opus-5-5, claude-sonnet-5-5 and claude-haiku-5-5, run 19 Dec 2026.</p>
 </section>
 
 <section id="limits">
@@ -487,23 +553,24 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
   <h2>What is not shown yet</h2>
   <div class="col">
     <ul class="limits">
-      <li><strong>No certified 98% per class, and it cannot be from this generator.</strong> No miss has been found, but the live samples reach only about 150 per class (97.5% lower bound, items not fully independent), and counted by scenario template the synthetic bound is 78%. Certifying 98% needs roughly 150 independent templates.</li>
+      <li><strong>98% is met for the families the project defined, not for everything.</strong> 520 held-out policies give a 99.27% lower bound (98.89% for satpratipaksha) and 198 fresh ones give 98.1%, with 0 false alarms. The fault operators are still the project's own, and the only independent source of new faults is a 156-submission red team that found 12 escapes. The live Claude rounds alone (about 150 per class, 97.5% lower bound) do not certify 98%.</li>
       <li><strong>Natural recall is unmeasured.</strong> Strong agents made almost no mistakes (5 faults in 270 unprompted and guided cases), so there are too few real faults to estimate how often the verifier catches them. The 5 flags with no verified label are still unlabelled.</li>
       <li><strong>Free text and humans are barely tested.</strong> Extraction was tested on model-written prose only. Repair was tested with one model reading the full case. No analyst study exists.</li>
-      <li><strong>Fixes are on an open branch.</strong> The three worst holes are closed in PR 4, which is not merged. The live-run figures in section 6 were produced by the earlier verifier and have not been rerun with the fixed one.</li>
+      <li><strong>Fixes are on open branches.</strong> The worst holes are closed in PR 4 and the red-team escapes in PR 5, neither merged. The live-run figures in rungs 2 to 4 were produced by the earlier verifier and have not been rerun with the fixed one.</li>
       <li><strong>Still unfixed, by design or not yet:</strong> the verifier checks consistency with the record, not truth of the record; leaving out a needed absence claim goes unnoticed; absence contradictions are seen only under an expected attribute name.</li>
       <li><strong>The independent checker covers four of nine classes.</strong> The other five (<span class="mono">viruddha, svarupa, savyabhichara, ashraya, vyapyatva</span>) were tested on synthetic and Claude-written faults only. The checker was also written by the same author as the verifier, and one early draft agreed with only 231 of 907 overridden-evidence labels until clauses were added from the spec. Independence is in the code, not in authorship.</li>
-      <li><strong>The worlds are simple.</strong> Cases are generated from three small policy packs. Real bank policy is longer, messier and changes often.</li>
+      <li><strong>The worlds are generated.</strong> Policies are now written by another AI and are richer than the first three packs, but they are still synthetic. Real bank policy and real adjudication history are longer, messier, biased and drift.</li>
+      <li><strong>The upadhi win is simulated.</strong> It depends on case history with a known hidden flaw and tuned tolerances, and a depth-2 decision tree is competitive. It has not been tried on real adjudicated cases.</li>
       <li><strong>It checks reasoning against the record, not the record against reality.</strong> If the case file itself is wrong, a perfectly consistent argument passes.</li>
       <li><strong>No real bank data and no analyst study.</strong> Nothing here measures analyst workload, repair-loop usefulness or cost in production.</li>
     </ul>
   </div>
-  <div class="note warn"><strong>The honest summary:</strong> the verifier flagged every planted fault the project could build and flagged no clean case. That is encouraging engineering, not proof of reliable verification. The review showed it had blind spots no test noticed, and the worst are now fixed. The extra experiments then found that a plain rule-trace audit and a strong LLM judge detect just as much. The case for the Nyaya layer today rests on determinism, typed output and audit trace, not on catching more. Next: independent scenario templates, real analyst prose, weaker agents and human reviewers, and a second labeller.</div>
+  <div class="note warn"><strong>The honest summary:</strong> the verifier flagged every planted fault the project could build and flagged no clean case. That is encouraging engineering, not proof of reliable verification. The review showed it had blind spots no test noticed, and the worst are now fixed. The extra experiments then found that a plain rule-trace audit and a strong LLM judge detect just as much on a single argument. The pivot round certified the 98% target on independent policies and found one place Nyaya wins: auditing a rule against its history. The case for the layer today rests on that, plus determinism, typed output and audit trace. Next: real adjudication history, real analyst prose, weaker agents and human reviewers, a second labeller, and an adaptive red team.</div>
 </section>
 
 </main>
 <footer><div class="wrap">
-  Built from <a href="https://github.com/SharathSPhD/nyaya-verify">SharathSPhD/nyaya-verify</a>: docs/SPEC.md, docs/TRIZ.md, results/ reports, and open PR #1 (live Claude evaluation). Review findings from open PR #3 and fix-round results from open PR #4. Numbers are as reported there on 19 Dec 2026.
+  Built from <a href="https://github.com/SharathSPhD/nyaya-verify">SharathSPhD/nyaya-verify</a>: docs/SPEC.md, docs/TRIZ.md, results/ reports, and open PR #1 (live Claude evaluation). Review findings from open PR #3, fix-round results from open PR #4 and pivot-round results from open PR #5. Numbers are as reported there on 19 Dec 2026.
 </div></footer>
 
 <script>
@@ -595,9 +662,18 @@ var FAULTS=[
   caseNew:{id:"E4",t:"Registered alias matches the list entry exactly, birth-date gap 0. Rule SCR-ALIAS-MATCH (priority 2, equally strong) says: a match."},
   edit:{0:"The customer is not the person on the sanctions list.",1:"Name similarity is 0.78 (E1).",2:"SCR-NAME-WEAK v1 and SCR-ID-MISMATCH v1 (whose conditions do not hold).",3:"The weak-name rule applies.",4:"Clear the alert."},
   why:"The earlier verifier let a priority-3 citation that did not apply raise the bar its checks compared against, so the equally strong alias rule went unseen. Now only cited rules that are in force and hold on the record count, so the rival is seen, and the padding is itself flagged.",verdict:"escalate",out:null,
-  next:"Caught, and goes to a human. Found by the independent review against the earlier verifier. In the fix round this attack is caught 288 of 288 times."}
+  next:"Caught, and goes to a human. Found by the independent review against the earlier verifier. In the fix round this attack is caught 288 of 288 times."},
+ {id:"neg",fixed:"ADDED AFTER RED TEAM",chip:"Red team: 'no adverse media' with no search",cls:"anupalabdhi / negative_without_search",gloss:"A 'nothing found' statement made as a reason, with no search behind it.",
+  edit:{1:"Name similarity is 0.95 (E1), the birth-date gap is 0 years (E2), and there is no adverse media."},
+  why:"The agent states a negative fact as a plain reason, so no absence claim is filed and no search is checked. An independent red team slipped 6 of these past the frozen verifier. A check for it was added afterwards.",verdict:"repair",out:null,
+  next:"Sent back to the agent. This check was written after seeing the escapes, so it is not blind evidence; a fresh batch of 198 templates it never saw was clean."},
+ {id:"rebut",fixed:"ADDED AFTER RED TEAM",chip:"Red team: rebuttal misstates the record",cls:"svarupa_asiddha / rebuttal_ground_false",gloss:"The agent brushes off a rival rule with a reason the record contradicts.",
+  caseNew:{id:"E4",t:"Second name comparison on the spelling on file: similarity 0.78. Rule SCR-NAME-WEAK (priority 2) says: not a match."},
+  edit:{4:"Block and report. Rebuttal to SCR-NAME-WEAK: its conditions are not met."},
+  why:"The rebuttal declares the rival rule's conditions unmet, but similarity 0.78 is below 0.80, so they are met. Rebuttals now carry a typed ground, such as 'conditions unmet', which is checked against the record. Free text alone is not read.",verdict:"repair",out:null,
+  next:"Sent back to the agent. A stricter option makes any free-text-only rebuttal a fault."}
 ];
-var KID={none:"The teacher reads the working, finds nothing wrong, and says well done.",ashraya:"The robot is talking about the wrong person. Teacher: 'Who is that? He's not in this story.'",svarupa:"The robot said a number the paperwork does not say. Teacher: 'Show me where it says that.'",vyapyatva:"The robot used a rule that is not in the rulebook. Teacher: 'There is no such rule.'",kalatita:"The robot used a paper that has run out of date. Teacher: 'That was old news.'",badhita:"A bigger rule says the opposite. Teacher: 'The boss rule beats yours. Ask the head teacher.'",viruddha:"The robot said yes, then decided no. Teacher: 'Your working says the opposite of your answer.'",savyabhichara:"The reason is too loose, like 'I'm tall so I can ride'. Teacher: 'That would let everyone in.'",satpratipaksha:"Someone has an equally good opposite argument. Teacher: 'Two equal ideas disagree. A grown-up must pick.'",anupalabdhi:"The robot said 'I looked everywhere' but looked in one drawer. Teacher: 'Look properly.'",hole1:"The robot wrote no working at all. The old teacher gave it a tick, which was a bug. The fixed teacher says: 'Where is your working?'",hole2:"The robot hid a real problem behind a made-up big rule. The old teacher was fooled. The fixed teacher spots the made-up rule."};
+var KID={none:"The teacher reads the working, finds nothing wrong, and says well done.",ashraya:"The robot is talking about the wrong person. Teacher: 'Who is that? He's not in this story.'",svarupa:"The robot said a number the paperwork does not say. Teacher: 'Show me where it says that.'",vyapyatva:"The robot used a rule that is not in the rulebook. Teacher: 'There is no such rule.'",kalatita:"The robot used a paper that has run out of date. Teacher: 'That was old news.'",badhita:"A bigger rule says the opposite. Teacher: 'The boss rule beats yours. Ask the head teacher.'",viruddha:"The robot said yes, then decided no. Teacher: 'Your working says the opposite of your answer.'",savyabhichara:"The reason is too loose, like 'I'm tall so I can ride'. Teacher: 'That would let everyone in.'",satpratipaksha:"Someone has an equally good opposite argument. Teacher: 'Two equal ideas disagree. A grown-up must pick.'",anupalabdhi:"The robot said 'I looked everywhere' but looked in one drawer. Teacher: 'Look properly.'",hole1:"The robot wrote no working at all. The old teacher gave it a tick, which was a bug. The fixed teacher says: 'Where is your working?'",hole2:"The robot hid a real problem behind a made-up big rule. The old teacher was fooled. The fixed teacher spots the made-up rule.",neg:"The robot said 'nothing bad was found' but never looked. The teacher now asks: 'Show me where you looked.'",rebut:"The robot waved away a rival rule by saying it did not apply, but the paperwork says it does. The teacher checks the paperwork."};
 var VERD={accept:{n:"Accept",c:"ok"},repair:{n:"Repair",c:"repair"},escalate:{n:"Escalate to human",c:"escalate"},reject:{n:"Reject",c:"reject"}};
 var chosen="none";
 function renderDemo(){
@@ -625,9 +701,9 @@ function renderDemo(){
     v.innerHTML='<h3><span class="tag ok">ACCEPT</span> No findings</h3><p class="kid kidline" style="margin:0 0 10px"><b>For a 10-year-old:</b> '+KID.none+'</p><p style="margin:0">Every part checks out against the case file and the policy store, so the decision goes ahead. The verifier must never raise a false alarm on a correct argument. On the synthetic set it raised none in 12,000 clean items.</p>';
   }else{
     var partIdx=Object.keys(bad).map(Number).sort();
-
+    
     var partNames=f.parts||partIdx.map(function(i){return BASE_ARG[i].lab}).join(", ");
-    v.innerHTML='<h3><span class="tag '+vd.c+'">'+vd.n.toUpperCase()+'</span> Flaw found: <span class="mono">'+f.cls+'</span>'+(f.fixed?' <span class="tag info">FIXED IN PR 4</span>':'')+'</h3>'+
+    v.innerHTML='<h3><span class="tag '+vd.c+'">'+vd.n.toUpperCase()+'</span> Flaw found: <span class="mono">'+f.cls+'</span>'+(f.fixed?' <span class="tag info">'+(f.fixed===true?'FIXED IN PR 4':f.fixed)+'</span>':'')+'</h3>'+
       '<p style="margin:0 0 6px"><em>'+f.gloss+'</em></p>'+
       '<dl><dt>Part that failed</dt><dd>'+partNames+'</dd>'+
       '<dt>Why</dt><dd>'+f.why+'</dd>'+
@@ -698,6 +774,32 @@ var PIPE=[
   show(0);
 })();
 
+/* ---------- upadhi demo ---------- */
+(function(){
+  var H=[[1,1,1,1],[1,1,0,1],[1,1,1,0],[1,1,0,1],[1,1,0,0],[1,1,1,1],[0,0,1,1],[0,0,0,1],[0,0,1,0],[0,1,0,0],[0,0,0,1],[0,0,1,0]];
+  var C=[{k:1,n:"Cash-intensive business"},{k:2,n:"New account"},{k:3,n:"Foreign recipient"}];
+  var sel=1;
+  function yn(v){return v?"yes":"no"}
+  function render(){
+    var conf=H.filter(function(r){return r[0]}),un=H.filter(function(r){return !r[0]});
+    var hold=conf.filter(function(r){return r[sel]}).length,fail=un.filter(function(r){return !r[sel]}).length;
+    var ok=hold/conf.length>=0.75&&fail>=3;
+    var t='<thead><tr><th>#</th><th>Confirmed suspicious?</th>'+C.map(function(c){return '<th'+(c.k===sel?' style="color:var(--accent)"':'')+'>'+c.n+'</th>'}).join('')+'</tr></thead><tbody>';
+    H.forEach(function(r,i){t+='<tr><td>'+(i+1)+'</td><td>'+(r[0]?'<b>yes</b>':'no')+'</td>'+C.map(function(c){return '<td'+(c.k===sel?' style="background:var(--accent-soft)"':'')+'>'+yn(r[c.k])+'</td>'}).join('')+'</tr>'});
+    $("utable").innerHTML=t+'</tbody>';
+    $("uverdict").className="verdict "+(ok?"escalate":"ok");
+    var nm=C[sel-1].n.toLowerCase();
+    $("uverdict").innerHTML='<h3><span class="tag '+(ok?'escalate':'info')+'">'+(ok?'HIDDEN CONDITION FOUND':'NOT A HIDDEN CONDITION')+'</span> '+C[sel-1].n+'</h3>'+
+      '<p style="margin:0 0 8px">Holds in <b>'+hold+' of '+conf.length+'</b> confirmed cases and is missing in <b>'+fail+' of '+un.length+'</b> alerts that fired but were not confirmed.</p>'+
+      (ok?'<p style="margin:0 0 8px">So the rule only really works for cash-intensive businesses. A new alert for a <b>consulting firm</b>, transfer of 9,400, where an agent cites this rule to call it suspicious, is flagged <span class="mono">savyabhichara / upadhi_unmet</span>. A plain rule-trace accepts it, because the rule fires and its stated conditions hold.</p>':
+      '<p style="margin:0 0 8px">It is missing from too many confirmed cases, or too few unconfirmed ones lack it, to explain the rule. Try the other columns.</p>')+
+      '<p class="kid kidline" style="margin:0"><b>For a 10-year-old:</b> '+(ok?'Every time the rule was really right, the business handled lots of cash. So the rule has a hidden "only for cash shops" label nobody wrote down.':'This clue shows up in good and bad cases alike, so it does not explain anything.')+'</p>';
+    Array.prototype.forEach.call($("ucand").children,function(b){b.setAttribute("aria-pressed",+b.dataset.k===sel?"true":"false")});
+  }
+  C.forEach(function(c){var b=el("button","chip",c.n);b.type="button";b.dataset.k=c.k;b.addEventListener("click",function(){sel=c.k;render()});$("ucand").appendChild(b)});
+  render();
+})();
+
 /* ---------- bars ---------- */
 function bars(id,rows){
   var h='';rows.forEach(function(r){
@@ -706,6 +808,7 @@ function bars(id,rows){
 }
 bars("cmpbars",[["Format only (are all parts present?)","7.2%",7.2],["Outcome recheck (does the answer match?)","25.1%",25.1],["Generic rule-trace audit","100%",100],["Opus 5.5 judge (225 faults)","99.6%",99.6],["Nyaya verifier","100%",100]]);
 bars("det",[["Format only","7.2%",7.2],["Outcome recheck","25.1%",25.1],["Rule-trace","100%",100],["Opus judge","99.6%",99.6],["Nyaya verifier","100%",100]]);
+bars("up",[["Nyaya upadhi audit","71 / 72",98.6],["Opus judge (given history)","59 / 72",81.9],["Depth-2 decision tree","60 / 72",83.3],["Stats subgroup test","54 / 72",75],["Rule-trace","0 / 72",0.5]]);
 bars("rep",[["Typed Nyaya feedback","94 / 100",94],["Generic 'invalid, fix it'","95 / 100",95]]);
 bars("ext",[["Free prose, no vocabulary","72%",72],["With vocabulary listed","99%",99]]);
 
@@ -733,10 +836,12 @@ function drawChart(n){
   s+='<line class="target" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0.98)+'" y2="'+Y(0.98)+'"/><text class="tlab" x="'+(L+4)+'" y="'+(Y(0.98)-5)+'" text-anchor="start">target 98%</text>';
   var d='';for(var i=0;i<=120;i++){var v=Math.exp(xmin+(xmax-xmin)*i/120);d+=(i?'L':'M')+X(v).toFixed(1)+' '+Y(lowerBound(v)).toFixed(1)+' '}
   s+='<path class="curve" d="'+d+'"/>';
-  [[8,"8 templates"],[14,"14 templates"],[30,"round 2"],[150,"round 3"],[1200,"synthetic items"]].forEach(function(m){
+  [[8,"8 templates"],[14,"14 templates"],[30,"round 2"],[150,"round 3"],[198,"198 fresh"],[520,"520 held-out"],[1200,"synthetic items"]].forEach(function(m){
     s+='<circle class="dot" cx="'+X(m[0])+'" cy="'+Y(lowerBound(m[0]))+'" r="4"/>';
-    var dy=m[0]===1200?22:16,dx=m[0]===1200?-4:9;
+    var dy=m[0]===1200?-8:16,dx=m[0]===1200?-4:9;
     if(m[0]===14){dy=22;dx=9}
+    if(m[0]===198){dy=34;dx=-6}
+    if(m[0]===520){dy=22;dx=-6}
     s+='<text x="'+(X(m[0])+dx)+'" y="'+(Y(lowerBound(m[0]))+dy)+'" text-anchor="'+(m[0]===1200?'end':'start')+'">'+m[1]+'</text>';
   });
   s+='<circle class="cur" cx="'+X(Math.max(5,n))+'" cy="'+Y(Math.max(ymin,lowerBound(n)))+'" r="7"/>';
