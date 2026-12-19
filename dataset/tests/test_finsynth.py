@@ -101,3 +101,9 @@ def test_planted_upadhi_is_recoverable_and_hidden_from_policy():
     assert outcomes.find_upadhi(rows, plant["rule_id"]) == (plant["hidden_attr"], plant["trigger_value"])
     text, _ = policy.render(t, "s")
     assert "flipped" not in text and plant["note"] not in text
+
+
+def test_abm_typologies_have_narrative_phrases_without_changing_fault_sampling():
+    from finsynth import narrative
+    assert set(narrative.EXTRA_TYP_PHRASE) == {"shell_layering", "mule_app_scam", "sanctions_evasion", "cash_commingling"}
+    assert not set(narrative.EXTRA_TYP_PHRASE) & set(narrative.TYP_PHRASE)
