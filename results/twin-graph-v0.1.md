@@ -1,5 +1,11 @@
 # Graph-fact typology rules on twin-large (gap #47)
 
+> **Read this first (review issues 74 and 75).** Every number below is **typology attribution given the scheme**: transactions are grouped
+> by the generator's own `scheme_id` before the rules run, so this measures how well the rules name a typology for an already-isolated group,
+> not detection of schemes in an unlabelled ledger. Detection from the ungrouped ledger is reported in the last section and is much weaker.
+> Thresholds were chosen on twin seed 7. Numbers on seed 11 and finsynth v0.3/v0.4 are labelled **pre-fix (held-out)** where measured before any
+> change and **post-fix (development)** where a threshold was changed after seeing misses; the post-fix numbers are not held out.
+
 Code: `src/nyaya_verify/features/graph.py` (facts), `configs/rulesets/aml_graph_rules.yaml` (one rule per typology),
 `experiments/twin_features.py` (facts per scheme), `experiments/twin_graph_eval.py` (scoring). Run on the Spark release `~/twin-large`.
 
@@ -46,3 +52,22 @@ Same rules, run through `experiments/twin_features.py` (ledgers there carry no c
 - Re-run after the change: twin seed 7 and seed 11 unchanged (840/840, 828 typed, 0 decoys; 540/540, 534 typed, 0 decoys).
 - The naive amount rule is uninformative on finsynth (flags all 150 laundering and 19 to 32 of 100 decoys) because its amounts are large.
 - Evasion labels are all "none" in finsynth, so no per-evasion table is possible here.
+
+
+## Detection from the unlabelled ledger (issue 74): negative so far
+`experiments/twin_detect.py` slides 30-day windows per account (15-day step), adds the transactions of low-degree counterparties within +/-7 days,
+computes the same facts, and applies the same rules with no scheme, label, typology or decoy column. Scored at account level.
+Run once on `finsynth-seed31-medium` (new seed, extended variants), rules frozen, trade rule skipped (it needs an external price benchmark):
+
+| | value |
+|---|---|
+| laundering accounts / flagged laundering accounts | 10,640 / 9,923 (recall 0.93) |
+| flagged accounts that are laundering | precision 0.56 |
+| decoy accounts flagged | 5,602 of 6,800 |
+| other lawful accounts flagged | 2,204 of 2,560 |
+| schemes with at least one member flagged | 1,239 of 1,250 |
+| schemes typed correctly from the window | cycle 58/250, rapid pass-through 1/250, smurfing 130/250, structuring 0/250 |
+
+So scheme attribution does not carry over: most decoy and neighbouring lawful accounts are flagged and the typology is usually wrong. Causes: the two-hop
+expansion pulls scheme transactions into the windows of adjacent lawful accounts, and the rules were written for isolated groups. Next: pivot-specific facts,
+time-respecting paths with amount continuity, and a threshold fit on a development seed only, frozen before a new seed (see issue 75).
