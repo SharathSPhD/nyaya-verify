@@ -73,4 +73,4 @@ class Store:
             return None
         s = self.schemes.get(t["scheme_id"]) if t["scheme_id"] else None
         return {"txn": t, "rail": self.rails.get(tid), "messages": self.messages.get(tid, []),
-                "scheme": None if not s else {k: s[k] for k in ("scheme_id", "kind", "red_flags", "n_txns", "total_amount", "start", "end")}}
+                "scheme": None if not s else {k: s[k] for k in ("scheme_id", "kind", "typology", "red_flags", "n_txns", "total_amount", "start", "end") if k in s}}
