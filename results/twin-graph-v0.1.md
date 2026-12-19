@@ -37,3 +37,12 @@ The six remaining wrong labels are `cash_commingling` read as `structuring` (dep
 - Scheme level, not account level: each scheme's transactions are already isolated. Finding the scheme inside 2.5M transactions is a separate problem.
 - Evasion level barely changes scheme-level graph shape here; the simple-rule collapse at high evasion comes from per-transaction rules.
 - Ownership hops (`ownership_hops`) is implemented and tested, but no rule uses it yet (sanctions evasion is caught by chain and round amounts).
+
+## Second generator (finsynth), held out (v0.3 seed 11, v0.4 seed 23)
+Same rules, run through `experiments/twin_features.py` (ledgers there carry no country columns, so border crossings are 0 and the shell-layering rule does not apply; those schemes are not in these releases).
+- v0.3 (split_hops cycles, long_dwell pass-through): 150/150 laundering flagged and typed, 0/100 decoys flagged.
+- v0.4 (unseen variants, 150 laundering and 100 decoys): before any change 145/150. The 5 misses were `smurfing_fan_in/two_collectors`: splitting the senders over two collectors leaves a fan-in of 4 to 5 at the busiest account, under my threshold of 6.
+  I changed the fan-in guard from 6 to 4 (the deciding fact is forwarding of at least 85% of the inflow, which no benign fan-in has) and the set is now 150/150 with 0/100 decoys. That fix was made on this data, so 145/150 is the held-out number.
+- Re-run after the change: twin seed 7 and seed 11 unchanged (840/840, 828 typed, 0 decoys; 540/540, 534 typed, 0 decoys).
+- The naive amount rule is uninformative on finsynth (flags all 150 laundering and 19 to 32 of 100 decoys) because its amounts are large.
+- Evasion labels are all "none" in finsynth, so no per-evasion table is possible here.
