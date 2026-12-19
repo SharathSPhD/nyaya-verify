@@ -22,6 +22,9 @@ Deterministic simulation, stdlib only, `finsynth --size {tiny,small,medium,large
 
 Contents: six laundering typologies and four benign look-alikes (AML); watch list, customers, alerts with variant-name true matches and namesake false positives (screening); three fraud scenarios and two legitimate look-alikes; 12 AML and 4 screening seeded fault classes plus controls.
 
+### 2.1b Large size (PR 91)
+`finsynth --size large` now generates in about 2 minutes on one core (it ran over 30 minutes before): three quadratic loops were fixed (per-scheme transaction index rebuilds, per-take account-pool filtering, fraud scenario labelling). Releases up to `medium` are byte-identical (checked on v0.1, v0.3, v0.4); **`large` uses rejection sampling and is not seed-for-seed comparable with earlier releases, so do not mix them.**
+
 ### 2.2 Releases in the repo
 | Release | What it adds |
 |---|---|
@@ -52,10 +55,17 @@ Calibration against open statistics, 10 of 10 checks pass (income Gini error 0.0
 Finsynth transparent-rule recall falls with organisational sophistication: structuring 1.0 / 0.529 / 0.0 (low / medium / high), smurfing 1.0 / 0.35 / 0.0, rapid pass-through 0.913 / 0.667 / 0.0; cycles and fan-out stay at about 1.0; over-invoicing 0.0 at every level (no rule exists). Decoy false-alert rate of those rules 0.124. These are generator-internal numbers.
 
 ### 3.4 Held-out variants
-`fintwin generate --variants --seed N` adds graph shapes the rules were not tuned for. Used for the graph-rule held-out runs (see Verification report, section 7, and caveats there; issue 75).
+`fintwin generate --variants --seed N` adds graph shapes the rules were not tuned for. Used for the graph-rule held-out runs (see Verification report, section 7). Per PR 91 and issue 75, seeds and variants from the same generator are labelled **unseen, not independent**; an independence claim needs a different generator or a documented plus or minus 25% parameter sensitivity.
 
-### 3.5 Honest status of the "ABM" claim
-Issue 77 (high): the twin's laundering is **scripted episode injection** (`typologies.py`), and baseline agents are rate-driven samplers, so criminal behaviour is not emergent from interaction. The in-house engine was chosen over Mesa on reproducibility and speed arguments that cite a competitor-authored benchmark, with no docking run. Under the standing rule (no custom replacement without validation against the established tool), the twin thread is re-implementing a slice in Mesa 3 and docking it (KS tests on amounts, degree, inter-event times; wall time; ODD documentation; sensitivity analysis). Until that is reported, treat "ABM" as "calibrated scripted generator with agent-style actors".
+### 3.5 Validation of the twin (PRs 88 and 90, `twin/docs/VALIDATION.md`, `twin/docs/ODD.md`)
+Done in response to issues 76 and 77:
+- **Second implementation in Mesa 3.5** and docking (Axtell et al.), 20 seeds at 8,000 persons and 150 days. Counts per payment format agree within a stated plus or minus 5% (TOST p < 0.001; wire ratio 0.998, CI 0.978 to 1.019). Distribution distances are compared with a same-population replicate noise floor. Cost: Mesa about 3 times slower, so the custom engine stays as the generator and Mesa stays as a standing reference in CI (`fintwin[validation]`).
+- **Global sensitivity** (Sobol via SALib, 2,560 runs): volume and cash share are driven by the P2P rate (ST about 0.49) and base cash rate (about 0.39); degree concentration almost entirely by P2P rate (0.82).
+- **A real bug found and fixed:** weekly cash deposits could be dated after the horizon (94 of about 98,000 transactions). Two stylised-fact failures (Poisson-like burstiness B = -0.04, flat weekday volume) were fixed with a cluster-process timing model.
+- **Calibration relabelled:** checks that recover input parameters (Gini, income vs GDP, cash vs exclusion, typology signatures) are marked `parameter_recovery`; the independent checks are Benford, degree tail, burstiness, weekday effect.
+- **Comparison with external simulations** (SAML-D 3M lawful rows, PaySim 6.35M; neither is real bank data, kept local): the twin's degree tail is much lighter (p99/median 5.5 vs 27 and 14; Hill 2.8 vs 1.5 and 1.9), the amount tail heavier (Hill 1.9 vs 3.0 and 2.5), and Benford too clean (MAD 0.002 vs 0.027 and 0.015). SAML-D has no weekday effect or burstiness, so those two facts are not validated against any data.
+
+**Independent reviewer's verdict (issue 93):** good work, but the Mesa model shares the population, lognormal and timing code with the custom engine, so agreement is weak evidence; burstiness and weekday were tuned until they passed (in-sample); `VALIDATION.md` carried two contradictory verdict paragraphs; the release gate `degree_tail >= 4` still passes a twin 3 to 5 times lighter-tailed than references. **Issue 77 stays open: laundering is still scripted** (injected typology templates, evasion levels are parameters), so recall by evasion level reflects chosen distributions. The Mesa-docked twin is a V&V artefact, **not an independent test of the rules**.
 
 ## 4. Policies, outcome histories and templates
 
@@ -79,11 +89,11 @@ Caveat (issue 79): the ML tier is trained on finsynth and evaluated on the twin,
 | Open, governance-mapped synthetic fincrime data with exact labels, reproducible by seed and manifest | **Delivered** |
 | Seeded-fault agent outputs covering 12 AML and 4 screening classes, with independent oracle | **Delivered**, but faults are structured-field perturbations (issue 78) |
 | Hard benchmark | **Not yet**: rule baselines score 96 to 100% on clean typologies; evasion levels exist only in the twin |
-| Realistic behaviour | **Not shown**: calibration is to aggregates; ABM not docked against Mesa |
+| Realistic behaviour | **Partly**: Mesa-docked (counts within 5%), sensitivity and stylised facts run; degree tail 3 to 5 times lighter and Benford too clean against SAML-D and PaySim; laundering still scripted |
 | Natural (non-synthetic-operator) faults | **Not built**: no LLM-written natural fault set at scale, no human-labelled subset |
 
 ## 7. What is not built (all tracked in report 04)
-LLM-paraphrased narratives (opt-in, flagged `narrative_source=llm`); human-labelled subset with a second labeller; messy real-world policy text; evasion levels in finsynth; multi-currency and entity-resolution noise; balances and liquidity in the twin; Mesa docking; bias slicing on synthetic demographics; scheduled open-data refresh job; SAML-D and PaySim leakage checks.
+LLM-paraphrased narratives (opt-in, flagged `narrative_source=llm`); human-labelled subset with a second labeller; messy real-world policy text; evasion levels in finsynth; multi-currency and entity-resolution noise; balances and liquidity in the twin; heavier-tailed degree distribution; emergent (adaptive, interacting) criminal agents; bias slicing on synthetic demographics; scheduled open-data refresh job; SAML-D and PaySim leakage checks.
 
 ## 8. Reproduce
 ```

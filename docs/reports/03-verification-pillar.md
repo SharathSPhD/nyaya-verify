@@ -95,7 +95,22 @@ Graph facts (`features/graph.py`: fan-in/out width, pass-through ratio and hold 
 - **80 (medium, now closed):** frameworks driven by scripts; three were since run with a live model (9 runs, 0 bypass; see Platform report).
 - **81:** strict xfail reproductions of the review findings.
 
-Until 74 is fixed, the graph results are quoted as **"typology attribution given the scheme"**.
+Until 74 is fixed, the graph results are quoted as **"typology attribution given the scheme"**. PR 92 made this wording change in `results/twin-graph-v0.1.md` and labels each number pre-fix (held-out) or post-fix (development).
+
+**Detection from the unlabelled ledger (PR 92, a negative result).** `experiments/twin_detect.py` slides 30-day windows per account, adds low-degree counterparties within plus or minus 7 days, computes the same facts and applies the same frozen rules with no scheme, label or typology column. Run once on finsynth seed 31 (medium, extended variants), scored at account level:
+
+| Measure | Value |
+|---|---|
+| laundering accounts flagged | 9,923 of 10,640 (recall 0.93) |
+| precision among flagged | 0.56 |
+| decoy accounts flagged | 5,602 of 6,800 |
+| other lawful accounts flagged | 2,204 of 2,560 |
+| schemes with at least one member flagged | 1,239 of 1,250 |
+| typology right from the window | cycle 58/250, rapid pass-through 1/250, smurfing 130/250, structuring 0/250 |
+
+So the 840/840 does not carry over: most decoys and neighbours are flagged and the typology is usually wrong (two-hop expansion pulls scheme rows into adjacent windows; the rules were written for isolated groups). Next: pivot-specific facts, time-respecting paths with amount continuity, thresholds fit on a development seed only and frozen before a new seed. Per the reviewer (issue 93), the SAML-D or AMLworld account-level test counts only if rules and thresholds are frozen in a commit first, the pre-fix numbers are the headline, and the unlabelled ledger is scanned.
+
+**Taxonomy-blind faults (issue 78, in progress).** `experiments/blind_faults.py` has an LLM that is not told the fault classes write 150 analyst narratives (half as a careless, rushed, over-confident or biased analyst), then one call judges and extracts claims. Prompts and assignment are checked in (`results/blind/`); outputs and the verifier's recall on them are not yet reported.
 
 ## 8. Verdict on the verification pillar
 
@@ -106,7 +121,7 @@ Until 74 is fixed, the graph results are quoted as **"typology attribution given
 | Beats an LLM judge on detection | **No** (ties or loses on single-argument faults); wins on rule audit, determinism, cost |
 | Taxonomy improves repair | **No evidence** (94 vs 95 of 100) |
 | Verifies free-text agents | **Partly**: extraction good only with a controlled vocabulary |
-| Graph typologies detected from raw ledgers | **Not shown** (issue 74) |
+| Graph typologies detected from raw ledgers | **Weak**: account recall 0.93 but precision 0.56, typology mostly wrong (PR 92); attribution given the scheme only |
 | Works on real institutional data and policy | **Not tested** |
 
 ## 9. Not built or not run
