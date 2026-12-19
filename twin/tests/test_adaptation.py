@@ -58,3 +58,11 @@ def test_live_monitor_runs_through_the_adaptive_loop():
     pytest.importorskip("nyaya_verify.live.monitor")
     w = build(config_for("tiny", seed=7, adaptive=True, monitor="live", per_bank=True))
     assert w.adaptation["log"] and ecosystem.checks(w)["total_violations"] == 0
+
+
+def test_attack_strategy_hook_controls_typology_mix():
+    from collections import Counter
+    from fintwin.release import build, config_for
+    from fintwin.typologies import ALL_TYPOLOGIES as A
+    w = build(config_for("tiny", 3, attack={"weights": {A[0]: 1.0}, "soph": 0.9}))
+    assert set(t["typology"] for t in w.led.txns if t["label"]) == {A[0], "sanctions_evasion"}

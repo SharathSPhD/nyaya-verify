@@ -435,7 +435,17 @@ def run_crime(w: World, monitor=None) -> Sim:
     span = max(20, cfg.days - 25)
     plan = []
     # round-robin so every typology is represented; org drawn from those with the typology in their portfolio
-    for i in range(n_laund):
+    atk = cfg.attack
+    if atk:                                            # attacker strategy (PSRO): typology mix and sophistication are the attacker's choice
+        arng = random.Random(f"{cfg.seed}:attack")
+        tw = [max(0.0, float(atk.get("weights", {}).get(t, 0.0))) for t in ALL_TYPOLOGIES]
+        tw = tw if sum(tw) > 0 else [1.0] * len(tw)
+        for o in orgs:
+            o.sophistication = float(atk.get("soph", o.sophistication))
+        for i in range(n_laund):
+            typ = arng.choices(ALL_TYPOLOGIES, tw)[0]
+            plan.append((typ, arng.choice(orgs)))
+    for i in range(0 if atk else n_laund):
         typ = ALL_TYPOLOGIES[i % len(ALL_TYPOLOGIES)]
         plan.append((typ, rng.choice([o for o in orgs if typ in o.typologies] or orgs)))
     n_evade = min(cfg.sanction_evasion, max(1, n_laund // 6))
