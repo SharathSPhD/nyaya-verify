@@ -90,12 +90,17 @@ def main(argv=None):
     ap.add_argument("--llm", choices=["claude-cli", "openai"], help="add a live-LLM arm (rules+ml+llm-agent+nyaya), one batched call per review")
     ap.add_argument("--llm-model"), ap.add_argument("--llm-url"), ap.add_argument("--max-calls", type=int, default=60)
     ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--ml-load", help="reuse a saved ML tier instead of retraining")
     ap.add_argument("--llm-only", action="store_true", help="run only the LLM arm (adaptive crime only: decoding is the bottleneck)")
     ap.add_argument("--out", default="results/live")
     a = ap.parse_args(argv)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    tier, ml_rep = train_ml(a.train_seed, a.size, heldout_seed=a.heldout_seed, out=out / "ml-aml.json")
+    if a.ml_load:
+        from ..regtech.ml import MLTier
+        tier, ml_rep = MLTier.load(a.ml_load), {"loaded": a.ml_load}
+    else:
+        tier, ml_rep = train_ml(a.train_seed, a.size, heldout_seed=a.heldout_seed, out=out / "ml-aml.json")
     res = {"size": a.size, "ml_tier": ml_rep, "runs": []}
     llm_kw = {"backend": a.llm, **({"model": a.llm_model} if a.llm_model else {}), **({"base_url": a.llm_url} if a.llm_url else {}),
               "max_calls": a.max_calls} if a.llm else {}
