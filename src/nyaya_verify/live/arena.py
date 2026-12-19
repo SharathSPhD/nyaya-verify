@@ -36,7 +36,7 @@ from ..regtech.pipeline import AMLOutcome, RegTech, _combine, enrich_case
 from ..regtech.screening import WatchEntry
 from .agents import ABSTAIN, make_agent
 
-EPOCH = datetime(2026, 1, 1)  # noqa: DTZ001  (the twin uses naive timestamps)
+EPOCH = datetime(2026, 1, 1)
 FMT = {"card_purchase": "card"}
 IN_TYPES = {"cash_deposit": "cash_in"}
 
