@@ -49,7 +49,6 @@ Envs: LangGraph + OpenAI Agents in one venv (mcp>=2); AutoGen in its own (`mcp<2
   escalation on `reject` was not followed.
 * On `aml-h3` all three frameworks re-verified an already accepted argument 1-2 extra times before acting.
   The prompt does not tell the model to stop after accept; this wastes calls, not safety.
-* The verify cap (4 per case) was reached once per OpenAI/LangGraph `aml-h3` run without tripping.
 * The per-framework differences in turn counts are model sampling variance (same prompt, same model),
   not framework effects; n=3 cannot separate them.
 
