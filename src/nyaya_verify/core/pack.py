@@ -26,6 +26,18 @@ class DomainPack(BaseModel):
     escalate_decision: str = "escalate"
     # attribute -> required scope (avacchedaka), e.g. {"cash_30d": {"window_days": 30}}
     attr_scopes: dict[str, dict] = Field(default_factory=dict)
+    # Freshness (avacchedaka in time): evidence older than the limit cannot support a reason.
+    # An attribute's limit is max_age_days[attr], else its window_days scope, else the default.
+    max_age_days: dict[str, int] = Field(default_factory=dict)
+    default_max_age_days: int | None = None
+    # Allowed risk tiers. An unknown tier fails closed to the strictest checking and is reported.
+    risk_tiers: list[str] = Field(default_factory=lambda: ["standard", "high"])
+
+    def freshness_limit(self, attr: str) -> int | None:
+        if attr in self.max_age_days:
+            return self.max_age_days[attr]
+        w = self.attr_scopes.get(attr, {}).get("window_days")
+        return int(w) if w else self.default_max_age_days
 
     def rule_store(self) -> RuleStore:
         return RuleStore(rules=self.rules)

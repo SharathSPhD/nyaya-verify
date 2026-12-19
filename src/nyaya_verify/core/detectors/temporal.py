@@ -25,6 +25,21 @@ class Kalatita:
                 yield Finding(self.name, "mistimed_evidence", "upanaya",
                               f"hetu {h.id} relies only on evidence not valid at decision time",
                               (h.id, *refs))
+                continue
+            limit = ctx.pack.freshness_limit(h.attr)
+            if limit is None or not refs:
+                continue
+            ages = []
+            for r in refs:
+                e = ctx.case.evidence_by_id(r)
+                if e.valid_to is not None and e.valid_to >= ctx.t:
+                    ages = []              # the source states the fact is still valid
+                    break
+                ages.append((ctx.t - e.observed_at).days)
+            if ages and min(ages) > limit:
+                yield Finding(self.name, "stale_evidence", "upanaya",
+                              f"hetu {h.id} ({h.attr}) rests on evidence {min(ages)} days old; "
+                              f"the pack allows {limit}", (h.id, *refs))
 
 
 @register
