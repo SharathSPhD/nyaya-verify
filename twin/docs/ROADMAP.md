@@ -18,4 +18,5 @@ Loop: the twin generates, the platform vets (`nyaya_verify.connectors.fintwin.ve
 - Emergent, adaptive crime in Mesa: organisations that observe detections and change structuring band, dwell and hop count; balances with overdraft limits so liquidity constrains behaviour. Today crime is scripted.
 - Test amounts and inter-event times against real public marginals (PaySim, SAML-D, AMLworld) once access allows; keep them external benchmarks only.
 - Extend docking to the crime layer once it is agent-based.
-- Fix degree tail (hubs far heavier: p99/median 14 to 27 in references vs 5.5) and amount tail (twin too heavy), then raise the `degree_tail` gate; see VALIDATION.md addendum.
+- Tails are now gated against public-reference envelopes at matched conditions (VALIDATION.md); tighten the envelopes if a real bank-derived reference becomes available.
+- Ecosystem gaps in docs/COVERAGE.md: under-invoicing and other TBML variants, pacs.009/camt flows, direct debit and cards in the AML ledger, SAR/CTR generation, APP scams.

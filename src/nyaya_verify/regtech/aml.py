@@ -53,7 +53,18 @@ class AMLConfig:
     cycle_max_len: int = 4
     cycle_window_days: int = 14
     cycle_min_amount: float = 1000.0
+    structuring_agg_min_count: int = 4   # cash aggregation (CTR style): sub-threshold deposits summing past the threshold
+    structuring_agg_window_days: int = 7
+    fan_long_window_days: int = 30       # slow fan-in/out: same counterparty count over a longer horizon
+    fan_long_min_counterparties: int = 5
     chain_min_hops: int = 3
+    chain_max_gap_days: float = 0.0      # >0: per-hop gap bound instead of a total window (slow relays)
+    chain_total_window_days: int = 30
+    change_min_history: int = 5          # behaviour change: own-history baseline before a deviation counts
+    change_z: float = 3.0
+    change_ratio: float = 3.0            # and the amount must exceed this multiple of the baseline median
+    change_new_counterparties: int = 3   # new counterparties in the deviating window
+    change_window_days: int = 7
     chain_amount_tolerance: float = 0.15
     chain_window_days: int = 7
     chain_min_amount: float = 1000.0
@@ -124,6 +135,24 @@ class AMLMonitor:
                 out.append(Alert("structuring", acct, min(1.0, len(best) / (2 * c.structuring_min_count) + 0.5),
                                  [t.id for t in best], best[0].ts, best[-1].ts,
                                  {"count": len(best), "total": round(sum(t.amount for t in best), 2)}))
+                continue
+            # cash aggregation (CTR-style): repeated sub-threshold cash deposits that together pass the threshold
+            agg = [t for t in ins if t.fmt in CASH_IN and t.amount < c.report_threshold]
+            wa = timedelta(days=c.structuring_agg_window_days)
+            i, run, top = 0, 0.0, None
+            for j in range(len(agg)):
+                run += agg[j].amount
+                while agg[j].ts - agg[i].ts > wa:
+                    run -= agg[i].amount
+                    i += 1
+                if j - i + 1 >= c.structuring_agg_min_count and run >= c.report_threshold and \
+                        (top is None or j - i > top[1] - top[0]):
+                    top = (i, j, run)
+            if top:
+                seg = agg[top[0]:top[1] + 1]
+                out.append(Alert("structuring", acct, min(1.0, len(seg) / (2 * c.structuring_agg_min_count) + 0.5),
+                                 [t.id for t in seg], seg[0].ts, seg[-1].ts,
+                                 {"count": len(seg), "total": round(top[2], 2), "mode": "cash_aggregation", "extended": True}))
         return out
 
     def pass_through(self, txns: list[Txn]) -> list[Alert]:
@@ -152,22 +181,61 @@ class AMLMonitor:
 
     def fan(self, txns: list[Txn]) -> list[Alert]:
         c = self.cfg
-        res, w = [], timedelta(days=c.fan_window_days)
-        for name, grp, cp in (("fan_in", self._inbound(txns), lambda t: t.src),
-                              ("fan_out", self._outbound(txns), lambda t: t.dst)):
-            for acct, rows in grp.items():
-                i, best = 0, (0, 0, 0)
-                for j in range(len(rows)):
-                    while rows[j].ts - rows[i].ts > w:
-                        i += 1
-                    n = len({cp(x) for x in rows[i:j + 1]})
-                    if n > best[0]:
-                        best = (n, i, j)
-                if best[0] >= c.fan_min_counterparties:
-                    seg = rows[best[1]:best[2] + 1]
-                    res.append(Alert(name, acct, min(1.0, best[0] / (2 * c.fan_min_counterparties) + 0.5),
-                                     [x.id for x in seg], seg[0].ts, seg[-1].ts,
-                                     {"counterparties": best[0]}))
+        res = []
+        inb, outb = self._inbound(txns), self._outbound(txns)
+        for days, need, tag in ((c.fan_window_days, c.fan_min_counterparties, "short"),
+                                (c.fan_long_window_days, c.fan_long_min_counterparties, "long")):
+            if tag == "long" and days <= c.fan_window_days:
+                continue
+            w = timedelta(days=days)
+            for name, grp, cp in (("fan_in", inb, lambda t: t.src), ("fan_out", outb, lambda t: t.dst)):
+                for acct, rows in grp.items():
+                    if tag == "long" and len(rows) < need:
+                        continue
+                    i, best = 0, (0, 0, 0)
+                    for j in range(len(rows)):
+                        while rows[j].ts - rows[i].ts > w:
+                            i += 1
+                        n = len({cp(x) for x in rows[i:j + 1]})
+                        if n > best[0]:
+                            best = (n, i, j)
+                    if best[0] >= need:
+                        seg = rows[best[1]:best[2] + 1]
+                        res.append(Alert(name, acct, min(1.0, best[0] / (2 * need) + 0.5),
+                                         [x.id for x in seg], seg[0].ts, seg[-1].ts,
+                                         {"counterparties": best[0], "horizon_days": days, **({"extended": True} if tag == "long" else {})}))
+        # one alert per (scenario, account): keep the shorter horizon when both fire
+        seen: dict[tuple, Alert] = {}
+        for a in res:
+            seen.setdefault((a.scenario, a.account), a)
+        return list(seen.values())
+
+    def behaviour_change(self, txns: list[Txn]) -> list[Alert]:
+        """Departure from the account's own history (profile-deviation monitoring): an outbound amount far above
+        the account's baseline (robust z on median/MAD and a multiple of the median) while it reaches
+        counterparties it had not used before."""
+        c = self.cfg
+        w = timedelta(days=c.change_window_days)
+        res = []
+        for acct, rows in self._outbound(txns).items():
+            if len(rows) <= c.change_min_history:
+                continue
+            for k in range(c.change_min_history, len(rows)):
+                hist = [x.amount for x in rows[:k]]
+                med = sorted(hist)[len(hist) // 2]
+                mad = sorted(abs(a - med) for a in hist)[len(hist) // 2] or max(1.0, 0.1 * med)
+                t = rows[k]
+                z = 0.6745 * (t.amount - med) / mad
+                if z < c.change_z or t.amount < c.change_ratio * med:
+                    continue
+                known = {x.dst for x in rows[:k]}
+                recent = [x for x in rows[k:] if x.ts - t.ts <= w]
+                fresh = {x.dst for x in recent} - known
+                if len(fresh) >= c.change_new_counterparties:
+                    res.append(Alert("behaviour_change", acct, min(1.0, 0.5 + z / (4 * c.change_z)),
+                                     [x.id for x in recent], t.ts, recent[-1].ts,
+                                     {"z": round(z, 2), "baseline_median": round(med, 2), "new_counterparties": len(fresh), "extended": True}))
+                    break
         return res
 
     def velocity(self, txns: list[Txn]) -> list[Alert]:
@@ -258,7 +326,9 @@ class AMLMonitor:
         """Paths of >= chain_min_hops transfers, time-increasing, amounts within tolerance of each other."""
         c = self.cfg
         g = self.graph([t for t in txns if t.amount >= c.chain_min_amount])
-        w = timedelta(days=c.chain_window_days)
+        slow = c.chain_max_gap_days > 0
+        w = timedelta(days=c.chain_total_window_days if slow else c.chain_window_days)
+        gap = timedelta(days=c.chain_max_gap_days) if slow else None
         found: dict[tuple, Alert] = {}
 
         def dfs(path, edges):
@@ -268,7 +338,7 @@ class AMLMonitor:
                 if nxt in path:
                     continue
                 for e in es:
-                    if last.ts <= e.ts and e.ts - edges[0].ts <= w and \
+                    if last.ts <= e.ts and e.ts - edges[0].ts <= w and (gap is None or e.ts - last.ts <= gap) and \
                             abs(e.amount - last.amount) <= c.chain_amount_tolerance * last.amount:
                         ext = True
                         dfs([*path, nxt], [*edges, e])
@@ -334,7 +404,7 @@ class AMLMonitor:
         tx = self._prep(txns)
         alerts = [*self.structuring(tx), *self.pass_through(tx), *self.fan(tx), *self.velocity(tx),
                   *self.profile_mismatch(tx, monthly_income or {}), *self.round_trips(tx),
-                  *self.layering_chains(tx), *self.over_invoicing(tx, benchmarks or {})]
+                  *self.layering_chains(tx), *self.over_invoicing(tx, benchmarks or {}), *self.behaviour_change(tx)]
         return sorted(alerts, key=lambda a: (-a.score, a.scenario, a.account))
 
     def account_features(self, txns: list[Txn], account: str, monthly_income: float | None = None) -> dict[str, float]:

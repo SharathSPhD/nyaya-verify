@@ -14,6 +14,7 @@ def main(argv=None):
     g.add_argument("--out", required=True)
     g.add_argument("--allow-failed-gate", action="store_true")
     g.add_argument("--variants", action="store_true", help="add held-out graph variants (split-hop cycles, long-dwell pass-through)")
+    g.add_argument("--adaptive", action="store_true", help="criminals learn their evasion style from the regtech AML monitor's alerts (epoch loop)")
     g.add_argument("--laundering-per-1000", type=float, default=None)
     g.add_argument("--decoys-per-laundering", type=float, default=None)
     s = sub.add_parser("serve", help="run the REST API and map frontend")
@@ -24,7 +25,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.cmd == "generate":
         from .release import build, config_for, write_release
-        over = {k: v for k, v in (("variants", a.variants or None), ("laundering_per_1000", a.laundering_per_1000),
+        over = {k: v for k, v in (("variants", a.variants or None), ("adaptive", a.adaptive or None), ("laundering_per_1000", a.laundering_per_1000),
                                   ("decoys_per_laundering", a.decoys_per_laundering)) if v is not None}
         w = build(config_for(a.size, a.seed, **over))
         rep = write_release(w, Path(a.out), require_gate=not a.allow_failed_gate)

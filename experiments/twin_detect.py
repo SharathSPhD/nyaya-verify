@@ -113,6 +113,12 @@ def main():
            "tp": tp, "precision": round(tp / max(1, len(flagged)), 4), "account_recall": round(tp / max(1, len(pos)), 4),
            "flagged_decoy_accounts": fl_decoy, "decoy_accounts": len(neg_decoy), "flagged_other_lawful": fl_other,
            "lawful_accounts": active - len(pos) - len(neg_decoy)}
+    n_all = max(1, res["active_accounts"])
+    res["prevalence"] = round(len(pos) / n_all, 4)
+    res["lift_over_flag_all"] = round(res["precision"] / max(1e-9, res["prevalence"]), 3)
+    fp = len(flagged) - tp
+    w = ((1 - 0.009) / 0.009) / ((n_all - len(pos)) / max(1, len(pos)))
+    res["precision_at_0.9pct_prevalence"] = round(tp / max(1e-9, tp + fp * w), 4)
     by_t = defaultdict(lambda: [0, 0, 0])
     for s in sch:
         if s["kind"] != "laundering":

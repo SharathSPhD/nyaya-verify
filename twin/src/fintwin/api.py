@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, views
+from . import __version__, drill, views
 from .release import ReleaseRejected, build, config_for, write_release
 
 FRONTEND = Path(__file__).parent / "frontend" / "index.html"
@@ -36,6 +36,8 @@ class Runs:
             report = write_release(w, out, require_gate=False)
         except ReleaseRejected as e:  # pragma: no cover
             report = {"accepted": False, "error": str(e)}
+        (self.home / rid).mkdir(parents=True, exist_ok=True)
+        (self.home / rid / "run.json").write_text(json.dumps({"size": size, "seed": seed, "over": over}))
         rec = {"run_id": rid, "world": w, "report": report, "dir": out, "built_s": round(time.time() - t0, 2), "created": time.time()}
         with self.lock:
             self.runs[rid] = rec
@@ -44,11 +46,36 @@ class Runs:
                 self.runs.pop(self.order.pop(0), None)
         return rec
 
+    def restore(self, background: bool = True) -> list[str]:
+        """Rebuild runs found under home from their run.json (worlds are deterministic in size, seed and overrides), newest first limited to 4."""
+        found = sorted(((p.stat().st_mtime, p) for p in self.home.glob("run-*/run.json")), key=lambda x: x[0])[-4:]
+        specs = [json.loads(p.read_text()) for _, p in found]
+
+        def go():
+            for sp in specs:
+                self.create(sp["size"], sp["seed"], **sp.get("over", {}))
+        if background:
+            threading.Thread(target=go, daemon=True).start()
+        else:
+            go()
+        return [p.parent.name for _, p in found]
+
     def get(self, rid: str | None) -> dict | None:
         with self.lock:
             if rid is None:
                 rid = self.order[-1] if self.order else None
             return self.runs.get(rid) if rid else None
+
+
+def _clean(o):
+    """Replace NaN/inf (not valid JSON, the browser's JSON.parse rejects them) with null."""
+    if isinstance(o, float):
+        return o if o == o and o not in (float("inf"), float("-inf")) else None
+    if isinstance(o, dict):
+        return {k: _clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean(v) for v in o]
+    return o
 
 
 def make_handler(runs: Runs, api_key: str | None):
@@ -57,7 +84,7 @@ def make_handler(runs: Runs, api_key: str | None):
             pass
 
         def _send(self, code, body, ctype="application/json"):
-            data = body if isinstance(body, bytes) else json.dumps(body, default=str).encode()
+            data = body if isinstance(body, bytes) else json.dumps(_clean(body), default=str, allow_nan=False).encode()
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
@@ -85,7 +112,7 @@ def make_handler(runs: Runs, api_key: str | None):
             if p == "/":
                 return self._send(200, FRONTEND.read_bytes(), "text/html; charset=utf-8")
             if p == "/healthz":
-                return self._send(200, {"status": "ok", "version": __version__})
+                return self._send(200, {"status": "ok", "version": __version__, "auth_required": bool(api_key)})
             if not p.startswith("/v1"):
                 return self._send(404, {"error": "not found"})
             if not self._authed():
@@ -116,9 +143,20 @@ def make_handler(runs: Runs, api_key: str | None):
             if m:
                 g = views.scheme_graph(w, m.group(1))
                 return self._send(200 if g else 404, g or {"error": "unknown scheme"})
+            m = re.fullmatch(r"/v1/(countries|banks|accounts|transactions|messages)(?:/([^/]+))?(?:/(messages))?", p)
+            if m:
+                kind, key, sub = m.groups()
+                if kind == "accounts" and not key:
+                    return self._send(200, drill.accounts(w, q.get("country", [None])[0], q.get("bank", [None])[0], q.get("segment", [None])[0], int(q.get("limit", ["50"])[0])))
+                if not key:
+                    return self._send(404, {"error": "id required"})
+                if kind == "transactions" and sub == "messages":
+                    return self._send(200, drill.messages_of(w, key))
+                out = {"countries": drill.country, "banks": drill.bank, "accounts": drill.account, "transactions": drill.transaction, "messages": drill.message}[kind](w, key)
+                return self._send(200 if out else 404, out or {"error": f"unknown {kind[:-1]}"})
             if p == "/v1/vet":
                 return self._send(200, {k: r["report"].get(k) for k in ("accepted", "integrity", "oracle_agreement", "synthetic_identifier_scan",
-                                                                         "calibration", "rule_baseline_utility", "rule_baseline_by_evasion", "counts", "open_data")})
+                                                                         "calibration", "rule_baseline_utility", "rule_baseline_by_evasion", "counts", "open_data", "ecosystem")})
             if p == "/v1/governance":
                 return self._send(200, {"document": "docs/GOVERNANCE.md", "text": GOV.read_text() if GOV.exists() else ""})
             if p == "/v1/release/manifest":
@@ -151,5 +189,6 @@ def make_handler(runs: Runs, api_key: str | None):
 
 def serve(host="127.0.0.1", port=8800, home: str | None = None, api_key: str | None = None):
     runs = Runs(Path(home or os.environ.get("FINTWIN_HOME", "fintwin-runs")))
+    runs.restore()                                       # worlds survive restarts by deterministic rebuild
     srv = ThreadingHTTPServer((host, port), make_handler(runs, api_key or os.environ.get("FINTWIN_API_KEY")))
     return srv, runs

@@ -62,3 +62,24 @@ def test_conflict_escalates():
     c = enrich_case(case, [_ev(g.pratijna.subject, "alert")])
     v = Verifier(pack).verify(c, g)
     assert ("satpratipaksha", "conflicts_with_regtech") in _subtypes(v)
+
+
+def test_shipped_pack_validation():
+    """aml_regtech = aml rules + evidence policy: no new false alarms once evidence is attached, and high-risk
+    cases without it are sent back for repair; standard-tier cases are untouched."""
+    from nyaya_verify.builtin import load_builtin
+    base, shipped = Verifier(load_builtin("aml")), Verifier(load_builtin("aml_regtech"))
+    n_missing = n_changed = n = 0
+    for seed in range(1, 41):
+        case, gold = make("aml", seed)
+        ref = base.verify(case, gold).verdict
+        std = shipped.verify(case, gold).verdict                         # standard tier by default
+        assert std == ref or case.risk_tier != "standard"
+        hi = case.model_copy(update={"risk_tier": "high"})
+        n += 1
+        v = shipped.verify(hi, gold)
+        n_missing += any(f.subtype == "required_evidence_missing" for f in v.findings)
+        ok = enrich_case(hi, [_ev(gold.pratijna.subject, "review")])
+        w = shipped.verify(ok, gold)
+        n_changed += w.verdict != base.verify(ok, gold).verdict
+    assert n_missing == n and n_changed == 0

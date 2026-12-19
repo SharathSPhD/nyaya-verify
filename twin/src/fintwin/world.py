@@ -1,6 +1,7 @@
 """World builder + baseline (lawful) economic behaviour of every agent over the simulated period."""
 from __future__ import annotations
 
+import itertools
 import random
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -30,6 +31,8 @@ class Config:
     card_share: float = 0.5               # share of persons with a card in the card-network view
     sanction_evasion: int = 6
     persist_world: bool = True
+    adaptive: bool = False                # opt-in: organisations learn their evasion style from a monitor's alerts (adaptation.py)
+    adaptive_epochs: int = 4
     variants: bool = False                # opt-in graph-visible evasion variants (split-hop cycles, long-dwell pass-through)
 
 
@@ -115,7 +118,7 @@ def build_world(cfg: Config) -> World:
         s = _wchoice(rng, sec_names, sec_w)
         _, cs, mult = SECTORS[s]
         j = js[c]
-        rev = min(lognormal(rng, j.median_monthly_income * mult, 0.8) * rng.paretovariate(1.3), j.median_monthly_income * mult * 60)
+        rev = min(lognormal(rng, j.median_monthly_income * mult, 0.8) * rng.paretovariate(2.4), j.median_monthly_income * mult * 40)
         biz.append(Business(f"BZ{i + 1:05d}", c, names.company_name(rng, j.region), s, rev, cs))
     world.businesses = biz
     biz_by_c: dict[str, list] = {}
@@ -158,12 +161,25 @@ def build_world(cfg: Config) -> World:
     world._bid = {b.bid: b for b in biz}
     world._by_c = by_c
     world._biz_by_c = biz_by_c
+    world._merchant_cum = {c: list(itertools.accumulate(b.revenue for b in bz)) for c, bz in biz_by_c.items()}
+    world.mandates = []
     return world
+
+
+DD_SHARE = 0.45          # share of recurring bill relationships paid by direct debit (illustrative; SEPA DD ~ 1/3 of EU non-card volume per ECB)
+CARD_PER_MONTH = 4.0     # card purchases per cardholder-month (illustrative)
 
 
 def run_baseline(world: World) -> None:
     """Lawful economy: payroll, rent, P2P, cash, supplier trade, remittances, cash-business deposits."""
-    cfg, js, led = world.cfg, world.js, world.led
+    cfg, js = world.cfg, world.js
+    intents: list = []
+
+    class _Intent:                                     # agents propose payments; settlement executes them against balances
+        @staticmethod
+        def add(day, src, dst, amount, fmt="wire"):
+            intents.append((day, src, dst, amount, fmt))
+    led = _Intent
     rng = random.Random(f"{cfg.seed}:baseline")
     days = cfg.days
     persons, biz, pid, bid = world.persons, world.businesses, world._pid, world._bid
@@ -201,10 +217,19 @@ def run_baseline(world: World) -> None:
             continue
         payees = rng.choices(bz, [b.revenue for b in bz], k=rng.randint(1, 3))
         for b in payees:
+            dd = rng.random() < DD_SHARE                     # recurring bills run under a direct-debit mandate (debtor-authorised, creditor-initiated)
+            if dd:
+                world.mandates.append({"mandate_id": f"MD{len(world.mandates) + 1:07d}", "debtor_account": p.account, "creditor_account": b.account,
+                                       "country": p.country, "signed_day": -rng.randint(30, 900)})
             for m in range(0, days, 30):
                 d = m + rng.randint(0, 27)
                 if d < days:
-                    led.add(when(d), p.account, b.account, lognormal(rng, p.income * 0.05, 0.5), "ACH")
+                    led.add(when(d), p.account, b.account, lognormal(rng, p.income * 0.05, 0.5), "DD" if dd else "ACH")
+        if p.card:                                           # card purchases at local merchants (acquirer settlement is not modelled; flows are cardholder -> merchant)
+            cum = world._merchant_cum[p.country]
+            for t in event_days(rng, CARD_PER_MONTH, days):
+                b = rng.choices(bz, cum_weights=cum)[0]
+                led.add(t, p.account, b.account, lognormal(rng, max(8.0, p.income * 0.012), 0.7), "card_purchase")
     # peer-to-peer and cash
     for p in persons:
         j = js[p.country]
@@ -251,6 +276,20 @@ def run_baseline(world: World) -> None:
                 pc = _wchoice(rng, sorted(world._biz_by_c), [js[c].trade_gdp * js[c].pop ** 0.3 for c in sorted(world._biz_by_c)])
                 q = rng.choice(world._biz_by_c[pc])
                 led.add(t, b.account, q.account, lognormal(rng, b.revenue * 0.12, 0.7), "wire")
+    settle_baseline(world, intents)
+
+
+def settle_baseline(world, intents) -> None:
+    """Execute the proposed lawful payments against balances (settlement.py) and write the executed ones to the ledger in time order."""
+    from .settlement import opening_balance, settle
+    opening = {a["account_id"]: opening_balance(a["monthly_income"]) for a in world.led.accounts}
+    constrained = {p.account for p in world.persons}
+    executed, declines, stats, _ = settle(intents, opening, constrained, horizon=world.cfg.days)
+    for d, s_, t_, a_, f_ in executed:
+        world.led.add(d, s_, t_, a_, f_)
+    world.opening_balance = opening
+    world.declines = [{"attempt_id": f"A{i + 1:07d}", **x} for i, x in enumerate(declines)]
+    world.settlement_stats = stats
 
 
 def _poisson(rng, lam: float) -> int:

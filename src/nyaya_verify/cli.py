@@ -276,9 +276,17 @@ def cmd_regtech(a):
     print(_j.dumps(rep, indent=1))
 
 
+def cmd_live(a):
+    """Live compliance arena (needs mesa and fintwin: pip install -e twin mesa)."""
+    from .live.run import main as live_main
+    live_main(a.rest)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="nyaya", description=__doc__)
     sub = p.add_subparsers(required=True)
+    lv = sub.add_parser("live", help="live compliance arena: banks in the ABM twin run rules, ML, AI agents and the verifier"); lv.set_defaults(fn=cmd_live)
+    lv.add_argument("rest", nargs=argparse.REMAINDER)
     g = sub.add_parser("generate"); g.set_defaults(fn=cmd_generate)
     g.add_argument("--config", default="configs/experiment.yaml"); g.add_argument("--out", required=True)
     g.add_argument("--n", type=int); g.add_argument("--decoys", type=int)

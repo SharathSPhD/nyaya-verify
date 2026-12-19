@@ -11,7 +11,8 @@ from .world import World, _wchoice
 
 FINSYNTH_TYPOLOGIES = ["structuring", "smurfing_fan_in", "fan_out_layering", "cycle", "rapid_pass_through",
                        "trade_over_invoicing"]
-TWIN_TYPOLOGIES = ["shell_layering", "mule_app_scam", "sanctions_evasion", "cash_commingling"]
+TWIN_TYPOLOGIES = ["shell_layering", "mule_app_scam", "sanctions_evasion", "cash_commingling",
+                   "trade_under_invoicing", "phantom_shipment", "multiple_invoicing"]
 ALL_TYPOLOGIES = FINSYNTH_TYPOLOGIES + TWIN_TYPOLOGIES
 DECOYS = ["payroll_fan_out", "rent_fan_in", "cash_intensive_business", "reimbursement_round_trip",
           "charity_fan_in", "seasonal_cash_peak", "genuine_trade_payment"]
@@ -236,6 +237,44 @@ class Sim:
                            {"subject": buyer.account, "beneficiary": seller.account, "benchmark_unit_value": round(bench, 2)}, org.oid)
 
     # ---------------------------------------------------------------- twin-only typologies
+    def _trade_parties(self, org):
+        buyer = self.pick_biz("import_export", org.country) if any(
+            b.sector == "import_export" and b.country == org.country for b in self.w.businesses) else self.pick_biz("import_export")
+        return buyer, self.new_shell(self.hub_country(org), org, org.members[0])
+
+    def trade_under_invoicing(self, org: Org, d0: int):
+        """Goods invoiced far below market value (customs/value-transfer abuse); the balance moves outside the bank."""
+        rng = self.rng
+        buyer, seller = self._trade_parties(org)
+        bench = rng.uniform(8000, 20000)
+        mult = rng.uniform(0.15, 0.40)
+        tids = [self.led.add(self.when(d0 + j * 2), buyer.account, seller.account, bench * mult, "wire") for j in range(rng.randint(2, 4))]
+        self.sid_cur = self.sid()
+        return self.scheme("trade_under_invoicing", "laundering", tids, [buyer.account, seller.account], ["invoice_value_far_below_benchmark"],
+                           {"subject": buyer.account, "beneficiary": seller.account, "benchmark_unit_value": round(bench, 2), "price_multiple": round(mult, 3)}, org.oid)
+
+    def phantom_shipment(self, org: Org, d0: int):
+        """Payment for goods that were never shipped; transport documents are absent or invalid."""
+        rng = self.rng
+        buyer, seller = self._trade_parties(org)
+        bench = rng.uniform(15000, 40000)
+        tids = [self.led.add(self.when(d0 + j * 3), buyer.account, seller.account, bench * rng.uniform(0.95, 1.05), "wire") for j in range(rng.randint(1, 3))]
+        self.sid_cur = self.sid()
+        return self.scheme("phantom_shipment", "laundering", tids, [buyer.account, seller.account], ["no_transport_document", "invalid_vessel_identifier"],
+                           {"subject": buyer.account, "beneficiary": seller.account, "benchmark_unit_value": round(bench, 2), "no_shipment": True}, org.oid)
+
+    def multiple_invoicing(self, org: Org, d0: int):
+        """One shipment, one invoice, paid several times to different beneficiary accounts."""
+        rng = self.rng
+        buyer, seller = self._trade_parties(org)
+        sellers = [seller] + [self.new_shell(self.hub_country(org), org, org.members[0]) for _ in range(rng.randint(1, 2))]
+        bench = rng.uniform(10000, 25000)
+        amt = bench * rng.uniform(0.97, 1.03)
+        tids = [self.led.add(self.when(d0 + j), buyer.account, sl.account, amt, "wire") for j, sl in enumerate(sellers)]
+        self.sid_cur = self.sid()
+        return self.scheme("multiple_invoicing", "laundering", tids, [buyer.account] + [sl.account for sl in sellers], ["same_invoice_paid_to_several_accounts"],
+                           {"subject": buyer.account, "beneficiary": seller.account, "benchmark_unit_value": round(bench, 2), "n_payments": len(tids)}, org.oid)
+
     def shell_layering(self, org: Org, d0: int):
         rng = self.rng
         origin = self.pick_biz(country=org.country) if org.country in self.w._biz_by_c else self.pick_biz()
@@ -388,7 +427,7 @@ def make_orgs(w: World, rng: random.Random, n: int) -> list[Org]:
     return orgs
 
 
-def run_crime(w: World) -> Sim:
+def run_crime(w: World, monitor=None) -> Sim:
     cfg, rng = w.cfg, random.Random(f"{w.cfg.seed}:plan")
     sim = Sim(w)
     n_laund = max(len(ALL_TYPOLOGIES), round(cfg.laundering_per_1000 * cfg.n_persons / 1000))
@@ -400,11 +439,17 @@ def run_crime(w: World) -> Sim:
         typ = ALL_TYPOLOGIES[i % len(ALL_TYPOLOGIES)]
         plan.append((typ, rng.choice([o for o in orgs if typ in o.typologies] or orgs)))
     n_evade = min(cfg.sanction_evasion, max(1, n_laund // 6))
-    for typ, org in plan:
-        d0 = rng.randint(10, span)
-        getattr(sim, typ)(org, d0)
-    for _ in range(max(0, n_evade - sum(1 for t, _ in plan if t == "sanctions_evasion"))):
-        sim.sanctions_evasion(rng.choice(orgs), rng.randint(10, span))
+    days0 = [rng.randint(10, span) for _ in plan]
+    extra = [(rng.choice(orgs), rng.randint(10, span)) for _ in range(max(0, n_evade - sum(1 for t, _ in plan if t == "sanctions_evasion")))]
+    if cfg.adaptive:                                   # organisations learn their evasion style from a monitor's alerts, epoch by epoch
+        from .adaptation import run_epochs
+        items = [(d, typ, org) for (typ, org), d in zip(plan, days0)] + [(d, "!sanctions_evasion", org) for org, d in extra]
+        run_epochs(w, sim, items, orgs, span, cfg.adaptive_epochs, monitor)
+    else:
+        for (typ, org), d0 in zip(plan, days0):
+            getattr(sim, typ)(org, d0)
+        for org, d0 in extra:
+            sim.sanctions_evasion(org, d0)
     n_decoy = round(n_laund * cfg.decoys_per_laundering)
     for i in range(n_decoy):
         getattr(sim, DECOYS[i % len(DECOYS)])(rng.randint(10, span))

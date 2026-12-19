@@ -41,7 +41,7 @@ def main():
             "ill": views.flows(w, True, 120), "tl": views.timeline(w), "schemes": views.schemes(w, limit=400),
             "graphs": {s["scheme_id"]: views.scheme_graph(w, s["scheme_id"]) for s in w.led.schemes},
             "vet": {k: rep.get(k) for k in ("accepted", "integrity", "oracle_agreement", "synthetic_identifier_scan", "calibration",
-                                            "rule_baseline_utility", "rule_baseline_by_evasion", "counts", "open_data")},
+                                            "rule_baseline_utility", "rule_baseline_by_evasion", "counts", "open_data", "ecosystem")},
             "gov": (ROOT / "docs" / "GOVERNANCE.md").read_text()}
     html = (ROOT / "src" / "fintwin" / "frontend" / "index.html").read_text()
     start = html.index("async function api(")
