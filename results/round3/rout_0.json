@@ -1,0 +1,146 @@
+[
+  {
+    "policy": "ctr_filing",
+    "attributes": [
+      {"name": "single_txn_currency_usd", "type": "int", "min": 0, "max": null, "values": null},
+      {"name": "cash_in_total_usd_business_day", "type": "int", "min": 0, "max": null, "values": null},
+      {"name": "cash_out_total_usd_business_day", "type": "int", "min": 0, "max": null, "values": null},
+      {"name": "institution_knows_txns_by_or_for_same_person", "type": "bool", "min": null, "max": null, "values": null},
+      {"name": "institution_is_casino", "type": "bool", "min": null, "max": null, "values": null},
+      {"name": "institution_is_usps", "type": "bool", "min": null, "max": null, "values": null},
+      {"name": "payment_solely_for_postage_or_philatelic", "type": "bool", "min": null, "max": null, "values": null}
+    ],
+    "predicate": {
+      "name": "file_ctr",
+      "values": ["file", "no_file"],
+      "decisions": ["file", "no_file"],
+      "escalate": "manual_review"
+    },
+    "rules": [
+      {
+        "id": "ctr_usps_postage_exempt", "version": 1, "kind": "vyapti", "priority": 100,
+        "effective_from": "2020-01-01", "effective_to": null, "conclusion": "no_file",
+        "conditions": [
+          {"attr": "institution_is_usps", "op": "eq", "value": true},
+          {"attr": "payment_solely_for_postage_or_philatelic", "op": "eq", "value": true}
+        ]
+      },
+      {
+        "id": "ctr_single_txn_over_10000", "version": 1, "kind": "vyapti", "priority": 50,
+        "effective_from": "2020-01-01", "effective_to": null, "conclusion": "file",
+        "conditions": [
+          {"attr": "institution_is_casino", "op": "eq", "value": false},
+          {"attr": "single_txn_currency_usd", "op": "gt", "value": 10000}
+        ]
+      },
+      {
+        "id": "ctr_aggregated_cash_in_over_10000", "version": 1, "kind": "vyapti", "priority": 50,
+        "effective_from": "2020-01-01", "effective_to": null, "conclusion": "file",
+        "conditions": [
+          {"attr": "institution_is_casino", "op": "eq", "value": false},
+          {"attr": "institution_knows_txns_by_or_for_same_person", "op": "eq", "value": true},
+          {"attr": "cash_in_total_usd_business_day", "op": "gt", "value": 10000}
+        ]
+      },
+      {
+        "id": "ctr_aggregated_cash_out_over_10000", "version": 1, "kind": "vyapti", "priority": 50,
+        "effective_from": "2020-01-01", "effective_to": null, "conclusion": "file",
+        "conditions": [
+          {"attr": "institution_is_casino", "op": "eq", "value": false},
+          {"attr": "institution_knows_txns_by_or_for_same_person", "op": "eq", "value": true},
+          {"attr": "cash_out_total_usd_business_day", "op": "gt", "value": 10000}
+        ]
+      }
+    ],
+    "notes": [
+      "Casinos: 1010.311 and 1010.313(b) apply to 'financial institutions other than a casino'. Casino rules are not in the supplied text, so casinos are only excluded from the file rules (institution_is_casino eq false). No casino rule is expressed.",
+      "Cash in and cash out are tested separately. The text says 'either cash in or cash out' totaling more than $10,000, and does not say to add them together. I did not combine them.",
+      "The business-day assignment is not a rule. Night, weekend and holiday deposits count as the next business day (1010.313(b)). The cash_in/cash_out totals must already be bucketed this way. I did not model a calendar or cutoff time.",
+      "Aggregation depends on the institution's 'knowledge' that transactions are 'by or on behalf of any person'. It is a bool input (institution_knows_txns_by_or_for_same_person), and the text gives no test for it.",
+      "The USPS aggregation period is 'any one day' rather than a business day. It is not distinguished here because the day bucketing is done upstream of the rules.",
+      "1010.313(a): branches and recordkeeping facilities are all counted as one institution. This is a data-scope requirement for building the aggregates, not a threshold or condition.",
+      "1010.311 'except as otherwise provided in this section': the only exception in the supplied text is the USPS postage/philatelic one. Any other exemptions (for example, exempt customers) are not in the text and are not expressed.",
+      "1010.311 covers 'deposit, withdrawal, exchange of currency or other payment or transfer'. The amount is a transaction 'in currency', so the attributes are currency amounts only. Transaction type is not modelled because the text does not condition on it.",
+      "1010.314 (structuring) prohibits conduct by persons. It sets no filing threshold or condition for the CTR decision, so it is not expressed as a rule. Its overlap with SAR prong (ii) is handled in the SAR policy.",
+      "Filing deadline, form, content and recordkeeping for the CTR are not in the supplied text.",
+      "Priority is assumed to be 'higher number wins'. The text gives no precedence, but the postage exemption is a carve-out from the general filing duty."
+    ]
+  },
+  {
+    "policy": "sar_filing",
+    "attributes": [
+      {"name": "conducted_or_attempted_by_at_or_through_bank", "type": "bool", "min": null, "max": null, "values": null},
+      {"name": "amount_involved_or_aggregated_usd", "type": "int", "min": 0, "max": null, "values": null},
+      {"name": "bank_knows_suspects_or_has_reason_to_suspect_illegal_funds_or_concealment", "type": "bool", "min": null, "max": null, "values": null},
+      {"name": "bank_knows_suspects_or_has_reason_to_suspect_designed_to_evade_bsa", "type": "bool", "min": null, "max": null, "values": null},
+      {"name": "bank_knows_suspects_or_has_reason_to_suspect_no_business_or_lawful_purpose_or_atypical_for_customer", "type": "bool", "min": null, "max": null, "values": null},
+      {"name": "bank_knows_reasonable_explanation_after_examining_facts", "type": "bool", "min": null, "max": null, "values": null},
+      {"name": "robbery_or_burglary_reported_to_law_enforcement", "type": "bool", "min": null, "max": null, "values": null},
+      {"name": "lost_missing_counterfeit_or_stolen_securities_reported_under_17cfr_240_17f_1", "type": "bool", "min": null, "max": null, "values": null}
+    ],
+    "predicate": {
+      "name": "file_sar",
+      "values": ["file", "no_file"],
+      "decisions": ["file", "no_file"],
+      "escalate": "manual_review"
+    },
+    "rules": [
+      {
+        "id": "sar_exception_robbery_burglary_reported", "version": 1, "kind": "vyapti", "priority": 100,
+        "effective_from": "2020-01-01", "effective_to": null, "conclusion": "no_file",
+        "conditions": [
+          {"attr": "robbery_or_burglary_reported_to_law_enforcement", "op": "eq", "value": true}
+        ]
+      },
+      {
+        "id": "sar_exception_securities_17f1_reported", "version": 1, "kind": "vyapti", "priority": 100,
+        "effective_from": "2020-01-01", "effective_to": null, "conclusion": "no_file",
+        "conditions": [
+          {"attr": "lost_missing_counterfeit_or_stolen_securities_reported_under_17cfr_240_17f_1", "op": "eq", "value": true}
+        ]
+      },
+      {
+        "id": "sar_prong_i_illegal_funds_or_concealment", "version": 1, "kind": "vyapti", "priority": 50,
+        "effective_from": "2020-01-01", "effective_to": null, "conclusion": "file",
+        "conditions": [
+          {"attr": "conducted_or_attempted_by_at_or_through_bank", "op": "eq", "value": true},
+          {"attr": "amount_involved_or_aggregated_usd", "op": "ge", "value": 5000},
+          {"attr": "bank_knows_suspects_or_has_reason_to_suspect_illegal_funds_or_concealment", "op": "eq", "value": true}
+        ]
+      },
+      {
+        "id": "sar_prong_ii_designed_to_evade_bsa", "version": 1, "kind": "vyapti", "priority": 50,
+        "effective_from": "2020-01-01", "effective_to": null, "conclusion": "file",
+        "conditions": [
+          {"attr": "conducted_or_attempted_by_at_or_through_bank", "op": "eq", "value": true},
+          {"attr": "amount_involved_or_aggregated_usd", "op": "ge", "value": 5000},
+          {"attr": "bank_knows_suspects_or_has_reason_to_suspect_designed_to_evade_bsa", "op": "eq", "value": true}
+        ]
+      },
+      {
+        "id": "sar_prong_iii_no_lawful_purpose_or_atypical_unexplained", "version": 1, "kind": "vyapti", "priority": 50,
+        "effective_from": "2020-01-01", "effective_to": null, "conclusion": "file",
+        "conditions": [
+          {"attr": "conducted_or_attempted_by_at_or_through_bank", "op": "eq", "value": true},
+          {"attr": "amount_involved_or_aggregated_usd", "op": "ge", "value": 5000},
+          {"attr": "bank_knows_suspects_or_has_reason_to_suspect_no_business_or_lawful_purpose_or_atypical_for_customer", "op": "eq", "value": true},
+          {"attr": "bank_knows_reasonable_explanation_after_examining_facts", "op": "eq", "value": false}
+        ]
+      }
+    ],
+    "notes": [
+      "The suspicion standard 'knows, suspects, or has reason to suspect' is a judgment. The text sets no numeric or objective test, so I did not invent red-flag indicators or scores. Each prong is a bool input that an analyst or upstream model must supply.",
+      "No rule has kind 'indicator'. Every rule here follows directly from the text as a sufficient condition or an exception, and the text lists no defeasible red flags.",
+      "'Involves or aggregates at least $5,000 in funds or other assets' is expressed as a single attribute, amount_involved_or_aggregated_usd ge 5000. The text does not say how to aggregate (which transactions, what window, which parties), so that logic is left to whoever computes the attribute.",
+      "Paragraph (a)(2)(i) has a conjunctive tail: 'as part of a plan to violate or evade any Federal law or regulation or to avoid any transaction reporting requirement'. It is folded into the single bool for prong (i) and not split out.",
+      "Prong (iii) has two parts: no apparent lawful purpose or atypical for the customer, and the bank knows of no reasonable explanation after examining the facts. Both are expressed. The 'reasonable explanation' test is subjective and has no objective criteria in the text.",
+      "Voluntary filing: (a)(1) allows a bank to file for a suspicious transaction whose reporting is not required, for example one under $5,000. This is permission, not an obligation. The policy only expresses the mandatory duty, so below-threshold cases come out as no_file by default.",
+      "Timing: the 30-day deadline from initial detection, the extra 30 days to identify a suspect, and the 60-day hard cap. These are filing deadlines, not filing conditions, and no date or time attribute is modelled.",
+      "The duty to notify law enforcement by phone immediately for violations needing immediate attention, such as ongoing money laundering. 'Requires immediate attention' is undefined and the duty is an additional action, not a file/no-file decision.",
+      "Paragraphs (b)(1)-(2), (d), (e), (f), (g): SAR form, filing location, five-year record retention, confidentiality, safe-harbor liability and examination. These are procedural, retention, disclosure or enforcement provisions with no filing threshold, so they are not expressed.",
+      "Paragraph (c) exceptions are expressed as bool facts (reported to law enforcement; securities reported under 17 CFR 240.17f-1). The text does not define 'appropriate law enforcement authorities', and the content of the 17f-1 filing is outside the supplied text.",
+      "The exceptions are given a higher priority than the filing rules (assumed 'higher number wins'), because (c) says the bank 'is not required' to file in those cases.",
+      "1010.314 (structuring) is not in this policy's scope. The text gives no structuring test (for example, a count of deposits just under $10,000), so structuring is only reachable through the bool input for prong (ii)."
+    ]
+  }
+]
