@@ -101,3 +101,13 @@ Platform thread owns `plugins.py`, `openapi.py`, `client.py`, `mcp_server.py`, `
 `examples/agents/`, `integrations/`. Research changes belong in `core/detectors/` and `configs/packs/`;
 benchmark gaps are filed as `gap` issues. The synthetic dataset thread should ship a package exposing
 a `nyaya_verify.datasets` entry point.
+
+## Data pillar in practice: finsynth connector
+
+`nyaya_verify.connectors.finsynth.FinsynthDataset` (entry point `nyaya_verify.datasets:finsynth`) reads a
+finsynth release and yields cases for screening, AML and fraud, plus agent outputs with seeded faults mapped
+into verifier arguments. `python -m nyaya_verify.connectors.benchmark` scores the built-in packs on it
+(results in `results/finsynth-v0.1-platform-eval.md`); `examples/agents/dataset_replay.py` runs LangGraph
+agents through the dataset with the verifier in the loop. First honest findings: the AML pack can justify only
+43 of 250 labelled cases and fraud 17 of 120 (missing typology rules and missing payee/reset data), while
+screening justifies 690 of 817.
