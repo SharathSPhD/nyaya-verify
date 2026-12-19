@@ -87,4 +87,17 @@ generator's regularity artefacts are learnable.
 
 ### Spark confirmation and a caveat on per-typology recall
 The full SAML-D run was repeated on the Spark (20 cores, same code, 9.5M rows): LightGBM 358 s, precision 27.5%, recall 99.98%, AUC 0.955 (identical to the cloud run); stdlib GBT 277 s, precision 29.8%, recall 98.9%, AUC 0.956. The stdlib GBT is as good as LightGBM here, and LightGBM leans on one feature (`distinct_receivers`, 73% of gain), so treat the feature ranking with care.
-Caveat: `rule_recall_by_laundering_type` counts a laundering transaction as "alerted" when *any* scenario fired on either endpoint account, not the scenario that matches the typology. Its 99.7-100% values therefore overstate typology-specific detection; the account-level precision/recall above is the honest figure.
+Per-typology recall is now scored on the matching scenario: a laundering transaction counts as caught only when a scenario mapped to its typology (`EXPECTED` in `scripts/regtech_external.py`) fired on either endpoint account. The earlier any-alert figure (99.7-100%) was inflated because weak rules such as velocity fire on almost every account. Full 9.5M-row SAML-D, rules only (matching / any-alert):
+
+| Typology | n | matching | any |
+|---|---|---|---|
+| Fan_In / Fan_Out | 364 / 237 | 99.5% / 97.5% | 100% |
+| Bipartite, Cash_Withdrawal, Deposit-Send, Gather-Scatter | 383 to 1,334 | 96.8% to 98.6% | 99.7% to 100% |
+| Scatter-Gather, Layered_Fan_Out, Layered_Fan_In | 338 / 529 / 656 | 93.2% / 92.1% / 90.2% | 100% |
+| Smurfing | 932 | 45.3% | 100% |
+| Behavioural_Change_2 / _1 | 345 / 394 | 28.7% / 15.2% | 100% |
+| Cycle | 382 | 5.5% | 100% |
+| Structuring | 1,870 | 0% | 100% |
+| Single_large, Over-Invoicing | 250 / 54 | 0% | 100% |
+
+Reading: the structuring rule looks for deposits just under a reporting threshold, which SAML-D's Structuring typology does not do, so it never fires; round-trip detection catches few cycles at SAML-D's time spacing; over-invoicing and profile mismatch need invoice benchmarks and declared income that SAML-D lacks. Those four are the real software-layer gaps here; the ML tier covers them at account level (P 29.8%, R 98.8%). "Stacked Bipartite" (spelled with a space in the data) has no mapping in this run.
