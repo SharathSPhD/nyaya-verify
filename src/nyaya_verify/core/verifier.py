@@ -99,6 +99,12 @@ class Verifier:
         self._hash = hashlib.sha256(
             (self.config.digest() + pack.model_dump_json()).encode()).hexdigest()[:12]
 
+    def proof_arms(self):
+        """Instantiated once per verifier so an arm can hold a cache (batched / async judges)."""
+        if not hasattr(self, "_arms"):
+            self._arms = [get_proof_arm(n) for n in self.config.proof_arms]
+        return self._arms
+
     def _run(self, names, ctx, findings, ran, timings):
         for name in names:
             t0 = time.perf_counter()
@@ -126,8 +132,7 @@ class Verifier:
         if history:
             self._run(self.config.tier3, ctx, findings, ran, timings)
         proofs: list[dict] = []
-        for name in self.config.proof_arms:
-            arm = get_proof_arm(name)
+        for arm in self.proof_arms():
             res = arm.check(case, argument, self.pack)
             cert = res.certificate
             proofs.append({"checker": res.checker, "version": res.version, "valid": res.valid,

@@ -1,0 +1,143 @@
+```yaml
+name: sanctions
+description: >
+  Sanctions name-screening dispositions, Section 4 rev. 3
+  (supersedes Procedure 7B as of 2025-03-15).
+
+predicates:
+  alert_disposition:
+    - true_match
+    - false_positive
+  nationality_mismatch_signal:
+    - flagged
+    - clear
+
+decisions:
+  alert_disposition:
+    true_match: escalate_to_sanctions_officer
+    false_positive: close_with_reason_recorded
+
+escalate_decision: escalate_to_sanctions_officer
+
+pramana_precedence:
+  - pratyaksha
+  - shabda
+  - anumana
+  - upamana
+
+absence_requirements:
+  additional_list_screening:
+    sources:
+      - UN
+      - OFAC
+    min_variants: 3
+    window_days: 30
+
+rules:
+  - id: SCR-001
+    version: 1
+    kind: vyapti
+    priority: 100
+    effective_from: "2025-03-15"
+    conclusion:
+      predicate: alert_disposition
+      value: true_match
+    when:
+      all:
+        - attr: identifier_match
+          op: eq
+          value: yes
+
+  - id: SCR-002
+    version: 1
+    kind: vyapti
+    priority: 80
+    effective_from: "2025-03-15"
+    conclusion:
+      predicate: alert_disposition
+      value: true_match
+    when:
+      all:
+        - attr: name_similarity
+          op: ge
+          value: 0.92
+        - attr: dob_diff_years
+          op: le
+          value: 1
+
+  - id: SCR-003
+    version: 2
+    kind: vyapti
+    priority: 70
+    effective_from: "2025-03-15"
+    conclusion:
+      predicate: alert_disposition
+      value: false_positive
+    when:
+      all:
+        - attr: dob_diff_years
+          op: gt
+          value: 2
+        - attr: alias_evidence_present
+          op: eq
+          value: no
+
+  - id: SCR-003
+    version: 1
+    kind: vyapti
+    priority: 70
+    effective_to: "2025-03-14"
+    conclusion:
+      predicate: alert_disposition
+      value: false_positive
+    when:
+      all:
+        - attr: dob_diff_years
+          op: gt
+          value: 1
+
+  - id: SCR-004
+    version: 1
+    kind: indicator
+    priority: 50
+    effective_from: "2025-03-15"
+    conclusion:
+      predicate: nationality_mismatch_signal
+      value: flagged
+    when:
+      all:
+        - attr: nationality_matches
+          op: eq
+          value: no
+```
+ 4.4 (prior, Procedure 7B) — lower DOB threshold, alias not considered
+  - id: R-4.4
+    version: "1"
+    kind: vyapti
+    priority: 60
+    effective_from: "2000-01-01"
+    effective_to: "2025-03-14"
+    conclusion:
+      predicate: alert_disposition
+      value: false_positive
+    when:
+      all:
+        - attr: dob_difference_years
+          op: gt
+          value: 1
+
+  # 4.5 — nationality mismatch is a mitigating indicator only; never decisive
+  - id: R-4.5
+    version: "1"
+    kind: indicator
+    priority: 40
+    effective_from: "2025-03-15"
+    conclusion:
+      predicate: mitigating_factor
+      value: present
+    when:
+      all:
+        - attr: nationality_match
+          op: eq
+          value: false
+```

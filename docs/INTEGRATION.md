@@ -51,3 +51,7 @@ audit record (and shown in the markdown report); `valid=None` (cannot decide) ra
 (default route: escalate); `valid=False` raises `proof_invalid` (default route: reject). Both routes
 are overridable under `routing`. `Verification.proofs` returns the certificates. `rule-trace` is the
 built-in reference arm; research arms (Nyaya derivation, antt Lean) plug in by name or dotted path.
+
+Batched or async arms: give the arm `prefetch(list[(case, argument, pack)])` and use `Nyaya.verify_many(domain,
+items)`: the arm is warmed once with the whole batch (one judge call or one solver job), then `check` reads its
+cache. Arm instances live as long as the verifier, so they may hold state.
