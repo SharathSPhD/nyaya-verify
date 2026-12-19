@@ -1,6 +1,7 @@
 """Run the formal arm: write items as AnTT modules, check them in batches, read the verdict per theorem."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -44,6 +45,8 @@ def load_config(path: str | Path | None = None, **override) -> FormalConfig:
 class Verdict:
     failed: set[str] = field(default_factory=set)   # audits whose theorem the kernel refused
     error: str = ""                                  # parse/limit/internal error: no verdict
+    module_sha: str = ""                             # sha256 of the emitted AnTT module (the statement checked)
+    checked: int = 0                                 # theorems the kernel accepted
 
     @property
     def flagged(self) -> bool:
@@ -62,6 +65,7 @@ class AnttArm:
     def __init__(self, cfg: FormalConfig | None = None):
         self.cfg = cfg or load_config()
         self.stats = BatchStats()
+        self.kernel_build = ""
         if not self.cfg.antt_bin or not Path(self.cfg.antt_bin).exists():
             raise FileNotFoundError("antt binary not found: set ANTT_BIN (see configs/formal.yaml)")
         if not self.cfg.antt_lib or not Path(self.cfg.antt_lib).is_dir():
@@ -88,7 +92,8 @@ class AnttArm:
         return out
 
     def _check_chunk(self, items) -> dict[str, Verdict]:
-        mods = {f"Item{n}": emit_item(c, a, p, self.cfg.audits, rest[0] if rest else None)
+        mods = {f"Item{n}": emit_item(c, a, p, self.cfg.audits, rest[0] if rest else None,
+                          rest[1] if len(rest) > 1 else None)
                 for n, (_, c, a, p, *rest) in enumerate(items)}
         keys = {f"Item{n}": k for n, (k, *_rest) in enumerate(items)}
         tmp = Path(tempfile.mkdtemp(prefix="nyaya-formal-"))
@@ -107,24 +112,30 @@ class AnttArm:
             shutil.rmtree(tmp, ignore_errors=True)
 
     def _parse(self, proc, mods, keys) -> dict[str, Verdict]:
-        res = {keys[m]: Verdict() for m in mods}
+        res = {keys[m]: Verdict(module_sha=hashlib.sha256(mods[m].encode()).hexdigest()) for m in mods}
         try:
             doc = json.loads(proc.stdout)
         except json.JSONDecodeError:
             for v in res.values():
                 v.error = (proc.stderr or proc.stdout)[-300:] or f"exit {proc.returncode}"
             return res
+        self.kernel_build = (doc.get("antt") or {}).get("kernel_build", self.kernel_build)
         audit_of = {f"thm_{c}": c for c in self.cfg.audits} | {"thm_history": "history"}
         for m in doc.get("modules", []):
             if m.get("library") != "nyaya_formal":
                 continue
             mod = str(m.get("name", "")).split(".")[-1]
+            if mod == "Nyaya" and not str(m.get("verdict", "")).startswith("accepted"):
+                raise RuntimeError("the AnTT prelude (Nyaya.antt) was not accepted by antt: " + str(m.get("verdict")))
             key = keys.get(mod)
             if key is None:
                 continue
             bad = [d for d in m.get("declaration_reports", []) if d.get("status") != "admitted"]
+            res[key].checked = int((m.get("counts") or {}).get("admitted", 0))
             for d in bad:
-                if d.get("name") in audit_of:
+                if d.get("depends_on_unadmitted"):
+                    res[key].error = res[key].error or f"{d.get('name')}: depends on a rejected declaration"
+                elif d.get("name") in audit_of:
                     res[key].failed.add(audit_of[d["name"]])
                 else:
                     res[key].error = res[key].error or f"{d.get('name')}: {d.get('status')}"

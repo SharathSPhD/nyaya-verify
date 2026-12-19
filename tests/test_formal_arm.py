@@ -68,3 +68,35 @@ def test_batch_keeps_items_apart(case, gold, pack):
     bad.pratijna.subject = "GHOST"
     out = AnttArm(CFG).check_many([("g", case, gold, pack), ("b", case, bad, pack)])
     assert not out["g"].flagged and out["b"].flagged
+
+
+@needs_antt
+def test_antt_is_a_core_proof_arm_with_certificate(case, gold, pack):
+    from nyaya_verify.core.proof import get_proof_arm
+    arm = get_proof_arm("nyaya_verify.formal.proof:AnttProofArm")
+    ok = arm.check(case, gold, pack)
+    assert ok.valid is True and ok.certificate["module_sha256"] and ok.certificate["kernel_build"]
+    bad = gold.model_copy(deep=True)
+    bad.pratijna.subject = "GHOST"
+    res = arm.check(case, bad, pack)
+    assert res.valid is False and "ashraya_asiddha" in res.refs
+
+
+@needs_antt
+def test_typed_rebuttal_grounds_are_checked_against_the_record(case, gold, pack):
+    from nyaya_verify.core.model import Rebuttal
+    good, bad = gold.model_copy(deep=True), gold.model_copy(deep=True)
+    good.rebuttals = [Rebuttal(rule_id="NAT-MISMATCH", ground="lower_priority", reason="weaker")]
+    bad.rebuttals = [Rebuttal(rule_id="NAT-MISMATCH", ground="not_in_force", reason="retired")]
+    out = AnttArm(CFG).check_many([("good", case, good, pack), ("bad", case, bad, pack)])
+    assert not out["good"].flagged and "svarupa_asiddha" in out["bad"].failed
+
+
+@needs_antt
+def test_limiter_mismatch_is_refused(case, gold, pack):
+    scoped = pack.model_copy(update={"attr_scopes": {"dob_gap_years": {"window": "30d"}}})
+    ok, bad = case.model_copy(deep=True), case.model_copy(deep=True)
+    ok.evidence[0].scope = {"window": "30d"}
+    bad.evidence[0].scope = {"window": "7d"}
+    out = AnttArm(CFG).check_many([("ok", ok, gold, scoped), ("bad", bad, gold, scoped)])
+    assert not out["ok"].flagged and "svarupa_asiddha" in out["bad"].failed

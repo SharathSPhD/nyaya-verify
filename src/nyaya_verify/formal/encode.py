@@ -65,8 +65,9 @@ class Encoder:
             facts = lst([f"(mk_fa {self.sid('a', a)} {self.val(v)})" for a, v in e.facts.items()])
             lo = ts(e.valid_from) if e.valid_from else 0
             hi = ts(e.valid_to) if e.valid_to else INF
+            scope = lst([f"(mk_fa {self.sid('k', k)} {self.val(v)})" for k, v in e.scope.items()])
             out.append(f"(mk_ev {self.sid('ev', e.id)} {self.sid('e', e.subject)} "
-                       f"{prec.get(e.pramana, len(prec))} {ts(e.observed_at)} {lo} {hi} {facts})")
+                       f"{prec.get(e.pramana, len(prec))} {ts(e.observed_at)} {lo} {hi} {facts} {scope})")
         return out
 
     def rules(self) -> list[str]:
@@ -102,7 +103,11 @@ class Encoder:
         return (f"mk_cs {ts(self.case.decision_time)} {ents} {lst(self.evidence())} {lst(self.rules())} "
                 f"{lst(self.requirements())} {lst(self.searches())} "
                 f"{self.sid('d', self.pack.escalate_decision)} "
-                f"{self.sid('d', expected) if expected else 0} {self.val(True)}")
+                f"{self.sid('d', expected) if expected else 0} {self.val(True)} {lst(self.scopes())}")
+
+    def scopes(self) -> list[str]:
+        return [f"(mk_sc {self.sid('a', a)} {self.sid('k', k)} {self.val(v)})"
+                for a, req in self.pack.attr_scopes.items() for k, v in req.items()]
 
     def arg_term(self) -> str:
         a = self.arg
@@ -111,9 +116,11 @@ class Encoder:
         cited = [f"(mk_fa {self.sid('r', r.rule_id)} {r.version})" for r in a.udaharana]
         ab = [f"(mk_ab {self.sid('a', c.pratiyogin)} {self.sid('e', c.subject)} "
               f"{self.sid('s', c.search_ref) if c.search_ref else 0})" for c in a.absence_claims]
+        grounds = {"lower_priority": 1, "conditions_unmet": 2, "not_in_force": 3}
+        rb = [f"(mk_rb {self.sid('r', r.rule_id)} {grounds.get(r.ground or '', 0)})" for r in a.rebuttals]
         return (f"mk_ag {self.sid('e', a.pratijna.subject)} {self.sid('p', a.pratijna.predicate)} "
                 f"{self.sid('v', a.pratijna.value)} {self.sid('d', a.nigamana.decision)} "
-                f"{lst(hs)} {lst(cited)} {lst(ab)}")
+                f"{lst(hs)} {lst(cited)} {lst(ab)} {lst(rb)}")
 
     def history_term(self, history) -> str:
         out = []

@@ -14,9 +14,9 @@ pub data Lst (A : Type 0) : Type 0 where
 pub data Fa : Type 0 where
   mk_fa : ℕ → ℕ → Fa
 
--- id, subject, rank (0 = strongest pramana), observed, valid_from, valid_to, facts
+-- id, subject, rank (0 = strongest pramana), observed, valid_from, valid_to, facts, scope (limiter, value)
 pub data Ev : Type 0 where
-  mk_ev : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Lst Fa → Ev
+  mk_ev : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Lst Fa → Lst Fa → Ev
 
 pub data Cand : Type 0 where
   none : Cand
@@ -47,9 +47,17 @@ pub data Sr : Type 0 where
 pub data Rq : Type 0 where
   mk_rq : ℕ → ℕ → ℕ → Lst ℕ → Rq
 
+-- required limiter of an attribute: attribute, limiter, value
+pub data Sc : Type 0 where
+  mk_sc : ℕ → ℕ → ℕ → Sc
+
+-- rebuttal: rule id, ground (0 none, 1 lower_priority, 2 conditions_unmet, 3 not_in_force)
+pub data Rb : Type 0 where
+  mk_rb : ℕ → ℕ → Rb
+
 -- the argument: subject, predicate, value, decision, hetus, cited rules (id, version), absence claims
 pub data Ag : Type 0 where
-  mk_ag : ℕ → ℕ → ℕ → ℕ → Lst Ht → Lst Fa → Lst Ab → Ag
+  mk_ag : ℕ → ℕ → ℕ → ℕ → Lst Ht → Lst Fa → Lst Ab → Lst Rb → Ag
 
 abbrev pub ite : Bool → ℕ → ℕ → ℕ
 ite true x y = x
@@ -80,17 +88,17 @@ get a nil = zero
 get a (cons (mk_fa b v) rest) = ite (eqb a b) v (get a rest)
 
 abbrev pub ev_id : Ev → ℕ
-ev_id (mk_ev i s r o f u fs) = i
+ev_id (mk_ev i s r o f u fs sc) = i
 abbrev pub ev_subj : Ev → ℕ
-ev_subj (mk_ev i s r o f u fs) = s
+ev_subj (mk_ev i s r o f u fs sc) = s
 abbrev pub ev_rank : Ev → ℕ
-ev_rank (mk_ev i s r o f u fs) = r
+ev_rank (mk_ev i s r o f u fs sc) = r
 abbrev pub ev_obs : Ev → ℕ
-ev_obs (mk_ev i s r o f u fs) = o
+ev_obs (mk_ev i s r o f u fs sc) = o
 abbrev pub ev_facts : Ev → Lst Fa
-ev_facts (mk_ev i s r o f u fs) = fs
+ev_facts (mk_ev i s r o f u fs sc) = fs
 abbrev pub valid_at : ℕ → Ev → Bool
-valid_at t (mk_ev i s r o f u fs) = leb o t && leb f t && leb t u
+valid_at t (mk_ev i s r o f u fs sc) = leb o t && leb f t && leb t u
 
 -- e1 beats e2: stronger pramana, else later observation, else smaller id (REQ-F1)
 abbrev pub beats : Ev → Ev → Bool
@@ -150,41 +158,50 @@ test op x v = leb x v
 -- the case: decision time, entities, evidence, rules, absence requirements, searches,
 -- decision for escalation, decision the table expects for the thesis (0 = none), encoding of `true`
 pub data Cs : Type 0 where
-  mk_cs : ℕ → Lst ℕ → Lst Ev → Lst Rl → Lst Rq → Lst Sr → ℕ → ℕ → ℕ → Cs
+  mk_cs : ℕ → Lst ℕ → Lst Ev → Lst Rl → Lst Rq → Lst Sr → ℕ → ℕ → ℕ → Lst Sc → Cs
 
 abbrev pub cs_t : Cs → ℕ
-cs_t (mk_cs t en es rs rq sr esc ex tt) = t
+cs_t (mk_cs t en es rs rq sr esc ex tt sc) = t
 abbrev pub cs_en : Cs → Lst ℕ
-cs_en (mk_cs t en es rs rq sr esc ex tt) = en
+cs_en (mk_cs t en es rs rq sr esc ex tt sc) = en
 abbrev pub cs_es : Cs → Lst Ev
-cs_es (mk_cs t en es rs rq sr esc ex tt) = es
+cs_es (mk_cs t en es rs rq sr esc ex tt sc) = es
 abbrev pub cs_rs : Cs → Lst Rl
-cs_rs (mk_cs t en es rs rq sr esc ex tt) = rs
+cs_rs (mk_cs t en es rs rq sr esc ex tt sc) = rs
 abbrev pub cs_rq : Cs → Lst Rq
-cs_rq (mk_cs t en es rs rq sr esc ex tt) = rq
+cs_rq (mk_cs t en es rs rq sr esc ex tt sc) = rq
 abbrev pub cs_sr : Cs → Lst Sr
-cs_sr (mk_cs t en es rs rq sr esc ex tt) = sr
+cs_sr (mk_cs t en es rs rq sr esc ex tt sc) = sr
 abbrev pub cs_esc : Cs → ℕ
-cs_esc (mk_cs t en es rs rq sr esc ex tt) = esc
+cs_esc (mk_cs t en es rs rq sr esc ex tt sc) = esc
 abbrev pub cs_ex : Cs → ℕ
-cs_ex (mk_cs t en es rs rq sr esc ex tt) = ex
+cs_ex (mk_cs t en es rs rq sr esc ex tt sc) = ex
 abbrev pub cs_tt : Cs → ℕ
-cs_tt (mk_cs t en es rs rq sr esc ex tt) = tt
+cs_tt (mk_cs t en es rs rq sr esc ex tt sc) = tt
+
+abbrev pub cs_sc : Cs → Lst Sc
+cs_sc (mk_cs t en es rs rq sr esc ex tt sc) = sc
+
+abbrev pub ag_rb : Ag → Lst Rb
+ag_rb (mk_ag s p v d hs cr ab rb) = rb
+
+abbrev pub ev_scope : Ev → Lst Fa
+ev_scope (mk_ev i s r o f u fs sc) = sc
 
 abbrev pub ag_s : Ag → ℕ
-ag_s (mk_ag s p v d hs cr ab) = s
+ag_s (mk_ag s p v d hs cr ab rb) = s
 abbrev pub ag_p : Ag → ℕ
-ag_p (mk_ag s p v d hs cr ab) = p
+ag_p (mk_ag s p v d hs cr ab rb) = p
 abbrev pub ag_v : Ag → ℕ
-ag_v (mk_ag s p v d hs cr ab) = v
+ag_v (mk_ag s p v d hs cr ab rb) = v
 abbrev pub ag_d : Ag → ℕ
-ag_d (mk_ag s p v d hs cr ab) = d
+ag_d (mk_ag s p v d hs cr ab rb) = d
 abbrev pub ag_hs : Ag → Lst Ht
-ag_hs (mk_ag s p v d hs cr ab) = hs
+ag_hs (mk_ag s p v d hs cr ab rb) = hs
 abbrev pub ag_cr : Ag → Lst Fa
-ag_cr (mk_ag s p v d hs cr ab) = cr
+ag_cr (mk_ag s p v d hs cr ab rb) = cr
 abbrev pub ag_ab : Ag → Lst Ab
-ag_ab (mk_ag s p v d hs cr ab) = ab
+ag_ab (mk_ag s p v d hs cr ab rb) = ab
 
 abbrev pub ht_s : Ht → ℕ
 ht_s (mk_ht i s a v rs) = s
@@ -268,12 +285,44 @@ rival c a op p = any (λ r. eqb (rl_kind r) zero && live (cs_t c) r && eqb (rl_p
 abbrev pub c_ashraya : Cs → Ag → Bool
 c_ashraya c a = mem (ag_s a) (cs_en c) && all (λ h. mem (ht_s h) (cs_en c)) (ag_hs a)
 
+abbrev pub sc_a : Sc → ℕ
+sc_a (mk_sc a k v) = a
+abbrev pub sc_k : Sc → ℕ
+sc_k (mk_sc a k v) = k
+abbrev pub sc_v : Sc → ℕ
+sc_v (mk_sc a k v) = v
+
+-- avacchedaka: evidence that states a limiter must state the one the attribute requires
+abbrev pub scope_ok : Cs → ℕ → Ev → Bool
+scope_ok c a e = all (λ q. not (eqb (sc_a q) a) || eqb (get (sc_k q) (ev_scope e)) zero || eqb (get (sc_k q) (ev_scope e)) (sc_v q)) (cs_sc c)
+
+abbrev pub rb_id : Rb → ℕ
+rb_id (mk_rb i g) = i
+abbrev pub rb_g : Rb → ℕ
+rb_g (mk_rb i g) = g
+
+-- the latest version of a rule that is in force
+abbrev pub latest : Cs → ℕ → Rl → Bool
+latest c i r = eqb (rl_id r) i && live (cs_t c) r
+  && all (λ r2. not (eqb (rl_id r2) i && live (cs_t c) r2) || leb (rl_ver r2) (rl_ver r)) (cs_rs c)
+
+-- a rebuttal's typed ground is true of the record and the policy
+abbrev pub rebuttal_ok : Cs → Ag → Rb → Bool
+rebuttal_ok c a b = eqb (rb_g b) zero
+  || (eqb (rb_g b) 3 && not (any (λ r. eqb (rl_id r) (rb_id b) && live (cs_t c) r) (cs_rs c))
+                     && any (λ r. eqb (rl_id r) (rb_id b)) (cs_rs c))
+  || (eqb (rb_g b) 2 && any (λ r. latest c (rb_id b) r && not (sat c (ag_s a) r)) (cs_rs c))
+  || (eqb (rb_g b) 1 && any (λ r. latest c (rb_id b) r && any (λ s. supports a s && ltb (rl_prio r) (rl_prio s)) (cs_rs c)
+                                  && ltb (rl_prio r) (top a (cs_rs c))) (cs_rs c))
+
 -- svarupa_asiddha: each reason is what its cited evidence says, and the source is not in dispute
 abbrev pub c_svarupa : Cs → Ag → Bool
 c_svarupa c a = all (λ h. nonempty (ht_r h)
                         && all (λ r. any (λ e. eqb (ev_id e) r && eqb (ev_subj e) (ht_s h)
-                                              && has (ht_a h) e && eqb (get (ht_a h) (ev_facts e)) (ht_v h)) (cs_es c)) (ht_r h)
+                                              && has (ht_a h) e && eqb (get (ht_a h) (ev_facts e)) (ht_v h)
+                                              && scope_ok c (ht_a h) e) (cs_es c)) (ht_r h)
                         && not (contested (cs_t c) (ht_s h) (ht_a h) (cs_es c))) (ag_hs a)
+              && all (λ b. rebuttal_ok c a b) (ag_rb a)
 
 -- kalatita: cited evidence and cited rules were valid and in force at decision time
 abbrev pub c_kalatita : Cs → Ag → Bool
