@@ -267,7 +267,12 @@ def cmd_features(a):
 def cmd_regtech(a):
     import json as _j
     from .regtech.train import train_all
-    rep = train_all(a.release, a.out, seed=a.seed)
+    release = a.release
+    if a.twin_url:                      # pull a release from a running ABM twin (fintwin serve)
+        from .connectors.fintwin import fetch_release
+        release = str(fetch_release(a.twin_url, a.twin_run))
+    kinds = {k: a.kind for k in ("screening", "aml", "fraud", "aml_case")} if a.kind else None
+    rep = train_all(release, a.out, kinds=kinds, seed=a.seed, heldout=a.heldout)
     print(_j.dumps(rep, indent=1))
 
 
@@ -323,6 +328,8 @@ def main(argv=None):
     r.add_argument("--out", default="runs/agents")
     rg = sub.add_parser("regtech", help="train/evaluate the RegTech ML tiers on a finsynth release")
     rg.set_defaults(fn=cmd_regtech); rg.add_argument("--release"); rg.add_argument("--out"); rg.add_argument("--seed", type=int, default=0)
+    rg.add_argument("--twin-url"); rg.add_argument("--twin-run"); rg.add_argument("--heldout")
+    rg.add_argument("--kind", choices=["gbt", "lightgbm", "logistic"], help="model kind for every module")
     f = sub.add_parser("features"); f.set_defaults(fn=cmd_features)
     f.add_argument("--platform", default="configs/platform.yaml")
     a = p.parse_args(argv)

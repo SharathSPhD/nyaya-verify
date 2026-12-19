@@ -173,7 +173,44 @@ class RobustAnomaly:
         return 1 - math.exp(-z / self.scale)
 
 
-_KINDS = {"logistic": Logistic, "gbt": Stumps, "anomaly": RobustAnomaly}
+@dataclass
+class LightGBM:
+    """Optional backend (`pip install lightgbm`): same interface, model stored as LightGBM's text dump so the
+    saved JSON stays self-contained. Use for large releases (Spark); the stdlib `gbt` stays the default."""
+    names: list[str]
+    dump: str = ""
+    params: dict = field(default_factory=dict)
+    _b: object = field(default=None, repr=False, compare=False)
+
+    def fit(self, X, y, rounds: int = 200, lr: float = 0.1, leaves: int = 15, seed: int = 0, **_):
+        import lightgbm as lgb
+        import numpy as np
+        self.params = {"objective": "binary", "learning_rate": lr, "num_leaves": leaves, "seed": seed,
+                       "verbose": -1, "deterministic": True, "force_row_wise": True, "num_threads": 4,
+                       "scale_pos_weight": max(1.0, (len(y) - sum(y)) / max(1, sum(y)) ** 1.0) ** 0.5}
+        self._b = lgb.train(self.params, lgb.Dataset(np.array(X), label=np.array(y)), num_boost_round=rounds)
+        self.dump = self._b.model_to_string()
+        return self
+
+    def _booster(self):
+        if self._b is None:
+            import lightgbm as lgb
+            self._b = lgb.Booster(model_str=self.dump)
+        return self._b
+
+    def predict(self, x: list[float]) -> float:
+        return float(self._booster().predict([x])[0])
+
+    def predict_many(self, X: list[list[float]]) -> list[float]:
+        return [float(v) for v in self._booster().predict(X)]
+
+    def importances(self) -> dict[str, float]:
+        g = self._booster().feature_importance("gain")
+        tot = float(sum(g)) or 1.0
+        return dict(sorted(((n, float(v) / tot) for n, v in zip(self.names, g)), key=lambda kv: -kv[1]))
+
+
+_KINDS = {"logistic": Logistic, "gbt": Stumps, "anomaly": RobustAnomaly, "lightgbm": LightGBM}
 
 
 class MLTier:
@@ -199,7 +236,10 @@ class MLTier:
         """Per-feature contribution to the score (logistic: w*z; gbt: summed leaf values; anomaly: z)."""
         x = self._vec(row)
         m = self.model
-        if isinstance(m, Logistic):
+        if isinstance(m, LightGBM):
+            import numpy as np
+            c = dict(zip(self.names, (float(v) for v in m._booster().predict(np.array([x]), pred_contrib=True)[0])))
+        elif isinstance(m, Logistic):
             c = {n: w * (v - mu) / s for n, w, v, mu, s in zip(self.names, m.w, x, m.mean, m.std)}
         elif isinstance(m, Stumps):
             c: dict[str, float] = {}
@@ -217,7 +257,7 @@ class MLTier:
     def to_dict(self) -> dict:
         m = self.model
         return {"kind": self.kind, "names": self.names, "meta": self.meta,
-                "model": {k: v for k, v in m.__dict__.items()}}
+                "model": {k: v for k, v in m.__dict__.items() if not k.startswith("_")}}
 
     @classmethod
     def from_dict(cls, d: dict) -> MLTier:
