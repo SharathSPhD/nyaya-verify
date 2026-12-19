@@ -215,7 +215,7 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
     <div class="card" style="border-left:4px solid var(--ok)"><div class="panel-h"><span>Shown so far (19 Dec 2026)</span></div>
       <ul class="limits" style="font-size:.93rem">
         <li>No miss and no false alarm across 520 held-out and 198 fresh independently written policies, so the 98% per-class target is met at template level.</li>
-        <li>Auditing a rule against past cases catches flawed rules that a plain rule-by-rule check and an Opus judge miss.</li>
+        <li>Auditing a rule against past cases catches flawed rules that a plain rule-by-rule check and an Opus judge miss, and found 346 of 350 hidden conditions planted in the new dataset's held-out histories with 0 false alarms (simulated histories).</li>
         <li>The reviewer's worst holes are fixed.</li>
         <li>Two further checks (scope of evidence, no doubt to resolve) pass every held-out and fresh policy with no false alarms, though those tests were not blind to them.</li>
         <li>A formal proof checker (antt) entered as a rival and tied on detection. The verifier runs inside LangGraph, CrewAI, the OpenAI Agents SDK, AutoGen, Hermes, the Claude Agent SDK and Claude Code, and an open synthetic dataset exists.</li></ul></div>
@@ -638,6 +638,15 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
     <div class="card"><h3>What it misses</h3>
       <p style="margin:6px 0;font-size:.93rem">Overclaiming certainty in the wording ("clearly laundering") was missed 40 of 40, because it is language, not a claim about a record. In the first connector run, claim-level AML faults such as wrong amounts were not scored because the catalogue had no feature to check them. The later bridge rebuilds that evidence from the ledger.</p></div>
   </div>
+  <h3 style="margin:26px 0 8px">The rule audit on the dataset's histories</h3>
+  <div class="col"><p>finsynth also ships outcome histories in which the dataset's authors secretly plant a hidden condition under which a stated rule fails, the same kind of flaw the upadhi audit hunts. The audit was scored on whether it flagged the right pair of rule and hidden attribute.</p></div>
+  <div class="card">
+    <p class="panel-h"><span>Hidden conditions found</span><span>template is the unit</span></p>
+    <div id="fsup"></div>
+    <p class="small" style="margin:8px 0 0">Development 33/33 (tuned on; it was 24/33 before a fix for "fails when an attribute is not X"). Held-out test 260/263 and fresh 86/87, together <b>346 of 350</b>. Clean controls flagged: 0 of 257 and 0 of 111. The dataset's own reference finder recovers 325 of 350 on the same held-out sets.</p>
+  </div>
+  <div class="kid kid-box"><b class="k">For a 10-year-old</b>The dataset hid secret "this rule only works if..." notes inside old case files. The strict teacher found almost all of them and never made one up when there was nothing hidden. The dataset's own detective found fewer.</div>
+  <div class="expert x-box"><b class="k">For experts</b>Settings: eps 0.05, min_counter 5. The fix added <code>ne</code> candidates for categoricals with more than two values, made on development data, so test and fresh are held out for it. Caveats: histories are simulated with 2% label noise; the finder is told which rule decided each case; a rule with several versions counts as flagged if any version is; plants are single conditions, which is exactly what the search covers, so conjunctions and interactions are untested. Source: results/finsynth-upadhi-v0.2.md (PR #41, merged).</div>
   <div class="note warn"><strong>Read with care:</strong> the bridge makes claim-versus-record faults easy to catch by design, so the 100% shows the path from dataset to verdict works end to end, not real-world recall. Most framework runs used a scripted model, so they show the plumbing and the repair loop work, not that a free-running agent behaves well. The dataset is synthetic.</div>
   <p class="small">Sources: docs/ECOSYSTEM.md (PRs #13, #21, #22, #29); results/finsynth-v0.1-platform-eval.md and finsynth-v0.1-platform.md; dataset/README.md (PRs #25, #26, #34, #35). All merged on 19 Dec 2026.</p>
 </section>
@@ -658,7 +667,7 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
       <li><strong>The proof arm ties, by design.</strong> antt encodes the same families, was tuned on development data, was tested on x86-64 only, and its Claude-written statements were piloted on 40 items.</li>
       <li><strong>Framework integrations are mostly plumbing tests.</strong> LangGraph, the OpenAI Agents SDK, AutoGen and CrewAI ran with a scripted model. Hermes exercised the tool path without a model driving it. Only the Claude Agent SDK run used a live model, once, with a flawed first argument that was repaired.</li>
       <li><strong>The dataset is synthetic and the packs cover little of it.</strong> The AML and fraud packs justified 17% and 14% of the dataset's correct decisions, and wording faults such as overclaimed certainty are not caught.</li>
-      <li><strong>The upadhi win is simulated.</strong> It depends on case history with a known hidden flaw and tuned tolerances, and a depth-2 decision tree is competitive. It has not been tried on real adjudicated cases.</li>
+      <li><strong>The upadhi win is simulated.</strong> It depends on case history with a known hidden flaw and tuned tolerances, and a depth-2 decision tree is competitive. The dataset test also uses simulated, single-condition plants and tells the finder which rule decided each case. It has not been tried on real adjudicated cases or on conjunctions.</li>
       <li><strong>It checks reasoning against the record, not the record against reality.</strong> If the case file itself is wrong, a perfectly consistent argument passes.</li>
       <li><strong>No real bank data and no analyst study.</strong> Nothing here measures analyst workload, repair-loop usefulness or cost in production.</li>
     </ul>
@@ -668,7 +677,7 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
 
 </main>
 <footer><div class="wrap">
-  Built from <a href="https://github.com/SharathSPhD/nyaya-verify">SharathSPhD/nyaya-verify</a>: docs/SPEC.md, docs/TRIZ.md, results/ reports, and open PR #1 (live Claude evaluation). Findings and results from the project's merged pull requests, including #3 (review), #4 (fix round), #5 and #8 (pivot and round 3), #10, #22 and #29 (platform), #35 (dataset) and #36 (antt arm). The numbers are as reported there on 19 Dec 2026. Numbers are as reported there on 19 Dec 2026.
+  Built from <a href="https://github.com/SharathSPhD/nyaya-verify">SharathSPhD/nyaya-verify</a>: docs/SPEC.md, docs/TRIZ.md, results/ reports, and open PR #1 (live Claude evaluation). Findings and results from the project's merged pull requests, including #3 (review), #4 (fix round), #5 and #8 (pivot and round 3), #10, #22 and #29 (platform), #35 (dataset) and #36 (antt arm) and #41 (dataset rule audit). The numbers are as reported there on 19 Dec 2026. Numbers are as reported there on 19 Dec 2026.
 </div></footer>
 
 <script>
@@ -948,7 +957,8 @@ var PIPE=[
   }
   FW.forEach(function(f,i){var b=el("button","chip",f[0]);b.type="button";b.addEventListener("click",function(){sel=i;show()});$("fwchips").appendChild(b)});
   show();
-  bars("fscov",[["Screening: pack agrees with gold","690 / 817",84.5],["AML: pack agrees with gold","43 / 250",17.2],["Fraud: pack agrees with gold","17 / 120",14.2]]);
+  bars("fsup",[["Nyaya upadhi audit","346 / 350",98.9],["Dataset's reference finder","325 / 350",92.9]]);
+bars("fscov",[["Screening: pack agrees with gold","690 / 817",84.5],["AML: pack agrees with gold","43 / 250",17.2],["Fraud: pack agrees with gold","17 / 120",14.2]]);
 })();
 
 /* ---------- bars ---------- */
