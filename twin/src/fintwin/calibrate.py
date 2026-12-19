@@ -5,7 +5,9 @@ finding that drives the next iteration (the feedback loop), never something to h
 from __future__ import annotations
 
 import math
+from datetime import datetime
 import statistics
+from .model import EPOCH
 from collections import Counter, defaultdict
 
 from .model import THRESHOLD
@@ -46,8 +48,15 @@ def gini(xs) -> float:
     return (2 * cum) / (n * sum(xs)) - (n + 1) / n
 
 
+KINDS = {  # honesty label (review issue 76): which checks only recover the generator's own parameters
+    "income_gini": "parameter_recovery", "income_vs_gdp": "parameter_recovery", "cash_vs_exclusion": "parameter_recovery",
+    "typology_signature": "parameter_recovery", "reserved_identifiers": "safety", "no_accidental_list_match": "safety",
+    "prevalence": "target_range", "degree_tail": "stylised_fact", "benford": "stylised_fact",
+    "burstiness": "stylised_fact", "weekday_effect": "stylised_fact", "cross_border_share": "informational"}
+
+
 def _check(cid, name, value, target, ok, source, note=""):
-    return {"id": cid, "name": name, "value": value, "target": target, "pass": bool(ok), "source": source, "note": note}
+    return {"id": cid, "kind": KINDS.get(cid, "sanity"), "name": name, "value": value, "target": target, "pass": bool(ok), "source": source, "note": note}
 
 
 def run_checks(w) -> dict:
@@ -102,6 +111,29 @@ def run_checks(w) -> dict:
     ratio = d[int(0.99 * len(d))] / max(1, statistics.median(d))
     checks.append(_check("degree_tail", "Counterparty-degree p99 / median", round(ratio, 2), ">= 4 (hubs such as employers, landlords, merchants)",
                          ratio >= 4, "network science: payment graphs are heavy-tailed"))
+    # 6b out-of-sample stylised facts the generator is NOT given as parameters (validation/stylised.py, issue 76)
+    ev = defaultdict(list)
+    wk = [0] * 7
+    for t in led.txns:
+        if t["label"] == 0 and not t["scheme_id"]:
+            d = (datetime.strptime(t["ts"], "%Y-%m-%dT%H:%M:%S") - EPOCH).total_seconds() / 86400
+            ev[t["src_account"]].append(d)
+            wk[(int(d) + 3) % 7] += 1
+    bs = []
+    for v in ev.values():
+        if len(v) >= 8:
+            gaps = [b - a for a, b in zip(sorted(v), sorted(v)[1:]) if b > a]
+            if len(gaps) >= 6:
+                mu = statistics.mean(gaps)
+                sd = statistics.pstdev(gaps)
+                bs.append((sd - mu) / (sd + mu))
+    bval = statistics.mean(bs) if bs else float("nan")
+    checks.append(_check("burstiness", "Inter-event burstiness B of lawful activity (Goh-Barabasi); Poisson ~ 0", round(bval, 3),
+                         "B > 0.05 (real human activity is bursty)", bval > 0.05, "Barabasi 2005; Goh & Barabasi 2008", f"{len(bs)} accounts"))
+    wm = statistics.mean(wk)
+    wcv = statistics.pstdev(wk) / wm if wm else 0.0
+    checks.append(_check("weekday_effect", "Weekday seasonality (CV of daily volume across weekdays)", round(wcv, 3),
+                         "CV > 0.05 (real payment flows are weekday-dependent)", wcv > 0.05, "payment-system settlement patterns"))
     # 7 typology signatures recomputed from raw transactions
     ix = {t["txn_id"]: t for t in led.txns}
     sig = {}
