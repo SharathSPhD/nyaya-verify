@@ -13,6 +13,7 @@ from .detectors import get_detector
 from .findings import HETVABHASA, Finding
 from .model import Argument, Case, HistoryCase
 from .pack import DomainPack
+from .proof import get_proof_arm
 
 SEVERITY = {"accept": 0, "repair": 1, "escalate": 2, "reject": 3}
 DEFAULT_ROUTING = {
@@ -20,7 +21,13 @@ DEFAULT_ROUTING = {
     "kalatita": "repair", "badhita": "escalate", "viruddha": "reject",
     "savyabhichara": "repair", "satpratipaksha": "escalate", "anupalabdhi": "repair",
     "paksabhasa": "repair",
+    "unproven": "escalate", "proof_invalid": "reject",
 }
+
+
+def digest(obj) -> str:
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, default=str,
+                                     separators=(",", ":")).encode()).hexdigest()
 
 
 class VerifierConfig(BaseModel):
@@ -34,6 +41,9 @@ class VerifierConfig(BaseModel):
     upadhi_min_counter: int = 3      # hetu-bearing cases without the upadhi needed as counterexamples
     upadhi_coverage: float = 0.6     # share of failures the upadhi must account for
     routing: dict[str, str] = Field(default_factory=dict)
+    # Proof arms (core/proof.py). A decision without a valid certificate routes by `unproven`
+    # (default escalate); a refuted one by `proof_invalid` (default reject).
+    proof_arms: list[str] = Field(default_factory=list)
     # strict: equal-priority rivals are cleared only by the escalation decision.
     # name_only: legacy, a rebuttal naming the rival clears it (kept to reproduce review B2).
     rebuttal_policy: str = "strict"
@@ -64,6 +74,7 @@ class Trace:
     sublations: list[dict] = field(default_factory=list)
     mistimed: list[dict] = field(default_factory=list)
     contested: list[dict] = field(default_factory=list)
+    proofs: list[dict] = field(default_factory=list)
 
     @property
     def fault_classes(self) -> set[str]:
@@ -74,7 +85,8 @@ class Trace:
                 "findings": [f.to_dict() for f in self.findings],
                 "detectors_run": self.detectors_run, "timings_ms": self.timings_ms,
                 "config_hash": self.config_hash, "sublations": self.sublations,
-                "mistimed": self.mistimed, "contested": self.contested}
+                "mistimed": self.mistimed, "contested": self.contested,
+                "proofs": self.proofs}
 
     def to_json(self) -> str:
         return json.dumps(self.to_dict(), default=str, indent=2)
@@ -113,6 +125,20 @@ class Verifier:
             self._run(self.config.tier2, ctx, findings, ran, timings)
         if history:
             self._run(self.config.tier3, ctx, findings, ran, timings)
+        proofs: list[dict] = []
+        for name in self.config.proof_arms:
+            arm = get_proof_arm(name)
+            res = arm.check(case, argument, self.pack)
+            cert = res.certificate
+            proofs.append({"checker": res.checker, "version": res.version, "valid": res.valid,
+                           "certificate_digest": digest(cert) if cert is not None else None,
+                           "certificate": cert, "detail": res.detail})
+            if res.valid is False:
+                findings.append(Finding("proof_invalid", res.checker, "nigamana",
+                                        f"{res.checker}: {res.detail}", res.refs))
+            elif res.valid is None or cert is None:
+                findings.append(Finding("unproven", res.checker, "nigamana",
+                                        f"{res.checker}: no certificate. {res.detail}", res.refs))
         verdict = "accept"
         for f in findings:
             if f.severity == "fault":
@@ -126,4 +152,4 @@ class Verifier:
         cont = [{"subject": k[0], "attr": k[1], "evidence": [e.evidence_id for e in v],
                  "values": [e.value for e in v]} for k, v in ctx.record.contested.items()]
         return Trace(case.id, case.domain, verdict, findings, ran, timings, self._hash, subl, mist,
-                     cont)
+                     cont, proofs)
