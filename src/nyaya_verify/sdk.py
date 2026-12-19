@@ -38,6 +38,11 @@ class Verification:
         return self.trace.verdict
 
     @property
+    def proofs(self) -> list[dict]:
+        """Certificates from the configured proof arms (empty if none configured)."""
+        return self.trace.proofs
+
+    @property
     def accepted(self) -> bool:
         return self.verdict == "accept"
 

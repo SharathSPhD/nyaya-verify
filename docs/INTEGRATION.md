@@ -41,3 +41,13 @@ v = nyaya.verify("screening", case, resp.model_dump(), adapter="anthropic-tools"
 
 Documents carry `schema_version` (currently `1.0`). The platform accepts any `1.x`; a major bump is
 the only breaking change. The reader is tolerant: unknown optional fields are ignored.
+
+## Proof arms (proof-carrying decisions)
+
+`Nyaya(config={"proof_arms": ["rule-trace", "pkg.mod:LeanArm"]})`. An arm implements
+`check(case, argument, pack) -> ProofResult(valid, checker, version, certificate, detail)`
+(`core/proof.py`). `valid=True` with a certificate passes and the certificate digest is written to the
+audit record (and shown in the markdown report); `valid=None` (cannot decide) raises `unproven`
+(default route: escalate); `valid=False` raises `proof_invalid` (default route: reject). Both routes
+are overridable under `routing`. `Verification.proofs` returns the certificates. `rule-trace` is the
+built-in reference arm; research arms (Nyaya derivation, antt Lean) plug in by name or dotted path.
