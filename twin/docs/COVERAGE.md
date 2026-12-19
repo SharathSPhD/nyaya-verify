@@ -20,3 +20,8 @@ Audit of the twin against the 14-module compliance knowledge base (Dec 2026 edit
 | Message flows beyond payments (M12) | Missing | none | no repair queue, duplicate detection data, volume time series by message type |
 
 Everything above the line "Typologies" is checked in the release gate (`ecosystem` section of `quality_report.json`): BIC validity (test BICs), MT103 and pacs.008 parse and validators, UBO threshold, ownership at most 100 percent, rail rows, invoice arithmetic. The KB's own price rule (robust z-score of log unit value per HS6 from the invoices themselves) is reported as `trade_price_rule`; at medium size (seed 7) it flags 76 percent of 50 over-invoiced invoices with 0.4 percent false alerts (small size: 8 of 9, 2.9 percent), and the figure is reported per release rather than gated; the misses are mostly low price multiples on high-variance goods. IBANs are reserved `XX00SYNT` values, so the mod-97 check does not apply by design.
+
+## Stage C additions
+- Balances, direct-debit returns (AM04, pacs.004) and card chargebacks: derived replay of the ledger (`statements.py`), opening balance two to three months of income, illustrative chargeback rate 0.6%. Not a behavioural constraint.
+- Statements: camt.053 (ISO 20022 banks) and MT940 (others), one per account and 30-day period, parsed back and reconciled in the release gate.
+- Adaptive crime: `validation/adaptive.py`, a Mesa arms race (learning organisations, responsive monitor) with stated-assumption detection probabilities. It shows the mechanism and is NOT calibrated and NOT yet wired into ledger generation, so the shipped crime is still scripted injection.

@@ -154,3 +154,18 @@ def test_app_scam_reports_are_victim_payments_within_cap():
         assert t["label"] == 1 and t["typology"] == "mule_app_scam"
         assert 0 < r["reimbursed_amount"] <= min(t["amount"], reporting.REIMBURSE_CAP_EUR) + 0.01
         assert r["reported_on"] > t["ts"][:10]
+
+
+def test_statements_reconcile_and_returns_move_no_money():
+    from fintwin import messages as M
+    w = build(config_for("tiny", seed=7))
+    assert ecosystem.checks(w)["violations"].get("statement_unreconciled", 0) == 0
+    types = {s["type"] for s in w.eco_statements}
+    assert types == {"camt.053", "MT940"}
+    returned = {r["txn_id"] for r in w.eco_returns}
+    assert returned and all(r["reason_code"] == "AM04" for r in w.eco_returns)
+    entry_refs = {tid for s in w.eco_statements if s["type"] == "MT940" for tid in returned if f"NTRF{tid}" in s["body"]}
+    assert not entry_refs                     # a returned debit never appears as a booked statement entry
+    p = M.parse_mt940(M.build_mt940({"ref": "R", "account": "A", "seq": 1, "ccy": "EUR", "opening": 10.0, "closing": 5.5, "from_date": "2026-01-01", "to_date": "2026-01-30",
+                                     "entries": [{"date": "2026-01-02", "amount": -4.5, "ref": "T1", "text": "x"}]}, "AAAAUS00"))
+    assert p["opening"] + p["entries"][0]["amount"] == p["closing"]

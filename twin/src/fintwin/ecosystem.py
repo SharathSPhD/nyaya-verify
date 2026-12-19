@@ -379,6 +379,8 @@ def build_ecosystem(w):
     build_payments(w)
     build_cards_mandates(w)
     build_trade(w)
+    from .statements import build_statements
+    build_statements(w)
     return w
 
 
@@ -455,12 +457,18 @@ def checks(w) -> dict:
     for c in w.eco_cards:
         if c["network"] not in ("CARD_VISA", "CARD_MASTERCARD", "CARD_LOCAL"):
             v["card_network"] += 1
+    from .statements import check_statements
+    for k, n in check_statements(w).items():
+        v[k] += n
+    for r in w.eco_returns:
+        if r["txn_id"] not in tids or r["amount"] <= 0:
+            v["dd_return_row"] += 1
     for i in w.eco_invoices:
         if abs(i["quantity_kg"] * i["unit_price_usd_per_kg"] - i["invoice_value_usd"]) > 0.01 * i["invoice_value_usd"] + 1:
             v["invoice_arithmetic"] += 1
     return {"violations": dict(v), "total_violations": sum(v.values()), "trade_price_rule": trade_price_rule(w),
             "counts": {"banks": len(w.eco_banks), "correspondent_relationships": len(w.eco_corr), "addresses": len(w.eco_addr), "kyc": len(w.eco_kyc),
-                       "legal_entities": len(w.eco_entities), "ownership_edges": len(w.eco_edges), "ubo_rows": len(w.eco_ubo), "rail_rows": len(w.eco_rails), "cards": len(w.eco_cards), "dd_mandates": len(w.eco_mandates),
+                       "legal_entities": len(w.eco_entities), "ownership_edges": len(w.eco_edges), "ubo_rows": len(w.eco_ubo), "rail_rows": len(w.eco_rails), "cards": len(w.eco_cards), "statements": len(w.eco_statements), "balances": w.eco_balances, "dd_mandates": len(w.eco_mandates),
                        "messages": len(w.eco_messages), "invoices": len(w.eco_invoices), "letters_of_credit": len(w.eco_lcs)},
             "rails": dict(Counter(r["rail"] for r in w.eco_rails).most_common()), "risk_ratings": dict(Counter(r["risk_rating"] for r in w.eco_kyc))}
 
