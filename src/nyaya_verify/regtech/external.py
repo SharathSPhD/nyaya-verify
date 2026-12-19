@@ -6,7 +6,6 @@ module only parses them into regtech types. Run `scripts/regtech_external.py`.
 from __future__ import annotations
 
 import csv
-from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 

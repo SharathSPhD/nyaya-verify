@@ -8,6 +8,7 @@ Candidates include benign patterns so an agent can cite "looks like payroll" as 
 """
 from __future__ import annotations
 
+import itertools
 import statistics
 from dataclasses import dataclass, field
 
@@ -44,7 +45,7 @@ def case_features(txns: list[Txn], cfg: TypologyConfig | None = None,
     if not tx:
         return {}
     am = [t.amount for t in tx]
-    gaps = [(b.ts - a.ts).total_seconds() / 3600 for a, b in zip(tx, tx[1:])]
+    gaps = [(b.ts - a.ts).total_seconds() / 3600 for a, b in itertools.pairwise(tx)]
     src, dst = {t.src for t in tx}, {t.dst for t in tx}
     cash = [t for t in tx if t.fmt in CASH_IN]
     lo = cfg.report_threshold * (1 - cfg.near_band)

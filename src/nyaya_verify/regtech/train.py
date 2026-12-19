@@ -48,7 +48,7 @@ def train_all(release: str | Path | None = None, out_dir: str | Path | None = No
             rule = [r["name_score"] + 0.05 * r["dob_match"] - 0.15 * (r["dob_known"] and not r["dob_match"]) >= sc.cfg.review_threshold for r in c]
         elif name == "aml_case":
             from .typology import LAUNDERING, typology_scores
-            rule = [(lambda sc: next(iter(sc)) in LAUNDERING)(typology_scores(r)) for r in c]
+            rule = [next(iter(typology_scores(r))) in LAUNDERING for r in c]
         elif name == "aml":
             rule = [any(r[k] for k in r if k.startswith("rule_")) for r in c]
         else:

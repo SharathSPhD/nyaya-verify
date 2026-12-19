@@ -63,15 +63,13 @@ def double_metaphone(word: str, maxlen: int = 4) -> tuple[str, str]:
                 if i > 0 and _at(w, i, "CHAE"):
                     add("K", "X")
                 elif i == 0 and (_at(w, i + 1, "HARAC", "HARIS") or _at(w, i + 1, "HOR", "HYM", "HIA", "HEM")) \
-                        and not _at(w, 0, "CHORE"):
-                    add("K")
-                elif _at(w, 0, "VAN ", "VON ", "SCH") or _at(w, i - 2, "ORCHES", "ARCHIT", "ORCHID") or \
+                        and not _at(w, 0, "CHORE") or _at(w, 0, "VAN ", "VON ", "SCH") or _at(w, i - 2, "ORCHES", "ARCHIT", "ORCHID") or \
                         _at(w, i + 2, "T", "S") or ((_at(w, i - 1, "A", "O", "U", "E") or i == 0) and
                                                     (_at(w, i + 2, "L", "R", "N", "M", "B", "H", "F", "V", "W")
                                                      or i + 2 >= n)):
                     add("K")
                 elif i > 0:
-                    add("X", "K") if _at(w, 0, "MC") else add("X", "K")
+                    add("K") if _at(w, 0, "MC") else add("X", "K")
                 else:
                     add("X")
                 i += 2
@@ -157,10 +155,7 @@ def double_metaphone(word: str, maxlen: int = 4) -> tuple[str, str]:
                 add("KL", "L")
                 i += 2
             elif i == 0 and (_at(w, i + 1, "Y") or _at(w, i + 1, "ES", "EP", "EB", "EL", "EY", "IB", "IL", "IN", "IE",
-                                                       "EI", "ER")):
-                add("K", "J")
-                i += 2
-            elif (_at(w, i + 1, "ER") or _at(w, i + 1, "Y")) and not _at(w, 0, "DANGER", "RANGER", "MANGER") and \
+                                                       "EI", "ER")) or (_at(w, i + 1, "ER") or _at(w, i + 1, "Y")) and not _at(w, 0, "DANGER", "RANGER", "MANGER") and \
                     not _at(w, i - 1, "E", "I") and not _at(w, i - 1, "RGY", "OGY"):
                 add("K", "J")
                 i += 2

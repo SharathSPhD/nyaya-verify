@@ -151,7 +151,7 @@ def aml_case_training(root: Path | None = None, monitor: AMLMonitor | None = Non
     """Scheme-level rows: label 1 = laundering scheme, 0 = benign look-alike. Features are case features
     (counterparty diversity, regularity, recurring payees, cash share, ...)."""
     from .typology import case_features
-    mon = monitor or AMLMonitor()
+    monitor or AMLMonitor()
     pairs, med = load_schemes(root)
     rows = [case_features(t, ref_median=med) for _, t in pairs]
     return rows, [int(s["kind"] == "laundering") for s, _ in pairs], [s["typology"] for s, _ in pairs], med

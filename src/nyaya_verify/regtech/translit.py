@@ -71,7 +71,7 @@ _ZH = {"王": "wang", "李": "li", "张": "zhang", "張": "zhang", "刘": "liu",
        "明": "ming", "华": "hua", "華": "hua", "伟": "wei", "偉": "wei", "芳": "fang", "娜": "na", "敏": "min",
        "静": "jing", "靜": "jing", "丽": "li", "麗": "li", "强": "qiang", "強": "qiang", "磊": "lei", "军": "jun",
        "洋": "yang", "勇": "yong", "艳": "yan", "杰": "jie", "傑": "jie", "娟": "juan", "涛": "tao", "濤": "tao",
-       "超": "chao", "霞": "xia", "平": "ping", "刚": "gang", "剛": "gang", "桂": "gui", "英": "ying", "文": "wen",
+       "超": "chao", "霞": "xia", "刚": "gang", "剛": "gang", "桂": "gui", "英": "ying", "文": "wen",
        "国": "guo", "國": "guo", "建": "jian", "志": "zhi", "海": "hai", "红": "hong", "紅": "hong", "玉": "yu",
        "兰": "lan", "蘭": "lan", "秀": "xiu", "云": "yun", "雲": "yun", "光": "guang", "民": "min", "德": "de",
        "福": "fu", "永": "yong", "小": "xiao", "大": "da", "东": "dong", "東": "dong", "南": "nan", "北": "bei",
@@ -94,7 +94,7 @@ def _indic(c: str, nxt: str, state: dict) -> str | None:
         # consonant: emit with inherent 'a' unless followed by virama or a vowel sign; word-final schwa deleted
         n = ord(nxt) - base if nxt and (ord(nxt) & ~0x7F) == base else -1
         has_dep = n in _SIGN or n == 0x4D
-        end = not nxt or not ((ord(nxt) & ~0x7F) == base)
+        end = not nxt or ord(nxt) & ~127 != base
         return _CONS[off] + ("" if has_dep or end else "a")
     if off in _VOW_IND:
         return _VOW_IND[off]
@@ -123,7 +123,7 @@ def _zh(c: str) -> str | None:
         if _pinyin is None:
             try:
                 from pypinyin import lazy_pinyin
-                _pinyin = lambda ch: lazy_pinyin(ch)[0]          # noqa: E731
+                _pinyin = lambda ch: lazy_pinyin(ch)[0]
             except Exception:                                    # noqa: BLE001 - optional dependency
                 _pinyin = False
         return _pinyin(c) if _pinyin else None
