@@ -15,6 +15,26 @@ class AbsenceRequirement(BaseModel):
     window_days: int = 0
 
 
+class RegtechConflict(BaseModel):
+    """A thesis that contradicts a deterministic software-layer disposition."""
+    source: str                       # evidence source, e.g. regtech.aml
+    fact: str                         # e.g. rt_aml_disposition
+    equals: str | bool | int | float  # the value that makes the thesis untenable
+    predicate: str
+    value: str                        # thesis value that conflicts (e.g. not_suspicious)
+
+
+class RegtechPolicy(BaseModel):
+    """Opt-in: high-risk theses must rest on software-layer (RegTech) evidence.
+
+    required[tier] lists evidence sources that must be present in the case and fresh;
+    a conflict is a thesis the software layer already contradicts (escalated, not repaired).
+    """
+    required: dict[str, list[str]] = Field(default_factory=dict)
+    max_age_days: int | None = 30
+    conflicts: list[RegtechConflict] = Field(default_factory=list)
+
+
 class DomainPack(BaseModel):
     name: str
     description: str = ""
@@ -38,6 +58,8 @@ class DomainPack(BaseModel):
     certainty_markers: list[str] = Field(default_factory=list)
     # Allowed risk tiers. An unknown tier fails closed to the strictest checking and is reported.
     risk_tiers: list[str] = Field(default_factory=lambda: ["standard", "high"])
+    # Opt-in (None = off, so existing packs and certified results are unchanged).
+    regtech_evidence: RegtechPolicy | None = None
 
     def freshness_limit(self, attr: str) -> int | None:
         if attr in self.max_age_days:
@@ -58,5 +80,5 @@ class DomainPack(BaseModel):
         return self.decisions.get(predicate, {}).get(value)
 
     @classmethod
-    def from_yaml(cls, path: str | Path) -> "DomainPack":
+    def from_yaml(cls, path: str | Path) -> DomainPack:
         return cls.model_validate(yaml.safe_load(Path(path).read_text()))

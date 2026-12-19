@@ -31,7 +31,7 @@ def digest(obj) -> str:
 
 
 class VerifierConfig(BaseModel):
-    tier1: list[str] = Field(default_factory=lambda: list(HETVABHASA))
+    tier1: list[str] = Field(default_factory=lambda: [*HETVABHASA, "regtech_evidence"])
     tier2: list[str] = Field(default_factory=lambda: ["tarka"])
     tier2_risk_tiers: list[str] = Field(default_factory=lambda: ["high"])
     tier2_always: bool = False
