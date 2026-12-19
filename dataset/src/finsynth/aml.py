@@ -15,19 +15,22 @@ class Ledger:
     accounts: list[dict] = field(default_factory=list)
     txns: list[dict] = field(default_factory=list)
     schemes: list[dict] = field(default_factory=list)
+    ix: dict = field(default_factory=dict)      # txn_id -> row, kept incrementally (avoids O(schemes x txns) rebuilds)
     _n: int = 0
 
     def add(self, day: float, src: str, dst: str, amount: float, fmt: str = "wire", **lab) -> str:
         self._n += 1
         tid = f"T{self._n:08d}"
-        self.txns.append({"txn_id": tid, "ts": C.ts(day), "src_account": src, "dst_account": dst,
+        row = {"txn_id": tid, "ts": C.ts(day), "src_account": src, "dst_account": dst,
                           "amount": round(amount, 2), "currency": C.CURRENCY, "payment_format": fmt,
-                          "label": 0, "scheme_id": "", "typology": "", "decoy_type": "", **lab})
+                          "label": 0, "scheme_id": "", "typology": "", "decoy_type": "", **lab}
+        self.txns.append(row)
+        self.ix[tid] = row
         return tid
 
 
 def _mark(led: Ledger, tids: list[str], sid: str, typ: str = "", decoy: str = "") -> None:
-    ix = {t["txn_id"]: t for t in led.txns}
+    ix = led.ix
     for t in tids:
         r = ix[t]
         r["scheme_id"] = sid
@@ -89,7 +92,7 @@ def _pick(rng, pool, k, exclude=()):
 
 
 def _scheme(led, sid, typ, kind, tids, accts, flags, facts) -> dict:
-    ix = {t["txn_id"]: t for t in led.txns}
+    ix = led.ix
     amt = round(sum(ix[t]["amount"] for t in tids), 2)
     days = sorted(ix[t]["ts"] for t in tids)
     s = {"scheme_id": sid, "kind": kind, "typology": typ, "accounts": accts, "txn_ids": tids, "n_txns": len(tids),
@@ -110,9 +113,30 @@ def inject(rng: random.Random, led: Ledger, days: int, counts: dict[str, int], v
         n += 1
         return f"S{n:05d}"
 
+    both = retail + comps
+    ok_lists: dict[int, tuple[list, set]] = {}     # pool id -> (unused accounts in pool order, member ids); same draws as filtering each time
+
+    fast = len(retail) > 100_000      # large sizes: rejection sampling (different draw stream; exact-filter sampling is quadratic)
+
     def take(pool, k):
-        r = _pick(rng, pool, k, used)
-        used.update(a["account_id"] for a in r)
+        if fast:
+            r = []
+            while len(r) < k:
+                a = pool[rng.randrange(len(pool))]
+                if a["account_id"] not in used and a not in r: r.append(a)
+            used.update(a["account_id"] for a in r)
+            return r
+        if pool is not retail and pool is not comps:
+            pool = both if len(pool) == len(both) else pool
+        ent = ok_lists.get(id(pool))
+        if ent is None:
+            ent = ([a for a in pool if a["account_id"] not in used], {a["account_id"] for a in pool})
+            ok_lists[id(pool)] = ent
+        r = rng.sample(ent[0], min(k, len(ent[0])))
+        for a in r:
+            used.add(a["account_id"])
+            for lst, mem in ok_lists.values():
+                if a["account_id"] in mem: lst.remove(a)
         return r
 
     for _ in range(counts.get("structuring", 0)):
@@ -122,7 +146,7 @@ def inject(rng: random.Random, led: Ledger, days: int, counts: dict[str, int], v
         d0 = rng.randint(0, days - 20)
         tids = [led.add(C.rand_time(rng, d0 + i * rng.randint(1, 2)), accs[i % len(accs)]["account_id"], accs[i % len(accs)]["account_id"],
                         rng.uniform(0.9, 0.99) * THRESHOLD, "cash_deposit") for i in range(rng.randint(6, 10) if split else rng.randint(4, 8))]
-        ix_ = {t["txn_id"]: t for t in led.txns}
+        ix_ = led.ix
         deposits = list(tids)
         for acc in accs:
             tot = sum(ix_[t]["amount"] for t in deposits if ix_[t]["src_account"] == acc["account_id"])
@@ -137,7 +161,7 @@ def inject(rng: random.Random, led: Ledger, days: int, counts: dict[str, int], v
         senders, cols, (ben,) = take(retail, k), take(retail, 2 if two else 1), take(comps, 1)
         d0 = rng.randint(0, days - 10)
         tids = [led.add(C.rand_time(rng, d0 + rng.uniform(0, 3)), s["account_id"], cols[j % len(cols)]["account_id"], rng.uniform(2000, 9000), "wire") for j, s in enumerate(senders)]
-        ix_ = {t["txn_id"]: t for t in led.txns}
+        ix_ = led.ix
         inflow = list(tids)
         for col in cols:
             tot = sum(ix_[t]["amount"] for t in inflow if ix_[t]["dst_account"] == col["account_id"])
@@ -161,7 +185,7 @@ def inject(rng: random.Random, led: Ledger, days: int, counts: dict[str, int], v
         _scheme(led, i, "fan_out_layering", "laundering", tids, [src["account_id"], end["account_id"]] + [m["account_id"] for m in mids],
                 ["large_inflow_split_to_many", "funds_return_to_origin_group"], {"subject": src["account_id"], "beneficiary": end["account_id"], "n_intermediaries": len(mids)})
     for _ in range(counts.get("cycle", 0)):
-        ring = take(retail + comps, rng.randint(3, 6))
+        ring = take(both, rng.randint(3, 6))
         d0 = rng.randint(0, days - 12)
         amt = rng.uniform(15000, 90000)
         opts = [("base", "low", 0.0), ("split_hops", "medium", 0.5), ("split_hops", "high", 1.0)] + ([("long_dwell", "high", 0.0)] if extended else [])
@@ -226,7 +250,7 @@ def inject(rng: random.Random, led: Ledger, days: int, counts: dict[str, int], v
         i = sid(0); _mark(led, tids, i, decoy="cash_intensive_business")
         _scheme(led, i, "cash_intensive_business", "benign_lookalike", tids, [b["account_id"]], [], {"subject": b["account_id"]})
     for _ in range(counts.get("decoy_reimbursement_round_trip", 0)):
-        a, b = take(retail + comps, 2)
+        a, b = take(both, 2)
         d0 = rng.randint(0, days - 6)
         x = rng.uniform(500, 3000)
         tids = [led.add(C.rand_time(rng, d0), a["account_id"], b["account_id"], x, "ACH"), led.add(C.rand_time(rng, d0 + 3), b["account_id"], a["account_id"], x, "ACH")]

@@ -33,3 +33,9 @@ Case-record-level: stale_kyc, wrong_scope, missing_search.
 
 ### Extended variants (`--extended-variants`, release `v0.4-extended-seed23-small`)
 Adds `cycle/long_dwell` (hops ~30 days apart), `structuring/split_accounts` (deposits spread over 3 accounts of one person, each wiring on), `smurfing_fan_in/two_collectors` (senders split over two collection accounts, as in a mule scam), with `variant`/`evasion` labels. Reference rules on seed 23: split hops 0.2/0.17, long-dwell pass-through 0.0/0.17, two collectors 0.07, split accounts 0.75; cycle long-dwell is 1.0 only because the reference cycle rule has no time window (this tests the rule, not the data).
+
+## What counts as held-out (read before citing results)
+Releases made by this generator, including `v0.3-variants-small` (seed 11), `v0.4-extended-seed23-small` and the Spark runs for seeds 23 and 31, are **unseen seeds or unseen variants of one generator, not independent data**. Thresholds that mirror generator parameters, and rules patched after a held-out miss, make such results development numbers. Treat only results from a source not authored for the rules (for example IBM AMLworld or SAML-D at account level, or a separately authored generator) as independent, report pre-fix numbers only, and run a +/-25% threshold sensitivity check. Tracked in issue 75.
+
+## Sizes and speed
+`large` (400k customers, about 3M AML transactions) generates in about 2 minutes on one core (v0.4.1). Sizes up to `medium` use exact filtered sampling and reproduce earlier releases byte for byte; `large` uses rejection sampling, so a large run is not seed-for-seed comparable with smaller sizes.

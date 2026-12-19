@@ -14,6 +14,8 @@
 
 **Known limitations.** Clean typologies (rule baselines reach 96–100% recall), enriched prevalence, single currency, grammar-based narratives, no demographic/fairness attributes, country tiers are configuration not risk assertions, fraud agent outputs not yet included, no seasonality or real geography.
 
+**Held-out status.** Extra seeds and evasion variants from this generator are unseen, not independent; see the last section of SCHEMA.md.
+
 **Distribution.** GitHub (`dataset/`), generated files shipped with MANIFEST.json sha256. Data CC BY 4.0, code MIT.
 
 **Maintenance.** Versioned by schema and generator version; breaking schema changes bump the schema version. Contact: repository issues.
