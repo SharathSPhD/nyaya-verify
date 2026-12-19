@@ -4,7 +4,16 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from datetime import timezone
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+def to_naive_utc(v: datetime | None) -> datetime | None:
+    """Real feeds carry timezones; the engine compares naive UTC. Normalise at the boundary."""
+    if v is not None and v.tzinfo is not None:
+        return v.astimezone(timezone.utc).replace(tzinfo=None)
+    return v
+
 
 Pramana = Literal["pratyaksha", "anumana", "upamana", "shabda"]
 FactValue = Any
@@ -29,6 +38,8 @@ class Evidence(BaseModel):
     # Avacchedaka: what the fact is limited to (window, unit, level). Empty = unspecified.
     scope: dict[str, Any] = Field(default_factory=dict)
 
+    _utc = field_validator("observed_at", "valid_from", "valid_to")(to_naive_utc)
+
     def valid_at(self, t: datetime) -> bool:
         if self.observed_at > t:
             return False
@@ -49,6 +60,8 @@ class SearchRecord(BaseModel):
     window_from: datetime
     window_to: datetime
 
+    _utc = field_validator("window_from", "window_to")(to_naive_utc)
+
 
 SCHEMA_VERSION = "1.0"
 
@@ -64,6 +77,16 @@ class Case(BaseModel):
     searches: list[SearchRecord] = Field(default_factory=list)
     risk_tier: str = "standard"
     meta: dict[str, Any] = Field(default_factory=dict)
+
+    _utc = field_validator("decision_time")(to_naive_utc)
+
+    @model_validator(mode="after")
+    def _unique_evidence_ids(self):
+        ids = [e.id for e in self.evidence]
+        dup = sorted({i for i in ids if ids.count(i) > 1})
+        if dup:
+            raise ValueError(f"duplicate evidence ids: {dup}")
+        return self
 
     def evidence_by_id(self, eid: str) -> Evidence | None:
         return next((e for e in self.evidence if e.id == eid), None)
