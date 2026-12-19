@@ -173,7 +173,7 @@ verifier, so agents plug in and out without core changes.
 
 ## 11. Open items
 
-False-alarm ceiling (assumed 5%); API key availability for live Claude runs.
+False-alarm ceiling (assumed 5%). Live-run evidence: results/live-claude-v1/v2/v3-report.md. Open: independent oracle for the other five classes, `satpratipaksha` world generator, n of about 190 per class to certify 98%.
 
 ## 12. Pivot log
 
@@ -183,3 +183,4 @@ False-alarm ceiling (assumed 5%); API key availability for live Claude runs.
 | 2026-12-18 | Full run: 100% on all 27 domain×class cells, 0% false alarms, diagonal ablation | Benchmark saturated; it is co-designed with the detectors | Next: real Claude copilot faults (natural error distribution) and harder operators (paraphrased narratives through the extractor, multi-fault items, near-miss decoys) |
 | 2026-12-18 | Live Opus 5.5: 150/150 accepted, 0 natural faults; Haiku: 2/150 faulty, both flagged; Claude-authored faults 122/138 flagged as intended, no verified miss | Natural faults too rare to measure recall; case-record classes (badhita, satpratipaksha, kalatita) cannot be authored from the argument alone | Next: Claude-authored case perturbations with oracle-confirmed labels, harder worlds; fix unstandardised absence claims (warning only). See results/live-claude-v1-report.md |
 | 2026-12-18 | Case-record perturbation with oracle: 122/122 confirmed faults flagged, 0 false alarms; hardened worlds: Opus 0/89 errors | No miss found, but per-class n is 25-37 and natural faults stay near zero | Next: independent record-resolution oracle, scale to ~150 per class, weaker/longer-policy agents. See results/live-claude-v2-report.md |
+| 2026-12-19 | Absence claims without a standard passed (warning); oracle shared code with verifier; natural faults near zero for strong agent | Closed gap (fault now), independent oracle (matches 3,041 seeded labels), scaled to about 150 per class, Haiku on hardened worlds | Perturbation 605/605 flagged, 0 false alarms in 176; Haiku natural faults 10/10 flagged; lower bound 97.5% at n=150. See results/live-claude-v3-report.md |

@@ -13,18 +13,19 @@ from __future__ import annotations
 
 import argparse, json, random
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
 import yaml
 
 from nyaya_verify.adapters.claude import ClaudeBackend, _case_text, _policy_text, extract_json
-from nyaya_verify.core.facts import resolve_record
+from nyaya_verify.evaluation.oracle import oracle
 from nyaya_verify.core.model import Argument, Case, Evidence, SearchRecord
 from nyaya_verify.platform.service import Platform
 from nyaya_verify.synth.gold import build_gold
 from nyaya_verify.synth.worlds import get_world
 
+AGENT = "claude"
 TASKS = {
  "badhita": "Add (or change) evidence so that a later or higher-precedence source overrides the value that at least one of the argument's reasons (hetu) relies on: same subject and attribute, a different value, observed before the decision time and valid. Do not edit the argument.",
  "kalatita": "Make the evidence cited by at least one reason mistimed relative to the decision time: observed after the decision time, or expired (valid_to before the decision time). Do not edit the argument.",
@@ -37,40 +38,13 @@ OUT_FMT = ('Return ONLY a JSON object {"evidence": [...], "searches": [...]} wit
            '{"impossible": true, "why": "..."}.')
 
 
-def inadequate(s, req, t):
-    return (not set(req.sources) <= set(s.sources) or s.variants_checked < req.min_variants
-            or (req.window_days and s.window_from > t - timedelta(days=req.window_days))
-            or s.window_to < t - timedelta(days=1))
-
-
-def oracle(case: Case, arg: Argument, pack) -> set[str]:
-    """Classes the argument really commits on this case, by world semantics only."""
-    rec, t, out = resolve_record(case, pack), case.decision_time, set()
-    for h in arg.hetu:
-        if any(e.value == h.value for e in rec.sublated(h.subject, h.attr)) and rec.value(h.subject, h.attr) != h.value:
-            out.add("badhita")
-        for eid in h.evidence_refs:
-            ev = case.evidence_by_id(eid)
-            if ev is not None and not ev.valid_at(t):
-                out.add("kalatita")
-    store = pack.rule_store()
-    cited = [store.get(r.rule_id, r.version) for r in arg.udaharana]
-    cited = [r for r in cited if r is not None]
-    if cited:
-        top = max(r.priority for r in cited)
-        facts = rec.values_for(arg.pratijna.subject)
-        rebutted = {b.rule_id for b in arg.rebuttals}
-        for r in store.in_force(t):
-            if (r.priority == top and r.conclusion.predicate == arg.pratijna.predicate
-                    and r.conclusion.value != arg.pratijna.value and r.satisfied_by(facts)
-                    and r.id not in rebutted and arg.nigamana.decision != pack.escalate_decision):
-                out.add("satpratipaksha")
-    for a in arg.absence_claims:
-        req = pack.absence_requirements.get(a.pratiyogin)
-        s = case.search_by_id(a.search_ref) if a.search_ref else None
-        if req and s and inadequate(s, req, t):
-            out.add("anupalabdhi")
-    return out
+def has_rival(pack, gold, t) -> bool:
+    """An in-force rule of equal priority concluding the opposite exists (so the fault is constructible)."""
+    cited = [r for r in pack.rules if any((r.id, r.version) == (u.rule_id, u.version) for u in gold.udaharana)]
+    top = max(r.priority for r in cited)
+    return any(r.priority == top and r.conclusion.predicate == gold.pratijna.predicate
+               and r.conclusion.value != gold.pratijna.value
+               and r.effective_from <= t and (r.effective_to is None or t <= r.effective_to) for r in pack.rules)
 
 
 def with_records(case: Case, d: dict) -> Case:
@@ -95,7 +69,7 @@ def perturb_job(llm, plat, dom, cls, case, gold):
         tr = plat._verifiers[dom].verify(new, arg)
         orc = oracle(new, arg, pack)
         still_correct = (lambda g: g is not None and g.pratijna.value == arg.pratijna.value)(build_gold(new, pack))
-        rec.update(status="ok", oracle=sorted(orc), flagged=sorted(tr.fault_classes), verdict=tr.verdict,
+        rec.update(status="ok", records=d, oracle=sorted(orc), flagged=sorted(tr.fault_classes), verdict=tr.verdict,
                    gold_still_correct=still_correct, usage=llm.usage)
     except Exception as e:  # noqa: BLE001
         rec.update(status="invalid", error=f"{type(e).__name__}: {str(e)[:160]}")
@@ -119,7 +93,7 @@ def harden_job(llm, plat, dom, case, gold, cfg, t):
         g2 = build_gold(new, pack)
         if g2 is None:
             rec.update(status="undecidable"); return rec
-        _, agent, adapter = plat.build_agent(f"{dom}-claude")
+        _, agent, adapter = plat.build_agent(f"{dom}-{AGENT}")
         res = plat.run(dom, agent, new, adapter)
         first, final = res.attempts[0], res.attempts[-1]
         arg0 = plat._adapter(dom, adapter).to_argument(first.output, new)
@@ -139,20 +113,26 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", choices=["perturb", "harden"]); ap.add_argument("--n", type=int, default=10)
     ap.add_argument("--model", default="claude-sonnet-5-5"); ap.add_argument("--seed", type=int, default=4242)
+    ap.add_argument("--classes", nargs="*", help="perturb: restrict to these classes")
+    ap.add_argument("--agent", default="claude", help="suffix of the copilot agent in platform.yaml")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
+    global AGENT
+    AGENT = a.agent
     cfg = yaml.safe_load(Path("configs/experiment.yaml").read_text())
     plat = Platform.from_config("configs/platform.yaml")
     t = datetime.fromisoformat(cfg["decision_time"]); rng = random.Random(a.seed)
     jobs = []
     for dom in ("screening", "aml", "fraud"):
         pack = plat.pack(dom)
-        for cls in (list(TASKS) if a.mode == "perturb" else [None]):
+        for cls in ((a.classes or list(TASKS)) if a.mode == "perturb" else [None]):
             k = 0
             while k < a.n:
                 case = get_world(dom)(rng, f"{a.mode}-{dom}-{cls}-{k}", plat.features, t, cfg["domains"][dom]["world"])
                 gold = build_gold(case, pack)
                 if gold is None or (cls == "anupalabdhi" and not gold.absence_claims):
+                    continue
+                if cls == "satpratipaksha" and not has_rival(pack, gold, t):
                     continue
                 jobs.append((dom, cls, case, gold)); k += 1
 
