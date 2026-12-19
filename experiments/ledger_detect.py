@@ -17,8 +17,9 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent))
-from twin_detect import RULES, decide  # noqa: E402  (frozen rule evaluator)
-from nyaya_verify.features.graph import flow_facts  # noqa: E402
+from twin_detect import RULES, decide
+
+from nyaya_verify.features.graph import flow_facts
 
 G = {}
 
