@@ -13,7 +13,7 @@ from . import __version__
 from .calibrate import run_checks
 from .fraud import build_fraud
 from .screening import build_screening, build_watchlist
-from .typologies import ALL_TYPOLOGIES, DECOYS, FINSYNTH_TYPOLOGIES, run_crime
+from .typologies import DECOYS, FINSYNTH_TYPOLOGIES, run_crime
 from .world import Config, World, build_world, run_baseline
 
 SOURCE = "abm-twin"

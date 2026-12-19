@@ -79,7 +79,13 @@ def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", s.lower().strip())
 
 
-def fetch_ofac(wb: dict, max_names: int = 2000) -> dict:
+def _program(prog: str) -> str:
+    return prog.split("]")[0].strip("[ ")
+
+
+def fetch_ofac(wb: dict) -> dict:
+    """Aggregates only (counts by country, type and program). Individual names are deliberately NOT stored:
+    they are personal data of real people, and the twin's watchlist is synthetic (docs/GOVERNANCE.md)."""
     sdn = list(csv.reader(io.StringIO(_get(OFAC + "sdn.csv", 120).decode("latin-1"))))
     add = list(csv.reader(io.StringIO(_get(OFAC + "add.csv", 120).decode("latin-1"))))
     by_name = {_norm(c["name"]): k for k, c in wb["countries"].items()}
@@ -96,27 +102,23 @@ def fetch_ofac(wb: dict, max_names: int = 2000) -> dict:
     per_country: Counter = Counter()
     programs: Counter = Counter()
     types: Counter = Counter()
-    names = []
+    prog_by_country: dict[str, Counter] = defaultdict(Counter)
     for r in sdn:
         if len(r) < 4:
             continue
-        ent, name, typ, prog = r[0], r[1].strip(), r[2].strip(), r[3].strip()
-        iso = ent_country.get(ent)
+        ent, typ, prog = r[0], r[2].strip(), _program(r[3].strip())
         t = {"-0-": "entity", "individual": "individual", "vessel": "vessel", "aircraft": "aircraft"}.get(typ.lower(), "entity")
         types[t] += 1
-        programs[prog.split("]")[0].strip("[ ")] += 1
+        programs[prog] += 1
+        iso = ent_country.get(ent)
         if iso:
             per_country[iso] += 1
-            if t in ("individual", "entity") and name and len(name) < 60:
-                names.append({"name": name.title() if name.isupper() else name, "type": t, "country": iso,
-                              "program": prog.split("]")[0].strip("[ ")})
-    # deterministic, country-balanced sample so the watchlist is not dominated by one program
-    names.sort(key=lambda x: (x["country"], x["name"]))
-    step = max(1, len(names) // max_names)
-    return {"source": "US Treasury OFAC SDN list (public domain)", "url": OFAC + "sdn.csv",
+            prog_by_country[iso][prog] += 1
+    return {"source": "US Treasury OFAC SDN list (US government publication; aggregates only)", "url": OFAC + "sdn.csv",
             "fetched": date.today().isoformat(), "total_entries": len(sdn), "by_type": dict(types),
             "top_programs": dict(programs.most_common(25)), "entries_by_country": dict(per_country),
-            "unmatched_country_names": dict(unmatched.most_common(10)), "names": names[::step][:max_names]}
+            "top_program_by_country": {k: v.most_common(1)[0][0] for k, v in prog_by_country.items()},
+            "unmatched_country_names": dict(unmatched.most_common(10))}
 
 
 def refresh(offline_ok: bool = False) -> dict:
@@ -126,7 +128,7 @@ def refresh(offline_ok: bool = False) -> dict:
     of = fetch_ofac(wb)
     (SNAP / "ofac.json").write_text(json.dumps(of, indent=0, sort_keys=True))
     return {"countries": len(wb["countries"]), "ofac_countries": len(of["entries_by_country"]),
-            "watch_names": len(of["names"])}
+            "programs": len(of["top_programs"])}
 
 
 def load_snapshots() -> tuple[dict, dict]:

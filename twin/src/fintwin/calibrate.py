@@ -7,7 +7,6 @@ from __future__ import annotations
 import math
 import statistics
 from collections import Counter, defaultdict
-from datetime import datetime
 
 from .model import THRESHOLD
 

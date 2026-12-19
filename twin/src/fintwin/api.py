@@ -14,7 +14,8 @@ from . import __version__, views
 from .release import ReleaseRejected, build, config_for, write_release
 
 FRONTEND = Path(__file__).parent / "frontend" / "index.html"
-GOV = Path(__file__).resolve().parents[2] / "docs" / "GOVERNANCE.md"
+GOV = next((p for p in (Path(__file__).resolve().parents[2] / "docs" / "GOVERNANCE.md", Path(__file__).parent / "GOVERNANCE.md") if p.exists()),
+           Path("GOVERNANCE.md"))
 
 
 class Runs:

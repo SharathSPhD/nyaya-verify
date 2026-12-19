@@ -49,21 +49,29 @@ def _variant(rng, first, last, kind, alias):
 
 
 def build_watchlist(w: World, rng: random.Random) -> list[dict]:
+    """Fully synthetic list whose country, entry-type and programme mix follows OFAC SDN aggregates."""
     wb, ofac = load_snapshots()
     iso3to2 = {k: c["iso2"] for k, c in wb["countries"].items()}
+    ent = {iso3to2[k]: v for k, v in ofac["entries_by_country"].items() if k in iso3to2}
+    countries = sorted(ent)
+    weights = [ent[c] for c in countries]
+    bt = ofac["by_type"]
+    p_ind = bt.get("individual", 1) / max(1, bt.get("individual", 1) + bt.get("entity", 1))
     out = []
-    for i, e in enumerate(ofac["names"][: w.cfg.n_watch]):
-        c2 = iso3to2.get(e["country"], "")
-        if e["type"] == "individual":
-            f, l = _parse(e["name"])
+    for i in range(w.cfg.n_watch):
+        c = rng.choices(countries, weights)[0]
+        region = w.js[c].region if c in w.js else "Europe & Central Asia"
+        indiv = rng.random() < p_ind
+        if indiv:
+            f, l = names.person_name(rng, region, 0.12)
+            al = [_variant(rng, f, l, rng.choice(["transliteration", "typo"]), None)]
+            dob = _dob(rng)
         else:
-            f, l = "", e["name"].title()
-        dob = _dob(rng)
-        al = [_variant(rng, f, l, rng.choice(["transliteration", "typo"]), None)] if e["type"] == "individual" else []
-        out.append({"watch_id": f"W{i + 1:05d}", "list_type": "sanctions", "first": f, "last": l,
-                    "dob": dob if e["type"] == "individual" else "", "country": c2, "aliases": al,
-                    "source": "OFAC-SDN (name, country public; dob and aliases synthetic)", "type": e["type"],
-                    "program": e["program"]})
+            f, l, al, dob = "", names.company_name(rng, region), [], ""
+        out.append({"watch_id": f"W{i + 1:05d}", "list_type": "sanctions", "first": f, "last": l, "dob": dob, "country": c,
+                    "aliases": al, "source": "SYNTHETIC (country/type/programme mix follows OFAC SDN aggregates)",
+                    "type": "individual" if indiv else "entity", "program": ofac["top_program_by_country"].get(
+                        next((k for k, v in iso3to2.items() if v == c), ""), "")})
     n_pep = max(5, len(out) // 7)
     codes = [k for k, j in w.js.items() if j.banks]
     for j in range(n_pep):                                    # fully synthetic PEP / adverse-media entries

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fintwin · financial-world digital twin</title>
+<style>
+:root{--bg:#0b1020;--panel:#121a30;--panel2:#18223d;--ink:#e8ecf7;--mut:#9aa7c7;--line:#26335a;--acc:#5eead4;--bad:#fb7185;--warn:#fbbf24;--ok:#86efac;--a:#60a5fa;--b:#fbbf24;--c:#fb7185}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
+header{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:16px;margin:0;letter-spacing:.2px}header h1 span{color:var(--acc)}
+header .sp{flex:1}
+select,input,button{font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 9px}
+button{cursor:pointer}button:hover{border-color:var(--acc)}button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button.primary{background:var(--acc);color:#04201c;border-color:var(--acc);font-weight:600}
+nav{display:flex;gap:4px;padding:6px 16px 0;background:var(--panel)}nav button{border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:0}nav button[aria-selected=true]{background:var(--bg);border-color:var(--acc)}
+main{display:none;grid-template-columns:260px 1fr 340px;height:calc(100% - 98px)}
+aside{overflow:auto;padding:12px;background:var(--panel);border-right:1px solid var(--line)}aside.r{border-right:0;border-left:1px solid var(--line)}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--mut);margin:14px 0 6px}h2:first-child{margin-top:0}
+.kv{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-variant-numeric:tabular-nums}.kv span:nth-child(odd){color:var(--mut)}
+#stage{position:relative;min-width:0}canvas{display:block;width:100%;height:calc(100% - 74px);background:radial-gradient(circle at 50% 40%,#101a38,#0b1020)}
+#tl{height:74px;padding:6px 14px;border-top:1px solid var(--line);background:var(--panel);display:flex;gap:12px;align-items:center}
+#tl canvas{flex:3;min-width:0;height:56px;background:none}#tl input[type=range]{flex:2}
+#tip{position:absolute;pointer-events:none;background:#000c;border:1px solid var(--line);padding:6px 9px;border-radius:6px;font-size:12px;display:none;max-width:260px}
+.chip{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11px;border:1px solid var(--line);color:var(--mut)}
+.row{display:flex;gap:8px;align-items:center;margin:4px 0}.row label{flex:1;color:var(--mut)}
+.sw{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px}
+ul.list{list-style:none;margin:0;padding:0}ul#sch{max-height:230px;overflow:auto}ul.list li button{width:100%;text-align:left;margin:2px 0;display:block}
+ul.list li button[aria-pressed=true]{border-color:var(--acc);background:#16304a}
+.lau{border-left:3px solid var(--bad)}.dec{border-left:3px solid var(--ok)}
+.small{font-size:12px;color:var(--mut)}
+table{border-collapse:collapse;width:100%}td,th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.pass{color:var(--ok)}.fail{color:var(--bad)}
+main.view.on{display:grid}section.view{display:none;padding:18px 24px;overflow:auto;height:calc(100% - 98px);max-width:1100px}section.view.on{display:block}
+#vetbody table{table-layout:fixed}#vetbody td,#vetbody th{word-break:break-word}#vetbody th:nth-child(1){width:30%}#vetbody th:nth-child(2){width:22%}#vetbody th:nth-child(5){width:60px}
+pre{white-space:pre-wrap;background:var(--panel);padding:12px;border:1px solid var(--line);border-radius:6px}
+@media (max-width:1000px){main{grid-template-columns:1fr;height:auto}aside{border:0}canvas{height:360px}}
+</style>
+</head>
+<body>
+<header>
+  <h1><span>fintwin</span> · agent-based digital twin of the financial world</h1>
+  <span class="sp"></span>
+  <label class="small" for="size">Scale</label>
+  <select id="size"><option>tiny</option><option selected>small</option><option>medium</option></select>
+  <label class="small" for="seed">Seed</label><input id="seed" type="number" value="7" style="width:76px">
+  <button class="primary" id="gen">Generate world</button>
+  <input id="key" type="password" placeholder="API key (if set)" aria-label="API key" style="width:130px">
+</header>
+<nav role="tablist" aria-label="Views">
+  <button role="tab" aria-selected="true" data-v="twin">Twin</button>
+  <button role="tab" aria-selected="false" data-v="vet">Vetting</button>
+  <button role="tab" aria-selected="false" data-v="gov">Governance</button>
+</nav>
+<main id="twin" class="view on">
+  <aside aria-label="World and layers">
+    <h2>World</h2><div class="kv" id="stats"></div>
+    <h2>Layers</h2>
+    <div class="row"><label for="l-flow">All cross-border flows</label><input type="checkbox" id="l-flow"></div>
+    <div class="row"><label for="l-ill">Illicit flows</label><input type="checkbox" id="l-ill" checked></div>
+    <div class="row"><label for="l-sch">Active schemes at day</label><input type="checkbox" id="l-sch" checked></div>
+    <h2>Jurisdiction tier</h2>
+    <div class="small"><span class="sw" style="background:var(--a)"></span>A lower modelled exposure<br><span class="sw" style="background:var(--b)"></span>B medium<br><span class="sw" style="background:var(--c)"></span>C higher</div>
+    <p class="small">Tier is a modelling construct computed from public indicators (OFAC list density, financial exclusion, internet access, trade-hub status). It is not a statement about any country's real compliance record.</p>
+    <h2>Typologies</h2><ul class="list" id="typ"></ul>
+  </aside>
+  <div id="stage">
+    <canvas id="map" tabindex="0" aria-label="World map of jurisdictions and money flows"></canvas>
+    <div id="tip"></div>
+    <div id="tl">
+      <button id="play" aria-label="Play timeline">▶</button>
+      <input type="range" id="day" min="0" max="150" value="0" aria-label="Simulation day">
+      <span id="dl" class="small" style="width:70px">day 0</span>
+      <canvas id="tlc" aria-label="Daily transaction value, illicit in red"></canvas>
+    </div>
+  </div>
+  <aside class="r" aria-label="Schemes">
+    <h2>Schemes <span class="chip" id="nsch"></span></h2>
+    <div class="row"><label for="fk">Show</label><select id="fk"><option value="">all</option><option value="laundering">laundering</option><option value="benign_lookalike">benign look-alikes</option></select></div>
+    <ul class="list" id="sch"></ul>
+    <h2>Selected</h2><div id="sel" class="small">Pick a scheme to see its route and account graph.</div>
+    <canvas id="gr" style="height:240px;border:1px solid var(--line);border-radius:6px;margin-top:6px" aria-label="Account graph of the selected scheme"></canvas>
+  </aside>
+</main>
+<section class="view" id="vet"><h2>Vetting</h2><div id="vetbody" class="small">Loading…</div></section>
+<section class="view" id="gov"><h2>Governance map</h2><pre id="govbody">Loading…</pre></section>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const TIER={A:"#60a5fa",B:"#fbbf24",C:"#fb7185"};
+let S={J:{},run:null,flows:[],ill:[],schemes:[],tl:null,sel:null,day:0,play:null};
+const key=()=>$("#key").value;
+async function api(p,opt={}){const h={"Content-Type":"application/json"};if(key())h["X-API-Key"]=key();
+  const r=await fetch(p,{headers:h,...opt});if(!r.ok)throw new Error(p+" "+r.status);return r.json();}
+const fmt=n=>n>=1e9?(n/1e9).toFixed(1)+"B":n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(0)+"k":String(Math.round(n));
+// rough continent outlines (lon,lat) for orientation only
+const LAND=[[[-168,66],[-140,70],[-95,72],[-60,60],[-55,48],[-80,25],[-97,18],[-83,9],[-105,20],[-125,40],[-135,58]],
+[[-80,9],[-60,10],[-35,-6],[-40,-22],[-58,-38],[-70,-55],[-75,-30],[-80,-5]],
+[[-10,36],[-9,44],[5,52],[10,60],[30,70],[60,68],[40,45],[28,41],[15,38],[0,38]],
+[[-17,21],[-5,35],[10,37],[32,31],[43,12],[51,11],[40,-15],[35,-26],[20,-35],[12,-17],[9,4],[-10,5]],
+[[28,41],[60,68],[100,76],[140,72],[170,66],[145,45],[122,30],[110,18],[100,2],[80,8],[72,20],[57,25],[45,13],[36,32]],
+[[113,-22],[130,-12],[142,-11],[153,-27],[146,-39],[130,-32],[115,-34]]];
+function proj(c,lon,lat){return[(lon+180)/360*c.width,(90-lat)/160*c.height-(c.height*10/160)]}
+function fit(c){const r=c.getBoundingClientRect(),d=devicePixelRatio||1;c.width=r.width*d;c.height=r.height*d;return d}
+function draw(){const c=$("#map"),g=c.getContext("2d");const d=fit(c);g.clearRect(0,0,c.width,c.height);
+  g.strokeStyle="#1a2547";g.lineWidth=1;for(let lo=-180;lo<=180;lo+=30){const[x]=proj(c,lo,0);g.beginPath();g.moveTo(x,0);g.lineTo(x,c.height);g.stroke()}
+  for(let la=-60;la<=80;la+=20){const[,y]=proj(c,0,la);g.beginPath();g.moveTo(0,y);g.lineTo(c.width,y);g.stroke()}
+  g.fillStyle="#14203f";for(const poly of LAND){g.beginPath();poly.forEach(([lo,la],i)=>{const[x,y]=proj(c,lo,la);i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();g.fill()}
+  const P=iso=>{const j=S.J[iso];return j?proj(c,j.lon,j.lat):null};
+  const arc=(a,b,col,w,alpha)=>{const p=P(a),q=P(b);if(!p||!q)return;const mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2-Math.hypot(q[0]-p[0],q[1]-p[1])*.25;
+    g.strokeStyle=col;g.globalAlpha=alpha;g.lineWidth=w*d;g.beginPath();g.moveTo(...p);g.quadraticCurveTo(mx,my,...q);g.stroke();g.globalAlpha=1};
+  if($("#l-flow").checked)S.flows.slice(0,150).forEach(f=>arc(f.src,f.dst,"#60a5fa",.8,.18));
+  if($("#l-ill").checked)S.ill.slice(0,120).forEach(f=>arc(f.src,f.dst,"#fb7185",1.2,.35));
+  const act=activeSchemes();
+  if($("#l-sch").checked)act.forEach(s=>{const cs=s.countries;for(let i=0;i<cs.length-1;i++)arc(cs[i],cs[i+1],s.kind==="laundering"?"#fb7185":"#86efac",2.2,.9)});
+  if(S.sel){const cs=S.sel.scheme.countries;for(let i=0;i<cs.length-1;i++)arc(cs[i],cs[i+1],"#fff",3,1)}
+  S.hit=[];for(const j of Object.values(S.J)){const[x,y]=proj(c,j.lon,j.lat);const r=(2+Math.sqrt(j.agents||0)*.9+(j.hub?2:0))*d;
+    g.fillStyle=TIER[j.tier];g.globalAlpha=.75;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.globalAlpha=1;
+    if(j.hub){g.strokeStyle="#fff";g.lineWidth=d;g.stroke()}S.hit.push([x/d,y/d,Math.max(r/d,5),j])}
+  tl()}
+function activeSchemes(){return S.schemes.filter(s=>{const a=Date.parse(s.start)/864e5-Date.parse("2026-01-01")/864e5,b=Date.parse(s.end)/864e5-Date.parse("2026-01-01")/864e5;return S.day>=a-1&&S.day<=b+3&&s.countries.length>1})}
+function tl(){const c=$("#tlc"),g=c.getContext("2d"),d=fit(c);g.clearRect(0,0,c.width,c.height);if(!S.tl)return;const n=S.tl.days+1,mx=Math.max(...S.tl.value);
+  const bar=(arr,col,sc)=>{g.fillStyle=col;arr.forEach((v,i)=>{const h=Math.min(1,v/sc)*c.height;g.fillRect(i/n*c.width,c.height-h,Math.max(1,c.width/n-1),h)})};
+  bar(S.tl.value,"#2a3a6e",mx);bar(S.tl.illicit_value,"#fb7185",Math.max(...S.tl.illicit_value,1));
+  g.fillStyle="#5eead4";g.fillRect(S.day/n*c.width,0,2*d,c.height)}
+function stats(w){$("#stats").replaceChildren(...Object.entries({agents:w.persons,businesses:w.businesses,banks:w.banks,jurisdictions:w.jurisdictions,"criminal orgs":w.orgs,transactions:w.transactions,"illicit share":(w.illicit_share*100).toFixed(2)+"%","watchlist":w.watchlist,"screen alerts":w.screening_alerts,"fraud card txns":w.fraud_txns}).flatMap(([k,v])=>{const a=document.createElement("span"),b=document.createElement("span");a.textContent=k;b.textContent=typeof v==="number"?v.toLocaleString():v;return[a,b]}));
+  const ul=$("#typ");ul.replaceChildren();Object.entries(w.typologies).forEach(([k,v])=>{const li=document.createElement("li"),b=document.createElement("button");b.textContent=`${k} · ${v}`;b.setAttribute("aria-pressed","false");b.onclick=()=>{const on=b.getAttribute("aria-pressed")==="true";ul.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed","false"));b.setAttribute("aria-pressed",String(!on));loadSchemes(on?"":k)};li.append(b);ul.append(li)})}
+async function loadSchemes(typ){const k=$("#fk").value;S.schemes=await api(`/v1/schemes?limit=400${typ?`&typology=${typ}`:""}${k?`&kind=${k}`:""}&run=${S.run}`);$("#nsch").textContent=S.schemes.length;
+  const ul=$("#sch");ul.replaceChildren();S.schemes.slice(0,80).forEach(s=>{const li=document.createElement("li"),b=document.createElement("button");b.className=s.kind==="laundering"?"lau":"dec";
+    b.textContent=`${s.scheme_id} ${s.typology} · €${fmt(s.total_amount)} · ${s.countries.slice(0,4).join("→")}`;b.onclick=()=>pick(s.scheme_id);li.append(b);ul.append(li)});draw()}
+async function pick(id){S.sel=await api(`/v1/schemes/${id}?run=${S.run}`);const s=S.sel.scheme;$("#sel").textContent=`${s.typology} (${s.kind}) · ${s.n_txns} txns · €${fmt(s.total_amount)} · flags: ${s.red_flags.join(", ")||"none (benign look-alike)"}`;graph();draw()}
+function graph(){const c=$("#gr"),g=c.getContext("2d"),d=fit(c);g.clearRect(0,0,c.width,c.height);const n=S.sel.nodes.slice(0,24),pos={};
+  n.forEach((v,i)=>{const a=i/n.length*6.283,r=Math.min(c.width,c.height)*.38;pos[v.id]=[c.width/2+Math.cos(a)*r,c.height/2+Math.sin(a)*r]});
+  g.lineWidth=d;S.sel.edges.forEach(e=>{const p=pos[e.src],q=pos[e.dst];if(!p||!q)return;g.strokeStyle="#5b6aa0";g.beginPath();g.moveTo(...p);g.lineTo(...q);g.stroke()});
+  n.forEach(v=>{const p=pos[v.id];g.fillStyle=v.role==="subject"?"#5eead4":v.role==="beneficiary"?"#fb7185":v.segment==="shell"?"#fbbf24":"#9aa7c7";g.beginPath();g.arc(p[0],p[1],5*d,0,7);g.fill()})}
+function hover(ev){const c=$("#map"),r=c.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;let h=null,b=1e9;for(const[hx,hy,hr,j]of S.hit||[]){const dd=Math.hypot(hx-x,hy-y);if(dd<=hr+3&&dd<b){b=dd;h=j}}
+  const t=$("#tip");if(!h){t.style.display="none";return}t.style.display="block";t.style.left=Math.min(x+14,r.width-270)+"px";t.style.top=y+14+"px";
+  t.textContent=`${h.name} (${h.iso2}) · tier ${h.tier}${h.hub?" · trade hub":""}\nagents ${h.agents} · banks ${h.banks}\nGDP/cap $${fmt(h.gdp_pc)} · Gini ${h.gini} · account ownership ${h.findex.toFixed(0)}%\nOFAC entries ${h.sanction_entries} · illicit-touching €${fmt(h.illicit_touch_value)}`;t.style.whiteSpace="pre-line"}
+async function vetView(){const v=await api(`/v1/vet?run=${S.run}`),b=$("#vetbody");b.replaceChildren();
+  const p=document.createElement("p");p.textContent=`Release gate: ${v.accepted?"ACCEPTED":"REJECTED"} · integrity violations ${Object.entries(v.integrity).filter(([k,x])=>k!=="unique_txn_ids"&&x).length} · oracle disagreements ${v.oracle_agreement.oracle_disagrees_with_label} of ${v.oracle_agreement.outputs_checked} outputs · calibration ${v.calibration.passed}/${v.calibration.total} checks pass`;b.append(p);
+  const t=document.createElement("table");t.innerHTML="<tr><th>Check</th><th>Value</th><th>Target</th><th>Source</th><th></th></tr>";
+  v.calibration.checks.forEach(c=>{const r=t.insertRow();[c.name,typeof c.value==="object"?Object.entries(c.value).map(([k,x])=>k+" "+x).join(", "):c.value,c.target,c.source+(c.note?" · "+c.note:"")].forEach(x=>r.insertCell().textContent=x);const e=r.insertCell();e.textContent=c.pass?"pass":"FAIL";e.className=c.pass?"pass":"fail"});b.append(t);
+  const h=document.createElement("h2");h.textContent="Rule-baseline recall by typology (finsynth)";b.append(h);const t2=document.createElement("table");t2.innerHTML="<tr><th>Typology</th><th>Schemes</th><th>Recall</th></tr>";
+  Object.entries(v.rule_baseline_utility).forEach(([k,x])=>{const r=t2.insertRow();r.insertCell().textContent=k;r.insertCell().textContent=x.schemes??"";r.insertCell().textContent=x.recall??x});b.append(t2)}
+async function govView(){const g=await api("/v1/governance");$("#govbody").textContent=g.text||"(governance document not bundled)"}
+async function load(){S.J=Object.fromEntries((await api(`/v1/jurisdictions?run=${S.run||""}`)).map(j=>[j.iso2,j]));const w=await api(`/v1/world?run=${S.run||""}`);S.run=w.run_id;stats(w);
+  [S.flows,S.ill,S.tl]=await Promise.all([api(`/v1/flows?top=150&run=${S.run}`),api(`/v1/flows?illicit=1&top=120&run=${S.run}`),api(`/v1/timeline?run=${S.run}`)]);
+  $("#day").max=S.tl.days;await loadSchemes("");}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.setAttribute("aria-selected",String(x===b)));
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id===b.dataset.v));if(b.dataset.v==="vet")vetView();if(b.dataset.v==="gov")govView();if(b.dataset.v==="twin")setTimeout(draw,0)});
+$("#gen").onclick=async()=>{$("#gen").disabled=true;$("#gen").textContent="Simulating…";try{const r=await api("/v1/runs",{method:"POST",body:JSON.stringify({size:$("#size").value,seed:+$("#seed").value})});S.run=r.run_id;S.sel=null;await load()}finally{$("#gen").disabled=false;$("#gen").textContent="Generate world"}};
+$("#fk").onchange=()=>loadSchemes("");["l-flow","l-ill","l-sch"].forEach(i=>$("#"+i).onchange=draw);
+$("#day").oninput=e=>{S.day=+e.target.value;$("#dl").textContent="day "+S.day;draw()};
+$("#play").onclick=()=>{if(S.play){clearInterval(S.play);S.play=null;$("#play").textContent="▶";return}$("#play").textContent="❚❚";S.play=setInterval(()=>{S.day=(S.day+1)%(S.tl.days+1);$("#day").value=S.day;$("#dl").textContent="day "+S.day;draw()},120)};
+$("#map").addEventListener("mousemove",hover);$("#map").addEventListener("mouseleave",()=>$("#tip").style.display="none");addEventListener("resize",()=>{draw();if(S.sel)graph()});
+load().catch(e=>{$("#stats").textContent="Could not load: "+e.message+" (enter API key if the server requires one)"});
+</script>
+</body>
+</html>

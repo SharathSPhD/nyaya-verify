@@ -28,7 +28,6 @@ def build_fraud(w: World) -> dict:
     for p in holders:
         cards.append({"card_id": p.card, "home_country": p.country, "device_id": p.device,
                       "avg_ticket": round(max(8.0, p.income * 0.012), 2)})
-    cd = {c["card_id"]: c for c in cards}
     for c in cards:
         for _ in range(_poisson(rng, 0.15 * days)):
             add(c, rng.uniform(0, days), lognormal(rng, c["avg_ticket"], 0.7), rng.choice(MCC), c["home_country"],

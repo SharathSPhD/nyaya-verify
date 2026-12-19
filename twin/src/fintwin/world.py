@@ -1,14 +1,13 @@
 """World builder + baseline (lawful) economic behaviour of every agent over the simulated period."""
 from __future__ import annotations
 
-import bisect
 import random
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from . import names
-from .geo import Jurisdiction, build_jurisdictions, gini_to_sigma
-from .model import EPOCH, Business, Ledger, Org, Person, fake_iban, lognormal
+from .geo import build_jurisdictions, gini_to_sigma
+from .model import EPOCH, Business, Ledger, Person, fake_iban, lognormal
 from .sources import load_snapshots
 
 SECTORS = {  # sector: (weight, cash_share, revenue multiple of local median income)
@@ -231,7 +230,6 @@ def run_baseline(world: World) -> None:
                 if d < days:
                     led.add(when(d), p.account, fam.account, p.income * rng.uniform(0.07, 0.12), "wire")
     # business: cash-intensive deposits (weekly), supplier payments, trade
-    importers = [b for b in biz if b.sector == "import_export"]
     for b in biz:
         j = js[b.country]
         if b.cash_share > 0.05:

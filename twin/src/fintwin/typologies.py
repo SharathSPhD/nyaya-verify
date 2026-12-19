@@ -359,7 +359,7 @@ def run_crime(w: World) -> Sim:
     for i in range(n_laund):
         typ = ALL_TYPOLOGIES[i % len(ALL_TYPOLOGIES)]
         plan.append((typ, rng.choice([o for o in orgs if typ in o.typologies] or orgs)))
-    n_evade = min(cfg.sanction_evasion, n_laund)
+    n_evade = min(cfg.sanction_evasion, max(1, n_laund // 6))
     for typ, org in plan:
         d0 = rng.randint(10, span)
         getattr(sim, typ)(org, d0)
