@@ -102,7 +102,12 @@ class Verifier:
         timings: dict[str, float] = {}
         self._run(self.config.tier1, ctx, findings, ran, timings)
         tier1_clean = not any(f.severity == "fault" for f in findings)
-        gate = self.config.tier2_always or (
+        unknown_tier = case.risk_tier not in self.pack.risk_tiers
+        if unknown_tier:                  # fail closed: a typo must not weaken checking
+            findings.append(Finding("tarka", "unknown_risk_tier", "pratijna",
+                                    f"risk tier {case.risk_tier!r} is not one of {self.pack.risk_tiers}; "
+                                    "checked as the strictest tier", (), severity="warning"))
+        gate = self.config.tier2_always or unknown_tier or (
             tier1_clean and case.risk_tier in self.config.tier2_risk_tiers)
         if gate:
             self._run(self.config.tier2, ctx, findings, ran, timings)
