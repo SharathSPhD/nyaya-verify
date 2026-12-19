@@ -3,7 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UIElements;
 
 namespace Fintwin
@@ -46,14 +48,22 @@ namespace Fintwin
         readonly List<Crumb> trail = new List<Crumb>();
 
         WorldDto world;
+        LessonsDto lessons;
+        readonly Dictionary<string, LessonCard[]> cardByKey = new Dictionary<string, LessonCard[]>();
+        Transform arcRoot;
 
         void Awake()
         {
             api = gameObject.AddComponent<FintwinApi>();
             var url = Environment.GetEnvironmentVariable("FINTWIN_API");
             if (!string.IsNullOrEmpty(url)) api.baseUrl = url;
+            if (FindAnyObjectByType<EventSystem>() == null)
+            {   // UI Toolkit needs an EventSystem + Input System UI module to receive real pointer events
+                var es = new GameObject("EventSystem"); es.AddComponent<EventSystem>(); es.AddComponent<InputSystemUIInputModule>();
+            }
             BuildScene();
             BuildUi();
+            LoadLessons();
         }
 
         void Start()
@@ -63,11 +73,19 @@ namespace Fintwin
             {
                 world = w;
                 BuildMarkers();
+                BuildCoastlines();
                 int hubs = 0, withAcc = 0;
                 foreach (var c in w.countries) { if (c.hub) hubs++; if (c.accounts > 0) withAcc++; }
                 worldInfo = $"{w.countries.Length} countries - {withAcc} with accounts - {hubs} financial hubs (orange)";
-                SetStatus(worldInfo + ". Drag to rotate, scroll to zoom, click a marker.");
+                ShowWorld();
+                // verification hook: env FINTWIN_TOUR (+FINTWIN_SHOTS) or a Temp/fintwin_tour.txt file (line 1 spec, line 2 shots dir)
                 var tour = Environment.GetEnvironmentVariable("FINTWIN_TOUR");
+                var tf = Path.Combine(Application.dataPath, "..", "Temp", "fintwin_tour.txt");
+                if (string.IsNullOrEmpty(tour) && File.Exists(tf))
+                {
+                    var ls = File.ReadAllLines(tf); tour = ls[0];
+                    if (ls.Length > 1 && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("FINTWIN_SHOTS"))) Environment.SetEnvironmentVariable("FINTWIN_SHOTS", ls[1]);
+                }
                 if (!string.IsNullOrEmpty(tour)) StartCoroutine(Tour(tour));
             }, err => SetStatus("ENGINE ERROR: " + err)));
         }
@@ -308,6 +326,9 @@ namespace Fintwin
                 bar.Add(b);
                 if (!last) { var sep = L(">", 14, new Color(0.5f, 0.6f, 0.75f)); sep.style.marginLeft = 2; sep.style.marginRight = 4; bar.Add(sep); }
             }
+            var spacer = new VisualElement(); spacer.style.flexGrow = 1; bar.Add(spacer);
+            var gb = Btn("Glossary", () => { if (trail[trail.Count - 1].label != "Glossary") ShowGlossary(); }, new Color(0.08f, 0.22f, 0.17f), new Color(0.7f, 1f, 0.85f));
+            gb.style.marginRight = 12; gb.style.paddingTop = 4; gb.style.paddingBottom = 4; gb.style.paddingRight = 12; gb.style.marginBottom = 0; bar.Add(gb);
         }
 
         void GoCrumb(int idx)
@@ -327,14 +348,19 @@ namespace Fintwin
         {
             panelOpen = true; panel.style.display = DisplayStyle.Flex;
             panelTitle.text = title; panelHelp.text = help;
-            list.Clear();
+            list.Clear(); ClearArcs();
         }
 
         void ShowWorld()
         {
             trail.Clear(); trail.Add(new Crumb { label = "World", show = ShowWorld }); RenderBar();
-            panelOpen = false; panel.style.display = DisplayStyle.None;
+            Header("The financial world", "WORLD - every marker is a country in the twin. Bigger = more accounts, orange = financial hub. Drag to rotate, scroll to zoom, click a marker to go one layer deeper: country > bank > account > transaction.");
             tDist = 16f; tPitch = 15f;
+            if (world != null)
+            {
+                list.Add(Fact("Countries", worldInfo));
+                Learn("Learn: how the world of finance connects", "level:world", true);
+            }
             SetStatus(worldInfo + ". Drag to rotate, scroll to zoom, click a marker.");
         }
 
@@ -379,6 +405,7 @@ namespace Fintwin
                     list.Add(Btn($"{bank.bic}   -   {bank.accounts} account(s)   -   screening quality {F(bank.screening_quality)}", () => OpenBank(pin, bank)));
                 }
                 if (d.banks.Length == 0) list.Add(L("No banks in this country in the twin release.", 13));
+                Learn("Learn: why country context matters", "level:country");
             }, err => { list.Clear(); list.Add(L("ENGINE ERROR: " + err, 13, Color.red)); }));
         }
 
@@ -404,6 +431,7 @@ namespace Fintwin
                     var acc = a;
                     list.Add(Btn($"{acc.account_id}   -   {acc.segment}   -   income {F(acc.monthly_income, "0")}/mo", () => OpenAccount(pin, bank, acc)));
                 }
+                Learn("Learn: how banks are identified and screened", "level:bank");
             }, err => { list.Clear(); list.Add(L("ENGINE ERROR: " + err, 13, Color.red)); }));
         }
 
@@ -437,6 +465,7 @@ namespace Fintwin
                         illicit ? new Color(0.35f, 0.1f, 0.12f) : (Color?)null, illicit ? new Color(1f, 0.85f, 0.85f) : (Color?)null);
                     list.Add(b);
                 }
+                Learn("Learn: KYC and customer due diligence", "level:account");
             }, err => { list.Clear(); list.Add(L("ENGINE ERROR: " + err, 13, Color.red)); }));
         }
 
@@ -445,6 +474,7 @@ namespace Fintwin
         void OpenTxn(CountryPin pin, BankRow bank, AccountRow acc, TxnRow tx)
         {
             trail.Add(new Crumb { label = tx.txn_id, show = () => OpenTxn(pin, bank, acc, tx) }); RenderBar();
+            ClearArcs();
             Header("Transaction " + tx.txn_id, "TRANSACTION - money moving over a payment rail. The rail decides the message format; for crime, the scheme shows the pattern this transaction belongs to and its red flags.");
             list.Add(L("Loading detail...", 13));
             SetStatus("Transaction " + tx.txn_id);
@@ -455,6 +485,7 @@ namespace Fintwin
                 list.Add(Fact("When", t.ts)); list.Add(Fact("Amount", F(t.amount, "0.00") + " " + t.currency));
                 list.Add(Fact("From", t.src_account + " (" + t.src_country + ")")); list.Add(Fact("To", t.dst_account + " (" + t.dst_country + ")"));
                 list.Add(Fact("Payment format", t.payment_format));
+                Learn("Learn: reading a transaction", "level:transaction");
                 var s = d.scheme;
                 if (s != null && !string.IsNullOrEmpty(s.scheme_id))
                 {
@@ -463,10 +494,12 @@ namespace Fintwin
                     list.Add(Fact("Size", s.n_txns + " transactions, total " + s.total_amount.ToString("0.00")));
                     list.Add(Fact("Window", s.start + " to " + s.end));
                     if (s.red_flags != null && s.red_flags.Length > 0)
-                        foreach (var rf in s.red_flags) list.Add(L("RED FLAG: " + rf.Replace('_', ' '), 14, new Color(1f, 0.45f, 0.4f), true));
+                        foreach (var rf in s.red_flags) { list.Add(L("RED FLAG: " + rf.Replace('_', ' '), 14, new Color(1f, 0.45f, 0.4f), true)); Learn("Learn: " + rf.Replace('_', ' '), "flag:" + rf); }
                     else list.Add(L(bad ? "No red flags recorded." : "A benign look-alike: it resembles a crime pattern but is legitimate. Good monitoring must not flag it.", 13, new Color(0.7f, 0.9f, 0.7f)));
                 }
                 else { Section("SCHEME"); list.Add(L("Not part of any scheme: ordinary activity.", 13)); }
+                if (s != null && !string.IsNullOrEmpty(s.typology)) { list.Add(Fact("Typology", s.typology.Replace('_', ' '))); Learn("Learn: " + s.typology.Replace('_', ' '), "typology:" + s.typology); }
+                if (s != null && !string.IsNullOrEmpty(s.kind)) Learn("Learn: " + s.kind.Replace('_', ' '), "kind:" + s.kind);
                 if (d.rail != null && !string.IsNullOrEmpty(d.rail.rail))
                 {
                     var r = d.rail;
@@ -475,6 +508,8 @@ namespace Fintwin
                     list.Add(Fact("Instructed amount", r.instructed_amount + " " + r.currency + "  (FX " + r.fx_eur_per_unit + " EUR/unit)"));
                     list.Add(Fact("Charge bearer", r.charge_bearer)); list.Add(Fact("UETR", r.uetr));
                     if (!string.IsNullOrEmpty(r.correspondent_chain)) list.Add(Fact("Correspondent chain", r.correspondent_chain.Replace(">", " > ")));
+                    Learn("Learn: the " + r.rail + " rail", "rail:" + r.rail);
+                    RailHops(d);
                 }
                 else { Section("PAYMENT RAIL"); list.Add(L("No rail recorded: this " + t.payment_format + " transaction is not an interbank message (twin release gap).", 13)); }
                 if (d.messages != null && d.messages.Length > 0)
@@ -486,10 +521,173 @@ namespace Fintwin
                         body.style.backgroundColor = new Color(0f, 0f, 0f, 0.45f); body.style.paddingLeft = body.style.paddingRight = 8; body.style.paddingTop = body.style.paddingBottom = 6;
                         body.selection.isSelectable = true;
                         list.Add(body);
+                        Learn("Learn: " + m.type, "msg:" + m.type);
                     }
                 }
                 else { Section("MESSAGES"); list.Add(L("No interbank message recorded for this transaction (messages exist for a small subset in this release).", 13)); }
             }, err => { list.Clear(); list.Add(L("ENGINE ERROR: " + err, 13, Color.red)); }));
+        }
+
+        // ---------------------------------------------------------------- lessons (KB cards) + glossary
+        void LoadLessons()
+        {
+            try
+            {
+                lessons = JsonUtility.FromJson<LessonsDto>(File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "lessons.json")));
+                foreach (var cs in lessons.cards) cardByKey[cs.key] = cs.items;
+            }
+            catch (Exception e) { Debug.LogError("lessons.json not loaded (run fintwin-game/lessons/build_lessons.py): " + e.Message); }
+        }
+
+        VisualElement CardBox(LessonCard c)
+        {
+            var box = new VisualElement();
+            box.style.backgroundColor = new Color(0.07f, 0.15f, 0.13f); box.style.marginBottom = 6; box.style.marginTop = 2;
+            box.style.paddingLeft = 10; box.style.paddingRight = 8; box.style.paddingTop = 6; box.style.paddingBottom = 6;
+            box.style.borderLeftWidth = 3; box.style.borderLeftColor = new Color(0.3f, 0.85f, 0.6f); box.style.flexShrink = 0;
+            bool term = c.kind != "excerpt";
+            string head = term ? c.term + (string.IsNullOrEmpty(c.expansion) ? "" : " (" + c.expansion + ")") : "From the lesson: " + c.title;
+            box.Add(L(head, 14, new Color(0.75f, 1f, 0.9f), true));
+            if (term)
+            {
+                if (!string.IsNullOrEmpty(c.plain)) box.Add(L(c.plain, 13));
+                if (!string.IsNullOrEmpty(c.biz)) box.Add(L("In business: " + c.biz, 12, new Color(0.8f, 0.88f, 0.95f)));
+                if (!string.IsNullOrEmpty(c.tech)) box.Add(L("Technical: " + c.tech, 12, new Color(0.8f, 0.88f, 0.95f)));
+            }
+            else box.Add(L(c.text, 13));
+            var src = L("Source: RegTech KB " + c.module + " - " + c.moduleTitle + (term ? "" : ", lesson " + c.lesson), 11, new Color(0.5f, 0.7f, 0.62f));
+            src.style.marginTop = 3; box.Add(src);
+            return box;
+        }
+
+        /// A collapsible group of knowledge-base cards for a game concept (level, red flag, typology, rail, message type).
+        void Learn(string title, string key, bool open = false)
+        {
+            if (!cardByKey.TryGetValue(key, out var cs) || cs == null || cs.Length == 0) return;
+            var box = new VisualElement(); box.style.flexShrink = 0;
+            foreach (var c in cs) box.Add(CardBox(c));
+            box.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
+            Button b = null;
+            b = Btn((open ? "- " : "+ ") + title, () =>
+            {
+                bool opening = box.style.display.value == DisplayStyle.None;
+                box.style.display = opening ? DisplayStyle.Flex : DisplayStyle.None;
+                b.text = (opening ? "- " : "+ ") + title;
+            }, new Color(0.07f, 0.2f, 0.16f), new Color(0.7f, 1f, 0.85f));
+            list.Add(b); list.Add(box);
+        }
+
+        void ShowGlossary()
+        {
+            trail.Add(new Crumb { label = "Glossary", show = ShowGlossary }); RenderBar();
+            Header("Glossary", lessons == null ? "Lessons not loaded." : $"{lessons.glossary.Length} terms from the RegTech knowledge base, each with a plain, business and technical explanation. Type to search.");
+            if (lessons == null) return;
+            var tf = new TextField();
+            tf.style.marginBottom = 6; tf.style.flexShrink = 0;
+            var input = tf.Q(className: "unity-base-text-field__input") ?? tf;
+            input.style.backgroundColor = new Color(0.12f, 0.17f, 0.26f); input.style.color = Color.white; input.style.fontSize = 14;
+            input.style.paddingLeft = 8; input.style.paddingTop = 6; input.style.paddingBottom = 6;
+            list.Add(tf);
+            var results = new VisualElement(); results.style.flexShrink = 0; list.Add(results);
+            void Refresh(string q)
+            {
+                results.Clear();
+                q = (q ?? "").Trim().ToLowerInvariant(); int shown = 0, total = 0;
+                foreach (var g in lessons.glossary)
+                {
+                    if (q.Length > 0 && !(g.term.ToLowerInvariant().Contains(q) || (g.expansion ?? "").ToLowerInvariant().Contains(q) || (g.plain ?? "").ToLowerInvariant().Contains(q))) continue;
+                    total++;
+                    if (shown >= 40) continue;
+                    var card = CardBox(g); card.style.display = DisplayStyle.None;
+                    var gg = g; Button btn = null;
+                    btn = Btn(gg.term + (string.IsNullOrEmpty(gg.expansion) ? "" : "  -  " + gg.expansion), () =>
+                    { card.style.display = card.style.display.value == DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None; });
+                    results.Add(btn); results.Add(card); shown++;
+                }
+                results.Insert(0, L(total == 0 ? "No term matches." : $"Showing {shown} of {total} matching terms", 12, new Color(0.6f, 0.7f, 0.85f)));
+            }
+            Refresh("");
+            tf.RegisterValueChangedCallback(e => Refresh(e.newValue));
+        }
+
+        // ---------------------------------------------------------------- coastlines (Natural Earth 110m, public domain) + rail-hop arcs
+        void BuildCoastlines()
+        {
+            CoastDto cd;
+            try { cd = JsonUtility.FromJson<CoastDto>(File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "coastlines.json"))); }
+            catch (Exception e) { Debug.LogError("coastlines.json not loaded (run fintwin-game/geo/build_coastlines.py): " + e.Message); return; }
+            var root = new GameObject("Coastlines").transform;
+            var mat = Mat(new Color(0.35f, 0.78f, 0.62f));
+            foreach (var line in cd.lines)
+            {
+                int n = line.p.Length / 2; if (n < 2) continue;
+                var go = new GameObject("coast"); go.transform.SetParent(root, false);
+                var lr = go.AddComponent<LineRenderer>(); lr.useWorldSpace = true; lr.sharedMaterial = mat;
+                lr.widthMultiplier = 0.025f; lr.positionCount = n; lr.numCornerVertices = 2;
+                lr.startColor = lr.endColor = new Color(0.35f, 0.78f, 0.62f);
+                lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; lr.receiveShadows = false;
+                var pts = new Vector3[n];
+                for (int i = 0; i < n; i++) pts[i] = Dir(line.p[2 * i + 1], line.p[2 * i]) * (GlobeR * 1.004f);
+                lr.SetPositions(pts);
+            }
+        }
+
+        void ClearArcs() { if (arcRoot != null) { Destroy(arcRoot.gameObject); arcRoot = null; } }
+
+        string CountryName(string iso)
+        {
+            if (world != null) foreach (var c in world.countries) if (c.iso2 == iso) return c.name + " (" + iso + ")";
+            return iso;
+        }
+
+        static string BicCountry(string bic) { return bic != null && bic.Length >= 6 ? bic.Substring(4, 2) : ""; }
+
+        void RailHops(TxnDto d)
+        {
+            var chain = d.rail.correspondent_chain; if (string.IsNullOrEmpty(chain)) return;
+            var bics = chain.Split('>');
+            Section($"RAIL HOPS - {bics.Length} banks");
+            for (int i = 0; i < bics.Length; i++)
+            {
+                string role = i == 0 ? "Sender bank" : (i == bics.Length - 1 ? "Receiving bank" : "Correspondent " + i);
+                list.Add(Fact((i + 1) + ". " + role, bics[i] + " - " + CountryName(BicCountry(bics[i]))));
+            }
+            if (d.messages != null)
+                foreach (var m in d.messages) list.Add(Fact("Message, hop " + m.hop, $"{m.type} {m.sender_bic} to {m.receiver_bic}"));
+            if (!string.IsNullOrEmpty(d.rail.uetr)) list.Add(Fact("UETR (tracks the whole chain)", d.rail.uetr));
+            // arcs between consecutive bank countries, lifted above the surface in proportion to their length
+            arcRoot = new GameObject("RailArcs").transform;
+            var mat = Mat(new Color(1f, 0.7f, 0.2f));
+            Vector3 mid = Vector3.zero; int placed = 0;
+            for (int i = 0; i < bics.Length; i++)
+            {
+                if (!markerByIso.TryGetValue(BicCountry(bics[i]), out var tr)) continue;
+                mid += tr.position.normalized; placed++;
+                var hop = new GameObject("hop" + (i + 1)); hop.transform.SetParent(arcRoot, false);
+                var sph = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(sph.GetComponent<Collider>());
+                sph.transform.SetParent(arcRoot, false); sph.transform.position = tr.position.normalized * GlobeR * 1.02f; sph.transform.localScale = Vector3.one * 0.2f;
+                sph.GetComponent<Renderer>().sharedMaterial = mat;
+                if (i == 0) continue;
+                if (!markerByIso.TryGetValue(BicCountry(bics[i - 1]), out var prev)) continue;
+                Vector3 a = prev.position.normalized, b = tr.position.normalized;
+                float ang = Vector3.Angle(a, b); if (ang < 0.5f) continue;
+                var lr = hop.AddComponent<LineRenderer>(); lr.useWorldSpace = true; lr.sharedMaterial = mat; lr.widthMultiplier = 0.05f;
+                lr.startColor = lr.endColor = new Color(1f, 0.7f, 0.2f); lr.numCapVertices = 3;
+                int n = 40; lr.positionCount = n + 1;
+                for (int k = 0; k <= n; k++)
+                {
+                    float t = k / (float)n;
+                    lr.SetPosition(k, Vector3.Slerp(a, b, t).normalized * GlobeR * (1.02f + 0.5f * Mathf.Sin(Mathf.PI * t) * ang / 180f));
+                }
+            }
+            if (placed > 0)
+            {
+                mid.Normalize();
+                tPitch = Mathf.Clamp(Mathf.Asin(mid.y) * Mathf.Rad2Deg, -70f, 70f);
+                tYaw = Mathf.Atan2(-mid.x, mid.z) * Mathf.Rad2Deg;
+                yaw = tYaw + Mathf.DeltaAngle(tYaw, yaw);
+                tDist = 15f;
+            }
         }
 
         void Section(string t)

@@ -19,8 +19,15 @@ namespace Fintwin
     [Serializable] public class AccountDto { public AccountRow account; public KycRow kyc; public TxnRow[] transactions; }
     [Serializable] public class RailRow { public string txn_id, rail, scheme, currency, instructed_amount, fx_eur_per_unit, charge_bearer, uetr, correspondent_chain; }
     [Serializable] public class MessageRow { public string message_id, type, format, sender_bic, receiver_bic, body; public int hop; }
-    [Serializable] public class SchemeRow { public string scheme_id, kind; public string[] red_flags; public int n_txns; public float total_amount; public string start, end; }
+    [Serializable] public class SchemeRow { public string scheme_id, kind, typology; public string[] red_flags; public int n_txns; public float total_amount; public string start, end; }
     [Serializable] public class TxnDto { public TxnRow txn; public RailRow rail; public MessageRow[] messages; public SchemeRow scheme; }
+
+    // lessons.json (generated from the RegTech knowledge base by fintwin-game/lessons/build_lessons.py)
+    [Serializable] public class LessonCard { public string kind, title, text, term, expansion, plain, biz, tech, module, moduleTitle, lesson; public string[] aka; }
+    [Serializable] public class CardSet { public string key; public LessonCard[] items; }
+    [Serializable] public class LessonsDto { public string source; public string[] kbFiles; public CardSet[] cards; public LessonCard[] glossary; }
+    [Serializable] public class CoastLine { public float[] p; }
+    [Serializable] public class CoastDto { public CoastLine[] lines; }
 
     public class FintwinApi : MonoBehaviour
     {

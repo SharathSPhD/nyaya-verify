@@ -137,7 +137,7 @@ def main():
     data = {
         "source": "RegTech knowledge base (content/m01..m14.json), quoted verbatim; module cited on every card.",
         "kbFiles": [f"content/{m}.json" for m in sorted(used_mods)] + ["content/m*.json (glossary: all 14 modules)"],
-        "cards": cards,
+        "cards": [{"key": k, "items": v} for k, v in cards.items()],
         "glossary": sorted(all_gloss.values(), key=lambda g: g["term"].lower()),
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
