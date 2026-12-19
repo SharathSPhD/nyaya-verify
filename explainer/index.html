@@ -217,6 +217,7 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
         <li>No miss and no false alarm across 520 held-out and 198 fresh independently written policies, so the 98% per-class target is met at template level.</li>
         <li>Auditing a rule against past cases catches flawed rules that a plain rule-by-rule check and an Opus judge miss, and found 346 of 350 hidden conditions planted in the new dataset's held-out histories with 0 false alarms (simulated histories).</li>
         <li>The reviewer's worst holes are fixed.</li>
+        <li>Rules built on the shape of the money flow caught evasive laundering that a simple amount rule misses: 528 of 540 on an unseen twin world and 145 of 150 on an independent generator, with 0 false alarms on 848 held-out look-alikes.</li>
         <li>Two further checks (scope of evidence, no doubt to resolve) pass every held-out and fresh policy with no false alarms, though those tests were not blind to them.</li>
         <li>A formal proof checker (antt) entered as a rival and tied on detection. The verifier runs inside LangGraph, CrewAI, the OpenAI Agents SDK, AutoGen, Hermes, the Claude Agent SDK and Claude Code, and an open synthetic dataset exists.</li></ul></div>
     <div class="card" style="border-left:4px solid var(--repair)"><div class="panel-h"><span>Not shown</span></div>
@@ -225,6 +226,7 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
         <li>Better repair from Nyaya-typed feedback.</li>
         <li>Fault types nobody thought of, real analyst prose, real case history.</li>
         <li>That a model-driven agent behaves well in every framework: most framework runs used a scripted model.</li>
+        <li>That graph-shape rules work on real money flows: the results are on synthetic schemes, scheme by scheme, with thresholds set by eye on development data.</li>
         <li>That the verifier catches reworded overclaims: on new wording it caught 1 of 10, the judge 10 of 10. A judge arm is the planned fix.</li></ul></div>
   </div>
   <nav class="toc" aria-label="Sections">
@@ -681,6 +683,17 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
   </div>
   <div class="kid kid-box"><b class="k">For a 10-year-old</b>Instead of using only pretend case files, the team built a tiny pretend world on a computer, with pretend countries, banks, families and a few pretend crooks, and watched what happened. It is like a video game that makes realistic practice exams. It still cannot tell us what happens in the real world.</div>
   <div class="expert x-box"><b class="k">For experts</b>Same schema as finsynth plus <code>source=abm-twin</code>, <code>geo/jurisdictions.csv</code>, <code>graph/ownership.csv</code> and origin and destination country per transaction. The connector change lets fraud geography use a release's own jurisdiction file, which moved impossible_travel from 10 of 20 decided to 20 of 20. Rule baselines still reach near-perfect recall on clean instances, so difficulty comes from sophistication and decoys. Source: twin/README.md and results/fintwin-vet.md (PR #46).</div>
+  <h3 style="margin:26px 0 8px">Catching evasive laundering by the shape of the money</h3>
+  <div class="col"><p>A simple rule says "flag it if the total is at least 50,000". Launderers split, pass through and loop money to dodge exactly that. So the rule pack was given facts about the <em>shape</em> of each scheme, computed only from its raw transactions: how many senders feed one account, how much is forwarded and how fast, the longest loop or chain, border crossings, cash held just under the reporting limit, and how far the price paid is from the benchmark price. One rule per typology then checks those facts. Pick a run.</p></div>
+  <div class="card">
+    <div class="chips" id="gchips" role="group" aria-label="Choose a graph-rule run"></div>
+    <div id="gbars"></div>
+    <p class="small" id="gnote" style="margin:8px 0 0"></p>
+  </div>
+  <p style="margin-top:12px">Try the companion demo, a map of the simulated world with its schemes and timeline: <a href="https://claude.ai/artifact/1LBmbvzNhsjWZhgDoJqa9c">the digital twin demo app</a>.</p>
+  <div class="kid kid-box"><b class="k">For a 10-year-old</b>A crook hides money by passing it along a chain of friends, splitting it into little bits, or running it in a circle. A simple rule only asks "how much?". Our rules ask "what shape does the money make?" Passing it along, circles and many little streams all have shapes, and honest things like payroll or rent have different ones. The shape rules found nearly every crook and almost never blamed an honest family.</div>
+  <div class="note warn"><strong>Honest numbers:</strong> the first run (seed 7) is a development number, because thresholds were set by eye from it. The two fixes after the held-out misses were made on that same held-out data, so 528 of 540 and 145 of 150 are the held-out figures, and 540 and 150 need a third unseen run to confirm. Six schemes are still given the wrong typology (cash commingling read as structuring).</div>
+  <div class="expert x-box"><b class="k">For experts</b>Facts (<code>features/graph.py</code>, scheme-level, no labels or typology fields): fan-in and fan-out width, pass-through ratio and median hold at the busiest pivot, longest cycle, longest chain, border crossings, cash share, cash just below threshold, onward-to-cash ratio, identical and round amount shares, median payment over benchmark unit value, and ownership hops (implemented, no rule uses it yet). Rules in <code>configs/rulesets/aml_graph_rules.yaml</code> are conjunctions of thresholds with priorities; equal-priority disagreement counts as wrong. Twin seed 7: 840 of 840 laundering flagged (828 typed), 0 of 840 look-alikes flagged, naive amount rule 693 and 184. Trade over-invoicing, with no earlier rule, is caught 84 of 84 by price ratio (median 3.8 against 1.03). Seed 11 misses were 12 long-dwell pass-throughs (hold about 700 hours) blocked by an identical-amount guard of 0.2, relaxed to 0.5. The finsynth v0.4 misses were 5 two-collector smurfing fan-ins with width 4 to 5 under a threshold of 6; the guard became 4 because forwarding of at least 85% of the inflow is the deciding fact. Limits: scheme-level, so finding a scheme inside millions of transactions is a separate problem. Evasion level barely changes scheme-level shape, so the simple-rule collapse at high evasion comes from per-transaction rules. finsynth ledgers carry no country columns, so border crossings are 0 and shell layering is not covered there, and its evasion labels are all "none". Source: results/twin-graph-v0.1.md (PRs #60, #64, #66, #70).</div>
   <h3 style="margin:26px 0 8px">Head to head on three open gaps: where a judge wins</h3>
   <div class="col"><p>A Sonnet judge and the verifier were compared on gaps the project had filed. On facts that sit in the record, they tie. On <em>wording</em>, the judge wins clearly.</p></div>
   <div class="card">
@@ -709,6 +722,7 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
       <li><strong>The proof arm ties, by design.</strong> antt encodes the same families, was tuned on development data, was tested on x86-64 only, and its Claude-written statements were piloted on 40 items.</li>
       <li><strong>Framework integrations are mostly plumbing tests.</strong> LangGraph, the OpenAI Agents SDK, AutoGen and CrewAI ran with a scripted model. Hermes exercised the tool path without a model driving it. Only the Claude Agent SDK run used a live model, once, with a flawed first argument that was repaired.</li>
       <li><strong>The dataset is synthetic and the packs cover little of it.</strong> The AML and fraud packs justified 17% and 14% of the dataset's correct decisions, and wording faults such as overclaimed certainty are not caught.</li>
+      <li><strong>The graph rules are young.</strong> Thresholds were set by eye on one simulated release, two fixes were made on held-out data (so a third unseen run is still needed), and the rules work scheme by scheme, not by finding the scheme inside millions of transactions. Six schemes still get the wrong typology.</li>
       <li><strong>Wording is a hole.</strong> The verifier's overclaim check caught 1 of 10 reworded overclaims where a judge caught 10 of 10. Record-based faults tie, so the judge arm is for language.</li>
       <li><strong>The surrounding chain is thin.</strong> The regtech modules and ML tiers are trained on an easy synthetic dataset, the twin is a model of the world and not the world, and the built-in AML and fraud packs decide only a minority of its schemes.</li>
       <li><strong>The upadhi win is simulated.</strong> It depends on case history with a known hidden flaw and tuned tolerances, and a depth-2 decision tree is competitive. The dataset test also uses simulated, single-condition plants and tells the finder which rule decided each case. It has not been tried on real adjudicated cases or on conjunctions.</li>
@@ -721,7 +735,7 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
 
 </main>
 <footer><div class="wrap">
-  Built from <a href="https://github.com/SharathSPhD/nyaya-verify">SharathSPhD/nyaya-verify</a>: docs/SPEC.md, docs/TRIZ.md, results/ reports, and open PR #1 (live Claude evaluation). Findings and results from the project's merged pull requests, including #3 (review), #4 (fix round), #5 and #8 (pivot and round 3), #10, #22 and #29 (platform), #35 (dataset) and #36 (antt arm) #41 (dataset rule audit), #45 (regtech and process map), #46 (digital twin) and #48 (judge head-to-head). The numbers are as reported there on 19 Dec 2026. Numbers are as reported there on 19 Dec 2026.
+  Built from <a href="https://github.com/SharathSPhD/nyaya-verify">SharathSPhD/nyaya-verify</a>: docs/SPEC.md, docs/TRIZ.md, results/ reports, and open PR #1 (live Claude evaluation). Findings and results from the project's merged pull requests, including #3 (review), #4 (fix round), #5 and #8 (pivot and round 3), #10, #22 and #29 (platform), #35 (dataset) and #36 (antt arm) #41 (dataset rule audit), #45 (regtech and process map), #46 (digital twin), #48 (judge head-to-head) and #60, #64, #66 and #70 (graph rules). The numbers are as reported there on 19 Dec 2026. Numbers are as reported there on 19 Dec 2026.
 </div></footer>
 
 <script>
@@ -1003,6 +1017,20 @@ var PIPE=[
   show();
   bars("fsup",[["Nyaya upadhi audit","346 / 350",98.9],["Dataset's reference finder","325 / 350",92.9]]);
 bars("fscov",[["Screening: pack agrees with gold","690 / 817",84.5],["AML: pack agrees with gold","43 / 250",17.2],["Fraud: pack agrees with gold","17 / 120",14.2]]);
+})();
+
+/* ---------- graph rules ---------- */
+(function(){
+  var G=[
+   ["Twin seed 7 (development)",[["Graph rules: laundering flagged","840 / 840",100],["Graph rules: right typology","828 / 840",98.6],["Graph rules: look-alikes flagged","0 / 840",0],["Naive amount rule: laundering flagged","693 / 840",82.5],["Naive amount rule: look-alikes flagged","184 / 840",21.9]],"Development data: thresholds were set by eye from medians on this release, so this is not a held-out number."],
+   ["Twin seed 11, held-out, frozen rules",[["Graph rules: laundering flagged","528 / 540",97.8],["Graph rules: right typology","522 / 540",96.7],["Graph rules: look-alikes flagged","0 / 648",0],["Naive amount rule: laundering flagged","443 / 540",82.0],["Naive amount rule: look-alikes flagged","138 / 648",21.3]],"A different organisation and parameter draw, run once before any change. All 12 misses were pass-throughs with about 700 hours of dwell, blocked by one over-tight guard. After relaxing it: 540 of 540 flagged and 534 typed, with 0 of 648 look-alikes. That fix was made on this data."],
+   ["finsynth v0.3, held-out",[["Graph rules: laundering flagged","150 / 150",100],["Graph rules: look-alikes flagged","0 / 100",0],["Naive amount rule: laundering flagged","150 / 150",100],["Naive amount rule: look-alikes flagged","19 to 32 / 100",25]],"An independent generator with unseen variants (split-hop cycles, long-dwell pass-through). Amounts here are large, so the amount rule catches everything but also flags 19 to 32 of the 100 look-alikes, which makes it uninformative."],
+   ["finsynth v0.4, held-out",[["Graph rules: laundering flagged, before change","145 / 150",96.7],["Graph rules: laundering flagged, after change","150 / 150",100],["Graph rules: look-alikes flagged","0 / 100",0]],"Unseen variants. The 5 misses were smurfing split over two collectors, so the busiest account saw 4 to 5 senders against a threshold of 6. The guard was changed to 4 on this data, so 145 of 150 is the held-out number."]
+  ];
+  var gs=1,gc=$("gchips");
+  function gshow(){var g=G[gs];bars("gbars",g[1]);$("gnote").textContent=g[2];Array.prototype.forEach.call(gc.children,function(b,j){b.setAttribute("aria-pressed",j===gs?"true":"false")})}
+  G.forEach(function(g,i){var b=el("button","chip",g[0]);b.type="button";b.addEventListener("click",function(){gs=i;gshow()});gc.appendChild(b)});
+  gshow();
 })();
 
 /* ---------- chain, h2h ---------- */
