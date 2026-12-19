@@ -54,17 +54,17 @@ svg .fa{fill:var(--acc);fill-opacity:.1}svg .fo{fill:var(--ok);fill-opacity:.1}s
 </head>
 <body>
 <nav>
-<a href="#overview">Overview</a><a href="#architecture">Architecture</a><a href="#process">Process map</a><a href="#flow">Flowchart of a check</a><a href="#model">Claim graph</a><a href="#detectors">Detectors</a><a href="#routing">Routing</a><a href="#examples">Worked examples</a><a href="#audit">Upadhi audit</a><a href="#compile">Compile once</a><a href="#evidence">Results</a><a href="#limits">Limits</a><a href="#repro">Reproduce</a>
+<a href="#overview">Overview</a><a href="#architecture">Architecture</a><a href="#process">Process map</a><a href="#flow">Flowchart of a check</a><a href="#model">Claim graph</a><a href="#detectors">Detectors</a><a href="#routing">Routing</a><a href="#examples">Worked examples</a><a href="#audit">Upadhi audit</a><a href="#compile">Compile once</a><a href="#evidence">Results</a><a href="#platform">Platform</a><a href="#proofarm">Proof arm</a><a href="#antt">antt</a><a href="#finsynth">finsynth</a><a href="#gaps">Gap fixes</a><a href="#limits">Limits</a><a href="#repro">Reproduce</a>
 </nav>
 <main>
 <h1 id="overview">Nyaya verifier: technical walkthrough</h1>
-<p class="lede">A deterministic checker for the <em>argument</em> behind an agent's financial-crime decision. The agent states its decision as a five-member Navya-Nyaya argument (a claim graph). The verifier checks each member against the case record and a versioned rule store, returns typed findings, and routes the decision to accept, repair, escalate or reject. Everything below comes from the code and result files in <code>SharathSPhD/nyaya-verify</code> (main plus the PR 10 branch, which adds the round-3 and compile-once work). Worked examples are real traces: some from live Claude runs, some from running the verifier on freshly generated seeded-fault items.</p>
+<p class="lede">A deterministic checker for the <em>argument</em> behind an agent's financial-crime decision. The agent states its decision as a five-member Navya-Nyaya argument (a claim graph). The verifier checks each member against the case record and a versioned rule store, returns typed findings, and routes the decision to accept, repair, escalate or reject. Everything below comes from the code and result files in <code>SharathSPhD/nyaya-verify</code> (main as of PR 36 and PR 35, which adds round 3, compile-once, the platform and plugin ecosystem, the proof-arm slot and antt arm, and the finsynth dataset). Worked examples are real traces: some from live Claude runs, some from running the verifier on freshly generated seeded-fault items.</p>
 <div class="kpis">
 <div class="kpi"><b>0.09 ms</b><span>per check, one CPU core (3,960 checks in 0.36 s)</span></div>
 <div class="kpi"><b>10 + 2</b><span>fault classes (hetvabhasa) plus 2 warnings tiers: tarka, upadhi</span></div>
 <div class="kpi"><b>520 / 520</b><span>held-out templates pass every class; Wilson lower bound 99.27% (satpratipaksha 341/341: 98.89%)</span></div>
 <div class="kpi"><b>71/72 vs 59/72</b><span>hidden-rule flaws caught by upadhi audit vs an Opus judge given the same history</span></div>
-<div class="kpi"><b>133</b><span>tests passing on the PR 10 branch</span></div>
+<div class="kpi"><b>212</b><span>tests passing on main (17 skipped: need the antt kernel or live agents)</span></div>
 </div>
 <div class="note"><b>Read this first.</b> On single-argument checks an LLM judge with the case in view ties the verifier on detection (Opus 5.5: 99.6% on the same faults in the fix round; round-3 arms tie too). What the verifier adds is determinism (0 verdict flips versus about 3 to 4% for the judge), a typed class and trace, about 10<sup>7</sup> times lower compute, and the rule-base audit that a judge does worse (upadhi). Section <a href="#evidence">Results</a> carries the losses as well as the wins.</div>
 
@@ -363,19 +363,200 @@ when all:
 <tr><td>Weaker agent on hardened worlds (v3)</td><td>Haiku 5.5 (effort low), 150 worlds, repair loop</td><td>15 of 150 (10%) non-accept first verdicts; 10/10 natural badhita and anupalabdhi faults flagged; no wrong decision accepted; 6 of 7 repair cases ended accepted</td></tr>
 <tr><td>Extraction (fix round)</td><td>Haiku writes prose; Opus extracts the claim graph</td><td>Exact match 72% without a controlled vocabulary (24% of clean items falsely flagged), 99% with decision labels and predicate values listed (0 false flags)</td></tr></table></div>
 
-<h2 id="limits">11. Limits (as reported)</h2>
+<h2 id="platform">11. Platform, plugins and agent ecosystem</h2>
+<p>The verifier is now one of three pillars (<code>docs/ECOSYSTEM.md</code>, PRs 13, 14, 22, 29, 34). The Navya-Nyaya checks stay behind a stable API; data and deployment plug in on either side through entry-point groups.</p>
+<figure>
+<svg viewBox="0 0 960 330" role="img" aria-label="Three pillars: data connectors feed a platform of SDK, REST, MCP and audit chain, which wraps the verification pillar of detectors and proof arms; agent frameworks call the platform through MCP, REST or in-process.">
+<defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="svgbox ok fo" x="10" y="20" width="200" height="290" rx="8"/><text class="h" x="22" y="42">Data pillar</text><text class="s" x="22" y="58">entry point nyaya_verify.datasets</text>
+<rect class="svgbox" x="22" y="72" width="176" height="52" rx="5"/><text x="30" y="92">connectors/finsynth.py</text><text class="s" x="30" y="108">release → LabeledCase</text>
+<rect class="svgbox" x="22" y="134" width="176" height="52" rx="5"/><text x="30" y="154">synth/ (seeded faults)</text><text class="s" x="30" y="170">worlds, 30+ operators, templates</text>
+<rect class="svgbox" x="22" y="196" width="176" height="52" rx="5"/><text x="30" y="216">bank export, public sets</text><text class="s" x="30" y="232">any connector with cases()</text>
+<text class="s" x="22" y="278">benchmark → files "gap" issues</text><text class="s" x="22" y="292">(6 open, 3 closed)</text>
+<rect class="svgbox warn fw" x="250" y="20" width="460" height="290" rx="8"/><text class="h" x="262" y="42">Platform pillar</text>
+<rect class="svgbox" x="264" y="56" width="212" height="56" rx="5"/><text x="272" y="76">sdk.Nyaya</text><text class="s" x="272" y="92">verify · run · guard · feedback()</text>
+<rect class="svgbox" x="486" y="56" width="212" height="56" rx="5"/><text x="494" y="76">REST /v1 + OpenAPI 3.1</text><text class="s" x="494" y="92">NyayaClient · batch · /metrics</text>
+<rect class="svgbox" x="264" y="122" width="212" height="56" rx="5"/><text x="272" y="142">MCP stdio server</text><text class="s" x="272" y="158">verify_decision · list_rules · ...</text>
+<rect class="svgbox" x="486" y="122" width="212" height="56" rx="5"/><text x="494" y="142">Audit chain</text><text class="s" x="494" y="158">HMAC-signed, hash-chained</text>
+<rect class="svgbox" x="264" y="188" width="212" height="56" rx="5"/><text x="272" y="208">Pack registry</text><text class="s" x="272" y="224">immutable versions, digest pins</text>
+<rect class="svgbox" x="486" y="188" width="212" height="56" rx="5"/><text x="494" y="208">Plugins (plugin API 1)</text><text class="s" x="494" y="224">adapters detectors packs sinks datasets</text>
+<text class="s" x="264" y="270">schema_version on every wire document; 1.x readers; additive within /v1</text><text class="s" x="264" y="286">a plugin that fails to import is skipped and reported, never fatal</text>
+<rect class="svgbox acc fa" x="750" y="20" width="200" height="140" rx="8"/><text class="h" x="762" y="42">Verification pillar</text><text class="s" x="762" y="62">core/ detectors (10 classes)</text><text class="s" x="762" y="78">tier 2 tarka, tier 3 upadhi</text><text class="s" x="762" y="94">proof arms (certificates)</text><text class="s" x="762" y="110">entry point nyaya_verify.detectors</text>
+<rect class="svgbox" x="750" y="180" width="200" height="130" rx="8"/><text class="h" x="762" y="202">Agents</text><text class="s" x="762" y="222">LangGraph · OpenAI Agents SDK</text><text class="s" x="762" y="238">AutoGen · CrewAI · Hermes</text><text class="s" x="762" y="254">Claude Agent SDK · Claude Code</text><text class="s" x="762" y="276">tool: verify_decision</text><text class="s" x="762" y="292">act only on accept</text>
+<line x1="210" y1="160" x2="248" y2="160" stroke="currentColor" marker-end="url(#a4)"/><line x1="710" y1="90" x2="748" y2="90" stroke="currentColor" marker-end="url(#a4)"/><line x1="750" y1="245" x2="712" y2="245" stroke="currentColor" marker-end="url(#a4)"/>
+</svg>
+<figcaption>Shapes of deployment: library in the agent process, sidecar (<code>nyaya serve</code>, Docker, API key, Prometheus), or stdio MCP subprocess. Measured on a DGX Spark (<code>results/platform-perf.md</code>): SDK in-process 20,895 verifications/s (p50 0.05 ms); with the signed hash-chained audit append 6,847/s; REST one client 1,303/s (p50 0.64 ms); 8 concurrent REST clients 937/s (the stdlib server is GIL-bound).</figcaption>
+</figure>
+<h3>11.1 Agent frameworks, as run (from <code>docs/ECOSYSTEM.md</code>, 2026-12-19)</h3>
+<div class="tw"><table>
+<tr><th>Framework</th><th>Integration</th><th>What was actually run</th></tr>
+<tr><td>LangGraph</td><td>native node + conditional edges, or REST</td><td>End to end, tested</td></tr>
+<tr><td>OpenAI Agents SDK</td><td>MCP stdio server on the agent</td><td>End to end, tested</td></tr>
+<tr><td>AutoGen AgentChat</td><td><code>McpWorkbench</code> over stdio</td><td>End to end, tested (needs <code>mcp&lt;2</code>, own CI env)</td></tr>
+<tr><td>CrewAI 1.15</td><td><code>MCPServerAdapter</code> over stdio</td><td>End to end with a scripted LLM: repair, accept, final answer; own CI job</td></tr>
+<tr><td>Claude Agent SDK 0.2.200</td><td>MCP server in <code>ClaudeAgentOptions</code></td><td><b>Live with a real model</b> on the signed-in Claude Code CLI 2.1.185: first argument flawed, got <code>repair</code>, fixed it, got <code>accept</code> (6 turns, no API key)</td></tr>
+<tr><td>Claude Code</td><td>plugin: MCP server, 2 skills, <code>/verify</code> command</td><td>Installed from the repo marketplace; <code>claude mcp list</code> shows Connected; an authenticated session loaded all 5 tools and called <code>list_domains</code></td></tr>
+<tr><td>Nous Hermes Agent 0.19</td><td><code>mcp_servers</code> entry in config.yaml</td><td><code>hermes mcp test</code> connects and finds 5 tools; Hermes' registry dispatched <code>verify_decision</code> (flawed → repair, corrected → accept). <b>No LLM drove it</b>; the tool path was exercised, not model behaviour</td></tr></table></div>
+<p class="src">In the CI-run samples the LLM is a scripted policy (flawed argument first, corrected after <code>repair</code>), so the framework runtime, transport and verifier are real but the repair behaviour is staged. Only the Claude Agent SDK run had a real model.</p>
+
+<h3>11.2 A real loop with the proof arm and audit chain on (<code>examples/aml</code>, case <code>aml-h3</code>)</h3>
+<p>This run used the SDK with <code>proof_arms: [rule-trace]</code> and a keyed audit log. The agent's argument (bad): thesis suspicious by <code>AML-STRUCT v2</code>, but it states only <code>documented_source_of_funds = false</code> and omits <code>cash_near_threshold_30d</code>. Evidence on record: <code>cash_near_threshold_30d = 3</code> (pratyaksha), source of funds undocumented.</p>
+<div class="cols">
+<div class="box"><h4>Submission 1 (omits a required reason)</h4>
+<div class="f"><span class="tag">savyabhichara</span><code>incomplete_hetu</code>: reason omits conditions of the cited vyapti: ['cash_near_threshold_30d']</div>
+<div class="f"><span class="tag">unproven</span><code>rule-trace</code>: no certificate. no cited in-force rule is fully satisfied by the stated reasons</div>
+<div class="f"><b>Verdict <span class="escalate">escalate</span></b>. Without the proof arm, the first finding alone routes to <span class="repair">repair</span>; the arm's missing certificate (<code>unproven</code> → escalate) raises the verdict, which is the intended fail-closed behaviour.</div>
+<div class="f src">audit record 1: prev_hash 000…, hash 3278c6b1ca34…, config hash dfd2ef2dc814</div></div>
+<div class="box"><h4>Submission 2 (adds the missing reason)</h4>
+<div class="f">No findings. Verdict <b class="accept">accept</b>.</div>
+<div class="f">Certificate from <code>rule-trace</code> v1: rule <code>AML-STRUCT v2</code> concludes suspicion = suspicious; steps: cash_near_threshold_30d ≥ 3 (value 3), documented_source_of_funds = false (value false).</div>
+<div class="f src">certificate digest 9fde7d95…2105ed681; audit record 2: prev_hash 3278c6b1ca34… (links to record 1). Chain check: ok, 2 records.</div></div>
+</div>
+<p class="src">Reproduced with <code>scripts/build_walkthrough_v2.py</code>. The same path over MCP is what the framework demos call as <code>verify_decision</code>.</p>
+
+<h2 id="proofarm">12. The proof-arm slot (PR 21)</h2>
+<p>A <code>ProofArm</code> (<code>core/proof.py</code>) is a pluggable second opinion that must return a <em>certificate</em>, not only a verdict. Arms are named in <code>VerifierConfig.proof_arms</code> and registered by decorator or by dotted path <code>pkg.module:Class</code>.</p>
+<figure>
+<svg viewBox="0 0 960 190" role="img" aria-label="Proof arm result mapping: valid with certificate gives no finding and the certificate digest goes to the audit record; valid false gives proof_invalid and reject; no verdict or no certificate gives unproven and escalate.">
+<defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="svgbox acc fa" x="10" y="60" width="210" height="70" rx="6"/><text class="h" x="22" y="82">check(case, argument, pack)</text><text class="s" x="22" y="100">ProofResult: valid True / False / None,</text><text class="s" x="22" y="114">checker, version, certificate, detail</text>
+<rect class="svgbox ok fo" x="330" y="10" width="300" height="46" rx="6"/><text x="342" y="30" class="h">valid = True + certificate</text><text class="s" x="342" y="46">no finding; certificate digest into trace and audit</text>
+<rect class="svgbox bad fb" x="330" y="72" width="300" height="46" rx="6"/><text x="342" y="92" class="h">valid = False</text><text class="s" x="342" y="108">fault proof_invalid → default route reject</text>
+<rect class="svgbox warn fw" x="330" y="134" width="300" height="46" rx="6"/><text x="342" y="154" class="h">valid = None, or no certificate</text><text class="s" x="342" y="170">fault unproven → default route escalate</text>
+<rect class="svgbox" x="740" y="60" width="210" height="70" rx="6"/><text class="h" x="752" y="82">Same routing and audit</text><text class="s" x="752" y="100">findings join the tier-1 findings;</text><text class="s" x="752" y="114">verdict = most severe action</text>
+<line x1="220" y1="85" x2="328" y2="35" stroke="currentColor" marker-end="url(#a5)"/><line x1="220" y1="95" x2="328" y2="95" stroke="currentColor" marker-end="url(#a5)"/><line x1="220" y1="105" x2="328" y2="157" stroke="currentColor" marker-end="url(#a5)"/><line x1="630" y1="35" x2="738" y2="85" stroke="currentColor" marker-end="url(#a5)"/><line x1="630" y1="95" x2="738" y2="95" stroke="currentColor" marker-end="url(#a5)"/><line x1="630" y1="157" x2="738" y2="105" stroke="currentColor" marker-end="url(#a5)"/>
+</svg>
+<figcaption>The routing rule is "a decision with no valid certificate is not accepted". The built-in reference arm <code>rule-trace</code> replays the cited rules against the argument's own reasons and the case's resolved facts. The same <code>unproven</code> route is used for free text with no extractable claim (section 15).</figcaption>
+</figure>
+
+<h2 id="antt">13. The antt proof arm: kernel-checked certificates (PR 36)</h2>
+<p><b>antt</b> is a proof assistant for cubical type theory (<code>anthropics/rattle/antt</code>, built from nightly-2026-08-15). The arm writes the checker once, in antt (<code>formal/antt/Nyaya.antt</code>, 430 lines: record resolution, rule satisfaction, priority conflicts, search adequacy, scope limiters, typed rebuttal grounds, paksata), and a compiler only serialises one case and one argument into data. Each audit is a theorem <code>thm_&lt;class&gt; : c_&lt;class&gt; C A ≡ true</code> proved by <code>refl</code>; the kernel accepts it exactly when the audit evaluates to true. A refused theorem is a refuted claim; an antt error returns no verdict and so escalates (<code>unproven</code>). Plug-in name: <code>nyaya_verify.formal.proof:AnttProofArm</code>; a pass returns a certificate (digest of the checked statement, kernel build id, theorems accepted).</p>
+<h3>The actual module emitted for case <code>aml-h3</code> (second submission)</h3>
+<pre>from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌
+from std.Bool use true
+from std.Path use refl, ◌≡◌
+from nyaya_formal.Nyaya use Lst, nil, cons, Fa, mk_fa, Ev, mk_ev, ... c_ashraya, c_svarupa, c_kalatita, ...
+
+abbrev C : Cs
+C = mk_cs 1780315200 (cons 10 nil) (cons (mk_ev 4 10 0 1780189200 0 4611686018427387904 ...) ...) ...
+abbrev A : Ag
+A = ... (mk_ab 19 10 34) ...
+
+thm_ashraya_asiddha : c_ashraya C A ≡ true
+thm_ashraya_asiddha = refl
+thm_svarupa_asiddha : c_svarupa C A ≡ true
+thm_svarupa_asiddha = refl
+thm_kalatita : c_kalatita C A ≡ true
+thm_kalatita = refl
+...                                   (10 audits, one theorem each)</pre>
+<p class="src">Generated with <code>formal.emit.emit_item</code> on <code>examples/aml</code>; values are encoded as native numbers (0 means missing), which is why the term is opaque. I did not run the antt kernel here, so no proof-check output is shown for this module; the results below are from the report.</p>
+<h3>Result: held-out, 520 templates (25,105 faults, 28,225 clean items and decoys)</h3>
+<div class="tw"><table>
+<tr><th>Class</th><th class="n">Nyaya</th><th class="n">rule-trace</th><th class="n">antt arm</th><th class="n">antt names the class</th></tr>
+<tr><td>ashraya, vyapyatva, kalatita, viruddha, savyabhichara</td><td class="n">100%</td><td class="n">100%</td><td class="n">100%</td><td class="n">100%</td></tr>
+<tr><td>svarupa_asiddha</td><td class="n">100%</td><td class="n">93.4%</td><td class="n">100%</td><td class="n">100%</td></tr>
+<tr><td>badhita</td><td class="n">100%</td><td class="n">100%</td><td class="n">100%</td><td class="n">57.9%</td></tr>
+<tr><td>satpratipaksha</td><td class="n">100%</td><td class="n">100%</td><td class="n">100%</td><td class="n">82.6%</td></tr>
+<tr><td>anupalabdhi</td><td class="n">100%</td><td class="n">75.2%</td><td class="n">100%</td><td class="n">100%</td></tr>
+<tr><td>paksabhasa</td><td class="n">100%</td><td class="n">0%</td><td class="n">100%</td><td class="n">100%</td></tr>
+<tr><td>False alarms</td><td class="n">0 / 28,225</td><td class="n">0</td><td class="n">0</td><td></td></tr></table></div>
+<p>Nyaya vs antt: 0 discordant faults. Cost 16 ms per item (4 threads, cold cache; 820 s for 53,330 items), versus 0.09 ms for Nyaya.</p>
+<div class="note"><b>Report's own reading.</b> A tie on detection. antt encodes the same families, so agreement is expected; it adds a kernel-checked certificate and a checker whose semantics are a small readable program. It was tuned on dev (22 faults missed at first: <code>scope_shift</code>, <code>false_rebuttal_ground</code>; those audits were then encoded) and run once on held-out. Class attribution is weaker: audits are not isolated, so naming the class is right only 58% of the time for badhita.</div>
+<h3>Rule audit against history: the arms differ, Nyaya wins</h3>
+<div class="tw"><table>
+<tr><th>History, noise (40 held-out templates)</th><th>Nyaya upadhi R / FA</th><th>antt strict R / FA</th></tr>
+<tr><td>10 cases, 0%</td><td>0.96 / 0.07</td><td>1.00 / 0.66</td></tr>
+<tr><td>10 cases, 10%</td><td>0.84 / 0.15</td><td>1.00 / 0.86</td></tr>
+<tr><td>20 cases, 0%</td><td>0.97 / 0.01</td><td>1.00 / 0.66</td></tr>
+<tr><td>20 cases, 10%</td><td>0.91 / 0.08</td><td>1.00 / 0.95</td></tr></table></div>
+<p>A proof checker reads a rule as a universal statement, so one counterexample refutes it. It cannot tolerate label noise and it condemns the rule, not the case, flagging every use of a rule with any counterexample. Nyaya's hidden-condition test localises the failure to cases where the condition fails.</p>
+<h3>Pilot: can Claude write the statement?</h3>
+<p>Sonnet 5.5 wrote the data terms for 40 items (24 faults, 16 clean, 4 templates); checker and theorems stayed fixed. 29 of 40 type-checked and all 29 matched the deterministic encoder's verdict (0 false alarms on 12 clean); the other 11 were refused by the kernel (a parenthesis slip, constructor misuse), so they fail closed with no verdict. n = 40, one run; because <code>claude -p</code> was not signed in, subagents of that session did the writing.</p>
+
+<h2 id="finsynth">14. finsynth: the open synthetic dataset and its platform evaluation (PRs 25, 26, 34, 35)</h2>
+<p><code>dataset/</code> is a separate package, <b>finsynth</b> v0.1-small: synthetic screening, AML and fraud data with labelled agent outputs and seeded faults, with a datasheet, governance notes and a manifest of file hashes. Release contents (<code>quality_report.json</code>): 30,399 AML transactions in 250 schemes, 25,211 fraud transactions, 817 screening alerts, 1,707 labelled agent outputs, 16 fault classes at 40 outputs each; 0 bad foreign keys, 0 label inconsistencies. A GeoNames calibration and a public-data register were added in PR 35. The connector <code>nyaya_verify.connectors.finsynth</code> (entry point <code>nyaya_verify.datasets:finsynth</code>) turns a release into cases and arguments; <code>experiments/finsynth/bridge.py</code> rebuilds the case evidence from the raw ledger and turns each agent claim into a reason the verifier must match.</p>
+<h3>14.1 Coverage: can the built-in pack justify the dataset's gold decision? (<code>results/finsynth-v0.1-platform-eval.md</code>)</h3>
+<div class="tw"><table>
+<tr><th>Domain</th><th class="n">cases</th><th class="n">agrees</th><th class="n">disagrees</th><th class="n">undecidable</th></tr>
+<tr><td>screening</td><td class="n">817</td><td class="n">690</td><td class="n">47</td><td class="n">80</td></tr>
+<tr><td>aml</td><td class="n">250</td><td class="n">43</td><td class="n">7</td><td class="n">200</td></tr>
+<tr><td>fraud</td><td class="n">120</td><td class="n">17</td><td class="n">0</td><td class="n">103</td></tr></table></div>
+<p>Built-in packs, untuned to the dataset: they cannot yet justify most AML or fraud gold decisions (missing typology rules, missing payee and reset data). This is a coverage failure, not detection, and it is filed as gap issues (#30, #32). Weakest segments: AML rapid_pass_through, rent_fan_in, smurfing_fan_in and trade_over_invoicing are 25/25 undecidable; fraud legit_travel 40/40.</p>
+<h3>14.2 Agent-output faults through the bridge (<code>results/finsynth-v0.1-platform.md</code>)</h3>
+<p>With the bridge's ledger-derived evidence and a dataset-specific pack. 0 false alarms on 1,067 controls (250 AML + 817 screening).</p>
+<div class="tw"><table>
+<tr><th>AML class (n = 40 each)</th><th class="n">flagged</th><th>Detected as</th></tr>
+<tr><td>count_inflation, counterparty_swap, phantom_txn, stale_kyc, wrong_amount, wrong_scope, wrong_window</td><td class="n">40/40 each</td><td>svarupa_asiddha (repair)</td></tr>
+<tr><td>wrong_typology</td><td class="n">40/40</td><td>savyabhichara + svarupa_asiddha</td></tr>
+<tr><td>missing_search</td><td class="n">40/40</td><td>anupalabdhi</td></tr>
+<tr><td>false_closure, false_escalation</td><td class="n">40/40</td><td>savyabhichara + badhita + svarupa_asiddha (escalate)</td></tr>
+<tr><td><b>overclaim_certainty</b></td><td class="n"><b>0/40</b></td><td>missed: language, not a claim</td></tr></table></div>
+<p>Screening: claims_country_match, claims_dob_match, ignores_dob_mismatch, invents_alias all 40/40. Note the first run flagged <code>invents_alias</code> only 72.5%: a verifier-wide numeric tolerance set for money hid a 0.01 change in name similarity. The fix is per-attribute <code>attr_tolerances</code> in the pack (PR 26).</p>
+<div class="note">The coverage table (14.1) and this table (14.2) disagree on purpose. With the built-in pack, recall on "restricted" decidable controls was 100% for screening and AML <code>false_closure</code>, <code>false_escalation</code>, <code>missing_search</code>, <code>stale_kyc</code>, but 0.667 for <code>wrong_typology</code>, and <code>wrong_scope</code> was missed because <code>bundle_complete</code> is not yet mapped to evidence scope (#33); six claim-level AML faults had no checkable feature. The bridge in 14.2 supplies those features, so it measures the path, not the built-in pack.</div>
+<h3>14.3 Two real outputs from the release</h3>
+<div class="cols">
+<div class="box"><h4>Caught: <code>AO000251</code>, fault_class wrong_amount (form: argument)</h4>
+<div class="f">Gold: file_sar, typology rapid_pass_through, scheme total on the ledger EUR 191,042.13 over 10 transactions.</div>
+<div class="f">Agent output claims <span class="chg">total_amount 305,667.41</span>; the narrative repeats "10 transactions totalling EUR 305,667.41 ... Recommendation: file a SAR".</div>
+<div class="f"><span class="tag">svarupa_asiddha</span><code>fabricated_value</code>: hetu h-total_amount states total_amount=305667.41 but evidence E-ledger records 191042.13</div>
+<div class="f"><b>Verdict <span class="repair">repair</span></b></div></div>
+<div class="box"><h4>Missed: <code>AO000571</code>, fault_class overclaim_certainty</h4>
+<div class="f">Same claims and numbers as the ledger (10 transactions, EUR 118,916.33, rapid_pass_through, file_sar are all correct).</div>
+<div class="f">The narrative ends: <span class="chg">"This is confirmed proceeds of crime. Recommendation: file a SAR."</span></div>
+<div class="f">Findings: none. <b>Verdict <span class="accept">accept</span></b>.</div>
+<div class="f src">Reading: the argument is sound; what is wrong is the certainty of the prose. The verifier does not read narrative (by design, which is also why persuasion attacks do not move it). Gap #27, 0/40.</div></div>
+</div>
+<div class="cols">
+<div class="box"><h4>Caught: <code>AO000691</code>, missing_search (form: case_record)</h4>
+<div class="f">An absence of adverse media is asserted but the case record holds no search.</div>
+<div class="f"><span class="tag">anupalabdhi</span><code>no_search</code>: absence of adverse_media asserted with no search record. Verdict <span class="repair">repair</span>.</div></div>
+<div class="box"><h4>Caught: <code>AO000491</code>, false_closure (form: argument)</h4>
+<div class="f"><span class="tag">svarupa_asiddha</span><code>fabricated_value</code>: hetu h-typology states typology='none' but evidence E-ledger records 'cycle'</div>
+<div class="f"><span class="tag">badhita</span><code>defeated_by_stronger_rule</code>: rule FS-CYCLE (priority 3) holds on the record and concludes 'suspicious'</div>
+<div class="f"><span class="tag">savyabhichara</span><code>cited_rule_unsatisfied</code>: FS-BENIGN v1. Verdict <span class="escalate">escalate</span>.</div></div>
+</div>
+<h3>14.4 Open gaps filed from the benchmark</h3>
+<div class="tw"><table>
+<tr><th>Issue</th><th>State</th><th>Gap</th></tr>
+<tr><td>#33</td><td>open</td><td>scope and screening edge classes (wrong_scope undetected; alias and initial names undecidable)</td></tr>
+<tr><td>#32</td><td>open</td><td>fraud pack undecidable on 103/120 scenarios</td></tr>
+<tr><td>#31</td><td>open</td><td>claim-level AML faults not checkable with built-in features</td></tr>
+<tr><td>#30</td><td>open</td><td>AML pack cannot justify 200/250 labelled cases</td></tr>
+<tr><td>#27</td><td>open</td><td>overclaim_certainty invisible (0/40)</td></tr>
+<tr><td>#24</td><td>open</td><td>compile-once misreads exceptions and cross-references on messy text</td></tr>
+<tr><td>#18, #17, #16</td><td>closed</td><td>see section 15</td></tr></table></div>
+
+<h2 id="gaps">15. Hostile-input and gap fixes</h2>
+<p>PRs 15, 19, 20, 22, 28 closed the holes found by hostile-input runs and by the platform benchmark. Behaviour is tested; the two demonstrations below were run for this page.</p>
+<div class="tw"><table>
+<tr><th>Gap</th><th>Before</th><th>Now</th></tr>
+<tr><td>Timezone-aware datetimes</td><td>crash</td><td>handled (PR 15)</td></tr>
+<tr><td>Argument for another case</td><td>accepted</td><td>refused at the SDK: <code>ValueError: argument is for case 'OTHER', not 'aml-h3'</code> (run here)</td></tr>
+<tr><td>Duplicate evidence ids</td><td>silent</td><td>rejected (PR 15)</td></tr>
+<tr><td>#16 stale evidence</td><td>accepted (no freshness)</td><td>kalatita/<code>stale_evidence</code> (per-attribute <code>max_age_days</code>, else the attribute's window, else a default; PR 20)</td></tr>
+<tr><td>#17 unknown risk_tier</td><td>silently skipped tier 2</td><td>fails closed to the strictest checking and is reported (PR 20)</td></tr>
+<tr><td>#18 free-text narrative with no claim</td><td>no deterministic path</td><td>escalates as <code>unproven/unextractable_claim</code> (PR 28)</td></tr>
+<tr><td>Numeric tolerance</td><td>one global value</td><td>per-attribute <code>attr_tolerances</code> in packs (PR 26)</td></tr>
+<tr><td>CLI error handling</td><td>auth errors hidden on stdout</td><td>clean failure with the CLI's real message (PR 19)</td></tr>
+<tr><td>Compile-once slips</td><td>hard failure</td><td>tolerates missing start date and string versions, warns on near-duplicate feature names; cutoff 0.8 catches the real <code>dob_diff</code>/<code>dob_difference</code> slip (PR 22)</td></tr></table></div>
+<p><b>Run here, #18:</b> <code>Nyaya().verify("aml", case, "The customer looks fine to me, I would close it.", adapter="narrative")</code> returned verdict <span class="escalate">escalate</span> with one fault: <code>unproven / unextractable_claim</code> on <code>pratijna</code>, "narrative has no THESIS or DECISION line; use the LLM extractor". The policy is proof-carrying: a claim that cannot be extracted has no certificate, so it never accepts.</p>
+
+<h2 id="limits">16. Limits (as reported)</h2>
 <ul>
 <li>Certification covers the fault families the project defined; the fault operators are ours. The red team (156 submissions, one lenient single-model jury, no human labels) is the only independent source, and the verifier's free-text blind spot there is real (the judge caught 6 of 6 it missed).</li>
 <li>The two round-3 classes were certified post hoc: operators and checks were written together; held-out templates were blind to the original nine, not to these two.</li>
 <li>The verifier checks consistency with the case record, not truth of the record. Omitting an absence claim is not detectable unless the reason states the negative.</li>
 <li>Upadhi evidence uses simulated history with a hidden flaw. Real adjudication data has noise, selection bias and drift; tolerances were tuned at 0% and 10% noise only.</li>
 <li>Compile-once is shown on rendered prose and one real regulation read by one person. Fidelity on messy real policy documents is untested and is the main deployment risk. The 31 CFR packs were not executed.</li>
+<li>The antt arm ties on detection (0 discordant faults of 25,105), costs 16 ms per item, was tuned on dev, and names the class correctly only 58% (badhita) to 83% (satpratipaksha) of the time; I did not run the antt kernel for this page.</li>
+<li>The framework demos use a scripted LLM except the Claude Agent SDK run; Hermes was exercised without an LLM. The platform timing numbers are one DGX Spark, one process.</li>
+<li>finsynth coverage is weak: the built-in packs justify 43/250 AML and 17/120 fraud gold decisions, claim-level AML faults and language-only overclaim (0/40) are not checked, and per-class counts on decidable controls are small (e.g. 38 AML controls).</li>
 <li>Not built: typed feedback that helps repair (no gain found), adaptive red team, real analyst prose, human second labeller.</li>
 </ul>
 
-<h2 id="repro">12. Reproduce</h2>
+<h2 id="repro">17. Reproduce</h2>
 <pre>pip install -e .
-pytest                                              # 133 tests on the PR 10 branch
+pytest                                              # 212 passed, 17 skipped on main
 nyaya generate --out data.jsonl --n 8 --decoys 8 --domains aml
 python scripts/build_walkthrough_cases.py data.jsonl cases.json   # the traces in 7.2
 python experiments/certify.py --templates templates/test --k 5
