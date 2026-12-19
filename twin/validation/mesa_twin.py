@@ -24,6 +24,7 @@ DEFAULT_PARAMS = dict(
     migrant_share=0.05, remit_lo=0.07, remit_hi=0.12,
     biz_cash_threshold=0.05, biz_supplier_per_month=2.0, biz_supplier_frac=0.12, biz_sigma=0.7,
     biz_trade_per_month=0.6,
+    dd_share=0.45, card_per_month=4.0, card_ticket_frac=0.012, card_sigma=0.7,
 )
 
 
@@ -74,6 +75,7 @@ class PersonAgent(mesa.Agent):
         self.tenant_of = None
         self.sched: dict = {}                    # day -> {kind: [event times]}, drawn at init (bursty, weekday-weighted)
         self.payees: list = []
+        self.dd: list = []
         self.billdays: list = []
         self.informal = False
         self.migrant_to = None
@@ -92,13 +94,16 @@ class PersonAgent(mesa.Agent):
             m.pay(e.account, p.account, p.income * rng.uniform(0.98, 1.02), "ACH", business=True)
         if self.tenant_of and dom == self.rentday:
             m.pay(p.account, self.tenant_of.account, p.income * rng.uniform(P["rent_lo"], P["rent_hi"]), "ACH", business=True)
-        for b, bd in zip(self.payees, self.billdays):
+        for b, bd, dd in zip(self.payees, self.billdays, self.dd):
             if dom == bd:
-                m.pay(p.account, b.account, lognormal(m.rng, p.income * P["bill_frac"], P["bill_sigma"]), "ACH", business=True)
+                m.pay(p.account, b.account, lognormal(m.rng, p.income * P["bill_frac"], P["bill_sigma"]), "DD" if dd else "ACH", business=True)
         for t in self.sched.get(d, {}).get("p2p", ()):
             q = m.pid[rng.choice(p.contacts)]
             m.pay(p.account, q.account, lognormal(m.rng, p.income * P["p2p_frac"], P["p2p_sigma"]),
                   "wire" if q.country != p.country else "ACH", at=t)
+        for t in self.sched.get(d, {}).get("card", ()):
+            b = m.world._biz_by_c[p.country][int(np.searchsorted(m.cum[p.country], m.rng.random() * m.cum[p.country][-1], side="right"))]
+            m.pay(p.account, b.account, lognormal(m.rng, max(8.0, p.income * P["card_ticket_frac"]), P["card_sigma"]), "card_purchase", at=t)
         for t in self.sched.get(d, {}).get("cash", ()):
             m.pay(p.account, p.account, lognormal(m.rng, p.income * P["cash_frac"], P["cash_sigma"]), "cash_withdrawal", at=t)
         for t in self.sched.get(d, {}).get("informal", ()):
@@ -142,6 +147,7 @@ class TwinModel(mesa.Model):
         self.txns: list = []
         self._today = 0
         P, rng = self.P, self.random
+        self.cum = {c: np.cumsum([b.revenue for b in bz]) for c, bz in world._biz_by_c.items()}
         self.trade_countries = sorted(world._biz_by_c)
         self.trade_w = [self.js[c].trade_gdp * self.js[c].pop ** 0.3 for c in self.trade_countries]
         # agents
@@ -157,6 +163,7 @@ class TwinModel(mesa.Model):
             bz = world._biz_by_c.get(p.country)
             if bz:
                 a.payees = rng.choices(bz, [b.revenue for b in bz], k=rng.randint(P["bills_min"], P["bills_max"]))
+                a.dd = [rng.random() < P["dd_share"] for _ in a.payees]
             fi = self.js[p.country].findex / 100
             a.informal = rng.random() < P["informal_base"] * (1 - fi) * 3
         rc = [(c, self.js[c].remit_gdp * self.js[c].pop ** 0.5) for c in sorted(world._by_c) if self.js[c].income_group != "High income"]
@@ -170,7 +177,8 @@ class TwinModel(mesa.Model):
             p = a.p
             fi = self.js[p.country].findex / 100
             kinds = [("p2p", P["p2p_per_month"] if p.contacts else 0), ("cash", P["cash_base"] + P["cash_exclusion"] * (1 - fi)),
-                     ("informal", P["informal_per_month"] if a.informal else 0)]
+                     ("informal", P["informal_per_month"] if a.informal else 0),
+                     ("card", P["card_per_month"] if (p.card and world._biz_by_c.get(p.country)) else 0)]
             for k, rate in kinds:
                 for t in event_days(self.rng, rate, horizon):
                     a.sched.setdefault(int(t), {}).setdefault(k, []).append(t)

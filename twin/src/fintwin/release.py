@@ -98,12 +98,13 @@ def write_release(w: World, out: Path, per_class: int = 20, require_gate: bool =
         _csv(out / "graph/ownership.csv", w.ownership, source=False)
     for rel, rows in (("banks/banks.csv", w.eco_banks), ("banks/correspondent_relationships.csv", w.eco_corr), ("kyc/customers_kyc.csv", w.eco_kyc),
                       ("kyc/addresses.csv", w.eco_addr), ("corporate/legal_entities.csv", w.eco_entities), ("corporate/ownership_edges.csv", w.eco_edges),
-                      ("corporate/ubo.csv", w.eco_ubo), ("payments/rails.csv", w.eco_rails), ("trade/invoices.csv", w.eco_invoices), ("trade/documents.csv", w.eco_trade_docs)):
+                      ("corporate/ubo.csv", w.eco_ubo), ("payments/rails.csv", w.eco_rails), ("payments/cards.csv", w.eco_cards), ("payments/mandates.csv", w.eco_mandates), ("trade/invoices.csv", w.eco_invoices), ("trade/documents.csv", w.eco_trade_docs)):
         _csv(out / rel, rows)
     rp = w.eco_reporting
     _csv(out / "reporting/tm_alerts.csv", rp["alerts"])
     _csv(out / "reporting/sar.csv", rp["sars"])
     _csv(out / "reporting/ctr.csv", rp["ctrs"])
+    _csv(out / "reporting/scam_reports.csv", rp["scam_reports"])
     _jsonl(out / "messaging/messages.jsonl", w.eco_messages)
     _jsonl(out / "trade/letters_of_credit.jsonl", w.eco_lcs)
     # agent outputs for typologies finsynth's generator supports; twin-only typologies are cases without seeded faults

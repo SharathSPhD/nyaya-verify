@@ -1,6 +1,7 @@
 """World builder + baseline (lawful) economic behaviour of every agent over the simulated period."""
 from __future__ import annotations
 
+import itertools
 import random
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -158,7 +159,13 @@ def build_world(cfg: Config) -> World:
     world._bid = {b.bid: b for b in biz}
     world._by_c = by_c
     world._biz_by_c = biz_by_c
+    world._merchant_cum = {c: list(itertools.accumulate(b.revenue for b in bz)) for c, bz in biz_by_c.items()}
+    world.mandates = []
     return world
+
+
+DD_SHARE = 0.45          # share of recurring bill relationships paid by direct debit (illustrative; SEPA DD ~ 1/3 of EU non-card volume per ECB)
+CARD_PER_MONTH = 4.0     # card purchases per cardholder-month (illustrative)
 
 
 def run_baseline(world: World) -> None:
@@ -201,10 +208,19 @@ def run_baseline(world: World) -> None:
             continue
         payees = rng.choices(bz, [b.revenue for b in bz], k=rng.randint(1, 3))
         for b in payees:
+            dd = rng.random() < DD_SHARE                     # recurring bills run under a direct-debit mandate (debtor-authorised, creditor-initiated)
+            if dd:
+                world.mandates.append({"mandate_id": f"MD{len(world.mandates) + 1:07d}", "debtor_account": p.account, "creditor_account": b.account,
+                                       "country": p.country, "signed_day": -rng.randint(30, 900)})
             for m in range(0, days, 30):
                 d = m + rng.randint(0, 27)
                 if d < days:
-                    led.add(when(d), p.account, b.account, lognormal(rng, p.income * 0.05, 0.5), "ACH")
+                    led.add(when(d), p.account, b.account, lognormal(rng, p.income * 0.05, 0.5), "DD" if dd else "ACH")
+        if p.card:                                           # card purchases at local merchants (acquirer settlement is not modelled; flows are cardholder -> merchant)
+            cum = world._merchant_cum[p.country]
+            for t in event_days(rng, CARD_PER_MONTH, days):
+                b = rng.choices(bz, cum_weights=cum)[0]
+                led.add(t, p.account, b.account, lognormal(rng, max(8.0, p.income * 0.012), 0.7), "card_purchase")
     # peer-to-peer and cash
     for p in persons:
         j = js[p.country]

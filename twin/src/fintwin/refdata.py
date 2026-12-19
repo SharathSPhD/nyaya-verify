@@ -35,3 +35,5 @@ HS = {"090111": ("Coffee, not roasted", 4.5, .25), "740311": ("Refined copper ca
 INCOTERM_TO_FOB = {"EXW": 1.04, "FCA": 1.02, "FOB": 1.0, "CFR": .95, "CIF": .94, "CIP": .94, "DAP": .92, "DPU": .92, "DDP": .88}
 INCOTERM_W = [("FOB", .3), ("CIF", .25), ("CFR", .12), ("EXW", .1), ("FCA", .1), ("DAP", .08), ("DDP", .05)]
 PAY_METHOD_W = [("open_account", .80), ("documentary_credit", .12), ("documentary_collection", .08)]   # M07: ~80% open account
+
+DD_RAIL = {"GB": "BACS_DD", "US": "ACH_DEBIT", "AU": "BECS_DD", "CA": "PAD", "JP": "ZENGINSEN_DD"}   # direct-debit schemes outside SEPA

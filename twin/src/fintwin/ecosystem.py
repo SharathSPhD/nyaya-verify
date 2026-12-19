@@ -15,7 +15,7 @@ from collections import Counter, defaultdict
 
 from . import messages as M
 from .names import _word
-from .refdata import (CLEARING, FX_EUR, HS, INCOTERM_TO_FOB, INCOTERM_W, INSTANT, INSTANT_LIMITS_EUR, PAY_METHOD_W, RTGS, ZERO_DEC, ccy_of)
+from .refdata import (CLEARING, FX_EUR, HS, INCOTERM_TO_FOB, INCOTERM_W, INSTANT, INSTANT_LIMITS_EUR, PAY_METHOD_W, RTGS, ZERO_DEC, DD_RAIL, ccy_of)
 
 _L = "ABCDEFGHJKLMNPQRSTUVWXYZ"
 TRADE_TYPOLOGIES = ("trade_over_invoicing", "trade_under_invoicing", "genuine_trade_payment", "phantom_shipment", "multiple_invoicing")
@@ -223,7 +223,16 @@ def build_payments(w):
         s, d = t["src_account"], t["dst_account"]
         cs, cd = w.acct_country[s], w.acct_country[d]
         eur = t["amount"]
-        if cs == cd:
+        if fmt in ("DD", "card_purchase") and cs == cd:
+            ccy = ccy_of(cs)
+            if fmt == "DD":
+                rail = DD_RAIL.get(cs, "SEPA_DD_CORE" if ccy == "EUR" else "DOMESTIC_ACH_DEBIT")
+                scheme = rail
+            else:
+                rail = _pick(rng, [("CARD_VISA", .55), ("CARD_MASTERCARD", .40), ("CARD_LOCAL", .05)])
+                scheme = rail
+            cb = ""
+        elif cs == cd:
             ccy = ccy_of(cs)
             if fmt == "wire" and (cs in RTGS or cs in {"DE", "FR", "NL", "IT", "ES", "AT", "BE", "IE", "PT", "FI"}) and eur >= 250_000:
                 rail = RTGS.get(cs, "T2")
@@ -368,8 +377,37 @@ def build_ecosystem(w):
     build_ownership(w)
     finish_kyc(w)
     build_payments(w)
+    build_cards_mandates(w)
     build_trade(w)
     return w
+
+
+def build_cards_mandates(w):
+    """Card register (issuer BIN, network) and direct-debit mandates (creditor identifier, scheme). Derived from the ledger's DD and card flows."""
+    rng = _rng(w, "cards")
+    rail_of = {r["txn_id"]: r["rail"] for r in w.eco_rails}
+    cust_of = {a["account_id"]: a["customer_id"] for a in w.led.accounts}
+    bank_of = {a["account_id"]: w._bank_by_id[a["bank_id"]] for a in w.led.accounts}
+    net_by_acct = {}
+    for t in w.led.txns:
+        if t["payment_format"] == "card_purchase":
+            net_by_acct.setdefault(t["src_account"], Counter())[rail_of[t["txn_id"]]] += 1
+    cards = []
+    for p in w.persons:
+        if not p.card:
+            continue
+        net = net_by_acct[p.account].most_common(1)[0][0] if p.account in net_by_acct else "CARD_VISA"
+        cards.append({"card_id": p.card, "customer_id": cust_of[p.account], "account_id": p.account, "network": net, "issuer_bic": bank_of[p.account]["bic"],
+                      "bin": f"{(4 if net == 'CARD_VISA' else 5):d}{rng.randrange(10**5):05d}", "expiry": f"{rng.randint(2027, 2031)}-{rng.randint(1, 12):02d}"})
+    first_dd = {}
+    for t in w.led.txns:
+        if t["payment_format"] == "DD":
+            first_dd.setdefault((t["src_account"], t["dst_account"]), t["txn_id"])
+    mand = []
+    for m in w.mandates:
+        tid = first_dd.get((m["debtor_account"], m["creditor_account"]))
+        mand.append({**m, "scheme": rail_of[tid] if tid else "", "creditor_id": f"CI{zlib.crc32(m['creditor_account'].encode()) % 10**8:08d}", "sequence": "RCUR", "active": 1 if tid else 0})
+    w.eco_cards, w.eco_mandates = cards, mand
 
 
 def checks(w) -> dict:
@@ -410,12 +448,19 @@ def checks(w) -> dict:
     for r in w.eco_rails:
         if r["txn_id"] not in tids or r["instructed_amount"] <= 0:
             v["rail_row"] += 1
+    dd_pairs = {(m["debtor_account"], m["creditor_account"]) for m in w.eco_mandates if m["active"]}
+    for t in w.led.txns:
+        if t["payment_format"] == "DD" and (t["src_account"], t["dst_account"]) not in dd_pairs:
+            v["dd_without_mandate"] += 1
+    for c in w.eco_cards:
+        if c["network"] not in ("CARD_VISA", "CARD_MASTERCARD", "CARD_LOCAL"):
+            v["card_network"] += 1
     for i in w.eco_invoices:
         if abs(i["quantity_kg"] * i["unit_price_usd_per_kg"] - i["invoice_value_usd"]) > 0.01 * i["invoice_value_usd"] + 1:
             v["invoice_arithmetic"] += 1
     return {"violations": dict(v), "total_violations": sum(v.values()), "trade_price_rule": trade_price_rule(w),
             "counts": {"banks": len(w.eco_banks), "correspondent_relationships": len(w.eco_corr), "addresses": len(w.eco_addr), "kyc": len(w.eco_kyc),
-                       "legal_entities": len(w.eco_entities), "ownership_edges": len(w.eco_edges), "ubo_rows": len(w.eco_ubo), "rail_rows": len(w.eco_rails),
+                       "legal_entities": len(w.eco_entities), "ownership_edges": len(w.eco_edges), "ubo_rows": len(w.eco_ubo), "rail_rows": len(w.eco_rails), "cards": len(w.eco_cards), "dd_mandates": len(w.eco_mandates),
                        "messages": len(w.eco_messages), "invoices": len(w.eco_invoices), "letters_of_credit": len(w.eco_lcs)},
             "rails": dict(Counter(r["rail"] for r in w.eco_rails).most_common()), "risk_ratings": dict(Counter(r["risk_rating"] for r in w.eco_kyc))}
 

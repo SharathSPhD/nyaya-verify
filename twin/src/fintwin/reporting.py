@@ -14,6 +14,8 @@ from .model import EPOCH, THRESHOLD
 P_FILE_IF_LAUNDERING = 0.80        # analyst files a SAR on an alert that is truly part of a laundering scheme
 P_FILE_IF_BENIGN = 0.03            # ... and on a benign alert (defensive filing and mistakes)
 SUPPRESS_DAYS = 30
+P_VICTIM_REPORTS = 0.60            # share of APP-scam victims who report to their bank (illustrative; many victims never do)
+REIMBURSE_CAP_EUR = 100_000.0
 
 
 def _d(ts: str) -> float:
@@ -134,7 +136,25 @@ def run(w) -> dict:
                         "total_amount": round(tot, 2), "n_txns": len(tids), "txn_ids": ";".join(tids), "due_on": _date(day + 15)})
     for a in alerts:
         a.pop("_day", None)
-    return {"alerts": sorted(alerts, key=lambda a: a["alert_id"]), "sars": sars, "ctrs": ctr}
+    # authorised-push-payment scam reports: victims of a mule_app_scam scheme report with probability P_VICTIM_REPORTS after a delay; the victim bank sends a recall
+    # (camt.056, reason FRAD) and applies the reimbursement rule (illustrative: full refund up to REIMBURSE_CAP_EUR within 5 business days, as in the UK PSR regime)
+    scam_reports = []
+    txn_by_id = {t["txn_id"]: t for t in w.led.txns}
+    for sc in sorted((x for x in w.led.schemes if x["typology"] == "mule_app_scam"), key=lambda x: x["scheme_id"]):
+        mule = sc["facts"].get("subject")
+        for tid in sc["txn_ids"]:
+            t = txn_by_id[tid]
+            if t["dst_account"] != mule or t["src_account"] == mule:
+                continue
+            if rng.random() >= P_VICTIM_REPORTS:
+                continue
+            rep_day = int(_d(t["ts"])) + rng.randint(1, 14)
+            amt = t["amount"]
+            refund = min(amt, REIMBURSE_CAP_EUR)
+            scam_reports.append({"report_id": f"SR{len(scam_reports) + 1:06d}", "txn_id": tid, "victim_customer_id": cust_of[t["src_account"]], "reported_on": _date(rep_day),
+                                 "amount": amt, "recall_message": "camt.056/FRAD", "reimbursed_amount": round(refund, 2), "reimbursed_on": _date(rep_day + 7),
+                                 "scheme_id": sc["scheme_id"]})
+    return {"alerts": sorted(alerts, key=lambda a: a["alert_id"]), "sars": sars, "ctrs": ctr, "scam_reports": scam_reports}
 
 
 def summary(w, rep: dict) -> dict:
@@ -151,4 +171,4 @@ def summary(w, rep: dict) -> dict:
         cov[typ] = {"alerted": round(sum(x in alerted for x in ss) / len(ss), 3) if ss else None, "sar_filed": round(sum(x in sarred for x in ss) / len(ss), 3) if ss else None}
     late = sum(1 for s in rep["sars"] if (datetime.strptime(s["filed_on"], "%Y-%m-%d") - datetime.strptime(s["detected_on"], "%Y-%m-%d")).days > s["deadline_days"])
     return {"alerts_by_scenario": dict(sc), "alert_to_sar_ratio": round(len(files) / max(1, len(rep["alerts"])), 4), "sars": len(rep["sars"]), "ctrs": len(rep["ctrs"]),
-            "late_sars": late, "typology_coverage": cov, "analyst_model": {"p_file_if_laundering": P_FILE_IF_LAUNDERING, "p_file_if_benign": P_FILE_IF_BENIGN}}
+            "late_sars": late, "scam_reports": len(rep.get("scam_reports", [])), "typology_coverage": cov, "analyst_model": {"p_file_if_laundering": P_FILE_IF_LAUNDERING, "p_file_if_benign": P_FILE_IF_BENIGN}}

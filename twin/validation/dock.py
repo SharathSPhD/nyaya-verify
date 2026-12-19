@@ -19,7 +19,7 @@ from mesa_twin import TwinModel  # noqa: E402
 from fintwin.calibrate import BENFORD, gini, spearman  # noqa: E402
 from fintwin.world import Config, build_world, run_baseline  # noqa: E402
 
-FORMATS = ["ACH", "wire", "cash_deposit", "cash_withdrawal"]
+FORMATS = ["ACH", "DD", "wire", "card_purchase", "cash_deposit", "cash_withdrawal"]
 
 
 def rows_custom(w):

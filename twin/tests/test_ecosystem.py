@@ -126,3 +126,31 @@ def test_sar_ctr_rules(w):
     assert s["late_sars"] == 0
     assert all(a["disposition"] in ("sar_filed", "closed_no_action", "closed_edd_requested") for a in rep["alerts"])
     assert 0 <= s["alert_to_sar_ratio"] <= 1
+
+
+def test_direct_debit_and_cards_in_ledger():
+    w = build(config_for("tiny", seed=7))
+    fmts = {t["payment_format"] for t in w.led.txns}
+    assert {"DD", "card_purchase"} <= fmts
+    rails = {r["txn_id"]: r["rail"] for r in w.eco_rails}
+    assert all(rails[t["txn_id"]].startswith("CARD_") for t in w.led.txns if t["payment_format"] == "card_purchase")
+    assert all("DD" in rails[t["txn_id"]] or "DEBIT" in rails[t["txn_id"]] or rails[t["txn_id"]] in ("BACS_DD", "PAD") for t in w.led.txns if t["payment_format"] == "DD")
+    assert w.eco_mandates and w.eco_cards
+    assert checks_ok(w)
+
+
+def checks_ok(w):
+    from fintwin import ecosystem
+    return ecosystem.checks(w)["total_violations"] == 0
+
+
+def test_app_scam_reports_are_victim_payments_within_cap():
+    from fintwin import reporting
+    w = build(config_for("tiny", seed=7))
+    rp = reporting.run(w)
+    tx = {t["txn_id"]: t for t in w.led.txns}
+    for r in rp["scam_reports"]:
+        t = tx[r["txn_id"]]
+        assert t["label"] == 1 and t["typology"] == "mule_app_scam"
+        assert 0 < r["reimbursed_amount"] <= min(t["amount"], reporting.REIMBURSE_CAP_EUR) + 0.01
+        assert r["reported_on"] > t["ts"][:10]
