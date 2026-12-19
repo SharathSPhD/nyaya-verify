@@ -134,3 +134,32 @@ def test_extended_variants_present_and_consistent():
     for r in faults.produce(random.Random(5), led, 4):
         o = oracle.verify(r, ix, sch)
         assert (not o) if r["fault_class"] is None else (r["fault_class"] in o)
+
+
+def test_external_saml_d_loader_writes_unlabelled_ledger(tmp_path):
+    from finsynth import external
+    src = tmp_path / "s.csv"
+    src.write_text("Time,Date,Sender_account,Receiver_account,Amount,Payment_currency,Received_currency,Sender_bank_location,Receiver_bank_location,Payment_type,Is_laundering,Laundering_type\n"
+                   "10:00:00,2022-10-07,1,2,100.5,UK pounds,UK pounds,UK,UK,ACH,0,Normal_Fan_In\n"
+                   "10:05:00,2022-10-07,2,3,95.0,UK pounds,UK pounds,UK,UK,ACH,1,Cycle\n"
+                   "10:06:00,2022-10-07,3,1,90.0,UK pounds,UK pounds,UK,UK,ACH,1,Bipartite\n")
+    out = tmp_path / "o"
+    r = external.saml_d(src, out)
+    assert r == {"txns": 3, "laundering_txns": 2, "accounts": 3, "laundering_accounts": 3}
+    header = (out / "transactions.csv").read_text().splitlines()[0]
+    assert "label" not in header and "typology" not in header and "scheme" not in header
+    lab = (out / "labels" / "transactions_labels.csv").read_text()
+    assert "cycle" in lab and "saml:bipartite" in lab and "Normal_Fan_In" in lab
+
+
+def test_external_amlworld_loader_maps_patterns(tmp_path):
+    from finsynth import external
+    t = tmp_path / "t.csv"
+    t.write_text("Timestamp,From Bank,Account,To Bank,Account,Amount Received,Receiving Currency,Amount Paid,Payment Currency,Payment Format,Is Laundering\n"
+                 "2022/09/01 00:20,10,A1,20,B1,50.0,US Dollar,50.0,US Dollar,ACH,1\n"
+                 "2022/09/01 00:21,10,A9,20,B9,5.0,US Dollar,5.0,US Dollar,ACH,0\n")
+    pt = tmp_path / "p.txt"
+    pt.write_text("BEGIN LAUNDERING ATTEMPT - FAN-OUT:  Max 2-degree Fan-Out\n2022/09/01 00:20,10,A1,20,B1,50.0,US Dollar,50.0,US Dollar,ACH,1\nEND LAUNDERING ATTEMPT - FAN-OUT\n")
+    r = external.amlworld(t, pt, tmp_path / "o")
+    assert r["laundering_txns"] == 1 and r["pattern_rows"] == 1
+    assert "fan_out_layering" in (tmp_path / "o" / "labels" / "transactions_labels.csv").read_text()
