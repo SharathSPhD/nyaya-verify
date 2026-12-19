@@ -200,3 +200,12 @@ def test_drill_down_endpoints_and_full_rail_message_coverage():
     assert drill.bank(w, a["bank"]["bic"])["accounts"] >= 1
     assert drill.country(w, t["src_country"])["banks"]
     assert drill.account(w, "nope") is None
+
+
+def test_scheme_edges_link_to_transactions():
+    from fintwin import views
+    from fintwin.release import build, config_for
+    w = build(config_for("tiny", seed=7))
+    g = views.scheme_graph(w, w.led.schemes[0]["scheme_id"])
+    ids = {t["txn_id"] for t in w.led.txns}
+    assert g["edges"] and all(e["txn_id"] in ids for e in g["edges"])

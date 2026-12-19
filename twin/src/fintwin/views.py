@@ -96,7 +96,7 @@ def scheme_graph(w, scheme_id: str) -> dict | None:
     seg = {a["account_id"]: a["segment"] for a in w.led.accounts}
     nodes = [{"id": a, "country": w.acct_country.get(a), "segment": seg.get(a), "role": ("subject" if a == s["facts"].get("subject") else
              "beneficiary" if a == s["facts"].get("beneficiary") else "other")} for a in s["accounts"]]
-    edges = [{"src": ix[t]["src_account"], "dst": ix[t]["dst_account"], "amount": ix[t]["amount"], "ts": ix[t]["ts"],
+    edges = [{"txn_id": t, "src": ix[t]["src_account"], "dst": ix[t]["dst_account"], "amount": ix[t]["amount"], "ts": ix[t]["ts"],
               "format": ix[t]["payment_format"]} for t in s["txn_ids"] if ix[t]["src_account"] != ix[t]["dst_account"]]
     cust = set(own.values())
     ownership = [o for o in w.ownership if o["owned"] in cust or o["owner"] in cust]
