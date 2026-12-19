@@ -195,10 +195,11 @@ def compile_policy(policy_text: str, name: str, llm: Callable[[str], str]) -> tu
     m = re.search(r"```(?:ya?ml)?\s*\n(.*?)```", raw, re.DOTALL)
     text = m.group(1) if m else raw
     try:
-        pack = DomainPack.model_validate(yaml.safe_load(text))
+        draft, notes = normalize_draft(yaml.safe_load(text))
+        pack = DomainPack.model_validate(draft)
     except Exception as e:
         raise ValueError(f"compiled output is not a valid pack: {e}") from e
-    return pack, lint_pack(pack), text
+    return pack, notes + lint_pack(pack) + similar_attrs(pack), text
 
 
 def cli_llm(cmd: str = "claude -p", timeout: int = 300) -> Callable[[str], str]:
