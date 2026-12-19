@@ -83,7 +83,7 @@ def rule_baseline(led) -> dict:
         hit = sum(1 for s in ss if set(s["accounts"]) & flagged.get(typ, set()))
         res[typ] = {"schemes": len(ss), "recall": round(hit / len(ss), 3) if ss else None, "rule": "implemented" if typ != "trade_over_invoicing" else "none (needs goods-price data)"}
     by_var: dict = {}
-    for typ, rule in (("cycle", "cycle"), ("rapid_pass_through", "rapid_pass_through")):
+    for typ, rule in (("cycle", "cycle"), ("rapid_pass_through", "rapid_pass_through"), ("structuring", "structuring"), ("smurfing_fan_in", "smurfing_fan_in")):
         for s_ in (x for x in schemes if x["typology"] == typ and "variant" in x):
             k = f"{typ}/{s_['variant']}/{s_['evasion']}"
             d = by_var.setdefault(k, [0, 0]); d[0] += 1; d[1] += bool(set(s_["accounts"]) & flagged.get(rule, set()))
