@@ -107,3 +107,17 @@ def screening_argument(rec: dict, case: Case) -> Argument:
                     hetu=hetu, udaharana=[RuleRef(rule_id="FS-DOB-MATCH" if match else "FS-DOB-NONMATCH",
                                                   version=1)],
                     nigamana=Nigamana(decision=out["disposition"]), narrative=out["narrative"])
+
+
+def aml_pack_for(ledger: "AmlLedger"):
+    """AML pack with one decisive rule per laundering typology present in the ledger (twin has 10)."""
+    import yaml
+
+    from nyaya_verify.core.pack import DomainPack
+    base = yaml.safe_load((Path(__file__).parent / "aml.yaml").read_text())
+    typs = sorted({s["typology"] for s in ledger.schemes.values() if s["kind"] == "laundering"})
+    rules = [{"id": f"FS-{t.upper()}", "version": 1, "kind": "vyapti", "priority": 3,
+              "effective_from": "2025-01-01", "conclusion": {"predicate": "suspicion", "value": "suspicious"},
+              "when": {"all": [{"attr": "typology", "op": "eq", "value": t}]}} for t in typs]
+    rules.append(base["rules"][-1])
+    return DomainPack.model_validate({**base, "rules": rules})

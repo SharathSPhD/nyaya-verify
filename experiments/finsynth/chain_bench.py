@@ -34,8 +34,9 @@ cfgp = Path(__file__).parents[2] / "configs" / "regtech.yaml"
 entries = D.load_watchlist(root)
 rt_rules = RegTech.from_config(cfgp, entries=entries)
 rt_ml = RegTech.from_config(cfgp, entries=entries, models_dir=models)
+led = B.AmlLedger(root)
 ver = {"screening": Verifier(DomainPack.from_yaml(HERE / "screening.yaml"), VerifierConfig()),
-       "aml": Verifier(DomainPack.from_yaml(HERE / "aml.yaml"), VerifierConfig())}
+       "aml": Verifier(B.aml_pack_for(led), VerifierConfig())}
 
 
 def prf(pred, gold):
@@ -86,7 +87,6 @@ S = {"1 software rules alone": prf(s_rules, gold), "2 rules + ML": prf(s_ml, gol
 SA = {k: verifier_stats(v) for k, v in agents.items()}
 
 # ------------------------------------------------------------------------------------ AML
-led = B.AmlLedger(root)
 rows, labels, ids, alerts_all = D.aml_training(root)
 ml = MLTier.load(models / "aml.json")
 rowby = dict(zip(ids, rows))
@@ -98,7 +98,10 @@ for al in alerts_all:
 TYP = {"structuring": "structuring", "fan_in": "smurfing_fan_in", "fan_out": "fan_out_layering",
        "layering_chain": "fan_out_layering", "round_trip": "cycle", "pass_through": "rapid_pass_through",
        "profile_mismatch": "trade_over_invoicing"}
+TYP_EXTRA = {"shell_layering": "layering_chain", "mule_app_scam": "fan_in",
+             "cash_commingling": "profile_mismatch"}   # documented guesses; see gap issues
 gold, a_rules, a_ml = [], [], []
+by_typ = defaultdict(lambda: [0, 0, 0])      # n, rules flagged, rules+ML flagged
 agents = {"naive": [], "regtech": []}
 typ_ok = [0, 0]
 for sid, s in led.schemes.items():
@@ -107,6 +110,10 @@ for sid, s in led.schemes.items():
     scen = scen_by.get(subj, set())
     fl_r = bool(scen)
     fl_m = fl_r or (subj in rowby and ml.score(rowby[subj]) >= 0.5)
+    bt = by_typ[("L " if g else "decoy ") + s["typology"]]
+    bt[0] += 1
+    bt[1] += fl_r
+    bt[2] += fl_m
     gold.append(g)
     a_rules.append(fl_r)
     a_ml.append(fl_m)
@@ -150,6 +157,10 @@ for dom, st, ag, extra in (("Screening (alert disposition)", S, SA, ""),
         L.append(f"| {k} | {v['decision_acc']:.1%} | {v['wrong_decisions']} | {v['wrong_flagged']} | "
                  f"{v['right_decisions']} | {v['right_flagged']} | {v['verdicts']} |")
     L += ["", extra, ""]
+    if dom.startswith("AML"):
+        L += ["| scheme (L = laundering) | n | rules flag | rules+ML flag |", "|---|---|---|---|"]
+        L += [f"| {k} | {n} | {r} ({r / n:.0%}) | {m} ({m / n:.0%}) |" for k, (n, r, m) in sorted(by_typ.items())]
+        L += [""]
 out = "\n".join(L)
 print(out)
 if len(sys.argv) > 2:
