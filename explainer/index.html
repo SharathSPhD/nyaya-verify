@@ -224,7 +224,8 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
         <li>Better detection than a plain rule check or an Opus judge on a single argument. They tie.</li>
         <li>Better repair from Nyaya-typed feedback.</li>
         <li>Fault types nobody thought of, real analyst prose, real case history.</li>
-        <li>That a model-driven agent behaves well in every framework: most framework runs used a scripted model.</li></ul></div>
+        <li>That a model-driven agent behaves well in every framework: most framework runs used a scripted model.</li>
+        <li>That the verifier catches reworded overclaims: on new wording it caught 1 of 10, the judge 10 of 10. A judge arm is the planned fix.</li></ul></div>
   </div>
   <nav class="toc" aria-label="Sections">
     <a href="#why">1 · Right answer, wrong reason</a>
@@ -238,7 +239,8 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
     <a href="#helps">9 · Where Nyaya wins and ties</a>
     <a href="#antt">10 · A proof checker as rival</a>
     <a href="#platform">11 · Plugging it into agents, and the data</a>
-    <a href="#limits">12 · What is not shown</a>
+    <a href="#ecosystem">12 · The whole chain, a digital twin, a judge arm</a>
+    <a href="#limits">13 · What is not shown</a>
   </nav>
 </div></header>
 
@@ -651,8 +653,48 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
   <p class="small">Sources: docs/ECOSYSTEM.md (PRs #13, #21, #22, #29); results/finsynth-v0.1-platform-eval.md and finsynth-v0.1-platform.md; dataset/README.md (PRs #25, #26, #34, #35). All merged on 19 Dec 2026.</p>
 </section>
 
-<section id="limits">
+<section id="ecosystem">
   <div class="sec-n">12</div>
+  <h2>The whole chain, a digital twin, and a rival judge arm</h2>
+  <div class="col"><p>The verifier is the last link in a chain. Before it, ordinary software and machine learning screen the data and raise alerts, then an AI agent writes the decision. Tap a layer to see what it does in a sanctions-screening example.</p></div>
+  <div class="chain" id="lay" role="group" aria-label="Layers of the chain"></div>
+  <div class="card" id="laybody" aria-live="polite"></div>
+  <div class="kid kid-box"><b class="k">For a 10-year-old</b>Think of a school quiz. Someone collects the questions (data). A calculator does the sums (software). A smart guesser makes predictions (machine learning). A helper robot writes the answer with its reasons (the AI agent). And our strict teacher checks the reasons last. Each step only reads what the one before it handed over, so you can swap any step for a different one.</div>
+  <div class="expert x-box"><b class="k">For experts: the layers</b>
+    <div class="scroll"><table>
+      <thead><tr><th>Layer</th><th>Contents</th><th>Contract</th></tr></thead>
+      <tbody>
+      <tr><td>1 Data</td><td>finsynth release, ABM twin API, or a bank export</td><td>dataset connector, finsynth CSV schema</td></tr>
+      <tr><td>2 Software</td><td>Screening: Levenshtein and Damerau, Jaro-Winkler, token-set, n-gram, Soundex, Metaphone, Double Metaphone subset, Cyrillic and Greek transliteration. AML: structuring, pass-through, fan-in and fan-out, velocity, profile mismatch, round trips, layering chains, PageRank. Fraud: velocity, amount, new device or country, impossible travel, shared-device rings</td><td>typed outcomes with rule ids, component scores, transaction ids</td></tr>
+      <tr><td>3 ML</td><td>Per module: logistic, depth-1 boosted trees, robust anomaly, trained on finsynth, saved as JSON, combined with the rule score</td><td><code>MLTier.score(row)</code>; external models plug in</td></tr>
+      <tr><td>4 AI</td><td>Agents call the modules as tools and cite evidence ids</td><td>REST <code>/v1/regtech/*</code>, MCP <code>regtech_*</code></td></tr>
+      <tr><td>5 Verification</td><td>Argument checked against case record and pack</td><td>accept, repair, escalate or reject, plus a hash-chained audit</td></tr>
+      </tbody></table></div>
+    Regtech outputs become evidence with ids <code>RT-SCR</code>, <code>RT-AML</code>, <code>RT-FRD</code> and facts prefixed <code>rt_</code>, so existing packs are unaffected until a pack adopts one. A test shows regtech evidence never changes the verdict of a sound argument. Verifier findings become labelled gaps; regtech false positives and misses feed back into layer 2 and 3 and new typologies in layer 1.</div>
+  <div class="note warn"><strong>Read with care:</strong> the dataset is easy. Fraud scores AUC 1.0 and screening 0.999 on held-out rows, so those numbers show an easy dataset, not production-grade models. AML is the informative module: the ML tier scores AUC about 0.96 against 0.72 for "any rule fired". In screening, the ML tier's gain is cutting false positives, not discovery, because every alert is already a near-name candidate. No real watch lists are bundled, no Arabic, Chinese or Indic transliteration is built, and Double Metaphone is a subset.</div>
+  <h3 style="margin:26px 0 8px">A digital twin of the financial world</h3>
+  <div class="col"><p>A second route to data is <em>fintwin</em>, an agent-based simulation. It models 209 jurisdictions using World Bank statistics, banks, people whose incomes follow each country's inequality, businesses, employers, landlords, remittances and criminal organisations of varying sophistication. Sanctions lists enter only as OFAC <em>aggregates</em>; no personal names are stored. It produces labelled data in the same format as finsynth, with 10 laundering typologies (four new, including shell layering, mule app scams, sanctions evasion through hidden ownership and cash commingling), 7 look-alike decoys, card fraud with real geography, and sanctions-screening matches against namesakes. It has a REST API and a map frontend, and the platform reads it through a dataset connector.</p></div>
+  <div class="grid g3" style="margin-top:14px">
+    <div class="card"><h3>Release gate</h3><p style="margin:6px 0 0;font-size:.93rem">A release is rejected unless the integrity checks, an identifier scan and an oracle all pass. The vetted small release: 0 violations, 0 oracle disagreements in 866 outputs, 10 of 10 calibration checks against open statistics (inequality, income against GDP, Benford, prevalence and others).</p></div>
+    <div class="card"><h3>What the packs can decide</h3><p style="margin:6px 0 0;font-size:.93rem">Same story as finsynth: the built-in AML pack can decide only a minority of twin schemes, and fraud look-alikes are mostly undecidable. A gap issue was filed. Screening typos, aliases, reorderings and transliterations are fully decided.</p></div>
+    <div class="card"><h3>Weak spots</h3><p style="margin:6px 0 0;font-size:.93rem">In the vetting run, invented aliases were flagged only 45% of the time and false closures 50%. No demographic attributes are modelled, so the EU AI Act's bias-examination duty is not yet satisfied. Heavy runs on larger hardware are not done.</p></div>
+  </div>
+  <div class="kid kid-box"><b class="k">For a 10-year-old</b>Instead of using only pretend case files, the team built a tiny pretend world on a computer, with pretend countries, banks, families and a few pretend crooks, and watched what happened. It is like a video game that makes realistic practice exams. It still cannot tell us what happens in the real world.</div>
+  <div class="expert x-box"><b class="k">For experts</b>Same schema as finsynth plus <code>source=abm-twin</code>, <code>geo/jurisdictions.csv</code>, <code>graph/ownership.csv</code> and origin and destination country per transaction. The connector change lets fraud geography use a release's own jurisdiction file, which moved impossible_travel from 10 of 20 decided to 20 of 20. Rule baselines still reach near-perfect recall on clean instances, so difficulty comes from sophistication and decoys. Source: twin/README.md and results/fintwin-vet.md (PR #46).</div>
+  <h3 style="margin:26px 0 8px">Head to head on three open gaps: where a judge wins</h3>
+  <div class="col"><p>A Sonnet judge and the verifier were compared on gaps the project had filed. On facts that sit in the record, they tie. On <em>wording</em>, the judge wins clearly.</p></div>
+  <div class="card">
+    <div class="chips" id="h2hchips" role="group" aria-label="Choose a comparison"></div>
+    <div id="h2hbars"></div>
+    <p class="small" id="h2hnote" style="margin:8px 0 0"></p>
+  </div>
+  <div class="note"><strong>What the project decided:</strong> keep the word list only as a cheap pre-filter, and send claims that exist only in narrative to a judge through the same plug-in slot the proof arm uses. The judge's verdict plus a digest becomes the certificate, and an unproven claim escalates. That arm is planned and not built, so verifier-first routing cost is still unmeasured.</div>
+  <div class="kid kid-box"><b class="k">For a 10-year-old</b>If the robot says "this is definitely a crime!" with big words, our teacher only knew three scary phrases and missed nearly all new ways of saying it. A smart chatbot understood them all. So we will let the chatbot read the words and keep the teacher for the facts.</div>
+  <div class="expert x-box"><b class="k">For experts</b>The overclaim lexicon was co-designed on the dataset's three phrases (10 of 10) and fails on ten new paraphrases (1 of 10, 0 false alarms on ten hedged controls). Single run, single model (Sonnet 5.5 through <code>claude -p</code>, 4 batched calls), n of 10 to 30 per row. The stale-evidence faults are synthetic (evidence aged 900 days against a 365-day limit) and the judge was told the freshness limit. The finsynth cases had no ledger, so the judge could read the same fields the verifier uses. The compile-once test used grammar-rendered v0.2 policies, so its 32 of 32 is an upper bound and does not reproduce the dropped-exception failure seen on real messy text; it needs policies re-authored by an LLM. Sources: results/h2h-gaps-report.md (PR #48), docs/PROCESS_MAP.md and docs/REGTECH_RESEARCH.md (PR #45).</div>
+</section>
+
+<section id="limits">
+  <div class="sec-n">13</div>
   <h2>What is not shown yet</h2>
   <div class="col">
     <ul class="limits">
@@ -667,6 +709,8 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
       <li><strong>The proof arm ties, by design.</strong> antt encodes the same families, was tuned on development data, was tested on x86-64 only, and its Claude-written statements were piloted on 40 items.</li>
       <li><strong>Framework integrations are mostly plumbing tests.</strong> LangGraph, the OpenAI Agents SDK, AutoGen and CrewAI ran with a scripted model. Hermes exercised the tool path without a model driving it. Only the Claude Agent SDK run used a live model, once, with a flawed first argument that was repaired.</li>
       <li><strong>The dataset is synthetic and the packs cover little of it.</strong> The AML and fraud packs justified 17% and 14% of the dataset's correct decisions, and wording faults such as overclaimed certainty are not caught.</li>
+      <li><strong>Wording is a hole.</strong> The verifier's overclaim check caught 1 of 10 reworded overclaims where a judge caught 10 of 10. Record-based faults tie, so the judge arm is for language.</li>
+      <li><strong>The surrounding chain is thin.</strong> The regtech modules and ML tiers are trained on an easy synthetic dataset, the twin is a model of the world and not the world, and the built-in AML and fraud packs decide only a minority of its schemes.</li>
       <li><strong>The upadhi win is simulated.</strong> It depends on case history with a known hidden flaw and tuned tolerances, and a depth-2 decision tree is competitive. The dataset test also uses simulated, single-condition plants and tells the finder which rule decided each case. It has not been tried on real adjudicated cases or on conjunctions.</li>
       <li><strong>It checks reasoning against the record, not the record against reality.</strong> If the case file itself is wrong, a perfectly consistent argument passes.</li>
       <li><strong>No real bank data and no analyst study.</strong> Nothing here measures analyst workload, repair-loop usefulness or cost in production.</li>
@@ -677,7 +721,7 @@ footer{padding:36px 0 60px;color:var(--muted);font-size:.9rem}
 
 </main>
 <footer><div class="wrap">
-  Built from <a href="https://github.com/SharathSPhD/nyaya-verify">SharathSPhD/nyaya-verify</a>: docs/SPEC.md, docs/TRIZ.md, results/ reports, and open PR #1 (live Claude evaluation). Findings and results from the project's merged pull requests, including #3 (review), #4 (fix round), #5 and #8 (pivot and round 3), #10, #22 and #29 (platform), #35 (dataset) and #36 (antt arm) and #41 (dataset rule audit). The numbers are as reported there on 19 Dec 2026. Numbers are as reported there on 19 Dec 2026.
+  Built from <a href="https://github.com/SharathSPhD/nyaya-verify">SharathSPhD/nyaya-verify</a>: docs/SPEC.md, docs/TRIZ.md, results/ reports, and open PR #1 (live Claude evaluation). Findings and results from the project's merged pull requests, including #3 (review), #4 (fix round), #5 and #8 (pivot and round 3), #10, #22 and #29 (platform), #35 (dataset) and #36 (antt arm) #41 (dataset rule audit), #45 (regtech and process map), #46 (digital twin) and #48 (judge head-to-head). The numbers are as reported there on 19 Dec 2026. Numbers are as reported there on 19 Dec 2026.
 </div></footer>
 
 <script>
@@ -959,6 +1003,32 @@ var PIPE=[
   show();
   bars("fsup",[["Nyaya upadhi audit","346 / 350",98.9],["Dataset's reference finder","325 / 350",92.9]]);
 bars("fscov",[["Screening: pack agrees with gold","690 / 817",84.5],["AML: pack agrees with gold","43 / 250",17.2],["Fraud: pack agrees with gold","17 / 120",14.2]]);
+})();
+
+/* ---------- chain, h2h ---------- */
+(function(){
+  var L=[
+   ["Data","finsynth, the digital twin, or a bank feed","A customer record arrives: a name, a date of birth, a country, and a transaction history."],
+   ["Software","Fuzzy matching, AML scenarios, fraud rules","A screening module returns ranked name hits with component scores (edit distance, Jaro-Winkler, phonetic codes, transliteration) and the matched alias. No model inside."],
+   ["ML","Scoring and anomaly models","A trained model scores each hit and can clear a weak review-band hit, cutting false positives."],
+   ["AI agent","An LLM in any framework","The agent reads the hits and evidence, decides to clear, escalate or file, and writes its five-part argument citing evidence ids."],
+   ["Verifier","The Nyaya checks","The argument is tested against the case record and policy. Stale, contradicted or absent evidence, or an unsearched negative, becomes a typed finding. Regtech evidence never changes the verdict of a sound argument."]
+  ];
+  var sel=0,c=$("lay");
+  function show(){Array.prototype.forEach.call(c.children,function(b,j){b.setAttribute("aria-pressed",j===sel?"true":"false")});
+    $("laybody").innerHTML='<div class="mono small">Layer '+(sel+1)+' of 5 · '+L[sel][1]+'</div><h3 style="margin:4px 0 6px">'+L[sel][0]+'</h3><p style="margin:0">'+L[sel][2]+'</p>'}
+  L.forEach(function(l,i){var b=el("button","",'<b>'+(i+1)+'. '+l[0]+'</b><span>'+l[1].split(",")[0]+'</span>');b.type="button";b.addEventListener("click",function(){sel=i;show()});c.appendChild(b)});
+  show();
+  var H=[
+   ["Stale evidence",[["Nyaya verifier","12 / 12",100],["Sonnet judge","12 / 12",100]],"12 faults and 12 controls, both with 0 false alarms. Evidence aged 900 days against a 365-day limit, and the judge was told the limit. A tie, with the verifier in microseconds."],
+   ["Dataset faults",[["Nyaya: stale KYC and missing search","30 / 30",100],["Sonnet judge: same","30 / 30",100]],"15 of each fault type and 30 controls, 0 false alarms for both. The verifier scored 40 of 40 on the full benchmark. There was no ledger, so the judge read the same fields."],
+   ["Overclaim, dataset wording",[["Nyaya verifier","10 / 10",100],["Sonnet judge","10 / 10",100]],"The word list was built on exactly these three phrases, so it is no surprise it catches them."],
+   ["Overclaim, reworded",[["Nyaya verifier","1 / 10",10],["Sonnet judge","10 / 10",100]],"Ten new paraphrases written by the research thread, with ten hedged controls. Neither raised a false alarm. The judge reads meaning; the word list does not."]
+  ];
+  var hs=3,hc=$("h2hchips");
+  function hshow(){var h=H[hs];bars("h2hbars",h[1]);$("h2hnote").textContent=h[2];Array.prototype.forEach.call(hc.children,function(b,j){b.setAttribute("aria-pressed",j===hs?"true":"false")})}
+  H.forEach(function(h,i){var b=el("button","chip",h[0]);b.type="button";b.addEventListener("click",function(){hs=i;hshow()});hc.appendChild(b)});
+  hshow();
 })();
 
 /* ---------- bars ---------- */
