@@ -106,7 +106,7 @@ def build_kyc(w):
                          "channel": rng.choices(["branch", "online", "agent"], [0.35, 0.55, 0.10])[0], "_score": score, "high_risk_sector": 0, "foreign_ubo": 0})
     for b in w.businesses:
         cid = cust_of[b.account]
-        shared_p = 0.55 if b.shell else 0.04
+        shared_p = 0.40 if b.shell else 0.15            # virtual offices and formation-agent addresses are common among lawful small firms too
         a = address(b.country, shared_p)
         w._addr[cid] = a
         addr_rows.append({"customer_id": cid, **a})
@@ -151,7 +151,8 @@ def build_ownership(w):
                 le = f"LE{n_le:07d}"
                 hc = b.country if rng.random() < 0.65 else rng.choice(sorted(c for c in w.js if w.js[c].hub or w.js[c].tier != "A"))
                 ent_rows.append({"entity_id": le, "type": "holding_company", "country": hc, "has_account": 0})
-                edge_rows.append({"owner": le, "owned": tgt, "share": round(share if d == 0 else 1.0, 4), "kind": "company"})
+                stake = rng.choice([1.0, 0.9, 0.8, 0.6])           # a holding rarely owns exactly 100% of the next layer; fractional stakes make the share product non-trivial
+                edge_rows.append({"owner": le, "owned": tgt, "share": stake, "kind": "company"})
                 tgt = le
             owners = [("person", person().pid, 0.6), ("person", person(rng.choice([b.country, hc])).pid, 0.4)]
             for kind, pid, s in owners:
@@ -249,8 +250,8 @@ def build_payments(w):
             scheme = rail
         else:
             ccy = ccy_of(cs) if ccy_of(cs) in CLEARING else ("USD" if ccy_of(cs) not in ("EUR",) else "EUR")
-            if ccy_of(cs) == "EUR" and ccy_of(cd) == "EUR" and fmt != "wire":
-                rail, scheme = "SEPA_SCT", "SEPA_SCT"
+            if ccy_of(cs) == "EUR" and ccy_of(cd) == "EUR":                  # intra-euro-area credit transfers settle through SEPA or T2, not Swift correspondents
+                rail, scheme = ("T2", "T2") if (fmt == "wire" and eur >= 250_000) else ("SEPA_SCT", "SEPA_SCT")
             else:
                 rail = "SWIFT_COVER" if rng.random() < 0.4 else "SWIFT_SERIAL"
                 scheme = "SWIFT_CBPR+"
@@ -327,8 +328,6 @@ def build_trade(w):
             continue
         sb = biz_acct.get(t["src_account"])
         s = sch_of.get(t["txn_id"])
-        if s and s["typology"] not in TRADE_TYPOLOGIES:
-            continue
         if not sb or sb.sector != "import_export" or t["dst_account"] not in biz_acct:
             continue
         pair = (t["src_account"], t["dst_account"])
@@ -447,6 +446,7 @@ def checks(w) -> dict:
         if e["basis"] == "ownership_gt_25pct" and e["effective_pct"] <= 25:
             v["ubo_threshold"] += 1
     tids = {t["txn_id"] for t in w.led.txns}
+    rails_by_tx = {r["txn_id"]: r for r in w.eco_rails}
     for r in w.eco_rails:
         if r["txn_id"] not in tids or r["instructed_amount"] <= 0:
             v["rail_row"] += 1
@@ -463,12 +463,25 @@ def checks(w) -> dict:
     for r in w.eco_returns:
         if r["txn_id"] not in tids or r["amount"] <= 0:
             v["dd_return_row"] += 1
+    acct_c = w.acct_country
+    for t in w.led.txns:
+        r = rails_by_tx.get(t["txn_id"])
+        if not r:
+            continue
+        if r["rail"] in ("RTP", "FEDNOW", "FPS", "UPI") and t["amount"] > INSTANT_LIMITS_EUR[r["rail"]] + 1:
+            v["instant_rail_over_limit"] += 1
+        if r["rail"] in ("SEPA_SCT", "SEPA_SCT_INST") and not (ccy_of(acct_c[t["src_account"]]) == "EUR" and ccy_of(acct_c[t["dst_account"]]) == "EUR"):
+            v["sepa_outside_euro_area"] += 1
+        if r["rail"].startswith("SWIFT") and acct_c[t["src_account"]] == acct_c[t["dst_account"]]:
+            v["swift_domestic"] += 1
+        if r["rail"].startswith("CARD_") != (t["payment_format"] == "card_purchase"):
+            v["card_rail_mismatch"] += 1
     for i in w.eco_invoices:
         if abs(i["quantity_kg"] * i["unit_price_usd_per_kg"] - i["invoice_value_usd"]) > 0.01 * i["invoice_value_usd"] + 1:
             v["invoice_arithmetic"] += 1
     return {"violations": dict(v), "total_violations": sum(v.values()), "trade_price_rule": trade_price_rule(w),
             "counts": {"banks": len(w.eco_banks), "correspondent_relationships": len(w.eco_corr), "addresses": len(w.eco_addr), "kyc": len(w.eco_kyc),
-                       "legal_entities": len(w.eco_entities), "ownership_edges": len(w.eco_edges), "ubo_rows": len(w.eco_ubo), "rail_rows": len(w.eco_rails), "cards": len(w.eco_cards), "statements": len(w.eco_statements), "balances": w.eco_balances, "dd_mandates": len(w.eco_mandates),
+                       "legal_entities": len(w.eco_entities), "ownership_edges": len(w.eco_edges), "ubo_rows": len(w.eco_ubo), "rail_rows": len(w.eco_rails), "cards": len(w.eco_cards), "statements": len(w.eco_statements), "balances": w.eco_balances, "label_audit": label_audit(w), "dd_mandates": len(w.eco_mandates),
                        "messages": len(w.eco_messages), "invoices": len(w.eco_invoices), "letters_of_credit": len(w.eco_lcs)},
             "rails": dict(Counter(r["rail"] for r in w.eco_rails).most_common()), "risk_ratings": dict(Counter(r["risk_rating"] for r in w.eco_kyc))}
 
@@ -476,6 +489,37 @@ def checks(w) -> dict:
 def _imo_ok(imo: str) -> bool:
     n = imo[3:]
     return len(n) == 7 and n.isdigit() and sum(int(x) * k for x, k in zip(n[:6], range(7, 1, -1))) % 10 == int(n[6])
+
+
+def _wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    if n == 0:
+        return (0.0, 1.0)
+    p = k / n
+    den = 1 + z * z / n
+    c = p + z * z / (2 * n)
+    r = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+    return ((c - r) / den, (c + r) / den)
+
+
+def label_audit(w) -> dict:
+    """Where an ecosystem attribute still differs by crime label (a possible proxy). Reported, not hidden: shared registered address is a deliberate red flag
+    and shells only exist through crime, so the address rate differs by label by construction; invoices are produced for every import/export wire."""
+    in_crime = {a for s in w.led.schemes if s["kind"] == "laundering" for a in s["accounts"]}
+    cust_of = {a["account_id"]: a["customer_id"] for a in w.led.accounts}
+    sh = defaultdict(lambda: [0, 0])
+    for b in w.businesses:
+        k = "crime_account" if b.account in in_crime else "other"
+        sh[k][0] += w._addr[cust_of[b.account]]["shared_registered_address"]
+        sh[k][1] += 1
+    inv_tx = {i["txn_id"] for i in w.eco_invoices}
+    biz = {b.account for b in w.businesses if b.sector == "import_export"}
+    cov = defaultdict(lambda: [0, 0])
+    for t in w.led.txns:
+        if t["payment_format"] == "wire" and t["src_account"] in biz and t["dst_account"] in {b.account for b in w.businesses}:
+            k = "crime_txn" if t["label"] == 1 else "other"
+            cov[k][0] += t["txn_id"] in inv_tx
+            cov[k][1] += 1
+    return {"shared_address_rate": {k: round(a / n, 3) if n else None for k, (a, n) in sh.items()}, "invoice_coverage_import_export_wires": {k: round(a / n, 3) if n else None for k, (a, n) in cov.items()}}
 
 
 def trade_price_rule(w) -> dict:
@@ -513,6 +557,7 @@ def trade_price_rule(w) -> dict:
     for typ, (h, n) in sorted(hits.items()):
         out[f"{typ}_recall"] = round(h / n, 3)
         out[f"{typ}_n"] = n
+        out[f"{typ}_recall_wilson95"] = [round(x, 3) for x in _wilson(h, n)]
     out["false_alert_rate_other_invoices"] = round(fp / (fp + tn), 4) if fp + tn else None
     out["other_n"] = fp + tn
     return out

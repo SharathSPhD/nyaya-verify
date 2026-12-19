@@ -25,3 +25,10 @@ Everything above the line "Typologies" is checked in the release gate (`ecosyste
 - Balances, direct-debit returns (AM04, pacs.004) and card chargebacks: derived replay of the ledger (`statements.py`), opening balance two to three months of income, illustrative chargeback rate 0.6%. Not a behavioural constraint.
 - Statements: camt.053 (ISO 20022 banks) and MT940 (others), one per account and 30-day period, parsed back and reconciled in the release gate.
 - Adaptive crime: `validation/adaptive.py`, a Mesa arms race (learning organisations, responsive monitor) with stated-assumption detection probabilities. It shows the mechanism and is NOT calibrated and NOT yet wired into ledger generation, so the shipped crime is still scripted injection.
+
+## Review round on PR 99 (addressed in PR 104)
+- Label proxies: shared registered address was 0.55 for shells vs 0.04 otherwise; now 0.40 vs 0.15, and `quality_report.ecosystem.label_audit` reports the remaining difference by label (shells exist only through crime, so some gap stays by construction). Invoices are now created for every import/export wire, not only trade typologies.
+- UBO check now compares against an independent path enumeration, and holding stakes are fractional (1.0, 0.9, 0.8, 0.6), so share products are exercised.
+- Rails checks added to the gate: instant-rail limits, SEPA only inside the euro area, no Swift for domestic payments, card rail only for card purchases. Intra-euro-area wires now use SEPA or T2 instead of Swift correspondents.
+- Trade price recall now reports Wilson 95% intervals. The price rule is a robust log-z test on a lognormal fair price, so its recall is partly circular; read it as a pipeline check, not as evidence about real TBML detection.
+- Not changed: tail-gate envelopes remain in-sample (documented in VALIDATION.md), FX, addresses and risk rating still have no external check, and the MT103 name wrapping truncates long names.
