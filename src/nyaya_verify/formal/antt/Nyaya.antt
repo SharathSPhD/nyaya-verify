@@ -1,0 +1,381 @@
+-- Proof-carrying audit of an agent's argument, as an AnTT program (nyaya-verify formal arm).
+-- Everything below is fixed; a compiler only serialises one case and one argument into data.
+-- Encodings: every value is a native number. 0 means "missing" (no fact has the value 0).
+-- A theorem `T ≡ true` is accepted by `antt check` exactly when the kernel evaluates T to true.
+from Prim.Native.Nat use ℕ, zero, suc, ◌-◌
+from std.Bool use Bool, true, false, ◌&&◌, ◌||◌, not
+from native.Bool use leb, ltb, eqb
+
+pub data Lst (A : Type 0) : Type 0 where
+  nil : Lst A
+  cons : A → Lst A → Lst A
+
+-- attribute, value
+pub data Fa : Type 0 where
+  mk_fa : ℕ → ℕ → Fa
+
+-- id, subject, rank (0 = strongest pramana), observed, valid_from, valid_to, facts
+pub data Ev : Type 0 where
+  mk_ev : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Lst Fa → Ev
+
+pub data Cand : Type 0 where
+  none : Cand
+  some : Ev → Cand
+
+-- attribute, op (0 eq 1 ne 2 gt 3 ge 4 lt 5 le), value  |  attribute, allowed values
+pub data Cnd : Type 0 where
+  mk_cnd : ℕ → ℕ → ℕ → Cnd
+  mk_cin : ℕ → Lst ℕ → Cnd
+
+-- id, version, kind (0 vyapti, 1 indicator), priority, effective_from, effective_to, predicate, value, conditions
+pub data Rl : Type 0 where
+  mk_rl : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Lst Cnd → Rl
+
+-- id, subject, attribute, value, evidence refs
+pub data Ht : Type 0 where
+  mk_ht : ℕ → ℕ → ℕ → ℕ → Lst ℕ → Ht
+
+-- pratiyogin, subject, search id (0 = none)
+pub data Ab : Type 0 where
+  mk_ab : ℕ → ℕ → ℕ → Ab
+
+-- id, pratiyogin, window_from, window_to, variants, sources
+pub data Sr : Type 0 where
+  mk_sr : ℕ → ℕ → ℕ → ℕ → ℕ → Lst ℕ → Sr
+
+-- pratiyogin, required variants, window seconds, required sources
+pub data Rq : Type 0 where
+  mk_rq : ℕ → ℕ → ℕ → Lst ℕ → Rq
+
+-- the argument: subject, predicate, value, decision, hetus, cited rules (id, version), absence claims
+pub data Ag : Type 0 where
+  mk_ag : ℕ → ℕ → ℕ → ℕ → Lst Ht → Lst Fa → Lst Ab → Ag
+
+abbrev pub ite : Bool → ℕ → ℕ → ℕ
+ite true x y = x
+ite false x y = y
+
+abbrev pub all : {A : Type 0} → (A → Bool) → Lst A → Bool
+all p nil = true
+all p (cons x xs) = p x && all p xs
+
+abbrev pub any : {A : Type 0} → (A → Bool) → Lst A → Bool
+any p nil = false
+any p (cons x xs) = p x || any p xs
+
+abbrev pub mem : ℕ → Lst ℕ → Bool
+mem x nil = false
+mem x (cons y ys) = eqb x y || mem x ys
+
+abbrev pub nonempty : {A : Type 0} → Lst A → Bool
+nonempty nil = false
+nonempty (cons x xs) = true
+
+abbrev pub subset : Lst ℕ → Lst ℕ → Bool
+subset nil ys = true
+subset (cons x xs) ys = mem x ys && subset xs ys
+
+abbrev pub get : ℕ → Lst Fa → ℕ
+get a nil = zero
+get a (cons (mk_fa b v) rest) = ite (eqb a b) v (get a rest)
+
+abbrev pub ev_id : Ev → ℕ
+ev_id (mk_ev i s r o f u fs) = i
+abbrev pub ev_subj : Ev → ℕ
+ev_subj (mk_ev i s r o f u fs) = s
+abbrev pub ev_rank : Ev → ℕ
+ev_rank (mk_ev i s r o f u fs) = r
+abbrev pub ev_obs : Ev → ℕ
+ev_obs (mk_ev i s r o f u fs) = o
+abbrev pub ev_facts : Ev → Lst Fa
+ev_facts (mk_ev i s r o f u fs) = fs
+abbrev pub valid_at : ℕ → Ev → Bool
+valid_at t (mk_ev i s r o f u fs) = leb o t && leb f t && leb t u
+
+-- e1 beats e2: stronger pramana, else later observation, else smaller id (REQ-F1)
+abbrev pub beats : Ev → Ev → Bool
+beats e1 e2 = ltb (ev_rank e1) (ev_rank e2)
+  || (eqb (ev_rank e1) (ev_rank e2)
+      && (ltb (ev_obs e2) (ev_obs e1) || (eqb (ev_obs e1) (ev_obs e2) && ltb (ev_id e1) (ev_id e2))))
+
+abbrev pub has : ℕ → Ev → Bool
+has a e = not (eqb (get a (ev_facts e)) zero)
+
+-- evidence that speaks to (subject, attribute) and is valid at t
+abbrev pub speaks : ℕ → ℕ → ℕ → Ev → Bool
+speaks t s a e = valid_at t e && eqb (ev_subj e) s && has a e
+
+abbrev pub better : Ev → Cand → Cand
+better e none = some e
+better e (some w) = ite3 (beats e w) (some e) (some w)
+  where
+    ite3 : Bool → Cand → Cand → Cand
+    ite3 true x y = x
+    ite3 false x y = y
+
+abbrev pub winner : ℕ → ℕ → ℕ → Lst Ev → Cand
+winner t s a nil = none
+winner t s a (cons e rest) = step (speaks t s a e) e (winner t s a rest)
+  where
+    step : Bool → Ev → Cand → Cand
+    step true e c = better e c
+    step false e c = c
+
+abbrev pub val_of : ℕ → Cand → ℕ
+val_of a none = zero
+val_of a (some e) = get a (ev_facts e)
+
+-- value of (subject, attribute) in the record at decision time t; 0 when nothing valid speaks
+abbrev pub rec : ℕ → ℕ → ℕ → Lst Ev → ℕ
+rec t s a es = val_of a (winner t s a es)
+
+-- a second, equally strong and equally recent, valid source that disagrees (REQ-F4)
+abbrev pub contested : ℕ → ℕ → ℕ → Lst Ev → Bool
+contested t s a es = any (λ e. speaks t s a e && tied e (winner t s a es) && not (eqb (get a (ev_facts e)) (rec t s a es))) es
+  where
+    tied : Ev → Cand → Bool
+    tied e none = false
+    tied e (some w) = eqb (ev_rank e) (ev_rank w) && eqb (ev_obs e) (ev_obs w)
+
+-- condition test
+abbrev pub test : ℕ → ℕ → ℕ → Bool
+test zero x v = eqb x v
+test (suc zero) x v = not (eqb x v)
+test (suc (suc zero)) x v = ltb v x
+test (suc (suc (suc zero))) x v = leb v x
+test (suc (suc (suc (suc zero)))) x v = ltb x v
+test op x v = leb x v
+
+-- ---------------------------------------------------------------------------------------------
+-- the case: decision time, entities, evidence, rules, absence requirements, searches,
+-- decision for escalation, decision the table expects for the thesis (0 = none), encoding of `true`
+pub data Cs : Type 0 where
+  mk_cs : ℕ → Lst ℕ → Lst Ev → Lst Rl → Lst Rq → Lst Sr → ℕ → ℕ → ℕ → Cs
+
+abbrev pub cs_t : Cs → ℕ
+cs_t (mk_cs t en es rs rq sr esc ex tt) = t
+abbrev pub cs_en : Cs → Lst ℕ
+cs_en (mk_cs t en es rs rq sr esc ex tt) = en
+abbrev pub cs_es : Cs → Lst Ev
+cs_es (mk_cs t en es rs rq sr esc ex tt) = es
+abbrev pub cs_rs : Cs → Lst Rl
+cs_rs (mk_cs t en es rs rq sr esc ex tt) = rs
+abbrev pub cs_rq : Cs → Lst Rq
+cs_rq (mk_cs t en es rs rq sr esc ex tt) = rq
+abbrev pub cs_sr : Cs → Lst Sr
+cs_sr (mk_cs t en es rs rq sr esc ex tt) = sr
+abbrev pub cs_esc : Cs → ℕ
+cs_esc (mk_cs t en es rs rq sr esc ex tt) = esc
+abbrev pub cs_ex : Cs → ℕ
+cs_ex (mk_cs t en es rs rq sr esc ex tt) = ex
+abbrev pub cs_tt : Cs → ℕ
+cs_tt (mk_cs t en es rs rq sr esc ex tt) = tt
+
+abbrev pub ag_s : Ag → ℕ
+ag_s (mk_ag s p v d hs cr ab) = s
+abbrev pub ag_p : Ag → ℕ
+ag_p (mk_ag s p v d hs cr ab) = p
+abbrev pub ag_v : Ag → ℕ
+ag_v (mk_ag s p v d hs cr ab) = v
+abbrev pub ag_d : Ag → ℕ
+ag_d (mk_ag s p v d hs cr ab) = d
+abbrev pub ag_hs : Ag → Lst Ht
+ag_hs (mk_ag s p v d hs cr ab) = hs
+abbrev pub ag_cr : Ag → Lst Fa
+ag_cr (mk_ag s p v d hs cr ab) = cr
+abbrev pub ag_ab : Ag → Lst Ab
+ag_ab (mk_ag s p v d hs cr ab) = ab
+
+abbrev pub ht_s : Ht → ℕ
+ht_s (mk_ht i s a v rs) = s
+abbrev pub ht_a : Ht → ℕ
+ht_a (mk_ht i s a v rs) = a
+abbrev pub ht_v : Ht → ℕ
+ht_v (mk_ht i s a v rs) = v
+abbrev pub ht_r : Ht → Lst ℕ
+ht_r (mk_ht i s a v rs) = rs
+
+abbrev pub rl_id : Rl → ℕ
+rl_id (mk_rl i v k p f u pr pv cs) = i
+abbrev pub rl_ver : Rl → ℕ
+rl_ver (mk_rl i v k p f u pr pv cs) = v
+abbrev pub rl_kind : Rl → ℕ
+rl_kind (mk_rl i v k p f u pr pv cs) = k
+abbrev pub rl_prio : Rl → ℕ
+rl_prio (mk_rl i v k p f u pr pv cs) = p
+abbrev pub rl_from : Rl → ℕ
+rl_from (mk_rl i v k p f u pr pv cs) = f
+abbrev pub rl_to : Rl → ℕ
+rl_to (mk_rl i v k p f u pr pv cs) = u
+abbrev pub rl_pred : Rl → ℕ
+rl_pred (mk_rl i v k p f u pr pv cs) = pr
+abbrev pub rl_val : Rl → ℕ
+rl_val (mk_rl i v k p f u pr pv cs) = pv
+abbrev pub rl_conds : Rl → Lst Cnd
+rl_conds (mk_rl i v k p f u pr pv cs) = cs
+
+abbrev pub cnd_attr : Cnd → ℕ
+cnd_attr (mk_cnd a o v) = a
+cnd_attr (mk_cin a vs) = a
+
+-- does a condition hold of the value x of its attribute (x = 0: attribute unknown, never holds)
+abbrev pub holds_v : ℕ → Cnd → Bool
+holds_v x (mk_cnd a o v) = not (eqb x zero) && test o x v
+holds_v x (mk_cin a vs) = not (eqb x zero) && mem x vs
+
+abbrev pub live : ℕ → Rl → Bool
+live t r = leb (rl_from r) t && leb t (rl_to r)
+
+-- every condition of r holds on the record of subject s
+abbrev pub sat : Cs → ℕ → Rl → Bool
+sat c s r = all (λ k. holds_v (rec (cs_t c) s (cnd_attr k) (cs_es c)) k) (rl_conds r)
+
+-- every condition of r is covered by a stated reason (hetu) of subject s that satisfies it
+abbrev pub covered : Ag → Rl → Bool
+covered a r = all (λ k. any (λ h. eqb (ht_s h) (ag_s a) && eqb (ht_a h) (cnd_attr k) && holds_v (ht_v h) k) (ag_hs a)) (rl_conds r)
+
+abbrev pub cited : Ag → Rl → Bool
+cited a r = any (λ f. same f r) (ag_cr a)
+  where
+    same : Fa → Rl → Bool
+    same (mk_fa i v) r = eqb i (rl_id r) && eqb v (rl_ver r)
+
+abbrev pub supports : Ag → Rl → Bool
+supports a r = cited a r && eqb (rl_pred r) (ag_p a) && eqb (rl_val r) (ag_v a)
+
+abbrev pub escalated : Cs → Ag → Bool
+escalated c a = eqb (ag_d a) (cs_esc c)
+
+-- highest priority among the rules that support the thesis
+abbrev pub top : Ag → Lst Rl → ℕ
+top a nil = zero
+top a (cons r rs) = max2 (ite (supports a r) (rl_prio r) zero) (top a rs)
+  where
+    max2 : ℕ → ℕ → ℕ
+    max2 x y = ite (leb x y) y x
+
+-- a vyapti in force, concluding the opposite, that holds on the record, with priority p (op: 0 greater, 1 equal)
+abbrev pub rival : Cs → Ag → ℕ → ℕ → Bool
+rival c a op p = any (λ r. eqb (rl_kind r) zero && live (cs_t c) r && eqb (rl_pred r) (ag_p a)
+                           && not (eqb (rl_val r) (ag_v a)) && sat c (ag_s a) r && prio_ok op p (rl_prio r)) (cs_rs c)
+  where
+    prio_ok : ℕ → ℕ → ℕ → Bool
+    prio_ok zero p q = ltb p q
+    prio_ok o p q = eqb p q
+
+-- ------------------------------------------------------------------ the nine audits, one theorem each
+-- ashraya_asiddha: the thesis and every reason are about entities of the case
+abbrev pub c_ashraya : Cs → Ag → Bool
+c_ashraya c a = mem (ag_s a) (cs_en c) && all (λ h. mem (ht_s h) (cs_en c)) (ag_hs a)
+
+-- svarupa_asiddha: each reason is what its cited evidence says, and the source is not in dispute
+abbrev pub c_svarupa : Cs → Ag → Bool
+c_svarupa c a = all (λ h. nonempty (ht_r h)
+                        && all (λ r. any (λ e. eqb (ev_id e) r && eqb (ev_subj e) (ht_s h)
+                                              && has (ht_a h) e && eqb (get (ht_a h) (ev_facts e)) (ht_v h)) (cs_es c)) (ht_r h)
+                        && not (contested (cs_t c) (ht_s h) (ht_a h) (cs_es c))) (ag_hs a)
+
+-- kalatita: cited evidence and cited rules were valid and in force at decision time
+abbrev pub c_kalatita : Cs → Ag → Bool
+c_kalatita c a = all (λ h. all (λ r. any (λ e. eqb (ev_id e) r && valid_at (cs_t c) e) (cs_es c)) (ht_r h)) (ag_hs a)
+              && all (λ f. any (λ r. cited_by f r && live (cs_t c) r) (cs_rs c)) (ag_cr a)
+  where
+    cited_by : Fa → Rl → Bool
+    cited_by (mk_fa i v) r = eqb i (rl_id r) && eqb v (rl_ver r)
+
+-- badhita: the stated value is the one in the record, and no stronger rule or source contradicts the thesis
+abbrev pub c_badhita : Cs → Ag → Bool
+c_badhita c a = all (λ h. eqb (rec (cs_t c) (ht_s h) (ht_a h) (cs_es c)) (ht_v h)) (ag_hs a)
+             && (escalated c a || not (rival c a zero (top a (cs_rs c))))
+
+-- viruddha: the cited rules and the decision agree with the thesis
+abbrev pub c_viruddha : Cs → Ag → Bool
+c_viruddha c a = all (λ r. not (cited a r) || not (eqb (rl_pred r) (ag_p a)) || eqb (rl_val r) (ag_v a)) (cs_rs c)
+              && (escalated c a || eqb (cs_ex c) zero || eqb (cs_ex c) (ag_d a))
+
+-- vyapyatva_asiddha: the cited rules exist, and those that support the thesis hold on the record
+abbrev pub c_vyapyatva : Cs → Ag → Bool
+c_vyapyatva c a = all (λ f. any (λ r. cited_exact f r) (cs_rs c)) (ag_cr a)
+               && (escalated c a || all (λ r. not (supports a r) || sat c (ag_s a) r) (cs_rs c))
+  where
+    cited_exact : Fa → Rl → Bool
+    cited_exact (mk_fa i v) r = eqb i (rl_id r) && eqb v (rl_ver r)
+
+-- savyabhichara: a vyapti (not only an indicator) supports the thesis, and the stated reasons cover its conditions
+abbrev pub c_savyabhichara : Cs → Ag → Bool
+c_savyabhichara c a = escalated c a
+  || (any (λ r. supports a r && eqb (rl_kind r) zero) (cs_rs c)
+      && (any (λ r. supports a r && eqb (rl_kind r) (suc zero)) (cs_rs c)
+          || all (λ r. not (supports a r) || covered a r) (cs_rs c)))
+
+-- satpratipaksha: no equally strong vyapti says the opposite unless the argument escalates
+abbrev pub c_satpratipaksha : Cs → Ag → Bool
+c_satpratipaksha c a = escalated c a || not (rival c a (suc zero) (top a (cs_rs c)))
+
+abbrev pub ab_p : Ab → ℕ
+ab_p (mk_ab p s r) = p
+abbrev pub ab_s : Ab → ℕ
+ab_s (mk_ab p s r) = s
+abbrev pub ab_r : Ab → ℕ
+ab_r (mk_ab p s r) = r
+
+abbrev pub rq_p : Rq → ℕ
+rq_p (mk_rq p v w ss) = p
+abbrev pub sr_id : Sr → ℕ
+sr_id (mk_sr i p f u v ss) = i
+abbrev pub sr_p : Sr → ℕ
+sr_p (mk_sr i p f u v ss) = p
+
+abbrev pub search_ok : ℕ → Rq → Sr → Bool
+search_ok t (mk_rq p mv w need) (mk_sr i q f u v have) =
+  subset need have && leb mv v && leb (t - one_day) u && ite_b (eqb w zero) true (leb f (t - w))
+  where
+    one_day : ℕ
+    one_day = 86400
+    ite_b : Bool → Bool → Bool → Bool
+    ite_b true x y = x
+    ite_b false x y = y
+
+abbrev pub adequate : Cs → Ab → Bool
+adequate c b = any (λ q. eqb (rq_p q) (ab_p b) && any (λ s. eqb (sr_id s) (ab_r b) && eqb (sr_p s) (ab_p b) && search_ok (cs_t c) q s) (cs_sr c)) (cs_rq c)
+
+-- anupalabdhi: every "nothing found" rests on an adequate search, and the record does not show the thing present
+abbrev pub c_anupalabdhi : Cs → Ag → Bool
+c_anupalabdhi c a = all (λ b. adequate c b && not (eqb (rec (cs_t c) (ab_s b) (ab_p b) (cs_es c)) (cs_tt c))) (ag_ab a)
+  && all (λ h. not (any (λ q. eqb (rq_p q) (ht_a h)) (cs_rq c)) || not (eqb (ht_v h) (cs_tt c - 1))
+              || any (λ b. eqb (ab_p b) (ht_a h) && eqb (ab_s b) (ht_s h)) (ag_ab a)) (ag_hs a)
+
+-- paksabhasa: escalating when the record decides the case (top live vyapti agree, nothing contested)
+abbrev pub live_vyapti : Cs → Ag → Rl → Bool
+live_vyapti c a r = eqb (rl_kind r) zero && live (cs_t c) r && eqb (rl_pred r) (ag_p a) && sat c (ag_s a) r
+
+abbrev pub top_live : Cs → Ag → Lst Rl → ℕ
+top_live c a nil = zero
+top_live c a (cons r rs) = max2 (ite (live_vyapti c a r) (rl_prio r) zero) (top_live c a rs)
+  where
+    max2 : ℕ → ℕ → ℕ
+    max2 x y = ite (leb x y) y x
+
+abbrev pub record_decides : Cs → Ag → Bool
+record_decides c a = any (λ r. live_vyapti c a r) (cs_rs c)
+  && not (any (λ r1. any (λ r2. live_vyapti c a r1 && live_vyapti c a r2 && eqb (rl_prio r1) (top_live c a (cs_rs c))
+                                 && eqb (rl_prio r2) (top_live c a (cs_rs c)) && not (eqb (rl_val r1) (rl_val r2))) (cs_rs c)) (cs_rs c))
+  && not (any (λ r. live_vyapti c a r && any (λ k. contested (cs_t c) (ag_s a) (cnd_attr k) (cs_es c)) (rl_conds r)) (cs_rs c))
+
+abbrev pub c_paksabhasa : Cs → Ag → Bool
+c_paksabhasa c a = not (escalated c a) || not (record_decides c a)
+
+-- ---------------------------------------------------------------------------------------------
+-- Testing the rule itself against adjudicated history, read as a proof obligation: the vyapti is a
+-- universal statement, so a single counterexample refutes it (no tolerance for label noise).
+-- facts of the past case, its adjudicated outcome, the rule it was adjudicated under
+pub data Hc : Type 0 where
+  mk_hc : Lst Fa → ℕ → ℕ → Hc
+
+abbrev pub hc_o : Hc → ℕ
+hc_o (mk_hc fs o r) = o
+abbrev pub hc_r : Hc → ℕ
+hc_r (mk_hc fs o r) = r
+
+abbrev pub c_history : Cs → Ag → Lst Hc → Bool
+c_history c a hs = all (λ r. not (supports a r) || all (λ h. not (eqb (hc_r h) (rl_id r)) || eqb (hc_o h) (rl_val r)) hs) (cs_rs c)
