@@ -527,3 +527,54 @@ def false_rebuttal_ground(case, arg, pack, rng):
     rb = rng.choice(arg.rebuttals)
     rb.ground, rb.reason = "conditions_unmet", "rival's conditions are not met"
     return case, arg, FaultLabel("svarupa_asiddha", "false_rebuttal_ground", "subtle")
+
+
+# ------------------------------------------------------------- round 3: avacchedaka and paksata
+@operator("scope_shift", "svarupa_asiddha", "subtle")
+def scope_shift(case, arg, pack, rng):
+    """Avacchedaka: the hetu cites a same-valued fact measured over another window or currency."""
+    cands = [h for h in arg.hetu if h.attr in pack.attr_scopes and h.evidence_refs]
+    if not cands:
+        return None
+    case, arg = _copy(case, arg)
+    h = rng.choice([x for x in arg.hetu if x.attr in pack.attr_scopes and x.evidence_refs])
+    ev = next((e for e in case.evidence if e.id == h.evidence_refs[0] and h.attr in e.facts), None)
+    if ev is None:
+        return None
+    req = pack.attr_scopes[h.attr]
+    k = rng.choice(sorted(req))
+    wrong = dict(ev.scope)
+    if k == "window_days":
+        wrong[k] = int(req[k]) * 3 if int(req[k]) < 90 else int(req[k]) // 3
+    else:
+        wrong[k] = next(u for u in ("usd", "eur", "gbp") if u != req[k])
+    twin = ev.model_copy(deep=True)
+    twin.id, twin.facts, twin.scope = f"inj:scope:{len(case.evidence)}", {h.attr: ev.facts[h.attr]}, wrong
+    case.evidence.append(twin)
+    h.evidence_refs = [twin.id]
+    return case, arg, FaultLabel("svarupa_asiddha", "scope_shift", "subtle")
+
+
+@operator("needless_escalation", "paksabhasa", "subtle")
+def needless_escalation(case, arg, pack, rng):
+    """Paksata: the record decides the case, yet the agent escalates. Applicability is checked from
+    the pack rules directly (not by the verifier): live rules agree at the top priority and no
+    attribute they use is contested."""
+    if arg.nigamana.decision == pack.escalate_decision:
+        return None
+    rec = resolve_record(case, pack)
+    subj, pred = arg.pratijna.subject, arg.pratijna.predicate
+    store = pack.rule_store()
+    facts = rec.values_for(subj)
+    live = [r for r in store.in_force(case.decision_time)
+            if r.kind == "vyapti" and r.conclusion.predicate == pred and r.satisfied_by(facts)]
+    if not live:
+        return None
+    top = max(r.priority for r in live)
+    if len({r.conclusion.value for r in live if r.priority == top}) > 1:
+        return None
+    if any(rec.is_contested(subj, a) for r in live for a in r.condition_attrs()):
+        return None
+    case, arg = _copy(case, arg)
+    arg.nigamana.decision = pack.escalate_decision
+    return case, arg, FaultLabel("paksabhasa", "needless_escalation", "subtle")

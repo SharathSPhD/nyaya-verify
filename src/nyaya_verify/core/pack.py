@@ -24,6 +24,8 @@ class DomainPack(BaseModel):
     absence_requirements: dict[str, AbsenceRequirement] = Field(default_factory=dict)
     rules: list[Rule]
     escalate_decision: str = "escalate"
+    # attribute -> required scope (avacchedaka), e.g. {"cash_30d": {"window_days": 30}}
+    attr_scopes: dict[str, dict] = Field(default_factory=dict)
 
     def rule_store(self) -> RuleStore:
         return RuleStore(rules=self.rules)

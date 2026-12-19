@@ -26,6 +26,8 @@ class Evidence(BaseModel):
     observed_at: datetime
     valid_from: datetime | None = None
     valid_to: datetime | None = None
+    # Avacchedaka: what the fact is limited to (window, unit, level). Empty = unspecified.
+    scope: dict[str, Any] = Field(default_factory=dict)
 
     def valid_at(self, t: datetime) -> bool:
         if self.observed_at > t:

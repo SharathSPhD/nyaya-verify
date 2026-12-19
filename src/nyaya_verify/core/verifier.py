@@ -19,6 +19,7 @@ DEFAULT_ROUTING = {
     "ashraya_asiddha": "reject", "svarupa_asiddha": "repair", "vyapyatva_asiddha": "repair",
     "kalatita": "repair", "badhita": "escalate", "viruddha": "reject",
     "savyabhichara": "repair", "satpratipaksha": "escalate", "anupalabdhi": "repair",
+    "paksabhasa": "repair",
 }
 
 

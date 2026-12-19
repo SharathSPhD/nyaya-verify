@@ -34,6 +34,15 @@ class AshrayaAsiddha:
                               f"hetu {h.id} is about unknown subject {h.subject!r}", (h.id,))
 
 
+def _scope_gap(ctx, attr, ev):
+    """Avacchedaka: evidence that states a limiter must state the one the attribute requires.
+    An unstated limiter is unknown, not a mismatch."""
+    req = ctx.pack.attr_scopes.get(attr)
+    if not req or all(k not in ev.scope or ev.scope[k] == v for k, v in req.items()):
+        return None
+    return req
+
+
 @register
 class SvarupaAsiddha:
     """D2: the stated reason is not present in the cited record (fabricated or unbound)."""
@@ -64,6 +73,11 @@ class SvarupaAsiddha:
                     yield Finding(self.name, "not_in_evidence", "upanaya",
                                   f"evidence {ref} says nothing about {h.subject}.{h.attr}",
                                   (h.id, ref))
+                elif _scope_gap(ctx, h.attr, ev):
+                    yield Finding(self.name, "scope_mismatch", "upanaya",
+                                  f"hetu {h.id} uses {h.attr} from {ref}, whose scope "
+                                  f"{ev.scope or '{}'} differs from the {_scope_gap(ctx, h.attr, ev)} "
+                                  f"the rule requires", (h.id, ref))
                 elif not same(ev.facts[h.attr], h.value, rt, at):
                     yield Finding(self.name, "fabricated_value", "upanaya",
                                   f"hetu {h.id} states {h.attr}={h.value!r} but evidence {ref} "
