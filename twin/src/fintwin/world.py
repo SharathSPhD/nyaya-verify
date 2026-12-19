@@ -29,6 +29,7 @@ class Config:
     card_share: float = 0.5               # share of persons with a card in the card-network view
     sanction_evasion: int = 6
     persist_world: bool = True
+    variants: bool = False                # opt-in graph-visible evasion variants (split-hop cycles, long-dwell pass-through)
 
 
 @dataclass

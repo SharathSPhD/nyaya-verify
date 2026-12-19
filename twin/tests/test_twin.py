@@ -153,3 +153,13 @@ def test_evasion_levels_recorded_and_lower_rule_recall(release):
     lv = {s["evasion"] for s in w.led.schemes if s["kind"] == "laundering"}
     assert lv <= {"low", "medium", "high"} and len(lv) >= 2
     assert all(s["evasion"] == "none" for s in w.led.schemes if s["kind"] != "laundering")
+
+
+def test_held_out_variants_are_opt_in_and_labelled(tmp_path):
+    base = build(config_for("small", 11))
+    assert all(s.get("variant", "base") == "base" for s in base.led.schemes)
+    w = build(config_for("small", 11, variants=True))
+    vs = {(s["typology"], s["variant"]) for s in w.led.schemes if s.get("variant", "base") != "base"}
+    assert vs <= {("cycle", "split_hops"), ("rapid_pass_through", "long_dwell")} and vs
+    assert all(s["evasion"] in ("medium", "high") for s in w.led.schemes if s.get("variant", "base") != "base")
+    assert write_release(w, tmp_path / "v")["accepted"]

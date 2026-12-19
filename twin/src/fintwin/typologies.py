@@ -165,20 +165,37 @@ class Sim:
                            ["large_inflow_split_to_many", "funds_return_to_origin_group"],
                            {"subject": src.account, "beneficiary": end.account, "n_intermediaries": len(mids)}, org.oid)
 
+    def _variant(self, org: Org) -> bool:
+        lv = evasion_level(org)
+        return self.w.cfg.variants and (lv == "high" or (lv == "medium" and self.rng.random() < 0.5))
+
     def cycle(self, org: Org, d0: int):
         rng = self.rng
+        split = self._variant(org)
         ring = [self.new_shell(self.hub_country(org), org, org.members[0]) for _ in range(rng.randint(2, 4))]
         ring += [self.pick_biz() for _ in range(rng.randint(1, 2))]
         rng.shuffle(ring)
         amt = rng.uniform(15000, 90000)
-        tids = []
+        tids, extra = [], []
         for j in range(len(ring)):
             amt *= 0.985
-            tids.append(self.led.add(self.when(d0 + j * rng.uniform(0.5, 2)), ring[j].account, ring[(j + 1) % len(ring)].account, amt, "wire"))
+            a, b = ring[j], ring[(j + 1) % len(ring)]
+            d = d0 + j * rng.uniform(0.5, 2)
+            if split:                      # each hop goes through two intermediary accounts in parallel
+                mids = [self.new_shell(self.hub_country(org), org, org.members[0]) for _ in range(2)]
+                extra += mids
+                for m in mids:
+                    tids.append(self.led.add(self.when(d), a.account, m.account, amt / 2, "wire"))
+                for m in mids:
+                    tids.append(self.led.add(self.when(d + rng.uniform(0.2, 1.0)), m.account, b.account, amt / 2 * 0.995, "wire"))
+            else:
+                tids.append(self.led.add(self.when(d), a.account, b.account, amt, "wire"))
         self.sid_cur = self.sid()
-        return self.scheme("cycle", "laundering", tids, [b.account for b in ring],
-                           ["circular_flow_back_to_origin", "no_economic_purpose"],
-                           {"subject": ring[0].account, "ring_length": len(ring)}, org.oid)
+        s = self.scheme("cycle", "laundering", tids, [b.account for b in ring] + [m.account for m in extra],
+                        ["circular_flow_back_to_origin", "no_economic_purpose"] + (["hops_split_across_two_accounts"] if split else []),
+                        {"subject": ring[0].account, "ring_length": len(ring)}, org.oid)
+        s["variant"] = "split_hops" if split else "base"
+        return s
 
     def rapid_pass_through(self, org: Org, d0: int):
         rng = self.rng
@@ -188,15 +205,22 @@ class Sim:
         lv = evasion_level(org)
         delay = {"low": 0.3, "medium": 0.9, "high": 1.8}[lv]
         keep = {"low": 0.97, "medium": 0.93, "high": 0.88}[lv]
+        dwell = self._variant(org)
+        if dwell:                           # funds sit about a month before moving on
+            d0 = min(d0, self.w.cfg.days - 50)
+            delay = rng.uniform(28, 32)
         tids = []
-        for r in range(rng.randint(3, 6)):
+        for r in range(rng.randint(2, 3) if dwell else rng.randint(3, 6)):
             x = rng.uniform(5000, 30000)
-            tids.append(self.led.add(self.when(d0 + r * 4), src.account, mule.account, x, "wire"))
-            tids.append(self.led.add(self.when(d0 + r * 4 + delay), mule.account, dst.account, x * keep, "wire"))
+            tids.append(self.led.add(self.when(d0 + r * (3 if dwell else 4)), src.account, mule.account, x, "wire"))
+            tids.append(self.led.add(self.when(d0 + r * (3 if dwell else 4) + delay), mule.account, dst.account, x * keep, "wire"))
         self.sid_cur = self.sid()
-        return self.scheme("rapid_pass_through", "laundering", tids, [mule.account, src.account, dst.account],
-                           ["funds_forwarded_within_hours", "pass_through_ratio_over_0.9"],
-                           {"subject": mule.account, "beneficiary": dst.account}, org.oid)
+        s = self.scheme("rapid_pass_through", "laundering", tids, [mule.account, src.account, dst.account],
+                        ["funds_forwarded_within_hours" if not dwell else "funds_held_about_a_month_then_forwarded",
+                         "pass_through_ratio_over_0.9"],
+                        {"subject": mule.account, "beneficiary": dst.account}, org.oid)
+        s["variant"] = "long_dwell" if dwell else "base"
+        return s
 
     def trade_over_invoicing(self, org: Org, d0: int):
         rng = self.rng
