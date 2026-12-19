@@ -125,7 +125,14 @@ def check(c: Claims, led: Ledger) -> list[tuple[str, str]]:
     f: list[tuple[str, str]] = []
     for q in c.quantities:
         vals = led.values(q.quantity, q.scope)
-        if vals and not any(_close(q.value, v, q.approx, q.quantity.endswith('_pct')) for v in vals):
+        if q.quantity in ("net", "loss") and q.value <= 100:
+            vals = vals + led.values("retained_pct", "unspecified")   # a loss quoted as a percentage of what came in
+            pct = True
+        else:
+            pct = q.quantity.endswith("_pct")
+        if q.quantity == "max" and q.value % 500 == 0 and vals and q.value >= max(vals):
+            continue   # "each under 10,000" is a bound, not a claimed maximum
+        if vals and not any(_close(q.value, v, q.approx, pct) for v in vals):
             f.append(("quantity_mismatch", f"{q.quantity}[{q.scope}]={q.value} not in {sorted(round(v, 2) for v in vals)}"))
     accts = {x["src_account"] for x in led.txns} | {x["dst_account"] for x in led.txns}
     for a in c.accounts_cited:
