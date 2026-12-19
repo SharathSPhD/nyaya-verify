@@ -71,3 +71,28 @@ def test_compile_cli_failure_is_clean_exit(tmp_path, capsys):
         cli.main(["pack", "compile", str(pol), "--name", "x", "--out", str(tmp_path / "o"),
                   "--llm-cmd", "false"])
     assert e.value.code == 2 and "compile failed" in capsys.readouterr().err
+
+
+def test_compile_tolerates_real_model_slips_and_reports_them():
+    """Fixture is a trimmed copy of real `claude -p` output on a messy sanctions policy: a rule with
+    only an end date, string versions, and two spellings of one feature."""
+    raw = """```yaml
+name: s
+predicates: {d: [tm, fp]}
+decisions: {d: {tm: esc, fp: close}}
+escalate_decision: esc
+pramana_precedence: [pratyaksha, shabda, anumana, upamana]
+rules:
+  - {id: A, version: "2", kind: vyapti, priority: 70, effective_from: "2025-03-15",
+     conclusion: {predicate: d, value: fp},
+     when: {all: [{attr: dob_diff_years, op: gt, value: 2}]}}
+  - {id: A, version: "1", kind: vyapti, priority: 70, effective_to: "2025-03-14",
+     conclusion: {predicate: d, value: fp},
+     when: {all: [{attr: dob_difference_years, op: gt, value: 1}]}}
+  - {id: B, version: 1, kind: vyapti, priority: 80, effective_from: "2025-03-15",
+     conclusion: {predicate: d, value: tm}, when: {all: [{attr: idm, op: eq, value: true}]}}
+```"""
+    pack, issues, _ = compile_policy("p", "s", lambda _: raw)
+    codes = {i.code for i in issues}
+    assert {"assumed-effective-from", "similar-attrs"} <= codes
+    assert not has_errors(issues) and len(pack.rules) == 3

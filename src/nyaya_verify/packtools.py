@@ -157,6 +157,38 @@ POLICY:
 """
 
 
+def normalize_draft(d: dict) -> tuple[dict, list[Issue]]:
+    """Repair the slips a model makes on messy policy text, and say so (never silently).
+    Missing effective_from (policy gave only an end date) -> assumed 2000-01-01; version/priority
+    strings -> int. Everything touched is reported as a warning for the human reviewer."""
+    notes: list[Issue] = []
+    for r in d.get("rules", []) if isinstance(d, dict) else []:
+        rid = f"{r.get('id')} v{r.get('version')}"
+        if not r.get("effective_from"):
+            r["effective_from"] = "2000-01-01"
+            notes.append(Issue("warning", "assumed-effective-from",
+                               f"{rid}: policy gave no start date; assumed 2000-01-01, confirm"))
+        for k in ("version", "priority"):
+            if isinstance(r.get(k), str) and r[k].strip().isdigit():
+                r[k] = int(r[k])
+    return d, notes
+
+
+def similar_attrs(pack: DomainPack, cutoff: float = 0.85) -> list[Issue]:
+    """Near-duplicate feature names (dob_diff_years vs dob_difference_years) are a classic compile slip
+    that makes a rule silently never fire."""
+    import difflib
+    attrs = sorted({c.attr for r in pack.rules for c in r.when.all})
+    out, seen = [], set()
+    for i, a in enumerate(attrs):
+        for b in attrs[i + 1:]:
+            if difflib.SequenceMatcher(None, a, b).ratio() >= cutoff and (a, b) not in seen:
+                seen.add((a, b))
+                out.append(Issue("warning", "similar-attrs",
+                                 f"{a!r} and {b!r} look like the same feature; unify the name"))
+    return out
+
+
 def compile_policy(policy_text: str, name: str, llm: Callable[[str], str]) -> tuple[DomainPack, list[Issue], str]:
     """One LLM call -> draft pack + lint issues + the raw YAML. Raises ValueError if unparseable."""
     raw = llm(COMPILE_PROMPT.format(name=name, policy=policy_text))
