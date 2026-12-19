@@ -61,3 +61,13 @@ def test_compile_policy_with_fake_llm_and_bad_output():
     assert pack.name == "kyb" and not has_errors(issues) and "risk_score" in raw
     with pytest.raises(ValueError):
         compile_policy("x", "kyb", lambda p: "not a pack: [")
+
+
+def test_compile_cli_failure_is_clean_exit(tmp_path, capsys):
+    from nyaya_verify import cli
+    pol = tmp_path / "p.txt"
+    pol.write_text("policy")
+    with pytest.raises(SystemExit) as e:
+        cli.main(["pack", "compile", str(pol), "--name", "x", "--out", str(tmp_path / "o"),
+                  "--llm-cmd", "false"])
+    assert e.value.code == 2 and "compile failed" in capsys.readouterr().err
