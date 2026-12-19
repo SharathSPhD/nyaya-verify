@@ -154,7 +154,7 @@ def write_release(w: World, out: Path, per_class: int = 20, require_gate: bool =
     ad = getattr(w, "adaptation", None)
     if ad:
         L = ad["log"]
-        report["adaptation"] = {"epochs": ad["epochs"], "epoch_days": ad["epoch_days"], "monitor": "nyaya_verify.regtech AMLMonitor (default)",
+        report["adaptation"] = {"epochs": ad["epochs"], "epoch_days": ad["epoch_days"], "monitor": f"{w.cfg.monitor}" + (" per bank" if w.cfg.per_bank else " pooled"),
                                 "detection_by_epoch": [round(sum(x["caught"] for x in L if x["epoch"] == e) / max(1, sum(1 for x in L if x["epoch"] == e)), 3) for e in range(ad["epochs"])],
                                 "schemes_by_epoch": [sum(1 for x in L if x["epoch"] == e) for e in range(ad["epochs"])],
                                 "style_mix_by_epoch": [dict(Counter(x["style"] for x in L if x["epoch"] == e)) for e in range(ad["epochs"])]}

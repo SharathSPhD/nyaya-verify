@@ -18,6 +18,7 @@ from .model import EPOCH
 STYLES = {"low": 0.15, "medium": 0.5, "high": 0.85}
 EPS, LR, Q0, SHARE = 0.15, 0.4, 0.6, 0.25
 LOOKBACK_DAYS = 10_000                      # the monitor sees the full history up to the epoch end, as a bank's does (a 45-day window starved the behaviour-change rules and under-detected: found when docking)
+REVIEW_DAYS = 30
 FMT = {"ACH": "ach", "DD": "ach", "card_purchase": "card"}
 
 
@@ -36,6 +37,72 @@ def make_default_monitor():
     return run
 
 
+def make_monitor(w):
+    """The monitor for this world's config: base (regtech rules or the live pipeline), optionally run per bank."""
+    cfg = w.cfg
+    if cfg.monitor == "live":
+        from nyaya_verify.live.monitor import LiveMonitor
+        tier = _train_ml_tier(cfg)
+        base = windowed(LiveMonitor(models={"aml": tier}), REVIEW_DAYS)
+    elif cfg.monitor == "regtech":
+        base = make_default_monitor()
+    else:
+        raise ValueError(f"unknown monitor {cfg.monitor!r}")
+    return per_bank(base, {a["account_id"]: a["bank_id"] for a in w.led.accounts}) if cfg.per_bank else base
+
+
+def _train_ml_tier(cfg):
+    """The bank's ML tier, trained on a DIFFERENT seed of the same world size (as in the live arena), never on the world being generated."""
+    from dataclasses import replace
+
+    from nyaya_verify.live.arena import Arena, LiveConfig
+    from nyaya_verify.regtech.ml import MLTier, split
+
+    from .release import build
+
+    tseed = cfg.seed + 1000
+    w = build(replace(cfg, seed=tseed, adaptive=False, monitor="regtech", per_bank=False))
+    a = Arena(w, LiveConfig(seed=tseed, tiers=("rules",), observe_only=True, collect_rows=True, screening=False, fraud=False, adaptive_crime=False)).run()
+    rows, y = zip(*a.rows)
+    xa, ya, _, _ = split(list(rows), list(y), 0.2, 0)
+    return MLTier.train(xa, ya, kind="gbt")
+
+
+def windowed(base, days: int):
+    """A bank's case review looks at one review window at a time (LiveMonitor evaluates its input as one window); apply it to consecutive windows of the history and union the flags."""
+    def run(txns, monthly_income):
+        if not txns:
+            return {}
+        t0 = min(t.ts for t in txns)
+        chunks: dict[int, list] = {}
+        for t in txns:
+            chunks.setdefault((t.ts - t0).days // days, []).append(t)
+        flagged: dict[str, set] = {}
+        for k in sorted(chunks):
+            for tid, sc in base(chunks[k], monthly_income).items():
+                flagged.setdefault(tid, set()).update(sc)
+        return flagged
+    return run
+
+
+def per_bank(base, bank_of: dict):
+    """Per-bank visibility: a bank sees a transaction only if one side is its own customer (it still sees the counterparty account id, as in a payment message),
+    runs the monitor on that view with its own customers' incomes, and a transaction counts as alerted if ANY bank that sees it alerts on it. Patterns that span banks
+    (cycles through several banks, fan-in across many banks) are therefore seen in part, which the pooled view cannot show."""
+    def run(txns, monthly_income):
+        views: dict = {}
+        for t in txns:
+            for b in {bank_of.get(t.src), bank_of.get(t.dst)} - {None}:
+                views.setdefault(b, []).append(t)
+        flagged: dict[str, set] = {}
+        for b in sorted(views):
+            inc = {a: v for a, v in monthly_income.items() if bank_of.get(a) == b}
+            for tid, sc in base(views[b], inc).items():
+                flagged.setdefault(tid, set()).update(sc)
+        return flagged
+    return run
+
+
 def _window_txns(led, lo_day: float, hi_day: float):
     from nyaya_verify.regtech.aml import Txn
 
@@ -51,7 +118,7 @@ def _window_txns(led, lo_day: float, hi_day: float):
 def run_epochs(w, sim, items, orgs, span: int, n_epochs: int, monitor=None):
     """items: list of (day, typology, org); a slot's typology is the planned one only for fixed items (sanctions evasion extras, flagged by typology starting with '!').
     Every other slot keeps its organisation and day, but the organisation chooses WHICH typology from its own portfolio and which style, each by epsilon-greedy over learned values."""
-    monitor = monitor or make_default_monitor()
+    monitor = monitor or make_monitor(w)
     rng = random.Random(f"{w.cfg.seed}:adapt")
     qs = {o.oid: dict.fromkeys(STYLES, Q0) for o in orgs}                      # style values
     qt = {o.oid: {t: Q0 for t in o.typologies} for o in orgs}                    # typology values (displacement between typologies)

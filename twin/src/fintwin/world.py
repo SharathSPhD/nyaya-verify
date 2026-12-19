@@ -33,6 +33,8 @@ class Config:
     persist_world: bool = True
     adaptive: bool = False                # opt-in: organisations learn their evasion style from a monitor's alerts (adaptation.py)
     adaptive_epochs: int = 4
+    monitor: str = "regtech"               # adaptive only: "regtech" (rules) or "live" (the live bank pipeline's LiveMonitor: agent decisions accepted by Nyaya)
+    per_bank: bool = False                # adaptive only: each bank runs the monitor on its own customers' transactions, so cross-bank patterns are seen only in part
     variants: bool = False                # opt-in graph-visible evasion variants (split-hop cycles, long-dwell pass-through)
 
 
