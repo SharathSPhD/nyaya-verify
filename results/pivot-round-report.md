@@ -118,3 +118,16 @@ Certification, same per-template unit as before (5 faults per class per template
 | fresh | 198 | 198/198, lower 98.1% | all 198/198 | 0 / 11,088 |
 
 **Read these with care.** The two new operators were written by us for the two new checks, and the verifier was written to catch them, so this shows the checks work and do not disturb the other nine classes, not that natural agents make these errors. The test and fresh templates were blind to the original nine classes, not to these two, so the new-class rows are post-hoc. The generic rule-trace baseline detects 86 to 87% on these splits because it has no scope or doubt check; that gap is by construction and is not a win over an LLM judge. The judge comparison on the two new classes is not run yet (needs `claude -p` calls on the Mac).
+
+### Round 3 judge arm (Sonnet 5.5 via `claude -p`, 4 batched calls)
+
+80 items from 20 held-out templates: 20 `scope_shift` faults, 20 `needless_escalation` faults, 40 matched clean items. The judge (Sonnet 5.5, not Opus: the Mac CLI 2.1.185 refuses Opus 5.5) got plain-language criteria including two new ones (scope differs from the required one; escalation when the record decides), the required attribute scopes in the policy and the evidence scopes in the case. Each batch holds 20 items from different templates.
+
+| Check | Fault class | Caught | Right criterion named | Clean items flagged |
+| --- | --- | --- | --- | --- |
+| Nyaya verifier | scope_shift | 20/20 | 20/20 | 0/40 |
+| Nyaya verifier | needless_escalation | 20/20 | 20/20 | (same 40) |
+| Sonnet 5.5 judge | scope_shift | 20/20 (Wilson 84 to 100%) | 20/20 | 2/40 |
+| Sonnet 5.5 judge | needless_escalation | 19/20 (Wilson 76 to 99%) | 19/20 | (same 40) |
+
+**Read:** a tie on detection. With the two criteria written out and the scope fields shown, the judge finds these faults almost as well as the verifier; the verifier is 40/40 on faults and 0/40 false alarms, the judge 39/40 and 2/40, and none of those gaps is significant at this n. The new checks are deterministic and carry a typed class, but this arm does not show better detection than a judge told exactly what to look for. The judge was told the criteria, which the verifier's checks are by construction; a judge not told about scope or needless escalation was not tested. Batches were judged 20 items at a time, so sibling items could inform each other.
