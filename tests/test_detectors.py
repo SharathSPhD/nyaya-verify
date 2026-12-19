@@ -155,3 +155,11 @@ def test_tarka_warns_on_redundant_hetu(pack, case, gold):            # REQ-D10
     t = v.verify(case, gold)
     assert classes(t) == set()
     assert any(f.hetvabhasa == "tarka" and f.severity == "warning" for f in t.findings)
+
+
+def test_anupalabdhi_claim_without_adequacy_standard_is_a_fault(verifier, case, gold):   # REQ-D9
+    """An absence claim the pack has no standard for cannot be established; it must not pass."""
+    gold.absence_claims = [AbsenceClaim(pratiyogin="prior_alerts", subject="C1", search_ref="S1")]
+    tr = verifier.verify(case, gold)
+    assert "anupalabdhi" in classes(tr)
+    assert any(f.subtype == "no_adequacy_standard" and f.severity == "fault" for f in tr.findings)
