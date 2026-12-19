@@ -1,0 +1,342 @@
+{
+ "name": "t500_loan_stacking_rapid_multi_lender_review_v500",
+ "theme": "Detect applicants who take out several loans from different lenders within days, before bureau balances reflect the new debt, and decide whether to hold the application or let it proceed.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "bureau_applications_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_inquiry_feed"
+  },
+  {
+   "name": "new_tradelines_14d",
+   "type": "int",
+   "min": 0.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_tradeline_feed"
+  },
+  {
+   "name": "other_lender_application_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_exchange"
+  },
+  {
+   "name": "stacking_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "stacking_risk_model"
+  },
+  {
+   "name": "payroll_income_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payroll_api_connector"
+  },
+  {
+   "name": "origination_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "web",
+    "mobile_app",
+    "broker"
+   ],
+   "pramana": "pratyaksha",
+   "source": "loan_origination_system"
+  },
+  {
+   "name": "peer_inquiry_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "shared_payout_account",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "disbursement_ledger"
+  },
+  {
+   "name": "relationship_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 9000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "stated_obligation_gap_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "applicant_declaration_form"
+  }
+ ],
+ "predicate": {
+  "name": "stacking_suspicion",
+  "values": [
+   "stacking_suspected",
+   "no_stacking"
+  ],
+  "decisions": {
+   "stacking_suspected": "hold_disbursal_and_request_full_debt_disclosure",
+   "no_stacking": "proceed_with_standard_underwriting"
+  },
+  "escalate": "refer_to_credit_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "STK-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "bureau_applications_30d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "new_tradelines_14d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "STK-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "bureau_applications_30d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "new_tradelines_14d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "relationship_age_days",
+     "op": "lt",
+     "value": 365
+    }
+   ]
+  },
+  {
+   "id": "STK-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "stated_obligation_gap_pct",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "stacking_model_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "NOS-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "no_stacking",
+   "conditions": [
+    {
+     "attr": "other_lender_application_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "stacking_model_score",
+     "op": "lt",
+     "value": 0.25
+    },
+    {
+     "attr": "payroll_income_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "NOS-OVR-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "no_stacking",
+   "conditions": [
+    {
+     "attr": "origination_channel",
+     "op": "eq",
+     "value": "branch"
+    },
+    {
+     "attr": "stated_obligation_gap_pct",
+     "op": "le",
+     "value": 3
+    },
+    {
+     "attr": "shared_payout_account",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "relationship_age_days",
+     "op": "ge",
+     "value": 730
+    }
+   ]
+  },
+  {
+   "id": "IND-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "peer_inquiry_percentile",
+     "op": "ge",
+     "value": 95
+    }
+   ]
+  },
+  {
+   "id": "IND-002",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "shared_payout_account",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "origination_channel",
+     "op": "in",
+     "value": [
+      "broker",
+      "mobile_app"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "IND-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "stacking_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "IND-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "no_stacking",
+   "conditions": [
+    {
+     "attr": "relationship_age_days",
+     "op": "ge",
+     "value": 1095
+    },
+    {
+     "attr": "bureau_applications_30d",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "other_lender_application_found",
+   "sources": [
+    "credit_bureau",
+    "consortium_exchange",
+    "open_banking_aggregator"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "loan stacking detection"
+}

@@ -1,0 +1,358 @@
+{
+ "name": "t494_third_country_sanctions_evasion_trade_flow_review_494",
+ "theme": "Reviewing trade-related payments for sanctions evasion routed through transshipment or third countries, with licence-based exemptions and a deliberate human escalation path for conflicting firm rules.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "owner_sanctioned_stake_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "corporate_ownership_registry"
+  },
+  {
+   "name": "transshipment_hub_counterparty",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_gateway"
+  },
+  {
+   "name": "dual_use_hs_code",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trade_finance_platform"
+  },
+  {
+   "name": "invoice_price_deviation_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_price_benchmark_engine"
+  },
+  {
+   "name": "routing_hop_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "swift_message_parser"
+  },
+  {
+   "name": "counterparty_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 7300.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_master"
+  },
+  {
+   "name": "evasion_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "evasion_ml_scorer"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "media_screening_vendor"
+  },
+  {
+   "name": "listed_party_link_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_engine"
+  },
+  {
+   "name": "general_license_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "legal_licence_register"
+  },
+  {
+   "name": "export_license_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "customs_document_store"
+  }
+ ],
+ "predicate": {
+  "name": "sanctions_evasion_suspicion",
+  "values": [
+   "suspected_evasion",
+   "no_evasion_concern"
+  ],
+  "decisions": {
+   "suspected_evasion": "Hold the payment, file an internal suspicious activity report and refer to the sanctions compliance officer",
+   "no_evasion_concern": "Release the payment and close the alert with a rationale note"
+  },
+  "escalate": "Route to a senior sanctions analyst for manual adjudication of the conflicting firm rules"
+ },
+ "rules": [
+  {
+   "id": "R-GENLIC-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "no_evasion_concern",
+   "conditions": [
+    {
+     "attr": "general_license_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "owner_sanctioned_stake_pct",
+     "op": "lt",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "R-OWNERSHIP-HUB",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "owner_sanctioned_stake_pct",
+     "op": "ge",
+     "value": 50
+    },
+    {
+     "attr": "transshipment_hub_counterparty",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-LICENSED-DIRECT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "no_evasion_concern",
+   "conditions": [
+    {
+     "attr": "export_license_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "routing_hop_count",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "R-LISTED-LINK-DUALUSE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "listed_party_link_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dual_use_hs_code",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-MODEL-DUALUSE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "evasion_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "dual_use_hs_code",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-MODEL-DUALUSE",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "evasion_model_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "dual_use_hs_code",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-PRICE-HUB",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "invoice_price_deviation_pct",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "transshipment_hub_counterparty",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-NEWCP-HOPS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "counterparty_age_days",
+     "op": "lt",
+     "value": 90
+    },
+    {
+     "attr": "routing_hop_count",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "R-MODEL-HIGH-IND",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "evasion_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "R-ESTABLISHED-CLEAN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "no_evasion_concern",
+   "conditions": [
+    {
+     "attr": "counterparty_age_days",
+     "op": "ge",
+     "value": 1825
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "media_screening_vendor",
+    "internal_case_notes",
+    "trade_press_archive"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  },
+  {
+   "attr": "listed_party_link_hit",
+   "sources": [
+    "sanctions_screening_engine",
+    "ownership_graph_db"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "sanctions evasion via third countries"
+}

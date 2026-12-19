@@ -1,0 +1,344 @@
+{
+ "name": "t414_correspondent_respondent_dd_decision_414",
+ "theme": "Due diligence decisioning on whether to approve or decline a respondent bank for a USD correspondent clearing relationship.",
+ "subject_kind": "respondent_bank",
+ "attributes": [
+  {
+   "name": "sanctions_list_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Sanctions Screening Engine"
+  },
+  {
+   "name": "physical_presence_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Wolfsberg CBDDQ Questionnaire"
+  },
+  {
+   "name": "regulatory_license_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "full",
+    "restricted",
+    "offshore",
+    "none"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Regulator Registry Feed"
+  },
+  {
+   "name": "respondent_country_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "blacklisted"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Country Risk Matrix"
+  },
+  {
+   "name": "wolfsberg_csddq_current",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Wolfsberg CBDDQ Questionnaire"
+  },
+  {
+   "name": "aml_program_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "AML Program Assessment Model"
+  },
+  {
+   "name": "regulatory_enforcement_last_36m",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Public Enforcement Actions Database"
+  },
+  {
+   "name": "nested_relationship_exposure_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payments Messaging Analytics"
+  },
+  {
+   "name": "senior_mgmt_pep_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "KYC Beneficial Ownership Registry"
+  },
+  {
+   "name": "peer_volume_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer Group Benchmarking Tool"
+  },
+  {
+   "name": "monthly_usd_clearing_volume_m",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Correspondent Clearing Ledger"
+  },
+  {
+   "name": "last_onsite_review_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 120.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Relationship Management CRM"
+  },
+  {
+   "name": "years_since_relationship_start",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Relationship Management CRM"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse Media Aggregator"
+  }
+ ],
+ "predicate": {
+  "name": "relationship_decision",
+  "values": [
+   "approve_relationship",
+   "decline_relationship"
+  ],
+  "decisions": {
+   "approve_relationship": "Approve or continue the correspondent relationship under standard monitoring",
+   "decline_relationship": "Decline or exit the correspondent relationship and document the rationale"
+  },
+  "escalate": "Refer to the Correspondent Banking Risk Committee for manual determination"
+ },
+ "rules": [
+  {
+   "id": "CB-SANCTION-BLOCK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-03-01",
+   "effective_to": null,
+   "conclusion": "decline_relationship",
+   "conditions": [
+    {
+     "attr": "sanctions_list_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CB-SHELL-BANK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2019-09-15",
+   "effective_to": null,
+   "conclusion": "decline_relationship",
+   "conditions": [
+    {
+     "attr": "physical_presence_confirmed",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "regulatory_license_status",
+     "op": "in",
+     "value": [
+      "none",
+      "offshore"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CB-STRONG-PROGRAM-APPROVE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-01-10",
+   "effective_to": null,
+   "conclusion": "approve_relationship",
+   "conditions": [
+    {
+     "attr": "wolfsberg_csddq_current",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "aml_program_score",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "regulatory_enforcement_last_36m",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "respondent_country_risk_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "medium"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CB-NESTING-PEP-DECLINE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "decline_relationship",
+   "conditions": [
+    {
+     "attr": "nested_relationship_exposure_pct",
+     "op": "ge",
+     "value": 35
+    },
+    {
+     "attr": "senior_mgmt_pep_count",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "peer_volume_deviation_ratio",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "CB-STALE-REVIEW-HIGHVOL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "decline_relationship",
+   "conditions": [
+    {
+     "attr": "monthly_usd_clearing_volume_m",
+     "op": "ge",
+     "value": 500
+    },
+    {
+     "attr": "last_onsite_review_months",
+     "op": "gt",
+     "value": 36
+    }
+   ]
+  },
+  {
+   "id": "CB-HIGHRISK-NESTING-FLAG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "decline_relationship",
+   "conditions": [
+    {
+     "attr": "respondent_country_risk_tier",
+     "op": "eq",
+     "value": "high"
+    },
+    {
+     "attr": "nested_relationship_exposure_pct",
+     "op": "ge",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "CB-LONG-TENURE-CLEAN-MEDIA",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "approve_relationship",
+   "conditions": [
+    {
+     "attr": "years_since_relationship_start",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "World-Check",
+    "Dow Jones Factiva",
+    "LexisNexis Bridger"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "correspondent banking due diligence"
+}

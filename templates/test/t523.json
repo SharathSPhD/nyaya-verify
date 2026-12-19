@@ -1,0 +1,272 @@
+{
+ "name": "t523_synthetic_identity_onboarding_review_523",
+ "theme": "Alert review of new-account applications for synthetic identity fraud, combining bureau depth, device and address reuse, document verification and model scores.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "tin_issuance_dob_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "TIN_Verification_Service"
+  },
+  {
+   "name": "authorized_user_tradelines",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CreditBureau_API"
+  },
+  {
+   "name": "government_id_doc_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "IDV_Vendor_Portal"
+  },
+  {
+   "name": "phone_tenure_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Telecom_Lookup"
+  },
+  {
+   "name": "shared_device_applications_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "DeviceFingerprint_DB"
+  },
+  {
+   "name": "address_shared_with_unrelated_applicants",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Onboarding_DB"
+  },
+  {
+   "name": "synthetic_id_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "IdentityRiskModel_v4"
+  },
+  {
+   "name": "peer_cohort_deviation_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerAnalytics_Engine"
+  },
+  {
+   "name": "credit_file_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CreditBureau_API"
+  },
+  {
+   "name": "prior_fraud_consortium_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "FraudConsortium_Search"
+  }
+ ],
+ "predicate": {
+  "name": "synthetic_identity_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Decline onboarding and open a synthetic identity fraud referral",
+   "not_suspicious": "Approve onboarding with standard monitoring"
+  },
+  "escalate": "Route to senior fraud analyst for manual identity review"
+ },
+ "rules": [
+  {
+   "id": "SYN-DEV",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "shared_device_applications_30d",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "SYN-DEV",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "shared_device_applications_30d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "address_shared_with_unrelated_applicants",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "SYN-TIN-PIGGYBACK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "tin_issuance_dob_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "authorized_user_tradelines",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "SYN-VERIFIED-TENURED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "government_id_doc_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "phone_tenure_days",
+     "op": "ge",
+     "value": 1095
+    }
+   ]
+  },
+  {
+   "id": "SYN-ESTABLISHED-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "credit_file_age_months",
+     "op": "ge",
+     "value": 120
+    },
+    {
+     "attr": "prior_fraud_consortium_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SYN-MODEL-HIGH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "synthetic_id_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "SYN-PEER-THIN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_cohort_deviation_zscore",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "le",
+     "value": 12
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_fraud_consortium_hit",
+   "sources": [
+    "FraudConsortium_Search",
+    "Internal_Watchlist",
+    "Prior_SAR_Index"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "synthetic identity onboarding fraud"
+}

@@ -1,0 +1,395 @@
+{
+ "name": "t080_cnp_dispute_friendly_fraud_triage_v80",
+ "theme": "Triage of card-network chargebacks to separate genuine cardholder disputes from friendly fraud, so the merchant can decide whether to represent the dispute or accept it.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "delivery_confirmed_signed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "carrier_tracking_api"
+  },
+  {
+   "name": "avs_cvv_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_gateway"
+  },
+  {
+   "name": "device_fingerprint_match_prior_orders",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_intel_db"
+  },
+  {
+   "name": "prior_undisputed_orders_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_ledger"
+  },
+  {
+   "name": "chargebacks_filed_by_customer_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "issuer_dispute_feed"
+  },
+  {
+   "name": "days_since_transaction",
+   "type": "int",
+   "min": 0.0,
+   "max": 540.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_gateway"
+  },
+  {
+   "name": "transaction_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_gateway"
+  },
+  {
+   "name": "friendly_fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ml_dispute_scoring"
+  },
+  {
+   "name": "peer_dispute_rate_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "merchant_peer_benchmark"
+  },
+  {
+   "name": "reason_code_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "fraud_card_not_present",
+    "product_not_received",
+    "product_not_as_described",
+    "subscription_cancelled",
+    "duplicate_processing"
+   ],
+   "pramana": "shabda",
+   "source": "issuer_dispute_feed"
+  },
+  {
+   "name": "account_takeover_signal_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "auth_security_logs"
+  },
+  {
+   "name": "merchant_processing_error_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "fulfillment_system"
+  },
+  {
+   "name": "customer_contacted_merchant_before_dispute",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "support_ticketing"
+  }
+ ],
+ "predicate": {
+  "name": "dispute_validity",
+  "values": [
+   "friendly_fraud",
+   "legitimate_dispute"
+  ],
+  "decisions": {
+   "friendly_fraud": "represent_chargeback_with_compelling_evidence",
+   "legitimate_dispute": "accept_chargeback_and_refund"
+  },
+  "escalate": "route_to_senior_dispute_analyst"
+ },
+ "rules": [
+  {
+   "id": "DSP-LEGIT-ATO-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "account_takeover_signal_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "DSP-LEGIT-MERCHANT-ERR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-07-15",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "merchant_processing_error_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "DSP-FF-DELIVERED-LOYAL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "delivery_confirmed_signed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "avs_cvv_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_undisputed_orders_12m",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "DSP-LEGIT-CNP-UNKNOWN-DEVICE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "reason_code_category",
+     "op": "eq",
+     "value": "fraud_card_not_present"
+    },
+    {
+     "attr": "device_fingerprint_match_prior_orders",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "friendly_fraud_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "DSP-FF-HIGH-MODEL-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "friendly_fraud_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "DSP-FF-SERIAL-DISPUTER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "peer_dispute_rate_ratio",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "chargebacks_filed_by_customer_12m",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "DSP-LEGIT-UNRESOLVED-COMPLAINT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-05-20",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "customer_contacted_merchant_before_dispute",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "delivery_confirmed_signed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "DSP-LEGIT-LOW-SCORE-AVS-FAIL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "friendly_fraud_model_score",
+     "op": "le",
+     "value": 0.2
+    },
+    {
+     "attr": "avs_cvv_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "DSP-FF-NO-CONTACT-LATE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-11-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "reason_code_category",
+     "op": "in",
+     "value": [
+      "product_not_as_described",
+      "subscription_cancelled"
+     ]
+    },
+    {
+     "attr": "customer_contacted_merchant_before_dispute",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "days_since_transaction",
+     "op": "ge",
+     "value": 45
+    }
+   ]
+  },
+  {
+   "id": "DSP-LEGIT-CLEAN-HISTORY-HIGH-VALUE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-01-05",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "transaction_amount_usd",
+     "op": "ge",
+     "value": 2500
+    },
+    {
+     "attr": "peer_dispute_rate_ratio",
+     "op": "le",
+     "value": 1.0
+    },
+    {
+     "attr": "chargebacks_filed_by_customer_12m",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "account_takeover_signal_found",
+   "sources": [
+    "auth_security_logs",
+    "credential_breach_feed",
+    "device_intel_db"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  },
+  {
+   "attr": "merchant_processing_error_found",
+   "sources": [
+    "fulfillment_system",
+    "billing_platform"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "chargeback and friendly-fraud review"
+}

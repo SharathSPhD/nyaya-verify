@@ -1,0 +1,356 @@
+{
+ "name": "t454_fintech_bank_program_risk_review_454",
+ "theme": "Partner-bank periodic review of a fintech program's merchant and sub-account portfolio, deciding whether the program shows elevated BSA/AML and operational risk or is acceptable to continue.",
+ "subject_kind": "program",
+ "attributes": [
+  {
+   "name": "sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OFAC_screening_engine"
+  },
+  {
+   "name": "kyc_verification_complete",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_platform"
+  },
+  {
+   "name": "chargeback_ratio_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor_reports"
+  },
+  {
+   "name": "ach_return_rate_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ACH_operations_ledger"
+  },
+  {
+   "name": "cash_load_30d_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_ledger"
+  },
+  {
+   "name": "unverified_beneficial_owner_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYB_registry"
+  },
+  {
+   "name": "txn_velocity_zscore",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "behavioral_analytics_model"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_benchmark"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "media_screening_vendor"
+  },
+  {
+   "name": "sponsor_bank_attestation_current",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "sponsor_bank_document_vault"
+  },
+  {
+   "name": "months_since_program_launch",
+   "type": "int",
+   "min": 0.0,
+   "max": 120.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "program_management_system"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fraud_scoring_service"
+  },
+  {
+   "name": "independent_audit_clean",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "third_party_audit_reports"
+  }
+ ],
+ "predicate": {
+  "name": "program_risk",
+  "values": [
+   "elevated_risk",
+   "acceptable_risk"
+  ],
+  "decisions": {
+   "elevated_risk": "Place program on enhanced monitoring, restrict new onboarding and refer to the BSA officer for SAR consideration",
+   "acceptable_risk": "Continue program under standard monitoring and renew at the next scheduled review"
+  },
+  "escalate": "Route the case to the partner-bank BSA/AML committee for manual determination"
+ },
+ "rules": [
+  {
+   "id": "SANCTIONS-HIT-STOP",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CLEAN-AUDIT-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "independent_audit_clean",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "months_since_program_launch",
+     "op": "ge",
+     "value": 24
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "le",
+     "value": 0.15
+    }
+   ]
+  },
+  {
+   "id": "DISPUTE-RETURN-BREACH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "chargeback_ratio_pct",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "ach_return_rate_pct",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "KYC-ATTESTATION-COMPLETE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "kyc_verification_complete",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sponsor_bank_attestation_current",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "unverified_beneficial_owner_count",
+     "op": "eq",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "VELOCITY-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "txn_velocity_zscore",
+     "op": "ge",
+     "value": 3.5
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "CASH-LOAD-OPAQUE-OWNERS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "cash_load_30d_usd",
+     "op": "ge",
+     "value": 250000
+    },
+    {
+     "attr": "unverified_beneficial_owner_count",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "HIGH-FRAUD-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "MEDIA-HIT-NEW-PROGRAM",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "months_since_program_launch",
+     "op": "lt",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "MATURE-PEER-ALIGNED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "peer_volume_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "months_since_program_launch",
+     "op": "ge",
+     "value": 18
+    },
+    {
+     "attr": "chargeback_ratio_pct",
+     "op": "lt",
+     "value": 1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "media_screening_vendor",
+    "regulatory_enforcement_db",
+    "court_records_db"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "fintech partner-bank program review"
+}

@@ -1,0 +1,299 @@
+{
+ "name": "t148_fintech_sponsor_program_passthrough_review_v148",
+ "theme": "Partner-bank oversight of fintech-sponsored program accounts, flagging pass-through and rapid cash-out behavior while honoring verified sponsor exemptions.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "sponsor_program_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "payroll_card",
+    "bnpl",
+    "p2p_wallet",
+    "merchant_acquiring"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Program Registry"
+  },
+  {
+   "name": "kyb_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "anumana",
+   "source": "KYC Risk Engine"
+  },
+  {
+   "name": "funding_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "ach",
+    "card",
+    "wire",
+    "crypto_onramp"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Core Ledger"
+  },
+  {
+   "name": "cash_out_velocity_7d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core Ledger"
+  },
+  {
+   "name": "peer_deviation_zscore",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer Cohort Analytics"
+  },
+  {
+   "name": "pass_through_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Flow Analytics Model"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse Media Vendor"
+  },
+  {
+   "name": "partner_bank_exemption_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Sponsor Compliance Document Vault"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Open investigation case and prepare SAR referral to partner bank BSA officer",
+   "not_suspicious": "Close alert with documented rationale"
+  },
+  "escalate": "Escalate to partner bank BSA officer for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "SUS-PASSTHRU",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "pass_through_ratio",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "cash_out_velocity_7d_usd",
+     "op": "ge",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "SUS-PASSTHRU",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "pass_through_ratio",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "cash_out_velocity_7d_usd",
+     "op": "ge",
+     "value": 150000
+    },
+    {
+     "attr": "funding_channel",
+     "op": "in",
+     "value": [
+      "wire",
+      "crypto_onramp"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "NOT-LOWRISK-PAYROLL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "sponsor_program_type",
+     "op": "eq",
+     "value": "payroll_card"
+    },
+    {
+     "attr": "kyb_risk_tier",
+     "op": "eq",
+     "value": "low"
+    },
+    {
+     "attr": "cash_out_velocity_7d_usd",
+     "op": "lt",
+     "value": 400000
+    }
+   ]
+  },
+  {
+   "id": "NOT-VERIFIED-EXEMPTION",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "partner_bank_exemption_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "kyb_risk_tier",
+     "op": "ne",
+     "value": "high"
+    }
+   ]
+  },
+  {
+   "id": "IND-PEER-DEVIATION",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "ge",
+     "value": 3.5
+    },
+    {
+     "attr": "kyb_risk_tier",
+     "op": "in",
+     "value": [
+      "medium",
+      "high"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "IND-ADVERSE-MEDIA-HIGHRISK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "kyb_risk_tier",
+     "op": "eq",
+     "value": "high"
+    }
+   ]
+  },
+  {
+   "id": "IND-BASELINE-BEHAVIOR",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "lt",
+     "value": 1.0
+    },
+    {
+     "attr": "pass_through_ratio",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "worldcheck",
+    "dowjones_rcr",
+    "internal_case_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "fintech partner-bank program review"
+}

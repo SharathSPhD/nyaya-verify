@@ -1,0 +1,318 @@
+{
+ "name": "t516_correspondent_nested_respondent_review_516",
+ "theme": "Periodic due diligence on foreign respondent banks in correspondent banking, deciding whether the relationship needs enhanced review or can be cleared.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "respondent_regulatory_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "g20_regulated",
+    "regulated_other",
+    "state_owned_supervised",
+    "unregulated"
+   ],
+   "pramana": "pratyaksha",
+   "source": "CorrespondentOnboardingSystem"
+  },
+  {
+   "name": "shell_bank_indicator",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CorrespondentOnboardingSystem"
+  },
+  {
+   "name": "sanctions_nexus_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SanctionsScreeningEngine"
+  },
+  {
+   "name": "nested_relationships_allowed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CorrespondentOnboardingSystem"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaAggregator"
+  },
+  {
+   "name": "questionnaire_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "WolfsbergCBDDQRepository"
+  },
+  {
+   "name": "country_cpi_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CountryRiskFeed"
+  },
+  {
+   "name": "monthly_clearing_volume_musd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PaymentsDataWarehouse"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerGroupAnalytics"
+  },
+  {
+   "name": "behavior_anomaly_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "TMLModelService"
+  }
+ ],
+ "predicate": {
+  "name": "relationship_risk",
+  "values": [
+   "elevated_risk",
+   "acceptable_risk"
+  ],
+  "decisions": {
+   "elevated_risk": "Open enhanced due diligence review and restrict new clearing lines pending senior compliance sign-off",
+   "acceptable_risk": "Renew relationship under standard due diligence cycle"
+  },
+  "escalate": "Refer to Correspondent Banking Risk Committee for manual determination"
+ },
+ "rules": [
+  {
+   "id": "CB-R01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "respondent_regulatory_status",
+     "op": "in",
+     "value": [
+      "g20_regulated",
+      "state_owned_supervised"
+     ]
+    },
+    {
+     "attr": "sanctions_nexus_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "shell_bank_indicator",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CB-R02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2019-06-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "shell_bank_indicator",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CB-R03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2019-06-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "sanctions_nexus_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CB-R04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-03-15",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "behavior_anomaly_score",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "CB-R05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-03-15",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "questionnaire_age_months",
+     "op": "le",
+     "value": 12
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "nested_relationships_allowed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CB-R06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "country_cpi_score",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "nested_relationships_allowed",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CB-R07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "respondent_regulatory_status",
+     "op": "eq",
+     "value": "unregulated"
+    },
+    {
+     "attr": "monthly_clearing_volume_musd",
+     "op": "ge",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "CB-R08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "questionnaire_age_months",
+     "op": "le",
+     "value": 6
+    },
+    {
+     "attr": "respondent_regulatory_status",
+     "op": "in",
+     "value": [
+      "regulated_other"
+     ]
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check",
+    "dow_jones_adverse_media",
+    "internal_case_notes"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "correspondent banking due diligence"
+}

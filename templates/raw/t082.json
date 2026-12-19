@@ -1,0 +1,289 @@
+{
+ "name": "t082_romance_investment_scam_victim_detection_p82",
+ "theme": "Detect retail customers who are likely victims of romance or investment scams by combining new-payee transfer behaviour, how the customer was first contacted, and external scam-report checks.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "payee_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_ledger"
+  },
+  {
+   "name": "new_payee_outflow_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_ledger"
+  },
+  {
+   "name": "customer_age_band",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "under_40",
+    "40_59",
+    "60_plus"
+   ],
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "contact_origin",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "dating_app",
+    "social_media_messaging",
+    "investment_platform_ad",
+    "none_known"
+   ],
+   "pramana": "shabda",
+   "source": "branch_interview_notes"
+  },
+  {
+   "name": "declared_purpose",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "family_support",
+    "property",
+    "investment",
+    "gift",
+    "goods_services",
+    "other"
+   ],
+   "pramana": "shabda",
+   "source": "payment_purpose_declaration"
+  },
+  {
+   "name": "scam_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fraud_ml_scoring_service"
+  },
+  {
+   "name": "outflow_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "scam_report_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "external_scam_report_screening"
+  }
+ ],
+ "predicate": {
+  "name": "victim_suspicion",
+  "values": [
+   "victim_suspected",
+   "no_victim_indicators"
+  ],
+  "decisions": {
+   "victim_suspected": "Place a temporary hold on outbound payments and arrange a protective outreach call to the customer",
+   "no_victim_indicators": "Close the alert with no customer contact"
+  },
+  "escalate": "Refer to the scams specialist team for manual review"
+ },
+ "rules": [
+  {
+   "id": "ROM-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "victim_suspected",
+   "conditions": [
+    {
+     "attr": "contact_origin",
+     "op": "in",
+     "value": [
+      "dating_app",
+      "social_media_messaging"
+     ]
+    },
+    {
+     "attr": "new_payee_outflow_30d",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "ROM-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "victim_suspected",
+   "conditions": [
+    {
+     "attr": "contact_origin",
+     "op": "in",
+     "value": [
+      "dating_app",
+      "social_media_messaging"
+     ]
+    },
+    {
+     "attr": "payee_age_days",
+     "op": "le",
+     "value": 30
+    },
+    {
+     "attr": "new_payee_outflow_30d",
+     "op": "ge",
+     "value": 3000
+    }
+   ]
+  },
+  {
+   "id": "INV-02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "victim_suspected",
+   "conditions": [
+    {
+     "attr": "declared_purpose",
+     "op": "eq",
+     "value": "investment"
+    },
+    {
+     "attr": "scam_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "outflow_vs_peer_ratio",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "AGE-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "victim_suspected",
+   "conditions": [
+    {
+     "attr": "customer_age_band",
+     "op": "eq",
+     "value": "60_plus"
+    },
+    {
+     "attr": "scam_model_score",
+     "op": "ge",
+     "value": 0.55
+    },
+    {
+     "attr": "payee_age_days",
+     "op": "le",
+     "value": 7
+    }
+   ]
+  },
+  {
+   "id": "CLR-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "no_victim_indicators",
+   "conditions": [
+    {
+     "attr": "scam_report_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "scam_model_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "declared_purpose",
+     "op": "in",
+     "value": [
+      "family_support",
+      "property",
+      "goods_services"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EST-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "no_victim_indicators",
+   "conditions": [
+    {
+     "attr": "payee_age_days",
+     "op": "ge",
+     "value": 365
+    },
+    {
+     "attr": "outflow_vs_peer_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "scam_report_hit",
+   "sources": [
+    "national_scam_report_registry",
+    "consortium_mule_account_db",
+    "internal_case_history"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "romance and investment scam victim detection"
+}

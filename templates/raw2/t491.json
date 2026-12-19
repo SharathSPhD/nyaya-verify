@@ -1,0 +1,339 @@
+{
+ "name": "t491_shell_company_ubo_review_policy_491",
+ "theme": "Beneficial-ownership review of corporate customers to decide whether a company is an opaque shell vehicle requiring a suspicion filing or can be cleared.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "nominee_director_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 12.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "corporate_registry_filings"
+  },
+  {
+   "name": "ubo_documents_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_case_management"
+  },
+  {
+   "name": "ownership_layers",
+   "type": "int",
+   "min": 0.0,
+   "max": 12.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ownership_graph_service"
+  },
+  {
+   "name": "jurisdiction_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low_risk",
+    "standard",
+    "high_risk",
+    "secrecy"
+   ],
+   "pramana": "pratyaksha",
+   "source": "country_risk_matrix"
+  },
+  {
+   "name": "employee_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "payroll_registry_extract"
+  },
+  {
+   "name": "shell_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "shell_entity_classifier"
+  },
+  {
+   "name": "turnover_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmark_engine"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "sanctions_ubo_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_hub"
+  },
+  {
+   "name": "audited_financials_filed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "corporate_registry_filings"
+  }
+ ],
+ "predicate": {
+  "name": "shell_risk",
+  "values": [
+   "suspicious_shell",
+   "cleared_operating_entity"
+  ],
+  "decisions": {
+   "suspicious_shell": "File suspicious activity report and restrict onboarding or account activity pending enhanced due diligence",
+   "cleared_operating_entity": "Close the beneficial-ownership review and retain standard monitoring"
+  },
+  "escalate": "Refer to senior beneficial-ownership analyst for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "BO-SANCTIONED-UBO",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious_shell",
+   "conditions": [
+    {
+     "attr": "sanctions_ubo_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BO-OPAQUE-STRUCTURE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious_shell",
+   "conditions": [
+    {
+     "attr": "ownership_layers",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "nominee_director_count",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "jurisdiction_tier",
+     "op": "in",
+     "value": [
+      "high_risk",
+      "secrecy"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "BO-SUBSTANTIVE-OPERATIONS",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "cleared_operating_entity",
+   "conditions": [
+    {
+     "attr": "audited_financials_filed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "employee_count",
+     "op": "ge",
+     "value": 50
+    },
+    {
+     "attr": "ubo_documents_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BO-SHELL-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2024-12-31",
+   "conclusion": "suspicious_shell",
+   "conditions": [
+    {
+     "attr": "shell_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "ownership_layers",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "BO-SHELL-SCORE",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious_shell",
+   "conditions": [
+    {
+     "attr": "shell_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "ownership_layers",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "ubo_documents_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BO-PAPER-TURNOVER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious_shell",
+   "conditions": [
+    {
+     "attr": "turnover_vs_peer_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "employee_count",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "BO-ADVERSE-NO-FILINGS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious_shell",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "audited_financials_filed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BO-LOWRISK-VERIFIED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "cleared_operating_entity",
+   "conditions": [
+    {
+     "attr": "ubo_documents_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "jurisdiction_tier",
+     "op": "in",
+     "value": [
+      "low_risk",
+      "standard"
+     ]
+    },
+    {
+     "attr": "shell_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_screening",
+    "news_archive_search",
+    "regulator_enforcement_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "sanctions_ubo_match",
+   "sources": [
+    "ofac_sdn_list",
+    "eu_consolidated_list",
+    "un_security_council_list"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "shell company beneficial-ownership review"
+}

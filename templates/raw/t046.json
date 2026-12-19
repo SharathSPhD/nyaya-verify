@@ -1,0 +1,416 @@
+{
+ "name": "t046_fintech_bpp_program_review_mule_funnel_46",
+ "theme": "Partner-bank oversight review of fintech program accounts for mule activity, funnel-account behavior and sanctions exposure, with a verified-payroll override for clearing.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "funding_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "ach",
+    "card_push",
+    "wire",
+    "rtp",
+    "crypto_offramp"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ledger_core"
+  },
+  {
+   "name": "kyc_doc_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified",
+    "expired",
+    "mismatch",
+    "unverified"
+   ],
+   "pramana": "shabda",
+   "source": "idv_vendor"
+  },
+  {
+   "name": "cash_load_30d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "retail_cash_network_feed"
+  },
+  {
+   "name": "distinct_funding_sources_14d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor"
+  },
+  {
+   "name": "pass_through_ratio_72h",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "flow_analytics_model"
+  },
+  {
+   "name": "peer_velocity_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmarking_engine"
+  },
+  {
+   "name": "mule_model_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fraud_ml_platform"
+  },
+  {
+   "name": "sanctions_hit_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "screening_hub"
+  },
+  {
+   "name": "adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "media_screening_vendor"
+  },
+  {
+   "name": "prior_sar_filed_24m",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management"
+  },
+  {
+   "name": "device_shared_accounts",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_graph"
+  },
+  {
+   "name": "payroll_pattern_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "payroll_provider_api"
+  },
+  {
+   "name": "consortium_fraud_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_data_exchange"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "cleared"
+  ],
+  "decisions": {
+   "suspicious": "open_case_and_notify_sponsor_bank_bsa_officer",
+   "cleared": "close_alert_with_rationale_logged"
+  },
+  "escalate": "route_to_partner_bank_compliance_committee"
+ },
+ "rules": [
+  {
+   "id": "SANC-CONFIRMED-HIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_hit_confirmed",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CLEAR-VERIFIED-PAYROLL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "sanctions_hit_confirmed",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "payroll_pattern_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "kyc_doc_status",
+     "op": "eq",
+     "value": "verified"
+    }
+   ]
+  },
+  {
+   "id": "MULE-DEVICE-CLUSTER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "mule_model_score",
+     "op": "ge",
+     "value": 850
+    },
+    {
+     "attr": "device_shared_accounts",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "FUNNEL-PASSTHROUGH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-02-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "pass_through_ratio_72h",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "distinct_funding_sources_14d",
+     "op": "ge",
+     "value": 20
+    }
+   ]
+  },
+  {
+   "id": "FUNNEL-PASSTHROUGH",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "pass_through_ratio_72h",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "distinct_funding_sources_14d",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "funding_channel",
+     "op": "in",
+     "value": [
+      "card_push",
+      "rtp"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CASH-LOAD-HIGH-RISK-RAIL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_load_30d_usd",
+     "op": "ge",
+     "value": 150000
+    },
+    {
+     "attr": "funding_channel",
+     "op": "in",
+     "value": [
+      "wire",
+      "crypto_offramp"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CLEAR-LOW-RISK-PROFILE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "kyc_doc_status",
+     "op": "eq",
+     "value": "verified"
+    },
+    {
+     "attr": "mule_model_score",
+     "op": "le",
+     "value": 250
+    },
+    {
+     "attr": "consortium_fraud_flag",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CONSORTIUM-KYC-WEAK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "consortium_fraud_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "kyc_doc_status",
+     "op": "in",
+     "value": [
+      "mismatch",
+      "unverified"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "MEDIA-PRIOR-SAR",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_sar_filed_24m",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CLEAR-LOW-FLOW-FEW-SOURCES",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "kyc_doc_status",
+     "op": "eq",
+     "value": "verified"
+    },
+    {
+     "attr": "pass_through_ratio_72h",
+     "op": "le",
+     "value": 0.3
+    },
+    {
+     "attr": "distinct_funding_sources_14d",
+     "op": "le",
+     "value": 3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_found",
+   "sources": [
+    "media_screening_vendor",
+    "internal_case_db",
+    "news_archive_api"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "consortium_fraud_flag",
+   "sources": [
+    "consortium_data_exchange",
+    "partner_bank_watchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "fintech partner-bank program review"
+}

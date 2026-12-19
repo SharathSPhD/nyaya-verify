@@ -1,0 +1,300 @@
+{
+ "name": "t522_mule_account_passthrough_policy_522",
+ "theme": "Detect money mule accounts from rapid pass-through of funds, fan-in of counterparties, and third-party intelligence, with a documented prior exoneration as a negative override.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "pass_through_ratio_72h",
+   "type": "float",
+   "min": 0.0,
+   "max": 5.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_ledger"
+  },
+  {
+   "name": "inbound_counterparty_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "mule_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fraud_ml_platform"
+  },
+  {
+   "name": "peer_cashout_deviation",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "account_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail_basic",
+    "retail_premium",
+    "student",
+    "small_business"
+   ],
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "onboarding_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "mobile_app",
+    "web",
+    "agent_assisted"
+   ],
+   "pramana": "pratyaksha",
+   "source": "onboarding_system"
+  },
+  {
+   "name": "consortium_mule_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_mule_registry"
+  },
+  {
+   "name": "victim_complaint_linked",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fraud_case_mgmt"
+  },
+  {
+   "name": "verified_payroll_deposit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "prior_investigation_cleared",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fiu_case_archive"
+  }
+ ],
+ "predicate": {
+  "name": "mule_status",
+  "values": [
+   "mule_suspected",
+   "not_mule"
+  ],
+  "decisions": {
+   "mule_suspected": "freeze_outbound_and_open_str_review",
+   "not_mule": "close_alert_no_action"
+  },
+  "escalate": "route_to_senior_financial_crime_analyst"
+ },
+ "rules": [
+  {
+   "id": "MULE-V-PASSTHROUGH-FANIN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "pass_through_ratio_72h",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "inbound_counterparty_count_7d",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "MULE-V-PAYROLL-LEGIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "verified_payroll_deposit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_type",
+     "op": "in",
+     "value": [
+      "retail_premium",
+      "small_business"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "MULE-V-PRIOR-CLEARED-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "prior_investigation_cleared",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "consortium_mule_list_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "victim_complaint_linked",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "MULE-I-NEW-HIGHSCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "mule_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "MULE-I-PEER-DIGITAL-CASHOUT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "peer_cashout_deviation",
+     "op": "ge",
+     "value": 3.5
+    },
+    {
+     "attr": "onboarding_channel",
+     "op": "in",
+     "value": [
+      "mobile_app",
+      "web"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "MULE-I-CONSORTIUM-YOUNG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-11-01",
+   "effective_to": null,
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "consortium_mule_list_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 180
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_mule_list_hit",
+   "sources": [
+    "consortium_mule_registry",
+    "internal_watchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  },
+  {
+   "attr": "victim_complaint_linked",
+   "sources": [
+    "fraud_case_mgmt",
+    "scam_reporting_portal",
+    "payment_scheme_complaints"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "mule account detection"
+}

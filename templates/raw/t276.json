@@ -1,0 +1,298 @@
+{
+ "name": "t276_third_party_bribery_payment_review_v276",
+ "theme": "Review of outbound vendor and intermediary payments for foreign bribery and facilitation-payment risk under anti-corruption policy.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payee_is_foreign_official",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ThirdPartyRegistry"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 10000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AP_Ledger"
+  },
+  {
+   "name": "invoice_facilitation_wording",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "InvoiceOCR"
+  },
+  {
+   "name": "intermediary_commission_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ContractRepository"
+  },
+  {
+   "name": "country_cpi_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "TI_CPI_Feed"
+  },
+  {
+   "name": "legal_preapproved_hospitality",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "GiftsHospitalityRegister"
+  },
+  {
+   "name": "offshore_payee_account_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SWIFT_Payments"
+  },
+  {
+   "name": "vendor_corruption_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "VendorRiskModel"
+  },
+  {
+   "name": "peer_amount_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBenchmarking"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaAggregator"
+  }
+ ],
+ "predicate": {
+  "name": "corruption_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "hold_payment_and_refer_to_compliance_investigations",
+   "not_suspicious": "release_payment"
+  },
+  "escalate": "escalate_to_head_of_anti_corruption"
+ },
+ "rules": [
+  {
+   "id": "R-LEGAL-PREAPPROVED-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "legal_preapproved_hospitality",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "le",
+     "value": 250
+    }
+   ]
+  },
+  {
+   "id": "R-FOREIGN-OFFICIAL-PAYMENT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "payee_is_foreign_official",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "R-FOREIGN-OFFICIAL-PAYMENT",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "payee_is_foreign_official",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 1000
+    }
+   ]
+  },
+  {
+   "id": "R-OFFSHORE-MISMATCH-LOW-CPI",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "offshore_payee_account_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "country_cpi_score",
+     "op": "le",
+     "value": 35
+    }
+   ]
+  },
+  {
+   "id": "R-LOW-RISK-PEER-NORMAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "vendor_corruption_risk_score",
+     "op": "le",
+     "value": 20
+    },
+    {
+     "attr": "peer_amount_deviation_ratio",
+     "op": "le",
+     "value": 1.2
+    }
+   ]
+  },
+  {
+   "id": "R-HIGH-COMMISSION-INTERMEDIARY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "intermediary_commission_pct",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "country_cpi_score",
+     "op": "le",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "R-FACILITATION-WORDING",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "invoice_facilitation_wording",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-ADVERSE-MEDIA-RISKY-VENDOR",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "vendor_corruption_risk_score",
+     "op": "ge",
+     "value": 60
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "Dow Jones Adverse Media",
+    "LexisNexis WorldCompliance",
+    "Internal Investigations DB"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "bribery and corruption payment review"
+}

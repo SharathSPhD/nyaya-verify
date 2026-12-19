@@ -1,0 +1,295 @@
+{
+ "name": "t074_realestate_purchase_aml_review_p74",
+ "theme": "Alert review of residential and commercial real-estate purchases for money-laundering indicators, combining payment composition, buyer profile, valuation anomalies and screening results.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "cash_portion_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "closing_escrow_ledger"
+  },
+  {
+   "name": "purchase_price_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 100000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "title_company_settlement_system"
+  },
+  {
+   "name": "price_deviation_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 300.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "comparable_sales_valuation_engine"
+  },
+  {
+   "name": "buyer_entity_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 36500.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "corporate_registry_extract"
+  },
+  {
+   "name": "third_party_payer_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "escrow_payment_origin_records"
+  },
+  {
+   "name": "ml_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "aml_transaction_risk_model"
+  },
+  {
+   "name": "buyer_is_pep",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "pep_vendor_screening_feed"
+  },
+  {
+   "name": "funds_source_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_document_repository"
+  },
+  {
+   "name": "funds_traced_to_regulated_bank",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wire_trace_system"
+  },
+  {
+   "name": "sanctions_hit_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_engine"
+  },
+  {
+   "name": "adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_aggregator"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_suspicious_activity_report_and_hold_closing_review",
+   "not_suspicious": "close_alert_with_documented_rationale"
+  },
+  "escalate": "refer_to_mlro_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "R-CLR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "funds_traced_to_regulated_bank",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_hit_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-SAN-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_hit_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-CASH-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_portion_pct",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "purchase_price_usd",
+     "op": "ge",
+     "value": 500000
+    }
+   ]
+  },
+  {
+   "id": "R-CASH-03",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_portion_pct",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "third_party_payer_count",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "R-LOW-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "ml_risk_score",
+     "op": "le",
+     "value": 15
+    },
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-PEP-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_is_pep",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "funds_source_documented",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-SHELL-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_entity_age_days",
+     "op": "lt",
+     "value": 180
+    },
+    {
+     "attr": "price_deviation_pct",
+     "op": "gt",
+     "value": 25
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctions_hit_found",
+   "sources": [
+    "ofac_sdn",
+    "eu_consolidated_list",
+    "un_1267_list"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  },
+  {
+   "attr": "adverse_media_found",
+   "sources": [
+    "factiva_news",
+    "lexisnexis_news"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "real-estate purchase AML review"
+}

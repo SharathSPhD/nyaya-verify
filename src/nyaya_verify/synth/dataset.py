@@ -56,11 +56,12 @@ class GenerationReport:
     worlds_rejected: int = 0
 
 
-def _worlds(domain, pack, fs, t, wcfg, rng, report) -> Iterator[tuple[Case, Argument]]:
+def _worlds(domain, pack, fs, t, wcfg, rng, report, world_fn=None) -> Iterator[tuple[Case, Argument]]:
     i = 0
+    world_fn = world_fn or get_world(domain)
     while True:
         i += 1
-        case = get_world(domain)(rng, f"{domain}-w{i}", fs, t, wcfg)
+        case = world_fn(rng, f"{domain}-w{i}", fs, t, wcfg)
         gold = build_gold(case, pack)
         if gold is None:
             report.worlds_rejected += 1
@@ -71,10 +72,10 @@ def _worlds(domain, pack, fs, t, wcfg, rng, report) -> Iterator[tuple[Case, Argu
 def generate_domain(domain: str, pack: DomainPack, fs: FeatureStore, t: datetime, wcfg: dict,
                     n_per_class: int, n_decoys: int, p_subtle: float, seed: int,
                     classes: tuple[str, ...] = HETVABHASA, max_tries: int = 60,
-                    report: GenerationReport | None = None) -> list[Item]:
+                    report: GenerationReport | None = None, world_fn=None) -> list[Item]:
     rng = random.Random(f"{seed}:{domain}")
     report = report or GenerationReport()
-    worlds = _worlds(domain, pack, fs, t, wcfg, rng, report)
+    worlds = _worlds(domain, pack, fs, t, wcfg, rng, report, world_fn)
     items: list[Item] = []
     by_class: dict[str, list[tuple[str, str, object]]] = {}
     for name, (cls, diff, fn) in OPERATORS.items():

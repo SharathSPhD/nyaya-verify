@@ -1,0 +1,323 @@
+{
+ "name": "t552_crs_fatca_tax_evasion_indicator_review_552",
+ "theme": "Review of CRS/FATCA-related alerts to decide whether an account shows tax-evasion indicators needing a suspicious-activity referral, with a firm rule pair that can conflict and need human escalation.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "self_cert_country_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CRS_SelfCert_Registry"
+  },
+  {
+   "name": "us_indicia_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "FATCA_Onboarding_Platform"
+  },
+  {
+   "name": "w8_w9_form_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Document_Management_System"
+  },
+  {
+   "name": "account_holder_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "individual",
+    "passive_nfe",
+    "active_nfe",
+    "financial_institution",
+    "trust"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Core_Banking_CIF"
+  },
+  {
+   "name": "self_cert_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "valid",
+    "expired",
+    "missing",
+    "inconsistent"
+   ],
+   "pramana": "pratyaksha",
+   "source": "CRS_SelfCert_Registry"
+  },
+  {
+   "name": "cross_border_inflow_90d_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payments_Ledger"
+  },
+  {
+   "name": "offshore_transfer_ratio_180d",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payments_Ledger"
+  },
+  {
+   "name": "evasion_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Tax_Risk_Scoring_Model"
+  },
+  {
+   "name": "peer_balance_deviation_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Analytics_Engine"
+  },
+  {
+   "name": "undisclosed_foreign_account_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CRS_Inbound_Exchange_Match"
+  },
+  {
+   "name": "tax_authority_inquiry_open",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Legal_Requests_Register"
+  },
+  {
+   "name": "months_since_selfcert_refresh",
+   "type": "int",
+   "min": 0.0,
+   "max": 120.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CRS_SelfCert_Registry"
+  }
+ ],
+ "predicate": {
+  "name": "tax_evasion_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_to_tax_compliance_and_consider_regulatory_report",
+   "not_suspicious": "close_alert_with_rationale"
+  },
+  "escalate": "escalate_to_senior_tax_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "TX-VYAPTI-INQUIRY-UNDISCLOSED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "tax_authority_inquiry_open",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "undisclosed_foreign_account_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "offshore_transfer_ratio_180d",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "TX-VYAPTI-CLEAN-ACTIVE-ENTITY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "self_cert_status",
+     "op": "eq",
+     "value": "valid"
+    },
+    {
+     "attr": "account_holder_type",
+     "op": "in",
+     "value": [
+      "active_nfe",
+      "financial_institution"
+     ]
+    },
+    {
+     "attr": "evasion_model_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "w8_w9_form_on_file",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TX-VYAPTI-INCONSISTENT-US-INDICIA",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "self_cert_status",
+     "op": "eq",
+     "value": "inconsistent"
+    },
+    {
+     "attr": "us_indicia_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "w8_w9_form_on_file",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TX-IND-RESIDENCY-MISMATCH-FLOWS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "self_cert_country_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "us_indicia_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cross_border_inflow_90d_usd",
+     "op": "ge",
+     "value": 500000
+    }
+   ]
+  },
+  {
+   "id": "TX-IND-PEER-OUTLIER-MODEL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_balance_deviation_zscore",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "evasion_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "TX-IND-LOW-ACTIVITY-FRESH-CERT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "peer_balance_deviation_zscore",
+     "op": "lt",
+     "value": 1.0
+    },
+    {
+     "attr": "months_since_selfcert_refresh",
+     "op": "lt",
+     "value": 12
+    },
+    {
+     "attr": "cross_border_inflow_90d_usd",
+     "op": "lt",
+     "value": 100000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "undisclosed_foreign_account_match",
+   "sources": [
+    "CRS_Inbound_Exchange_Match",
+    "FATCA_IDES_Reports",
+    "Internal_KYC_Linked_Accounts"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "tax-evasion indicator review (CRS/FATCA)"
+}

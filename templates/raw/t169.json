@@ -1,0 +1,364 @@
+{
+ "name": "t169_claims_siu_referral_triage_v169",
+ "theme": "Triage of incoming property and casualty insurance claims to decide between SIU referral and fast-track payment, using claim history, document verification and model scores.",
+ "subject_kind": "claim",
+ "attributes": [
+  {
+   "name": "claim_amount_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_core"
+  },
+  {
+   "name": "days_since_policy_inception",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "policy_admin"
+  },
+  {
+   "name": "prior_claims_36m",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_core"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "siu_scoring_engine"
+  },
+  {
+   "name": "claim_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "auto_collision",
+    "property_fire",
+    "theft",
+    "bodily_injury",
+    "water_damage"
+   ],
+   "pramana": "pratyaksha",
+   "source": "fnol_system"
+  },
+  {
+   "name": "reporting_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "agent",
+    "online_portal",
+    "call_center",
+    "attorney_letter"
+   ],
+   "pramana": "pratyaksha",
+   "source": "fnol_system"
+  },
+  {
+   "name": "police_report_filed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "police_report_upload"
+  },
+  {
+   "name": "duplicate_claim_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_dedup_service"
+  },
+  {
+   "name": "repair_estimate_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 5.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "estimate_benchmarking"
+  },
+  {
+   "name": "days_to_report",
+   "type": "int",
+   "min": 0.0,
+   "max": 365.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "fnol_system"
+  },
+  {
+   "name": "attorney_represented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fnol_system"
+  },
+  {
+   "name": "independent_appraisal_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "third_party_appraiser_portal"
+  },
+  {
+   "name": "claimant_address_changed_30d",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "policy_admin"
+  }
+ ],
+ "predicate": {
+  "name": "fraud_suspicion",
+  "values": [
+   "suspected_fraud",
+   "likely_legitimate"
+  ],
+  "decisions": {
+   "suspected_fraud": "refer_to_siu",
+   "likely_legitimate": "fast_track_payment"
+  },
+  "escalate": "manual_senior_adjuster_review"
+ },
+ "rules": [
+  {
+   "id": "SIU-DUP-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "gt",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "SIU-DUP-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "gt",
+     "value": 5000
+    },
+    {
+     "attr": "days_since_policy_inception",
+     "op": "lt",
+     "value": 365
+    }
+   ]
+  },
+  {
+   "id": "SIU-SCORE-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "gt",
+     "value": 15000
+    }
+   ]
+  },
+  {
+   "id": "CLEAR-DOC-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "likely_legitimate",
+   "conditions": [
+    {
+     "attr": "independent_appraisal_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "police_report_filed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_claims_36m",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "OVR-CLEAR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "likely_legitimate",
+   "conditions": [
+    {
+     "attr": "independent_appraisal_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "duplicate_claim_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "IND-EARLY-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "days_since_policy_inception",
+     "op": "lt",
+     "value": 45
+    },
+    {
+     "attr": "claim_type",
+     "op": "in",
+     "value": [
+      "theft",
+      "property_fire"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "IND-ESTIMATE-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "repair_estimate_vs_peer_ratio",
+     "op": "ge",
+     "value": 1.6
+    },
+    {
+     "attr": "days_to_report",
+     "op": "gt",
+     "value": 14
+    }
+   ]
+  },
+  {
+   "id": "IND-ADDR-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "claimant_address_changed_30d",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "reporting_channel",
+     "op": "eq",
+     "value": "attorney_letter"
+    },
+    {
+     "attr": "attorney_represented",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "duplicate_claim_hit",
+   "sources": [
+    "internal_claims_db",
+    "iso_claimsearch",
+    "nicb_database"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "insurance claim fraud triage"
+}

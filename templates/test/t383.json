@@ -1,0 +1,403 @@
+{
+ "name": "t383_remittance_corridor_review_383",
+ "theme": "Alert review policy for cross-border remittance monitoring, combining structuring signals, corridor risk, sanctions screening and documented-payroll evidence.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "remit_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_payments_ledger"
+  },
+  {
+   "name": "txn_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_payments_ledger"
+  },
+  {
+   "name": "destination_country_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "sanctioned"
+   ],
+   "pramana": "shabda",
+   "source": "fatf_jurisdiction_feed"
+  },
+  {
+   "name": "sender_kyc_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "basic",
+    "standard",
+    "enhanced"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "beneficiary_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_payments_ledger"
+  },
+  {
+   "name": "sender_account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "structuring_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "txn_pattern_model_v4"
+  },
+  {
+   "name": "sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_engine"
+  },
+  {
+   "name": "adverse_media_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "documented_source_of_funds",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_management_system"
+  },
+  {
+   "name": "verified_employer_payroll",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "employer_verification_service"
+  },
+  {
+   "name": "prior_sar_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_db"
+  },
+  {
+   "name": "device_shared_accounts",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_suspicious_activity_report",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_senior_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "RMT-SANC-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RMT-STRUCT-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "device_shared_accounts",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "RMT-PAYROLL-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_employer_payroll",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sender_kyc_tier",
+     "op": "eq",
+     "value": "enhanced"
+    },
+    {
+     "attr": "documented_source_of_funds",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RMT-LOWRISK-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "destination_country_risk",
+     "op": "eq",
+     "value": "low"
+    },
+    {
+     "attr": "remit_amount_usd",
+     "op": "lt",
+     "value": 2000
+    },
+    {
+     "attr": "sender_account_age_days",
+     "op": "ge",
+     "value": 730
+    }
+   ]
+  },
+  {
+   "id": "RMT-HRC-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "destination_country_risk",
+     "op": "eq",
+     "value": "high"
+    },
+    {
+     "attr": "remit_amount_usd",
+     "op": "ge",
+     "value": 3000
+    }
+   ]
+  },
+  {
+   "id": "RMT-HRC-05",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "destination_country_risk",
+     "op": "eq",
+     "value": "high"
+    },
+    {
+     "attr": "remit_amount_usd",
+     "op": "ge",
+     "value": 1500
+    },
+    {
+     "attr": "txn_count_7d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "RMT-FANOUT-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "beneficiary_count_30d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "sender_account_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "RMT-PEER-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "RMT-REPEAT-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "prior_sar_count",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "adverse_media_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RMT-SMALL-09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "remit_amount_usd",
+     "op": "lt",
+     "value": 500
+    },
+    {
+     "attr": "prior_sar_count",
+     "op": "eq",
+     "value": 0
+    },
+    {
+     "attr": "sender_kyc_tier",
+     "op": "in",
+     "value": [
+      "standard",
+      "enhanced"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_flag",
+   "sources": [
+    "adverse_media_vendor",
+    "internal_case_db",
+    "news_archive"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "cross-border remittance monitoring"
+}

@@ -1,0 +1,330 @@
+{
+ "name": "t183_elder_financial_exploitation_review_v183",
+ "theme": "Triage of alerts on possible financial exploitation of older customers by caregivers, new signers, scammers or coerced transfers, balancing protective holds against customer autonomy.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 110.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_cif"
+  },
+  {
+   "name": "account_tenure_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 80.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_cif"
+  },
+  {
+   "name": "outbound_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "payment_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "wire",
+    "ach",
+    "card",
+    "cash",
+    "check",
+    "p2p"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "new_third_party_payee",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "days_since_signer_or_poa_added",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "account_servicing_system"
+  },
+  {
+   "name": "gift_card_purchases_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor_feed"
+  },
+  {
+   "name": "peer_outflow_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "cognitive_vulnerability_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "behavioral_vulnerability_model"
+  },
+  {
+   "name": "teller_concern_note",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "branch_case_notes"
+  },
+  {
+   "name": "adult_protective_services_report",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "aps_referral_inbox"
+  },
+  {
+   "name": "notarized_poa_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_imaging_system"
+  },
+  {
+   "name": "customer_confirmed_by_callback",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "contact_center_callback_log"
+  },
+  {
+   "name": "beneficiary_adverse_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  }
+ ],
+ "predicate": {
+  "name": "exploitation_concern",
+  "values": [
+   "suspected_exploitation",
+   "no_exploitation_concern"
+  ],
+  "decisions": {
+   "suspected_exploitation": "place_temporary_hold_and_refer_to_elder_protection_unit",
+   "no_exploitation_concern": "release_payment_and_close_alert"
+  },
+  "escalate": "route_to_senior_elder_protection_investigator_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "ELD-CLR-900",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "customer_confirmed_by_callback",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adult_protective_services_report",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "beneficiary_adverse_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ELD-APS-100",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-06-15",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "adult_protective_services_report",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 65
+    }
+   ]
+  },
+  {
+   "id": "ELD-SIG-210",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "days_since_signer_or_poa_added",
+     "op": "le",
+     "value": 45
+    },
+    {
+     "attr": "outbound_amount_usd",
+     "op": "ge",
+     "value": 3000
+    },
+    {
+     "attr": "cognitive_vulnerability_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "ELD-REC-330",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "notarized_poa_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_channel",
+     "op": "in",
+     "value": [
+      "ach",
+      "check"
+     ]
+    },
+    {
+     "attr": "outbound_amount_usd",
+     "op": "lt",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "ELD-SIG-210",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "days_since_signer_or_poa_added",
+     "op": "le",
+     "value": 30
+    },
+    {
+     "attr": "outbound_amount_usd",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "ELD-GFT-410",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "gift_card_purchases_7d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "payment_channel",
+     "op": "in",
+     "value": [
+      "card",
+      "cash"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "beneficiary_adverse_hit",
+   "sources": [
+    "internal_sar_database",
+    "sanctions_watchlist",
+    "adverse_media_vendor"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "elder financial exploitation alerts"
+}

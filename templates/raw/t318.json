@@ -1,0 +1,291 @@
+{
+ "name": "t318_mule_account_pass_through_screening_v318",
+ "theme": "Screens retail accounts for money-mule behaviour by combining rapid pass-through of funds, new-account patterns, shared devices, third-party reports and model scores.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "inbound_credit_count_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "pass_through_ratio_72h",
+   "type": "float",
+   "min": 0.0,
+   "max": 2.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "distinct_sender_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "cash_out_within_2h_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "mule_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "mule_ml_scoring_service"
+  },
+  {
+   "name": "peer_velocity_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "device_shared_with_flagged_accounts",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_store"
+  },
+  {
+   "name": "payroll_deposit_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "transaction_classifier"
+  },
+  {
+   "name": "law_enforcement_mule_report",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "police_referral_inbox"
+  },
+  {
+   "name": "consortium_listing_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_fraud_exchange"
+  }
+ ],
+ "predicate": {
+  "name": "mule_suspicion",
+  "values": [
+   "suspected_mule",
+   "not_mule"
+  ],
+  "decisions": {
+   "suspected_mule": "freeze_outbound_and_open_mule_investigation",
+   "not_mule": "close_alert_no_action"
+  },
+  "escalate": "route_to_senior_financial_crime_analyst"
+ },
+ "rules": [
+  {
+   "id": "MULE-LEO-REPORT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_mule",
+   "conditions": [
+    {
+     "attr": "law_enforcement_mule_report",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MULE-FRESH-PASSTHRU",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspected_mule",
+   "conditions": [
+    {
+     "attr": "pass_through_ratio_72h",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 60
+    },
+    {
+     "attr": "distinct_sender_count_7d",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "CLEAR-ESTABLISHED-PAYROLL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "payroll_deposit_detected",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    },
+    {
+     "attr": "pass_through_ratio_72h",
+     "op": "lt",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "CLEAR-LOW-SCORE-NO-LISTING",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "mule_model_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "consortium_listing_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "MULE-MODEL-CASHOUT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_mule",
+   "conditions": [
+    {
+     "attr": "mule_model_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "cash_out_within_2h_pct",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "MULE-SHARED-DEVICE-BURST",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "suspected_mule",
+   "conditions": [
+    {
+     "attr": "device_shared_with_flagged_accounts",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "inbound_credit_count_24h",
+     "op": "ge",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "MULE-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_mule",
+   "conditions": [
+    {
+     "attr": "peer_velocity_zscore",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_listing_hit",
+   "sources": [
+    "national_mule_registry",
+    "consortium_fraud_exchange",
+    "internal_case_history"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "mule account detection"
+}

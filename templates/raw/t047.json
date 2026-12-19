@@ -1,0 +1,289 @@
+{
+ "name": "t047_atm_jackpotting_cashout_triage_v47",
+ "theme": "Triage of ATM jackpotting (malware or black-box forced dispensing) and coordinated card cash-out alerts, with a maintenance-ticket override that clears legitimate service activity.",
+ "subject_kind": "atm_terminal",
+ "attributes": [
+  {
+   "name": "malware_signature_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_EDR_Agent"
+  },
+  {
+   "name": "dispense_without_host_auth",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Switch_Transaction_Log"
+  },
+  {
+   "name": "atm_access_state",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "closed_secure",
+    "service_door_open",
+    "vault_open",
+    "tamper_alarm"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ATM_Sensor_Telemetry"
+  },
+  {
+   "name": "atm_location_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch_lobby",
+    "through_wall",
+    "offsite_standalone",
+    "retail_in_store"
+   ],
+   "pramana": "shabda",
+   "source": "Asset_Registry"
+  },
+  {
+   "name": "cash_out_cluster_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Cashout_Ring_Model"
+  },
+  {
+   "name": "distinct_atms_same_bin_1h",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Card_Network_Peer_Analytics"
+  },
+  {
+   "name": "maintenance_ticket_active",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Field_Service_Ticketing"
+  },
+  {
+   "name": "threat_intel_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ISAC_Threat_Feed"
+  }
+ ],
+ "predicate": {
+  "name": "cashout_suspicion",
+  "values": [
+   "suspected_jackpotting",
+   "benign_activity"
+  ],
+  "decisions": {
+   "suspected_jackpotting": "take_atm_out_of_service_and_open_fraud_case",
+   "benign_activity": "close_alert_with_note"
+  },
+  "escalate": "route_to_physical_security_and_fiu_senior_analyst"
+ },
+ "rules": [
+  {
+   "id": "JACKPOT-DISPENSE-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-02-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspected_jackpotting",
+   "conditions": [
+    {
+     "attr": "dispense_without_host_auth",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "atm_access_state",
+     "op": "in",
+     "value": [
+      "service_door_open",
+      "tamper_alarm"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "JACKPOT-DISPENSE-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspected_jackpotting",
+   "conditions": [
+    {
+     "attr": "dispense_without_host_auth",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "malware_signature_detected",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CASHOUT-RING-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "suspected_jackpotting",
+   "conditions": [
+    {
+     "attr": "cash_out_cluster_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "distinct_atms_same_bin_1h",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "ACCESS-ANOM-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "suspected_jackpotting",
+   "conditions": [
+    {
+     "attr": "atm_access_state",
+     "op": "in",
+     "value": [
+      "service_door_open",
+      "vault_open",
+      "tamper_alarm"
+     ]
+    },
+    {
+     "attr": "maintenance_ticket_active",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "OFFSITE-SPREAD-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "suspected_jackpotting",
+   "conditions": [
+    {
+     "attr": "atm_location_type",
+     "op": "in",
+     "value": [
+      "offsite_standalone",
+      "retail_in_store"
+     ]
+    },
+    {
+     "attr": "distinct_atms_same_bin_1h",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "TI-MATCH-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_jackpotting",
+   "conditions": [
+    {
+     "attr": "threat_intel_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_out_cluster_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "MAINT-CLEAR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "benign_activity",
+   "conditions": [
+    {
+     "attr": "maintenance_ticket_active",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "malware_signature_detected",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "threat_intel_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "threat_intel_match",
+   "sources": [
+    "ISAC_Threat_Feed",
+    "Internal_Incident_DB",
+    "Card_Network_Alert_Bulletins"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "ATM jackpotting and cash-out alerts"
+}

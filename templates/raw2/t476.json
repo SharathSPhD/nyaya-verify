@@ -1,0 +1,330 @@
+{
+ "name": "t476_healthcare_claims_siu_triage_476",
+ "theme": "Triage of outpatient and DME healthcare billing claims for upcoding, phantom billing and duplicate billing before payment release.",
+ "subject_kind": "claim",
+ "attributes": [
+  {
+   "name": "claim_amount_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_system"
+  },
+  {
+   "name": "provider_specialty",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "general_practice",
+    "cardiology",
+    "physical_therapy",
+    "durable_equipment",
+    "laboratory",
+    "behavioral_health"
+   ],
+   "pramana": "pratyaksha",
+   "source": "provider_registry"
+  },
+  {
+   "name": "claim_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "electronic",
+    "paper",
+    "portal"
+   ],
+   "pramana": "pratyaksha",
+   "source": "claims_intake_gateway"
+  },
+  {
+   "name": "provider_enrollment_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "in_good_standing",
+    "under_review",
+    "sanctioned"
+   ],
+   "pramana": "pratyaksha",
+   "source": "provider_enrollment_system"
+  },
+  {
+   "name": "upcoding_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "billing_analytics_engine"
+  },
+  {
+   "name": "peer_billing_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmarking_service"
+  },
+  {
+   "name": "patient_denies_service",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "patient_verification_survey"
+  },
+  {
+   "name": "services_billed_per_day",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_system"
+  },
+  {
+   "name": "prior_auth_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "utilization_management_system"
+  },
+  {
+   "name": "supporting_documentation_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "document_retrieval_service"
+  },
+  {
+   "name": "duplicate_claim_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_dedup_engine"
+  },
+  {
+   "name": "provider_tenure_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "provider_enrollment_system"
+  }
+ ],
+ "predicate": {
+  "name": "billing_fraud_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Hold payment and refer claim to the Special Investigations Unit",
+   "not_suspicious": "Release claim for payment through standard adjudication"
+  },
+  "escalate": "Route to a senior claims investigator for manual review before any payment decision"
+ },
+ "rules": [
+  {
+   "id": "CLM-NEG-PREAUTH-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "prior_auth_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "provider_enrollment_status",
+     "op": "ne",
+     "value": "sanctioned"
+    }
+   ]
+  },
+  {
+   "id": "CLM-POS-PATIENT-DENIAL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "patient_denies_service",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "services_billed_per_day",
+     "op": "ge",
+     "value": 24
+    }
+   ]
+  },
+  {
+   "id": "CLM-NEG-DOCUMENTED-GOOD-STANDING",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-07-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "provider_enrollment_status",
+     "op": "eq",
+     "value": "in_good_standing"
+    },
+    {
+     "attr": "supporting_documentation_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CLM-POS-SANCTIONED-PROVIDER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2020-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "provider_enrollment_status",
+     "op": "eq",
+     "value": "sanctioned"
+    }
+   ]
+  },
+  {
+   "id": "CLM-IND-UPCODING-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "upcoding_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "CLM-IND-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_billing_ratio",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "provider_specialty",
+     "op": "in",
+     "value": [
+      "physical_therapy",
+      "durable_equipment",
+      "laboratory"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CLM-IND-PAPER-DUPLICATE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_channel",
+     "op": "eq",
+     "value": "paper"
+    }
+   ]
+  },
+  {
+   "id": "CLM-IND-NEW-PROVIDER-HIGH-VALUE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "provider_tenure_days",
+     "op": "lt",
+     "value": 180
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 20000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "supporting_documentation_found",
+   "sources": [
+    "ehr_exchange",
+    "provider_document_portal",
+    "prior_auth_database"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "healthcare billing fraud"
+}

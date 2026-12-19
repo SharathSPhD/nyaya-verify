@@ -1,0 +1,357 @@
+{
+ "name": "t133_romance_investment_scam_victim_triage_v133",
+ "theme": "Triage of outbound payments by retail customers to identify likely victims of romance and investment (pig-butchering style) scams for protective intervention.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_kyc"
+  },
+  {
+   "name": "payee_relationship_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_ledger"
+  },
+  {
+   "name": "payee_is_crypto_exchange",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payee_enrichment_service"
+  },
+  {
+   "name": "outbound_to_payee_30d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_ledger"
+  },
+  {
+   "name": "relationship_origin",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "dating_app",
+    "social_media",
+    "messaging_cold_contact",
+    "in_person_known",
+    "unknown"
+   ],
+   "pramana": "shabda",
+   "source": "customer_interview_notes"
+  },
+  {
+   "name": "customer_never_met_payee",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "customer_interview_notes"
+  },
+  {
+   "name": "scam_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fraud_ml_scoring_engine"
+  },
+  {
+   "name": "peer_victim_pattern_similarity",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "payee_flagged_in_consortium",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_scam_registry"
+  },
+  {
+   "name": "adverse_media_hit_payee",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_feed"
+  }
+ ],
+ "predicate": {
+  "name": "scam_victim_suspicion",
+  "values": [
+   "likely_victim",
+   "no_victim_indicated"
+  ],
+  "decisions": {
+   "likely_victim": "Place payment on hold and initiate protective outreach call to customer",
+   "no_victim_indicated": "Release payment and close alert with no further action"
+  },
+  "escalate": "Route to fraud-victim support specialist for senior manual review"
+ },
+ "rules": [
+  {
+   "id": "VIC-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "payee_is_crypto_exchange",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "outbound_to_payee_30d_usd",
+     "op": "ge",
+     "value": 10000
+    },
+    {
+     "attr": "customer_never_met_payee",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "VIC-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "payee_is_crypto_exchange",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "outbound_to_payee_30d_usd",
+     "op": "ge",
+     "value": 5000
+    },
+    {
+     "attr": "customer_never_met_payee",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "VIC-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "payee_flagged_in_consortium",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "outbound_to_payee_30d_usd",
+     "op": "ge",
+     "value": 1000
+    }
+   ]
+  },
+  {
+   "id": "IND-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "relationship_origin",
+     "op": "in",
+     "value": [
+      "dating_app",
+      "social_media",
+      "messaging_cold_contact"
+     ]
+    },
+    {
+     "attr": "payee_relationship_age_days",
+     "op": "lt",
+     "value": 45
+    }
+   ]
+  },
+  {
+   "id": "IND-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 65
+    },
+    {
+     "attr": "peer_victim_pattern_similarity",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "IND-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "scam_model_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "CLR-006",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "no_victim_indicated",
+   "conditions": [
+    {
+     "attr": "scam_model_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "payee_relationship_age_days",
+     "op": "gt",
+     "value": 365
+    },
+    {
+     "attr": "adverse_media_hit_payee",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CLR-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "no_victim_indicated",
+   "conditions": [
+    {
+     "attr": "peer_victim_pattern_similarity",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "payee_relationship_age_days",
+     "op": "gt",
+     "value": 730
+    }
+   ]
+  },
+  {
+   "id": "OVR-008",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "no_victim_indicated",
+   "conditions": [
+    {
+     "attr": "relationship_origin",
+     "op": "eq",
+     "value": "in_person_known"
+    },
+    {
+     "attr": "scam_model_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "payee_flagged_in_consortium",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "payee_flagged_in_consortium",
+   "sources": [
+    "consortium_scam_registry",
+    "internal_case_history"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  },
+  {
+   "attr": "adverse_media_hit_payee",
+   "sources": [
+    "adverse_media_feed",
+    "regulator_warning_lists"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "romance and investment scam victim detection"
+}

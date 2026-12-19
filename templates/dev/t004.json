@@ -1,0 +1,299 @@
+{
+ "name": "t004_msb_cash_corridor_alert_review_v4",
+ "theme": "Alert adjudication for money service business (MSB) customers, weighing licensing status, structuring behavior, corridor concentration and peer deviation against low-risk clearance conditions.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "msb_license_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "active",
+    "pending_renewal",
+    "suspended",
+    "unlicensed"
+   ],
+   "pramana": "pratyaksha",
+   "source": "FinCEN_MSB_Registry"
+  },
+  {
+   "name": "cash_deposit_30d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "structuring_pattern_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_engine"
+  },
+  {
+   "name": "high_risk_corridor_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "remittance_ledger"
+  },
+  {
+   "name": "peer_volume_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmark_engine"
+  },
+  {
+   "name": "ml_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "msb_risk_model"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "news_screening_db"
+  },
+  {
+   "name": "agent_network_size",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "msb_agent_registry"
+  },
+  {
+   "name": "sar_filed_prior_12m",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  },
+  {
+   "name": "independent_aml_audit_clean",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "third_party_audit_reports"
+  },
+  {
+   "name": "travel_rule_complete_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wire_messaging_gateway"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "open_case_and_prepare_sar_referral",
+   "not_suspicious": "close_alert_with_rationale"
+  },
+  "escalate": "escalate_to_senior_bsa_officer"
+ },
+ "rules": [
+  {
+   "id": "MSB-R1-UNLICENSED-CASH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "msb_license_status",
+     "op": "in",
+     "value": [
+      "suspended",
+      "unlicensed"
+     ]
+    },
+    {
+     "attr": "cash_deposit_30d_usd",
+     "op": "gt",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "MSB-R2-REPEAT-STRUCTURING",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_count",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "sar_filed_prior_12m",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MSB-R3-CORRIDOR-PEER-DEVIATION",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "high_risk_corridor_share_pct",
+     "op": "gt",
+     "value": 35
+    },
+    {
+     "attr": "peer_volume_zscore",
+     "op": "gt",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "MSB-R4-CLEAN-AUDIT-PEER-NORMAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "independent_aml_audit_clean",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_volume_zscore",
+     "op": "lt",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "MSB-R5-ADVERSE-MEDIA-LARGE-NETWORK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "agent_network_size",
+     "op": "gt",
+     "value": 200
+    }
+   ]
+  },
+  {
+   "id": "MSB-R6-HIGH-SCORE-WEAK-TRAVEL-RULE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "ml_risk_score",
+     "op": "ge",
+     "value": 75
+    },
+    {
+     "attr": "travel_rule_complete_pct",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "MSB-R7-LOW-RISK-CLEARANCE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "ml_risk_score",
+     "op": "le",
+     "value": 12
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "news_screening_db",
+    "sanctions_watchlist_db",
+    "law_enforcement_inquiry_db"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "AML monitoring of money service businesses"
+}

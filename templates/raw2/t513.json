@@ -1,0 +1,405 @@
+{
+ "name": "t513_retail_aml_cash_velocity_review_513",
+ "theme": "Alert disposition for retail-account AML transaction monitoring, focused on cash structuring, rapid fund movement and peer deviation, with a confirmed-legitimate-income override.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_deposits_7d_total",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_ledger"
+  },
+  {
+   "name": "structuring_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "tm_behavior_model"
+  },
+  {
+   "name": "distinct_depositing_branches_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "peer_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_engine"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "news_screening"
+  },
+  {
+   "name": "sanctions_list_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "screening_engine"
+  },
+  {
+   "name": "high_risk_jurisdiction_wire",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "salaried",
+    "student",
+    "self_employed",
+    "pensioner",
+    "gig_worker"
+   ],
+   "pramana": "pratyaksha",
+   "source": "crm"
+  },
+  {
+   "name": "verified_payroll_credit_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_ledger"
+  },
+  {
+   "name": "rapid_outflow_within_48h_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_ledger"
+  },
+  {
+   "name": "kyc_document_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_vendor"
+  },
+  {
+   "name": "prior_sar_count_24m",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management"
+  },
+  {
+   "name": "employer_letter_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_verification_portal"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "open_investigation_case_and_prepare_sar_review",
+   "not_suspicious": "close_alert_with_documented_rationale"
+  },
+  "escalate": "refer_to_senior_aml_analyst_for_manual_decision"
+ },
+ "rules": [
+  {
+   "id": "SAN-HIT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2019-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_list_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "NEG-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_payroll_credit_ratio",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "cash_deposits_7d_total",
+     "op": "lt",
+     "value": 2000
+    },
+    {
+     "attr": "sanctions_list_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SUS-STRUCT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "distinct_depositing_branches_7d",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "NOTSUS-PEER-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "employer_letter_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 730
+    }
+   ]
+  },
+  {
+   "id": "RAPID-OUT-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "rapid_outflow_within_48h_pct",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "cash_deposits_7d_total",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "RAPID-OUT-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "rapid_outflow_within_48h_pct",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "cash_deposits_7d_total",
+     "op": "ge",
+     "value": 3000
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 365
+    }
+   ]
+  },
+  {
+   "id": "HRJ-WIRE-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "high_risk_jurisdiction_wire",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "ADV-MEDIA-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_sar_count_24m",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "KYC-MISMATCH-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "kyc_document_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "LOW-ACT-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "customer_segment",
+     "op": "in",
+     "value": [
+      "student",
+      "pensioner"
+     ]
+    },
+    {
+     "attr": "cash_deposits_7d_total",
+     "op": "lt",
+     "value": 3000
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "news_screening",
+    "internal_case_db",
+    "adverse_media_vendor"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "AML transaction monitoring for retail accounts"
+}

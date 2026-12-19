@@ -1,0 +1,326 @@
+{
+ "name": "t518_mixer_exposure_review_policy_518",
+ "theme": "Triage of alerts on customer wallet and account exposure to cryptocurrency mixers and privacy pools, deciding between a high-risk referral and a no-action closure.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "direct_mixer_exposure_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ChainAnalyticsPlatform"
+  },
+  {
+   "name": "indirect_mixer_hops",
+   "type": "int",
+   "min": 1.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ChainAnalyticsPlatform"
+  },
+  {
+   "name": "mixer_taint_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "WalletRiskScoringModel"
+  },
+  {
+   "name": "mixer_deposit_usd_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TransactionMonitoringDB"
+  },
+  {
+   "name": "counterparty_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "sanctioned_mixer",
+    "non_sanctioned_mixer",
+    "privacy_pool",
+    "none"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ChainAnalyticsPlatform"
+  },
+  {
+   "name": "customer_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "anumana",
+   "source": "CustomerRiskEngine"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 7300.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreAccountSystem"
+  },
+  {
+   "name": "kyc_source_of_funds_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "KYCDocumentStore"
+  },
+  {
+   "name": "sanctions_list_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SanctionsScreeningService"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerGroupAnalytics"
+  },
+  {
+   "name": "travel_rule_data_complete",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TravelRuleGateway"
+  },
+  {
+   "name": "law_enforcement_inquiry_open",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "LegalRequestsCaseSystem"
+  },
+  {
+   "name": "prior_sar_count_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CaseManagementSystem"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaScreening"
+  }
+ ],
+ "predicate": {
+  "name": "mixer_risk_determination",
+  "values": [
+   "high_risk",
+   "cleared"
+  ],
+  "decisions": {
+   "high_risk": "Refer to the SAR filing team and place a hold on outbound crypto withdrawals",
+   "cleared": "Close the alert with no further action and record the rationale"
+  },
+  "escalate": "Route to a senior financial crimes analyst for manual determination"
+ },
+ "rules": [
+  {
+   "id": "MIX-R1-DEMINIMIS-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "direct_mixer_exposure_pct",
+     "op": "lt",
+     "value": 0.5
+    },
+    {
+     "attr": "counterparty_category",
+     "op": "eq",
+     "value": "none"
+    }
+   ]
+  },
+  {
+   "id": "MIX-R2-SANCTIONED-MIXER-VOLUME",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "counterparty_category",
+     "op": "eq",
+     "value": "sanctioned_mixer"
+    },
+    {
+     "attr": "mixer_deposit_usd_30d",
+     "op": "ge",
+     "value": 50000
+    }
+   ]
+  },
+  {
+   "id": "MIX-R3-VERIFIED-LOWRISK-CUSTOMER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "kyc_source_of_funds_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "eq",
+     "value": "low"
+    }
+   ]
+  },
+  {
+   "id": "MIX-R4-SANCTIONS-HIT-EXPOSURE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-10",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "sanctions_list_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "direct_mixer_exposure_pct",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "MIX-R5-LEA-INQUIRY-TAINT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-20",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "law_enforcement_inquiry_open",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mixer_taint_score",
+     "op": "ge",
+     "value": 0.4
+    }
+   ]
+  },
+  {
+   "id": "MIX-R6-NEW-ACCOUNT-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-02-03",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "MIX-R7-DISTANT-EXPOSURE-NO-HISTORY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-08-12",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "indirect_mixer_hops",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "prior_sar_count_12m",
+     "op": "eq",
+     "value": 0
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "AdverseMediaScreening",
+    "NewsArchiveVendor"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "crypto mixer exposure review"
+}

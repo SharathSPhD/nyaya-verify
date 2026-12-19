@@ -1,0 +1,285 @@
+{
+ "name": "t339_dual_use_export_diversion_screening_v339",
+ "theme": "Screening outbound dual-use goods shipments for diversion to restricted end users or destinations before export release.",
+ "subject_kind": "export_shipment",
+ "attributes": [
+  {
+   "name": "item_control_class",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "uncontrolled",
+    "dual_use_cat3_electronics",
+    "dual_use_cat5_telecom_crypto",
+    "dual_use_cat9_aerospace"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Product Classification Master"
+  },
+  {
+   "name": "destination_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "tier_1_allied",
+    "tier_2_standard",
+    "tier_3_transshipment_hub",
+    "tier_4_embargo_adjacent"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Trade Compliance Country Matrix"
+  },
+  {
+   "name": "end_user_certificate_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "End-User Certificate Registry"
+  },
+  {
+   "name": "consignee_denied_party_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Denied Party Screening Engine"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse Media Feed"
+  },
+  {
+   "name": "declared_value_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Customs Declaration System"
+  },
+  {
+   "name": "diversion_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Diversion Risk Model"
+  },
+  {
+   "name": "peer_price_deviation_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Trade Price Benchmark Service"
+  }
+ ],
+ "predicate": {
+  "name": "diversion_risk",
+  "values": [
+   "elevated",
+   "routine"
+  ],
+  "decisions": {
+   "elevated": "hold_shipment_and_refer_to_export_control_officer",
+   "routine": "release_for_export"
+  },
+  "escalate": "escalate_to_senior_export_compliance_committee"
+ },
+ "rules": [
+  {
+   "id": "EXP-CLEAR-OOS",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "routine",
+   "conditions": [
+    {
+     "attr": "item_control_class",
+     "op": "eq",
+     "value": "uncontrolled"
+    },
+    {
+     "attr": "consignee_denied_party_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EXP-DENIED-PARTY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2019-06-15",
+   "effective_to": null,
+   "conclusion": "elevated",
+   "conditions": [
+    {
+     "attr": "consignee_denied_party_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EXP-EUC-LOWSCORE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "routine",
+   "conditions": [
+    {
+     "attr": "end_user_certificate_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "diversion_model_score",
+     "op": "le",
+     "value": 0.15
+    }
+   ]
+  },
+  {
+   "id": "EXP-IND-MODEL-HUB",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "elevated",
+   "conditions": [
+    {
+     "attr": "diversion_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "destination_risk_tier",
+     "op": "in",
+     "value": [
+      "tier_3_transshipment_hub",
+      "tier_4_embargo_adjacent"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EXP-IND-PRICE-ANOMALY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "elevated",
+   "conditions": [
+    {
+     "attr": "peer_price_deviation_pct",
+     "op": "ge",
+     "value": 35
+    },
+    {
+     "attr": "declared_value_usd",
+     "op": "ge",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "EXP-IND-ADVERSE-CTRL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-05-20",
+   "effective_to": null,
+   "conclusion": "elevated",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "item_control_class",
+     "op": "in",
+     "value": [
+      "dual_use_cat3_electronics",
+      "dual_use_cat5_telecom_crypto",
+      "dual_use_cat9_aerospace"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EXP-IND-ALLIED-EUC",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "routine",
+   "conditions": [
+    {
+     "attr": "destination_risk_tier",
+     "op": "eq",
+     "value": "tier_1_allied"
+    },
+    {
+     "attr": "end_user_certificate_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consignee_denied_party_match",
+   "sources": [
+    "BIS Entity List",
+    "OFAC SDN List",
+    "EU Consolidated Sanctions List"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  },
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "LexisNexis Adverse Media",
+    "Dow Jones Factiva"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "dual-use goods export screening"
+}

@@ -1,0 +1,370 @@
+{
+ "name": "t423_check_deposit_fraud_triage_v423",
+ "theme": "Triage of remote and branch check deposit alerts for counterfeit, altered, duplicate-presented and rapid-withdrawal fraud.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "deposit_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "micr_line_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "check_image_ocr"
+  },
+  {
+   "name": "image_alteration_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "check_forensics_model"
+  },
+  {
+   "name": "prior_returned_items_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "deposit_returns_ledger"
+  },
+  {
+   "name": "mobile_deposit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "channel_logs"
+  },
+  {
+   "name": "duplicate_presentment_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_check_registry"
+  },
+  {
+   "name": "paying_bank_confirmed_genuine",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "paying_bank_verification_response"
+  },
+  {
+   "name": "funds_withdrawn_pct_24h",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "payee_name_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "check_image_ocr"
+  },
+  {
+   "name": "deposit_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "positive_pay_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "positive_pay_feed"
+  },
+  {
+   "name": "kyc_refresh_current",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_system"
+  },
+  {
+   "name": "payer_is_known_payroll_source",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payer_reference_db"
+  }
+ ],
+ "predicate": {
+  "name": "check_deposit_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "place_hold_and_file_investigation_case",
+   "not_suspicious": "release_funds_and_close_alert"
+  },
+  "escalate": "refer_to_senior_fraud_analyst_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "CDF-OVR-GENUINE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "paying_bank_confirmed_genuine",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "image_alteration_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "CDF-MICR-DRAIN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "micr_line_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "funds_withdrawn_pct_24h",
+     "op": "ge",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "CDF-PAYROLL-POSPAY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "positive_pay_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payer_is_known_payroll_source",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CDF-DUP-MOBILE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2020-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_presentment_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mobile_deposit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CDF-IMG-ALTERED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "image_alteration_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "CDF-NEWACCT-SPIKE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "deposit_vs_peer_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "CDF-RETURNS-HIST",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-10-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "prior_returned_items_90d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "CDF-SEASONED-KYC",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "kyc_refresh_current",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 1095
+    }
+   ]
+  },
+  {
+   "id": "CDF-PAYEE-HIGHAMT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "deposit_amount_usd",
+     "op": "ge",
+     "value": 5000
+    },
+    {
+     "attr": "payee_name_mismatch",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CDF-PAYEE-HIGHAMT",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "deposit_amount_usd",
+     "op": "ge",
+     "value": 9500
+    },
+    {
+     "attr": "payee_name_mismatch",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "duplicate_presentment_found",
+   "sources": [
+    "internal_deposit_db",
+    "consortium_check_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "check deposit fraud"
+}

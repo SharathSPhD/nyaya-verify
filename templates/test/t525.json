@@ -1,0 +1,311 @@
+{
+ "name": "t525_check_deposit_fraud_remote_capture_policy_525",
+ "theme": "Triage of mobile and ATM check deposits for counterfeit, altered, or duplicate-presented items, with firm rules, indicators, and a human escalation path when firm rules conflict.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "deposit_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "micr_line_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "check_image_ocr_engine"
+  },
+  {
+   "name": "image_alteration_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "check_image_forensics_model"
+  },
+  {
+   "name": "payer_bank_confirmed_funds",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "drawee_bank_positive_pay_response"
+  },
+  {
+   "name": "prior_returned_items_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "returns_processing_system"
+  },
+  {
+   "name": "duplicate_presentment_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "check_image_hash_registry"
+  },
+  {
+   "name": "payee_matches_account_holder",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "check_image_ocr_engine"
+  },
+  {
+   "name": "payer_watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fraud_consortium_feed"
+  },
+  {
+   "name": "peer_deposit_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  }
+ ],
+ "predicate": {
+  "name": "deposit_fraud_suspicion",
+  "values": [
+   "suspicious",
+   "legitimate"
+  ],
+  "decisions": {
+   "suspicious": "Place extended hold on deposit and open fraud investigation case",
+   "legitimate": "Release funds per standard availability schedule"
+  },
+  "escalate": "Route to senior check-fraud analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "SUS-DUP-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_presentment_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SUS-ALTER-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "image_alteration_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "micr_line_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "LEG-CONFIRMED-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "payer_bank_confirmed_funds",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_matches_account_holder",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_returned_items_90d",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "SUS-WATCH-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "payer_watchlist_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "deposit_amount_usd",
+     "op": "ge",
+     "value": 2000
+    }
+   ]
+  },
+  {
+   "id": "SUS-NEWACCT-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "deposit_amount_usd",
+     "op": "gt",
+     "value": 5000
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "SUS-NEWACCT-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "deposit_amount_usd",
+     "op": "ge",
+     "value": 3000
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 45
+    },
+    {
+     "attr": "peer_deposit_ratio",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "LEG-SEASONED-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "peer_deposit_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "duplicate_presentment_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "payer_watchlist_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "duplicate_presentment_found",
+   "sources": [
+    "check_image_hash_registry",
+    "mobile_deposit_log",
+    "atm_deposit_capture_archive"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  },
+  {
+   "attr": "payer_watchlist_hit",
+   "sources": [
+    "fraud_consortium_feed",
+    "internal_negative_payer_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "check deposit fraud"
+}

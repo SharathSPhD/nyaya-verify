@@ -1,0 +1,324 @@
+{
+ "name": "t425_healthcare_claims_siu_triage_425",
+ "theme": "Triage of outpatient medical claim alerts for provider billing fraud such as duplicate billing, upcoding, and billing by sanctioned or unlicensed providers.",
+ "subject_kind": "claim",
+ "attributes": [
+  {
+   "name": "high_level_em_share",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Benchmark_Analytics"
+  },
+  {
+   "name": "claims_per_day",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Claims_Warehouse"
+  },
+  {
+   "name": "patient_ineligible_on_dos",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Eligibility_270_271_Gateway"
+  },
+  {
+   "name": "license_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "active",
+    "expired",
+    "suspended",
+    "revoked"
+   ],
+   "pramana": "pratyaksha",
+   "source": "State_Licensing_Board_Feed"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Claims_Fraud_ML_Platform"
+  },
+  {
+   "name": "duplicate_claim_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Claims_Adjudication_Engine"
+  },
+  {
+   "name": "prior_auth_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Provider_Submitted_Authorization_Letters"
+  },
+  {
+   "name": "exclusion_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Exclusion_Screening_Service"
+  }
+ ],
+ "predicate": {
+  "name": "billing_fraud_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Open SIU investigation and suspend claim payment",
+   "not_suspicious": "Release claim for payment and close alert"
+  },
+  "escalate": "Route to senior SIU analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "R-DUP-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claims_per_day",
+     "op": "gt",
+     "value": 120
+    }
+   ]
+  },
+  {
+   "id": "R-PA-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "prior_auth_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "R-CLR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "license_status",
+     "op": "eq",
+     "value": "active"
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.05
+    },
+    {
+     "attr": "exclusion_list_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-EXC-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "exclusion_list_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-LIC-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "license_status",
+     "op": "in",
+     "value": [
+      "suspended",
+      "revoked"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-LIC-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "license_status",
+     "op": "in",
+     "value": [
+      "expired",
+      "suspended",
+      "revoked"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-EM-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "high_level_em_share",
+     "op": "gt",
+     "value": 0.6
+    },
+    {
+     "attr": "claims_per_day",
+     "op": "gt",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "R-ELG-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "patient_ineligible_on_dos",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-MDL-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "R-LOW-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "high_level_em_share",
+     "op": "lt",
+     "value": 0.25
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "patient_ineligible_on_dos",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "exclusion_list_hit",
+   "sources": [
+    "OIG_LEIE",
+    "SAM_gov",
+    "State_Medicaid_Exclusions"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "healthcare billing fraud"
+}

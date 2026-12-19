@@ -1,0 +1,368 @@
+{
+ "name": "t252_sim_swap_account_takeover_review_v252",
+ "theme": "Review of alerts where a recent SIM change or eSIM transfer on a customer's mobile number may have enabled OTP interception and account takeover on digital banking channels.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "hours_since_sim_change",
+   "type": "int",
+   "min": 0.0,
+   "max": 8760.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "carrier_swap_api"
+  },
+  {
+   "name": "new_device_after_swap",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_db"
+  },
+  {
+   "name": "amount_vs_peer_p95_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "swap_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail_store_id_verified",
+    "online_selfservice",
+    "call_center",
+    "esim_remote"
+   ],
+   "pramana": "pratyaksha",
+   "source": "carrier_swap_api"
+  },
+  {
+   "name": "customer_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "device_takeover_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "behavioral_biometrics_model"
+  },
+  {
+   "name": "customer_confirmed_swap",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "customer_callback_log"
+  },
+  {
+   "name": "new_payee_added",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  },
+  {
+   "name": "txn_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mobile_app",
+    "web",
+    "atm",
+    "phone_banking"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  },
+  {
+   "name": "port_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "port_in",
+    "in_place_swap"
+   ],
+   "pramana": "shabda",
+   "source": "carrier_notification_letter"
+  },
+  {
+   "name": "failed_otp_attempts_1h",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "auth_service"
+  },
+  {
+   "name": "prior_fraud_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fraud_consortium_db"
+  },
+  {
+   "name": "mule_account_link_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "mule_graph_engine"
+  }
+ ],
+ "predicate": {
+  "name": "sim_swap_fraud_suspicion",
+  "values": [
+   "suspected_sim_swap_fraud",
+   "legitimate_swap_activity"
+  ],
+  "decisions": {
+   "suspected_sim_swap_fraud": "freeze_digital_channels_and_open_ato_case",
+   "legitimate_swap_activity": "close_alert_and_log_rationale"
+  },
+  "escalate": "route_to_senior_fraud_analyst_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "SSW-MULE-FRESH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "suspected_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "mule_account_link_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "hours_since_sim_change",
+     "op": "le",
+     "value": 72
+    },
+    {
+     "attr": "new_payee_added",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SSW-DEVICE-TAKEOVER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "device_takeover_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "hours_since_sim_change",
+     "op": "le",
+     "value": 48
+    },
+    {
+     "attr": "new_device_after_swap",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SSW-HIGHVALUE-EARLY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "hours_since_sim_change",
+     "op": "le",
+     "value": 24
+    },
+    {
+     "attr": "amount_vs_peer_p95_ratio",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "SSW-HIGHVALUE-EARLY",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "hours_since_sim_change",
+     "op": "le",
+     "value": 48
+    },
+    {
+     "attr": "amount_vs_peer_p95_ratio",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "swap_channel",
+     "op": "in",
+     "value": [
+      "esim_remote",
+      "online_selfservice"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SSW-VERIFIED-STORE-SWAP",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "legitimate_swap_activity",
+   "conditions": [
+    {
+     "attr": "customer_confirmed_swap",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "swap_channel",
+     "op": "eq",
+     "value": "retail_store_id_verified"
+    },
+    {
+     "attr": "prior_fraud_report_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SSW-OTP-BURST",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_sim_swap_fraud",
+   "conditions": [
+    {
+     "attr": "failed_otp_attempts_1h",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "txn_channel",
+     "op": "in",
+     "value": [
+      "mobile_app",
+      "web"
+     ]
+    },
+    {
+     "attr": "port_status",
+     "op": "eq",
+     "value": "in_place_swap"
+    }
+   ]
+  },
+  {
+   "id": "SSW-LONGSTANDING-KNOWN-DEVICE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "legitimate_swap_activity",
+   "conditions": [
+    {
+     "attr": "customer_tenure_months",
+     "op": "ge",
+     "value": 48
+    },
+    {
+     "attr": "new_device_after_swap",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "mule_account_link_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_fraud_report_found",
+   "sources": [
+    "fraud_consortium_db",
+    "internal_case_management"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  },
+  {
+   "attr": "mule_account_link_found",
+   "sources": [
+    "mule_graph_engine",
+    "payee_blacklist",
+    "device_reputation_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "SIM-swap fraud"
+}

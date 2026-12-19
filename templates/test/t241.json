@@ -1,0 +1,331 @@
+{
+ "name": "t241_ctr_structuring_cash_pattern_review_241",
+ "theme": "Review of alerts for possible structuring of cash deposits to evade Currency Transaction Report filing at the 10,000 USD threshold.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_deposits_7d_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "aggregate_cash_7d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "pct_cash_txns_just_below_10k",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_engine"
+  },
+  {
+   "name": "distinct_branches_used_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail",
+    "cash_intensive_business",
+    "nonprofit",
+    "student"
+   ],
+   "pramana": "shabda",
+   "source": "kyc_profile"
+  },
+  {
+   "name": "dominant_deposit_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "teller",
+    "atm",
+    "armored_courier"
+   ],
+   "pramana": "pratyaksha",
+   "source": "channel_analytics"
+  },
+  {
+   "name": "peer_cash_deviation_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_benchmarking"
+  },
+  {
+   "name": "structuring_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ml_structuring_model_v3"
+  },
+  {
+   "name": "verified_cash_source_docs",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_document_vault"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  },
+  {
+   "name": "fincen_314a_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fincen_314a_screening"
+  }
+ ],
+ "predicate": {
+  "name": "structuring_suspicion",
+  "values": [
+   "structuring_suspected",
+   "no_structuring"
+  ],
+  "decisions": {
+   "structuring_suspected": "Open SAR case and file a Suspicious Activity Report for structuring",
+   "no_structuring": "Close alert with documented rationale"
+  },
+  "escalate": "Refer to BSA Officer for manual review"
+ },
+ "rules": [
+  {
+   "id": "STR-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "aggregate_cash_7d_usd",
+     "op": "ge",
+     "value": 15000
+    },
+    {
+     "attr": "pct_cash_txns_just_below_10k",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "distinct_branches_used_7d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "verified_cash_source_docs",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "STR-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-09-15",
+   "effective_to": null,
+   "conclusion": "no_structuring",
+   "conditions": [
+    {
+     "attr": "verified_cash_source_docs",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_segment",
+     "op": "in",
+     "value": [
+      "cash_intensive_business",
+      "nonprofit"
+     ]
+    },
+    {
+     "attr": "peer_cash_deviation_zscore",
+     "op": "lt",
+     "value": 2.0
+    },
+    {
+     "attr": "fincen_314a_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "STR-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "cash_deposits_7d_count",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "pct_cash_txns_just_below_10k",
+     "op": "ge",
+     "value": 0.4
+    },
+    {
+     "attr": "dominant_deposit_channel",
+     "op": "eq",
+     "value": "teller"
+    }
+   ]
+  },
+  {
+   "id": "STR-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "structuring_suspected",
+   "conditions": [
+    {
+     "attr": "structuring_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "peer_cash_deviation_zscore",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "STR-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "no_structuring",
+   "conditions": [
+    {
+     "attr": "structuring_model_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "pct_cash_txns_just_below_10k",
+     "op": "lt",
+     "value": 0.1
+    },
+    {
+     "attr": "aggregate_cash_7d_usd",
+     "op": "lt",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "STR-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "no_structuring",
+   "conditions": [
+    {
+     "attr": "dominant_deposit_channel",
+     "op": "eq",
+     "value": "armored_courier"
+    },
+    {
+     "attr": "verified_cash_source_docs",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "pct_cash_txns_just_below_10k",
+     "op": "lt",
+     "value": 0.15
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "internal_case_management"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "fincen_314a_match",
+   "sources": [
+    "fincen_314a_list",
+    "internal_watchlist",
+    "law_enforcement_subpoena_log"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "currency transaction report structuring"
+}

@@ -1,0 +1,309 @@
+{
+ "name": "t236_shell_company_beneficial_ownership_review_p236",
+ "theme": "Review of corporate customers for shell-company characteristics where beneficial ownership is obscured by layered structures, nominees, and opaque jurisdictions.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "ownership_layers",
+   "type": "int",
+   "min": 0.0,
+   "max": 12.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_registry_graph"
+  },
+  {
+   "name": "ubo_documents_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_document_vault"
+  },
+  {
+   "name": "jurisdiction_secrecy_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "opaque"
+   ],
+   "pramana": "pratyaksha",
+   "source": "jurisdiction_risk_table"
+  },
+  {
+   "name": "nominee_director_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "registry_filings_extract"
+  },
+  {
+   "name": "registered_address_shared_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "address_clustering_service"
+  },
+  {
+   "name": "employee_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 100000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "customer_onboarding_form"
+  },
+  {
+   "name": "months_since_incorporation",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_registry_graph"
+  },
+  {
+   "name": "inbound_to_declared_revenue_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "txn_monitoring_model"
+  },
+  {
+   "name": "peer_activity_deviation_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "ubo_sanctions_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_engine"
+  }
+ ],
+ "predicate": {
+  "name": "shell_risk",
+  "values": [
+   "suspected_shell",
+   "cleared"
+  ],
+  "decisions": {
+   "suspected_shell": "restrict_account_and_file_internal_report",
+   "cleared": "close_review_no_action"
+  },
+  "escalate": "refer_to_senior_ownership_analyst"
+ },
+ "rules": [
+  {
+   "id": "SHELL-OPAQUE-UNVERIFIED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_shell",
+   "conditions": [
+    {
+     "attr": "jurisdiction_secrecy_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "opaque"
+     ]
+    },
+    {
+     "attr": "ubo_documents_verified",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "ownership_layers",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "CLR-VERIFIED-SIMPLE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "ubo_documents_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ownership_layers",
+     "op": "le",
+     "value": 2
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CLR-ESTABLISHED-PEER-NORMAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 4,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "employee_count",
+     "op": "ge",
+     "value": 50
+    },
+    {
+     "attr": "peer_activity_deviation_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "months_since_incorporation",
+     "op": "ge",
+     "value": 36
+    }
+   ]
+  },
+  {
+   "id": "SHELL-NOMINEE-SHARED-ADDR",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_shell",
+   "conditions": [
+    {
+     "attr": "nominee_director_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "registered_address_shared_count",
+     "op": "ge",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "SHELL-FLOW-RATIO",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspected_shell",
+   "conditions": [
+    {
+     "attr": "inbound_to_declared_revenue_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "SHELL-FLOW-RATIO",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspected_shell",
+   "conditions": [
+    {
+     "attr": "inbound_to_declared_revenue_ratio",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "employee_count",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "SHELL-NEWCO-DEVIATION",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_shell",
+   "conditions": [
+    {
+     "attr": "months_since_incorporation",
+     "op": "lt",
+     "value": 12
+    },
+    {
+     "attr": "peer_activity_deviation_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check",
+    "dow_jones_factiva",
+    "local_news_archive"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "shell company beneficial-ownership review"
+}

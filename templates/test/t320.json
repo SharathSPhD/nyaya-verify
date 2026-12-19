@@ -1,0 +1,353 @@
+{
+ "name": "t320_first_party_credit_app_misrepresentation_policy_320",
+ "theme": "Screening unsecured credit applications for first-party fraud: income inflation, synthetic or manipulated identity, and falsified supporting documents submitted by the applicant themselves.",
+ "subject_kind": "application",
+ "attributes": [
+  {
+   "name": "stated_to_verified_income_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "IncomeVerificationService"
+  },
+  {
+   "name": "synthetic_identity_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "SyntheticIDModel"
+  },
+  {
+   "name": "apps_same_device_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "DeviceFingerprintStore"
+  },
+  {
+   "name": "employer_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "EmploymentVerificationFeed"
+  },
+  {
+   "name": "bank_statement_tamper_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "DocForensicsEngine"
+  },
+  {
+   "name": "application_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "web",
+    "mobile_app",
+    "branch",
+    "broker",
+    "call_center"
+   ],
+   "pramana": "pratyaksha",
+   "source": "LoanOriginationSystem"
+  },
+  {
+   "name": "shared_address_with_known_fraud",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "InternalFraudCaseDB"
+  },
+  {
+   "name": "undisclosed_debt_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CreditBureauGateway"
+  },
+  {
+   "name": "credit_history_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CreditBureauGateway"
+  }
+ ],
+ "predicate": {
+  "name": "first_party_fraud_suspicion",
+  "values": [
+   "suspected_first_party_fraud",
+   "genuine_applicant"
+  ],
+  "decisions": {
+   "suspected_first_party_fraud": "decline_application_and_open_fraud_case",
+   "genuine_applicant": "proceed_to_standard_underwriting"
+  },
+  "escalate": "refer_to_senior_fraud_underwriter_review"
+ },
+ "rules": [
+  {
+   "id": "FPF-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "stated_to_verified_income_ratio",
+     "op": "ge",
+     "value": 2.0
+    },
+    {
+     "attr": "employer_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "FPF-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "stated_to_verified_income_ratio",
+     "op": "ge",
+     "value": 1.6
+    },
+    {
+     "attr": "employer_verified",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "credit_history_months",
+     "op": "lt",
+     "value": 36
+    }
+   ]
+  },
+  {
+   "id": "FPF-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "bank_statement_tamper_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "stated_to_verified_income_ratio",
+     "op": "ge",
+     "value": 1.3
+    }
+   ]
+  },
+  {
+   "id": "FPF-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "apps_same_device_30d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "application_channel",
+     "op": "in",
+     "value": [
+      "web",
+      "mobile_app"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FPF-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "shared_address_with_known_fraud",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "credit_history_months",
+     "op": "lt",
+     "value": 24
+    }
+   ]
+  },
+  {
+   "id": "FPF-005",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "genuine_applicant",
+   "conditions": [
+    {
+     "attr": "employer_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "stated_to_verified_income_ratio",
+     "op": "le",
+     "value": 1.2
+    },
+    {
+     "attr": "credit_history_months",
+     "op": "ge",
+     "value": 48
+    }
+   ]
+  },
+  {
+   "id": "FPF-006",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-05-20",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "synthetic_identity_score",
+     "op": "ge",
+     "value": 750
+    },
+    {
+     "attr": "undisclosed_debt_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "FPF-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-08-01",
+   "effective_to": null,
+   "conclusion": "genuine_applicant",
+   "conditions": [
+    {
+     "attr": "application_channel",
+     "op": "eq",
+     "value": "branch"
+    },
+    {
+     "attr": "employer_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "synthetic_identity_score",
+     "op": "le",
+     "value": 150
+    },
+    {
+     "attr": "bank_statement_tamper_flag",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "FPF-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-15",
+   "effective_to": null,
+   "conclusion": "genuine_applicant",
+   "conditions": [
+    {
+     "attr": "credit_history_months",
+     "op": "ge",
+     "value": 120
+    },
+    {
+     "attr": "stated_to_verified_income_ratio",
+     "op": "le",
+     "value": 1.1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "shared_address_with_known_fraud",
+   "sources": [
+    "internal_fraud_case_db",
+    "consortium_fraud_exchange",
+    "address_risk_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "undisclosed_debt_found",
+   "sources": [
+    "bureau_primary",
+    "bureau_secondary"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "first-party credit application fraud"
+}

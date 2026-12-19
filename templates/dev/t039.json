@@ -1,0 +1,276 @@
+{
+ "name": "t039_ewallet_topup_abuse_cashout_velocity_policy_39",
+ "theme": "Review of alerts on e-wallet top-ups that may be structured, mule-funded, or rapidly cashed out, with a verified-payroll override to clear legitimate salary-style funding.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "topups_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wallet_ledger"
+  },
+  {
+   "name": "distinct_funding_instruments_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_vault"
+  },
+  {
+   "name": "topup_to_withdrawal_minutes",
+   "type": "int",
+   "min": 0.0,
+   "max": 10080.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wallet_ledger"
+  },
+  {
+   "name": "device_sharing_account_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_graph"
+  },
+  {
+   "name": "mule_network_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "graph_ml_mule_model"
+  },
+  {
+   "name": "funding_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "card",
+    "bank_transfer",
+    "cash_agent",
+    "voucher",
+    "crypto_onramp"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payment_gateway"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_engine"
+  },
+  {
+   "name": "employer_payroll_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "payroll_provider_attestation"
+  },
+  {
+   "name": "watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "screening_service"
+  }
+ ],
+ "predicate": {
+  "name": "topup_abuse_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Hold wallet top-ups and open a topup-abuse investigation case",
+   "not_suspicious": "Close the alert with no further action"
+  },
+  "escalate": "Route to senior fraud analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "TOPUP-NEG-PAYROLL-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "employer_payroll_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mule_network_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "funding_channel",
+     "op": "in",
+     "value": [
+      "bank_transfer",
+      "card"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TOPUP-POS-STRUCTURED-CASHOUT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "distinct_funding_instruments_7d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "topup_to_withdrawal_minutes",
+     "op": "le",
+     "value": 15
+    },
+    {
+     "attr": "device_sharing_account_count",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "TOPUP-NEG-ROUTINE-PEER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "mule_network_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "topups_24h",
+     "op": "le",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "TOPUP-IND-CRYPTO-BURST",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "funding_channel",
+     "op": "eq",
+     "value": "crypto_onramp"
+    },
+    {
+     "attr": "topups_24h",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "TOPUP-IND-MULE-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "mule_network_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "TOPUP-IND-PAYROLL-NORMAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "employer_payroll_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "watchlist_hit",
+   "sources": [
+    "sanctions_list",
+    "internal_watchlist",
+    "adverse_media_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "e-wallet top-up abuse"
+}

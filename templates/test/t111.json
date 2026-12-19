@@ -1,0 +1,366 @@
+{
+ "name": "t111_cnp_fraud_authorisation_gate_v111",
+ "theme": "Real-time authorisation decisioning for card-not-present e-commerce payments, combining 3-D Secure outcome, device intelligence, address verification and peer-based amount behaviour.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "ml_fraud_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "realtime_fraud_model"
+  },
+  {
+   "name": "three_ds_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "authenticated",
+    "attempted",
+    "failed",
+    "not_enrolled"
+   ],
+   "pramana": "pratyaksha",
+   "source": "3ds_directory_server_log"
+  },
+  {
+   "name": "avs_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "match",
+    "partial",
+    "no_match",
+    "unavailable"
+   ],
+   "pramana": "pratyaksha",
+   "source": "issuer_avs_response"
+  },
+  {
+   "name": "merchant_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low_risk",
+    "medium_risk",
+    "high_risk"
+   ],
+   "pramana": "shabda",
+   "source": "acquirer_mcc_risk_register"
+  },
+  {
+   "name": "velocity_1h_attempts",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "authorisation_event_stream"
+  },
+  {
+   "name": "amount_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "cardholder_peer_baseline_service"
+  },
+  {
+   "name": "prior_chargeback_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "issuer_chargeback_db"
+  },
+  {
+   "name": "device_on_blocklist",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_device_blocklist"
+  }
+ ],
+ "predicate": {
+  "name": "cnp_fraud_risk",
+  "values": [
+   "fraudulent",
+   "legitimate"
+  ],
+  "decisions": {
+   "fraudulent": "decline_authorisation_and_flag_card",
+   "legitimate": "approve_authorisation"
+  },
+  "escalate": "route_to_manual_review_queue"
+ },
+ "rules": [
+  {
+   "id": "FRD-DEVBLOCK-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "fraudulent",
+   "conditions": [
+    {
+     "attr": "device_on_blocklist",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "FRD-3DSFAIL-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "fraudulent",
+   "conditions": [
+    {
+     "attr": "three_ds_status",
+     "op": "eq",
+     "value": "failed"
+    },
+    {
+     "attr": "ml_fraud_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "FRD-MLHIGH-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "fraudulent",
+   "conditions": [
+    {
+     "attr": "ml_fraud_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "three_ds_status",
+     "op": "in",
+     "value": [
+      "attempted",
+      "not_enrolled"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "LEG-3DSAUTH-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "three_ds_status",
+     "op": "eq",
+     "value": "authenticated"
+    },
+    {
+     "attr": "ml_fraud_score",
+     "op": "lt",
+     "value": 0.25
+    },
+    {
+     "attr": "prior_chargeback_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "FRD-VELOCITY-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2020-05-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "fraudulent",
+   "conditions": [
+    {
+     "attr": "velocity_1h_attempts",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "merchant_risk_tier",
+     "op": "eq",
+     "value": "high_risk"
+    }
+   ]
+  },
+  {
+   "id": "FRD-VELOCITY-001",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "fraudulent",
+   "conditions": [
+    {
+     "attr": "velocity_1h_attempts",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "merchant_risk_tier",
+     "op": "in",
+     "value": [
+      "medium_risk",
+      "high_risk"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "LEG-AVSMATCH-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "avs_result",
+     "op": "eq",
+     "value": "match"
+    },
+    {
+     "attr": "amount_vs_peer_ratio",
+     "op": "lt",
+     "value": 3.0
+    },
+    {
+     "attr": "ml_fraud_score",
+     "op": "lt",
+     "value": 0.4
+    }
+   ]
+  },
+  {
+   "id": "FRD-AVSMISS-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "fraudulent",
+   "conditions": [
+    {
+     "attr": "avs_result",
+     "op": "eq",
+     "value": "no_match"
+    },
+    {
+     "attr": "amount_vs_peer_ratio",
+     "op": "ge",
+     "value": 5.0
+    },
+    {
+     "attr": "merchant_risk_tier",
+     "op": "eq",
+     "value": "high_risk"
+    }
+   ]
+  },
+  {
+   "id": "FRD-CHARGEBACK-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "fraudulent",
+   "conditions": [
+    {
+     "attr": "prior_chargeback_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "amount_vs_peer_ratio",
+     "op": "ge",
+     "value": 4.0
+    }
+   ]
+  },
+  {
+   "id": "LEG-LOWRISK-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-07-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "ml_fraud_score",
+     "op": "lt",
+     "value": 0.1
+    },
+    {
+     "attr": "merchant_risk_tier",
+     "op": "eq",
+     "value": "low_risk"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_chargeback_found",
+   "sources": [
+    "issuer_chargeback_db",
+    "network_fraud_reports"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  },
+  {
+   "attr": "device_on_blocklist",
+   "sources": [
+    "consortium_device_blocklist",
+    "internal_denylist",
+    "emulator_signature_feed"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "card-not-present fraud authorisation"
+}

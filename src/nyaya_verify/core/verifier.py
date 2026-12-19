@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from .context import VerificationContext
 from .detectors import get_detector
 from .findings import HETVABHASA, Finding
-from .model import Argument, Case
+from .model import Argument, Case, HistoryCase
 from .pack import DomainPack
 
 SEVERITY = {"accept": 0, "repair": 1, "escalate": 2, "reject": 3}
@@ -27,10 +27,18 @@ class VerifierConfig(BaseModel):
     tier2: list[str] = Field(default_factory=lambda: ["tarka"])
     tier2_risk_tiers: list[str] = Field(default_factory=lambda: ["high"])
     tier2_always: bool = False
+    # Tier 3 tests the vyapti itself against history (upadhi). Runs only when history is supplied.
+    tier3: list[str] = Field(default_factory=lambda: ["upadhi"])
+    upadhi_eps: float = 0.25         # share of positive-outcome history that may lack the upadhi
+    upadhi_min_counter: int = 3      # hetu-bearing cases without the upadhi needed as counterexamples
+    upadhi_coverage: float = 0.6     # share of failures the upadhi must account for
     routing: dict[str, str] = Field(default_factory=dict)
     # strict: equal-priority rivals are cleared only by the escalation decision.
     # name_only: legacy, a rebuttal naming the rival clears it (kept to reproduce review B2).
     rebuttal_policy: str = "strict"
+    # Rule kinds that can defeat or rival a conclusion. Indicators are red flags, never decisive,
+    # so by default they cannot (found on independent templates: dev split, 2026-12-19).
+    defeater_kinds: list[str] = Field(default_factory=lambda: ["vyapti"])
     rel_tol: float = 1e-9      # numeric agreement between a stated reason and the evidence
     abs_tol: float = 1e-9
 
@@ -83,8 +91,9 @@ class Verifier:
             timings[name] = round((time.perf_counter() - t0) * 1000, 4)
             ran.append(name)
 
-    def verify(self, case: Case, argument: Argument) -> Trace:
-        ctx = VerificationContext(case, argument, self.pack, self.config)
+    def verify(self, case: Case, argument: Argument,
+               history: list[HistoryCase] | None = None) -> Trace:
+        ctx = VerificationContext(case, argument, self.pack, self.config, history)
         findings: list[Finding] = []
         ran: list[str] = []
         timings: dict[str, float] = {}
@@ -94,6 +103,8 @@ class Verifier:
             tier1_clean and case.risk_tier in self.config.tier2_risk_tiers)
         if gate:
             self._run(self.config.tier2, ctx, findings, ran, timings)
+        if history:
+            self._run(self.config.tier3, ctx, findings, ran, timings)
         verdict = "accept"
         for f in findings:
             if f.severity == "fault":

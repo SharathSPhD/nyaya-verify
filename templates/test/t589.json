@@ -1,0 +1,320 @@
+{
+ "name": "t589_merchant_onboarding_high_risk_screen_589",
+ "theme": "Risk-tiering of high-risk merchant applicants (e.g., card-not-present, cross-border) at onboarding, combining sanctions, licensing, processing history and behavioural signals.",
+ "subject_kind": "merchant",
+ "attributes": [
+  {
+   "name": "mcc_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "restricted"
+   ],
+   "pramana": "pratyaksha",
+   "source": "onboarding_application_system"
+  },
+  {
+   "name": "projected_monthly_volume_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "applicant_declaration_form"
+  },
+  {
+   "name": "business_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_registry_feed"
+  },
+  {
+   "name": "chargeback_ratio_prior_processor",
+   "type": "float",
+   "min": 0.0,
+   "max": 0.2,
+   "values": null,
+   "pramana": "shabda",
+   "source": "prior_processor_reference_letter"
+  },
+  {
+   "name": "beneficial_owner_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyb_verification_platform"
+  },
+  {
+   "name": "sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_engine"
+  },
+  {
+   "name": "adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "adverse_media_search_service"
+  },
+  {
+   "name": "website_domain_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 7000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "whois_lookup_service"
+  },
+  {
+   "name": "director_pep_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "pep_screening_engine"
+  },
+  {
+   "name": "model_fraud_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "merchant_fraud_model_v3"
+  },
+  {
+   "name": "peer_volume_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmark_analytics"
+  },
+  {
+   "name": "holds_payment_license",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "regulator_license_document"
+  },
+  {
+   "name": "offshore_jurisdiction_links",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ownership_graph_service"
+  },
+  {
+   "name": "reserve_account_funded",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "treasury_ledger"
+  }
+ ],
+ "predicate": {
+  "name": "merchant_risk",
+  "values": [
+   "acceptable_risk",
+   "high_risk"
+  ],
+  "decisions": {
+   "acceptable_risk": "approve_with_standard_monitoring",
+   "high_risk": "decline_or_refer_for_enhanced_due_diligence"
+  },
+  "escalate": "route_to_merchant_risk_committee"
+ },
+ "rules": [
+  {
+   "id": "MOB-SANC-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MOB-LIC-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "holds_payment_license",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "beneficial_owner_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "business_age_months",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "MOB-CBK-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "chargeback_ratio_prior_processor",
+     "op": "ge",
+     "value": 0.015
+    },
+    {
+     "attr": "mcc_risk_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "restricted"
+     ]
+    },
+    {
+     "attr": "offshore_jurisdiction_links",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "MOB-FRD-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "model_fraud_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "MOB-FRD-04",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "model_fraud_score",
+     "op": "ge",
+     "value": 0.65
+    },
+    {
+     "attr": "projected_monthly_volume_usd",
+     "op": "gt",
+     "value": 250000
+    },
+    {
+     "attr": "director_pep_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MOB-PEER-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "reserve_account_funded",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "website_domain_age_days",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "peer_volume_deviation_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_found",
+   "sources": [
+    "world_check_adverse_media",
+    "dow_jones_risk_center",
+    "court_records_db"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "merchant onboarding risk (high-risk merchants)"
+}

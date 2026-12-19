@@ -1,0 +1,363 @@
+{
+ "name": "t338_shell_company_beneficial_ownership_review_338",
+ "theme": "Review of corporate customers for shell-company characteristics and unresolved beneficial ownership, deciding whether the ownership record can be approved or needs enhanced due diligence.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "ownership_layers",
+   "type": "int",
+   "min": 0.0,
+   "max": 12.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_registry_graph"
+  },
+  {
+   "name": "nominee_director_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_officer_register"
+  },
+  {
+   "name": "jurisdiction_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "standard",
+    "elevated",
+    "high_risk"
+   ],
+   "pramana": "pratyaksha",
+   "source": "jurisdiction_risk_engine"
+  },
+  {
+   "name": "ubo_verification_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified_documentary",
+    "self_declared",
+    "unverified"
+   ],
+   "pramana": "shabda",
+   "source": "onboarding_document_vault"
+  },
+  {
+   "name": "entity_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "operating_company",
+    "listed_or_regulated",
+    "holding_vehicle",
+    "trust_or_foundation"
+   ],
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "shared_address_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 2000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "registered_address_index"
+  },
+  {
+   "name": "months_since_incorporation",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_registry_graph"
+  },
+  {
+   "name": "ubo_traced_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ownership_tracing_model"
+  },
+  {
+   "name": "shell_similarity_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_shell_cluster_model"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_aggregator"
+  }
+ ],
+ "predicate": {
+  "name": "shell_risk",
+  "values": [
+   "elevated_risk",
+   "low_risk"
+  ],
+  "decisions": {
+   "elevated_risk": "Open enhanced due diligence case and withhold approval of the beneficial ownership record",
+   "low_risk": "Approve the beneficial ownership record and apply standard periodic review"
+  },
+  "escalate": "Route to senior beneficial ownership review analyst for manual determination"
+ },
+ "rules": [
+  {
+   "id": "BO-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "entity_type",
+     "op": "eq",
+     "value": "listed_or_regulated"
+    },
+    {
+     "attr": "ubo_verification_status",
+     "op": "eq",
+     "value": "verified_documentary"
+    }
+   ]
+  },
+  {
+   "id": "BO-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "ubo_traced_pct",
+     "op": "lt",
+     "value": 25
+    },
+    {
+     "attr": "ownership_layers",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "nominee_director_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BO-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "months_since_incorporation",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "shared_address_count",
+     "op": "le",
+     "value": 5
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BO-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "jurisdiction_risk_tier",
+     "op": "eq",
+     "value": "high_risk"
+    },
+    {
+     "attr": "ubo_traced_pct",
+     "op": "lt",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "BO-004",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "jurisdiction_risk_tier",
+     "op": "eq",
+     "value": "high_risk"
+    },
+    {
+     "attr": "ubo_traced_pct",
+     "op": "lt",
+     "value": 40
+    },
+    {
+     "attr": "ownership_layers",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "BO-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "shared_address_count",
+     "op": "ge",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "BO-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "shell_similarity_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "BO-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "nominee_director_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "months_since_incorporation",
+     "op": "lt",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "BO-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "ubo_verification_status",
+     "op": "eq",
+     "value": "verified_documentary"
+    },
+    {
+     "attr": "entity_type",
+     "op": "eq",
+     "value": "operating_company"
+    }
+   ]
+  },
+  {
+   "id": "BO-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "entity_type",
+     "op": "eq",
+     "value": "trust_or_foundation"
+    },
+    {
+     "attr": "ubo_verification_status",
+     "op": "eq",
+     "value": "self_declared"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "global_watchlist_media_feed",
+    "regional_news_archive",
+    "court_records_index"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "shell company beneficial-ownership review"
+}

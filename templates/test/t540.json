@@ -1,0 +1,319 @@
+{
+ "name": "t540_elder_exploitation_alert_triage_540",
+ "theme": "Triage of elder financial exploitation alerts on retail accounts of older customers, combining account-change signals, behavioural scores and independent verification.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 60.0,
+   "max": 110.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "outbound_transfer_amount_7d",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "new_authorized_signer_added_30d",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "account_maintenance_log"
+  },
+  {
+   "name": "cognitive_decline_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "behavioral_risk_model"
+  },
+  {
+   "name": "beneficiary_relationship",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "family",
+    "caregiver",
+    "unknown",
+    "business",
+    "charity"
+   ],
+   "pramana": "shabda",
+   "source": "branch_case_notes"
+  },
+  {
+   "name": "transfer_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "online",
+    "phone",
+    "atm"
+   ],
+   "pramana": "pratyaksha",
+   "source": "channel_gateway"
+  },
+  {
+   "name": "peer_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "prior_exploitation_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_search"
+  },
+  {
+   "name": "independent_callback_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "callback_verification_system"
+  }
+ ],
+ "predicate": {
+  "name": "exploitation_suspicion",
+  "values": [
+   "suspected_exploitation",
+   "no_exploitation"
+  ],
+  "decisions": {
+   "suspected_exploitation": "Place hold on outgoing transfers and open elder-protection referral case",
+   "no_exploitation": "Close alert with no further action"
+  },
+  "escalate": "Route to senior elder-protection analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "EE-SIGNER-COGN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "new_authorized_signer_added_30d",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cognitive_decline_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "EE-PEER-BENEF",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation",
+   "conditions": [
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "beneficiary_relationship",
+     "op": "in",
+     "value": [
+      "business",
+      "charity"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EE-VERIFIED-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "no_exploitation",
+   "conditions": [
+    {
+     "attr": "independent_callback_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_exploitation_report_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EE-PRIOR-REPORT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "prior_exploitation_report_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "outbound_transfer_amount_7d",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "EE-PHONE-LARGE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "outbound_transfer_amount_7d",
+     "op": "ge",
+     "value": 15000
+    },
+    {
+     "attr": "transfer_channel",
+     "op": "eq",
+     "value": "phone"
+    }
+   ]
+  },
+  {
+   "id": "EE-PEER-OUTLIER-AGE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 75
+    }
+   ]
+  },
+  {
+   "id": "EE-UNKNOWN-BENEF",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "beneficiary_relationship",
+     "op": "eq",
+     "value": "unknown"
+    }
+   ]
+  },
+  {
+   "id": "EE-COGN-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "cognitive_decline_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "EE-COGN-SCORE",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "cognitive_decline_score",
+     "op": "ge",
+     "value": 0.65
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_exploitation_report_found",
+   "sources": [
+    "aps_registry",
+    "internal_sar_db",
+    "adverse_media_index"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 9,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "elder financial exploitation alerts"
+}

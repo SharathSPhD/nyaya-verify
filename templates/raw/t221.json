@@ -1,0 +1,326 @@
+{
+ "name": "t221_outpatient_claims_provider_billing_review_221",
+ "theme": "Triage of outpatient medical claims for provider billing fraud such as upcoding, unbundling, phantom billing and billing under excluded providers.",
+ "subject_kind": "claim",
+ "attributes": [
+  {
+   "name": "upcoding_ratio_peer",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmark_analytics"
+  },
+  {
+   "name": "claim_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_system"
+  },
+  {
+   "name": "provider_specialty",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "internal_medicine",
+    "physical_therapy",
+    "dme_supplier",
+    "laboratory",
+    "behavioral_health"
+   ],
+   "pramana": "pratyaksha",
+   "source": "provider_enrollment_registry"
+  },
+  {
+   "name": "flagged_billing_pattern",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "unbundling",
+    "duplicate_submission",
+    "phantom_billing"
+   ],
+   "pramana": "anumana",
+   "source": "claims_pattern_engine"
+  },
+  {
+   "name": "medical_record_review_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "not_reviewed",
+    "supports_billing",
+    "partially_supports",
+    "does_not_support"
+   ],
+   "pramana": "shabda",
+   "source": "clinical_documentation_review"
+  },
+  {
+   "name": "ml_anomaly_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fwa_anomaly_model"
+  },
+  {
+   "name": "oig_exclusion_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "exclusion_screening_service"
+  },
+  {
+   "name": "billed_after_patient_death",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "eligibility_vital_records_match"
+  }
+ ],
+ "predicate": {
+  "name": "billing_fraud_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_to_special_investigations_unit_and_hold_payment",
+   "not_suspicious": "release_claim_for_payment"
+  },
+  "escalate": "route_to_senior_fraud_analyst_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "R-EXCL-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "oig_exclusion_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-DECEASED-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "billed_after_patient_death",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "R-DECEASED-02",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "billed_after_patient_death",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 1000
+    }
+   ]
+  },
+  {
+   "id": "R-PATTERN-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "flagged_billing_pattern",
+     "op": "in",
+     "value": [
+      "unbundling",
+      "phantom_billing"
+     ]
+    },
+    {
+     "attr": "ml_anomaly_score",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "R-PEERNORM-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "upcoding_ratio_peer",
+     "op": "le",
+     "value": 1.1
+    },
+    {
+     "attr": "medical_record_review_result",
+     "op": "in",
+     "value": [
+      "supports_billing",
+      "partially_supports"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-UPCODE-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "upcoding_ratio_peer",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "medical_record_review_result",
+     "op": "ne",
+     "value": "supports_billing"
+    }
+   ]
+  },
+  {
+   "id": "R-HIGHRISKSPEC-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "provider_specialty",
+     "op": "in",
+     "value": [
+      "dme_supplier",
+      "laboratory"
+     ]
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "R-LOWVALUE-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "ml_anomaly_score",
+     "op": "le",
+     "value": 20
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "lt",
+     "value": 500
+    }
+   ]
+  },
+  {
+   "id": "R-CLEARED-08",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "medical_record_review_result",
+     "op": "eq",
+     "value": "supports_billing"
+    },
+    {
+     "attr": "oig_exclusion_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "oig_exclusion_match",
+   "sources": [
+    "OIG_LEIE",
+    "SAM_gov",
+    "state_medicaid_exclusion_list"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 9,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "healthcare billing fraud"
+}

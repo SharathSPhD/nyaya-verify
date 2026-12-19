@@ -1,0 +1,311 @@
+{
+ "name": "t562_corporate_counterparty_sanctions_screening_562",
+ "theme": "Sanctions screening of corporate counterparties, combining list-match evidence, beneficial ownership, jurisdiction exposure and delisting confirmations to decide whether a counterparty is a sanctions match.",
+ "subject_kind": "counterparty",
+ "attributes": [
+  {
+   "name": "exact_name_match_sdn",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ScreeningEngine"
+  },
+  {
+   "name": "name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "FuzzyMatcher"
+  },
+  {
+   "name": "alias_match_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ScreeningEngine"
+  },
+  {
+   "name": "ownership_pct_by_listed_party",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CorporateRegistryDocs"
+  },
+  {
+   "name": "jurisdiction_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "CountryRiskModel"
+  },
+  {
+   "name": "counterparty_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_Core"
+  },
+  {
+   "name": "delisting_confirmation_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "RegulatorNoticeArchive"
+  },
+  {
+   "name": "director_sanctioned_link",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ThirdPartyDueDiligenceReport"
+  },
+  {
+   "name": "shell_company_indicator_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ShellCompanyModel"
+  },
+  {
+   "name": "trade_docs_dual_use_goods",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "TradeFinanceDocs"
+  },
+  {
+   "name": "registered_country_comprehensive_sanctions",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_Core"
+  },
+  {
+   "name": "peer_group_txn_deviation",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBenchmarkEngine"
+  }
+ ],
+ "predicate": {
+  "name": "sanctions_exposure",
+  "values": [
+   "potential_match",
+   "no_match"
+  ],
+  "decisions": {
+   "potential_match": "freeze_activity_and_file_sanctions_report",
+   "no_match": "release_and_log_screening_result"
+  },
+  "escalate": "refer_to_sanctions_officer"
+ },
+ "rules": [
+  {
+   "id": "SAN-EXACT-SDN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "exact_name_match_sdn",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SAN-OWN-50",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "ownership_pct_by_listed_party",
+     "op": "ge",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "SAN-LOWRISK-CLR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "no_match",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 40
+    },
+    {
+     "attr": "jurisdiction_risk_score",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "counterparty_age_months",
+     "op": "ge",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "SAN-DELIST-OVR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "no_match",
+   "conditions": [
+    {
+     "attr": "delisting_confirmation_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "director_sanctioned_link",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SAN-FUZZY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 85
+    }
+   ]
+  },
+  {
+   "id": "SAN-FUZZY",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "alias_match_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SAN-SHELL-DUAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "shell_company_indicator_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "trade_docs_dual_use_goods",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SAN-COMPREHENSIVE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "registered_country_comprehensive_sanctions",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_group_txn_deviation",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "alias_match_found",
+   "sources": [
+    "OFAC_SDN",
+    "EU_Consolidated_List",
+    "UN_Security_Council_List"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "sanctions screening of corporate counterparties"
+}

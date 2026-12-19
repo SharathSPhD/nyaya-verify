@@ -1,0 +1,293 @@
+{
+ "name": "t254_employee_expense_fraud_alert_review_v254",
+ "theme": "Review of employee expense report alerts for fabricated, duplicated, or policy-circumventing reimbursement claims across card and out-of-pocket spend.",
+ "subject_kind": "expense_report",
+ "attributes": [
+  {
+   "name": "unreceipted_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExpenseManagementPlatform"
+  },
+  {
+   "name": "duplicate_submission_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExpenseAuditMatcher"
+  },
+  {
+   "name": "merchant_category_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "standard",
+    "elevated",
+    "prohibited"
+   ],
+   "pramana": "pratyaksha",
+   "source": "CardProcessorMCCMapping"
+  },
+  {
+   "name": "claim_to_peer_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerGroupAnalytics"
+  },
+  {
+   "name": "anomaly_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ExpenseAnomalyModel"
+  },
+  {
+   "name": "approver_is_subordinate",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "HRIS"
+  },
+  {
+   "name": "vendor_confirmed_charge",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "VendorConfirmationLetters"
+  },
+  {
+   "name": "near_limit_submissions_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExpenseManagementPlatform"
+  }
+ ],
+ "predicate": {
+  "name": "expense_fraud_suspicion",
+  "values": [
+   "suspected_fraud",
+   "no_fraud"
+  ],
+  "decisions": {
+   "suspected_fraud": "hold_reimbursement_and_refer_to_internal_investigations",
+   "no_fraud": "release_reimbursement_and_close_alert"
+  },
+  "escalate": "escalate_to_internal_audit_manager"
+ },
+ "rules": [
+  {
+   "id": "EXP-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "near_limit_submissions_90d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "unreceipted_amount_usd",
+     "op": "gt",
+     "value": 1000
+    }
+   ]
+  },
+  {
+   "id": "EXP-001",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "near_limit_submissions_90d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "unreceipted_amount_usd",
+     "op": "gt",
+     "value": 750
+    },
+    {
+     "attr": "anomaly_model_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "EXP-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "duplicate_submission_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "vendor_confirmed_charge",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "unreceipted_amount_usd",
+     "op": "gt",
+     "value": 100
+    }
+   ]
+  },
+  {
+   "id": "EXP-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "merchant_category_risk",
+     "op": "eq",
+     "value": "prohibited"
+    },
+    {
+     "attr": "unreceipted_amount_usd",
+     "op": "gt",
+     "value": 200
+    }
+   ]
+  },
+  {
+   "id": "EXP-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "no_fraud",
+   "conditions": [
+    {
+     "attr": "vendor_confirmed_charge",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_to_peer_median_ratio",
+     "op": "lt",
+     "value": 1.3
+    },
+    {
+     "attr": "anomaly_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "EXP-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "approver_is_subordinate",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_to_peer_median_ratio",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "EXP-006",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "no_fraud",
+   "conditions": [
+    {
+     "attr": "vendor_confirmed_charge",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "duplicate_submission_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "unreceipted_amount_usd",
+     "op": "le",
+     "value": 25
+    },
+    {
+     "attr": "anomaly_model_score",
+     "op": "lt",
+     "value": 0.15
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "duplicate_submission_found",
+   "sources": [
+    "expense_platform_history",
+    "corporate_card_feed",
+    "travel_booking_system"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "employee expense fraud"
+}

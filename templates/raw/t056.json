@@ -1,0 +1,329 @@
+{
+ "name": "t056_tbml_trade_finance_pricing_and_documentation_review_v56",
+ "theme": "Review of trade finance alerts for trade-based money laundering, covering over- and under-invoicing, document discrepancies, related-party trading and jurisdiction risk.",
+ "subject_kind": "trade_finance_transaction",
+ "attributes": [
+  {
+   "name": "price_deviation_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "trade_price_benchmark_service"
+  },
+  {
+   "name": "goods_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "commodities",
+    "electronics",
+    "luxury_goods",
+    "machinery",
+    "apparel",
+    "other"
+   ],
+   "pramana": "shabda",
+   "source": "commercial_invoice_ocr"
+  },
+  {
+   "name": "counterparty_jurisdiction_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "sanctioned"
+   ],
+   "pramana": "pratyaksha",
+   "source": "jurisdiction_risk_register"
+  },
+  {
+   "name": "docs_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_checking_workbench"
+  },
+  {
+   "name": "related_party",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_entity_graph"
+  },
+  {
+   "name": "lc_amendment_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trade_finance_platform"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_customer_master"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "trade_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "tbml_risk_model"
+  },
+  {
+   "name": "customs_clearance_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customs_single_window_feed"
+  }
+ ],
+ "predicate": {
+  "name": "tbml_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_to_financial_intelligence_unit_liaison_for_STR_filing",
+   "not_suspicious": "close_alert_with_no_further_action"
+  },
+  "escalate": "escalate_to_trade_finance_compliance_committee"
+ },
+ "rules": [
+  {
+   "id": "TBML-OVERINV-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "price_deviation_pct",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "docs_mismatch",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TBML-OVERINV-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "price_deviation_pct",
+     "op": "ge",
+     "value": 45
+    },
+    {
+     "attr": "docs_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customs_clearance_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TBML-SANCTIONED-CPTY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_jurisdiction_risk",
+     "op": "eq",
+     "value": "sanctioned"
+    }
+   ]
+  },
+  {
+   "id": "TBML-CLEARED-LOWRISK-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "customs_clearance_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "counterparty_jurisdiction_risk",
+     "op": "in",
+     "value": [
+      "low",
+      "medium"
+     ]
+    },
+    {
+     "attr": "trade_risk_score",
+     "op": "lt",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "TBML-RELATED-AMEND-SURGE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "related_party",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "lc_amendment_count",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "TBML-ESTABLISHED-LOWSCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "tenure_months",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "trade_risk_score",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "related_party",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TBML-UNDERINV-HIGHRISK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "price_deviation_pct",
+     "op": "le",
+     "value": -35
+    },
+    {
+     "attr": "counterparty_jurisdiction_risk",
+     "op": "eq",
+     "value": "high"
+    },
+    {
+     "attr": "goods_category",
+     "op": "in",
+     "value": [
+      "electronics",
+      "luxury_goods"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_screening_db",
+    "sanctions_and_watchlist_db",
+    "trade_press_archive"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "trade-based money laundering review"
+}

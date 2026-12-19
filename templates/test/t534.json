@@ -1,0 +1,297 @@
+{
+ "name": "t534_casino_gaming_aml_chip_cage_alert_review_534",
+ "theme": "Alert review for casino and gaming AML, covering cage cash structuring, chip walking, and minimal-play cash-outs, with a closure override for repeat alerts already closed with no action.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "cash_buyins_just_below_threshold_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "cage_transaction_ledger"
+  },
+  {
+   "name": "structuring_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "aml_behavior_analytics"
+  },
+  {
+   "name": "verified_source_of_wealth_docs",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "edd_document_repository"
+  },
+  {
+   "name": "peer_deviation_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "player_peer_group_engine"
+  },
+  {
+   "name": "minimal_play_cashout",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "casino_management_system"
+  },
+  {
+   "name": "chip_purchase_cash_24h",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "cage_transaction_ledger"
+  },
+  {
+   "name": "third_party_chip_transfers_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "table_games_tracking"
+  },
+  {
+   "name": "junket_affiliated",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "junket_operator_registry"
+  },
+  {
+   "name": "pep_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "screening_vendor"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_aggregator"
+  },
+  {
+   "name": "sanctions_match_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "screening_vendor"
+  },
+  {
+   "name": "prior_case_closed_same_pattern_90d",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 9000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "player_loyalty_system"
+  },
+  {
+   "name": "ticket_redemptions_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "slot_ticket_system"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "File an internal suspicious activity report and notify the MLRO for regulatory filing",
+   "not_suspicious": "Close the alert with a documented rationale"
+  },
+  "escalate": "Escalate to the MLRO for manual review"
+ },
+ "rules": [
+  {
+   "id": "CGA-STRUCT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_buyins_just_below_threshold_30d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "structuring_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "CGA-SOW-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_source_of_wealth_docs",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_deviation_score",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "CGA-DUPCLOSE-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "prior_case_closed_same_pattern_90d",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_match_confirmed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CGA-MINPLAY-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "minimal_play_cashout",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "chip_purchase_cash_24h",
+     "op": "ge",
+     "value": 15000
+    }
+   ]
+  },
+  {
+   "id": "CGA-CHIPWALK-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "third_party_chip_transfers_30d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "junket_affiliated",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CGA-PEERMEDIA-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "pep_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_aggregator",
+    "regulator_enforcement_notices",
+    "gaming_commission_bulletins"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 6,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "casino and gaming AML"
+}

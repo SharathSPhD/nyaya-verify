@@ -1,0 +1,351 @@
+{
+ "name": "t346_bnpl_checkout_fraud_review_346",
+ "theme": "Checkout-time fraud review of buy-now-pay-later installment applications, combining device graph, repayment history, third-party reports and model scores.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "device_id_shared_accounts",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_graph_service"
+  },
+  {
+   "name": "orders_last_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_management_system"
+  },
+  {
+   "name": "cart_value_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "checkout_gateway"
+  },
+  {
+   "name": "shipping_billing_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "checkout_gateway"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "identity_verified_bank_link",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "open_banking_connector"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "bnpl_risk_model_v7"
+  },
+  {
+   "name": "peer_basket_deviation",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "merchant_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "electronics",
+    "fashion",
+    "gift_cards",
+    "travel",
+    "grocery",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "merchant_registry"
+  },
+  {
+   "name": "prior_repaid_installments",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "loan_servicing_ledger"
+  },
+  {
+   "name": "chargeback_history_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "chargeback_ledger"
+  },
+  {
+   "name": "merchant_fraud_report",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "merchant_incident_portal"
+  },
+  {
+   "name": "email_domain_disposable",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "identity_enrichment_service"
+  }
+ ],
+ "predicate": {
+  "name": "fraud_risk",
+  "values": [
+   "suspected_fraud",
+   "legitimate"
+  ],
+  "decisions": {
+   "suspected_fraud": "Decline the BNPL application and place a hold on the order",
+   "legitimate": "Approve the BNPL application and release the order"
+  },
+  "escalate": "Route the case to a senior fraud analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "BNPL-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "identity_verified_bank_link",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_repaid_installments",
+     "op": "ge",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "BNPL-DEV-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "device_id_shared_accounts",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "email_domain_disposable",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BNPL-CLN-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "chargeback_history_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    }
+   ]
+  },
+  {
+   "id": "BNPL-MRC-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "merchant_fraud_report",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BNPL-MDL-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "BNPL-VEL-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "merchant_category",
+     "op": "in",
+     "value": [
+      "gift_cards",
+      "electronics"
+     ]
+    },
+    {
+     "attr": "orders_last_24h",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "BNPL-SHP-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "shipping_billing_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cart_value_usd",
+     "op": "ge",
+     "value": 800
+    }
+   ]
+  },
+  {
+   "id": "BNPL-LOW-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "le",
+     "value": 0.2
+    },
+    {
+     "attr": "peer_basket_deviation",
+     "op": "le",
+     "value": 1.0
+    }
+   ]
+  },
+  {
+   "id": "BNPL-PER-09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "peer_basket_deviation",
+     "op": "ge",
+     "value": 3.5
+    },
+    {
+     "attr": "account_age_days",
+     "op": "le",
+     "value": 14
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "chargeback_history_found",
+   "sources": [
+    "chargeback_ledger",
+    "card_network_dispute_db",
+    "consortium_bnpl_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 9,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "BNPL fraud review"
+}

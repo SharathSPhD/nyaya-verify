@@ -1,0 +1,358 @@
+{
+ "name": "t061_ato_session_takeover_triage_v61",
+ "theme": "Triage of digital-banking session alerts to decide whether a customer account has been taken over by a third party, combining credential, device, network and peer-behaviour signals with customer confirmation.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "new_device_login",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  },
+  {
+   "name": "password_reset_last_24h",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "identity_platform"
+  },
+  {
+   "name": "failed_logins_1h",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "auth_event_logs"
+  },
+  {
+   "name": "ip_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ip_reputation_model"
+  },
+  {
+   "name": "outbound_amount_peer_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "customer_confirmed_activity",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "contact_center_callback_notes"
+  },
+  {
+   "name": "login_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mobile_app",
+    "web",
+    "call_center",
+    "api_partner"
+   ],
+   "pramana": "pratyaksha",
+   "source": "auth_event_logs"
+  },
+  {
+   "name": "account_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail",
+    "premium",
+    "small_business"
+   ],
+   "pramana": "pratyaksha",
+   "source": "crm_core"
+  },
+  {
+   "name": "credential_leak_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "threat_intel_aggregator"
+  }
+ ],
+ "predicate": {
+  "name": "takeover_risk",
+  "values": [
+   "likely_ato",
+   "not_ato"
+  ],
+  "decisions": {
+   "likely_ato": "freeze_account_and_force_credential_reset",
+   "not_ato": "close_alert_no_action"
+  },
+  "escalate": "route_to_fraud_ops_tier2"
+ },
+ "rules": [
+  {
+   "id": "ATO-NEG-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_ato",
+   "conditions": [
+    {
+     "attr": "customer_confirmed_activity",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "login_channel",
+     "op": "in",
+     "value": [
+      "mobile_app",
+      "web"
+     ]
+    },
+    {
+     "attr": "ip_risk_score",
+     "op": "lt",
+     "value": 0.9
+    }
+   ]
+  },
+  {
+   "id": "ATO-POS-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "likely_ato",
+   "conditions": [
+    {
+     "attr": "new_device_login",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "password_reset_last_24h",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "outbound_amount_peer_zscore",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "ATO-POS-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "likely_ato",
+   "conditions": [
+    {
+     "attr": "failed_logins_1h",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "ip_risk_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "credential_leak_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATO-NEG-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "not_ato",
+   "conditions": [
+    {
+     "attr": "new_device_login",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "ip_risk_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "failed_logins_1h",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "ATO-IND-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-04-01",
+   "effective_to": null,
+   "conclusion": "likely_ato",
+   "conditions": [
+    {
+     "attr": "new_device_login",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ip_risk_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "ATO-IND-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-04-01",
+   "effective_to": null,
+   "conclusion": "likely_ato",
+   "conditions": [
+    {
+     "attr": "password_reset_last_24h",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "login_channel",
+     "op": "in",
+     "value": [
+      "api_partner",
+      "web"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ATO-IND-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-20",
+   "effective_to": null,
+   "conclusion": "likely_ato",
+   "conditions": [
+    {
+     "attr": "outbound_amount_peer_zscore",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "account_segment",
+     "op": "eq",
+     "value": "premium"
+    }
+   ]
+  },
+  {
+   "id": "ATO-IND-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-03-05",
+   "effective_to": null,
+   "conclusion": "not_ato",
+   "conditions": [
+    {
+     "attr": "login_channel",
+     "op": "eq",
+     "value": "call_center"
+    },
+    {
+     "attr": "ip_risk_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "ATO-IND-09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-08-12",
+   "effective_to": null,
+   "conclusion": "not_ato",
+   "conditions": [
+    {
+     "attr": "outbound_amount_peer_zscore",
+     "op": "lt",
+     "value": 1.0
+    },
+    {
+     "attr": "account_segment",
+     "op": "in",
+     "value": [
+      "retail",
+      "small_business"
+     ]
+    },
+    {
+     "attr": "failed_logins_1h",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "credential_leak_hit",
+   "sources": [
+    "breach_corpus_feed",
+    "darkweb_monitoring",
+    "internal_threat_intel"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "account takeover detection"
+}

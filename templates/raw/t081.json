@@ -1,0 +1,286 @@
+{
+ "name": "t081_elder_exploitation_payee_behavior_review_v81",
+ "theme": "Triage of alerts for suspected financial exploitation of older account holders, combining payee risk, behavioral deviation, and protective-services signals.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 110.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "outbound_to_baseline_ratio_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "behavior_analytics"
+  },
+  {
+   "name": "new_payee_added_7d",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "online_banking_logs"
+  },
+  {
+   "name": "beneficiary_relationship",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none_known",
+    "family_listed",
+    "caregiver",
+    "legal_poa",
+    "charity_registered"
+   ],
+   "pramana": "shabda",
+   "source": "kyc_documents"
+  },
+  {
+   "name": "initiation_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "online",
+    "phone",
+    "card_present"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  },
+  {
+   "name": "elder_exploitation_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "elder_risk_model"
+  },
+  {
+   "name": "aps_report_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "aps_referral_registry"
+  },
+  {
+   "name": "scam_payee_database_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_mule_registry"
+  }
+ ],
+ "predicate": {
+  "name": "exploitation_suspicion",
+  "values": [
+   "suspected_exploitation",
+   "no_exploitation"
+  ],
+  "decisions": {
+   "suspected_exploitation": "place_temporary_hold_and_open_adult_protection_case",
+   "no_exploitation": "close_alert_with_documented_rationale"
+  },
+  "escalate": "refer_to_senior_adult_protection_analyst"
+ },
+ "rules": [
+  {
+   "id": "ELD-CLEAR-REGCHARITY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation",
+   "conditions": [
+    {
+     "attr": "beneficiary_relationship",
+     "op": "eq",
+     "value": "charity_registered"
+    },
+    {
+     "attr": "scam_payee_database_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "outbound_to_baseline_ratio_30d",
+     "op": "lt",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "ELD-SCAMPAYEE-65",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-09-15",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "scam_payee_database_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 65
+    }
+   ]
+  },
+  {
+   "id": "ELD-NEWPAYEE-SPIKE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "new_payee_added_7d",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "outbound_to_baseline_ratio_30d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "initiation_channel",
+     "op": "in",
+     "value": [
+      "online",
+      "phone"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ELD-BRANCH-LOWRISK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "no_exploitation",
+   "conditions": [
+    {
+     "attr": "initiation_channel",
+     "op": "eq",
+     "value": "branch"
+    },
+    {
+     "attr": "elder_exploitation_model_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "outbound_to_baseline_ratio_30d",
+     "op": "lt",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "ELD-MODEL-75PLUS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "elder_exploitation_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 75
+    }
+   ]
+  },
+  {
+   "id": "ELD-APS-CAREGIVER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "aps_report_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "beneficiary_relationship",
+     "op": "eq",
+     "value": "caregiver"
+    },
+    {
+     "attr": "outbound_to_baseline_ratio_30d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "aps_report_on_file",
+   "sources": [
+    "aps_referral_registry",
+    "internal_case_management"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "scam_payee_database_hit",
+   "sources": [
+    "consortium_mule_registry",
+    "fincen_scam_typology_feed",
+    "internal_watchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "elder financial exploitation alerts"
+}

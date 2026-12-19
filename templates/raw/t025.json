@@ -1,0 +1,383 @@
+{
+ "name": "t025_bullion_dealer_retail_counter_alert_review_v25",
+ "theme": "Review of transaction-monitoring alerts at a precious metals dealer, covering cash bullion purchases, quick buy-backs, scrap gold intake and cross-border shipments.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "cash_purchase_amount_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 2000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dealer_pos_ledger"
+  },
+  {
+   "name": "structuring_pattern_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_engine"
+  },
+  {
+   "name": "customer_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "standard",
+    "elevated",
+    "high"
+   ],
+   "pramana": "anumana",
+   "source": "kyc_risk_scoring"
+  },
+  {
+   "name": "third_party_payer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_gateway_records"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "resale_within_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 365.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dealer_pos_ledger"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "source_of_funds_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_document_vault"
+  },
+  {
+   "name": "ml_anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "behavioral_anomaly_model"
+  },
+  {
+   "name": "scrap_provenance_unverified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "scrap_intake_declarations"
+  },
+  {
+   "name": "sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_service"
+  },
+  {
+   "name": "high_risk_jurisdiction_shipment",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "logistics_manifest_system"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "File suspicious activity report and place customer on enhanced due diligence",
+   "not_suspicious": "Close alert with documented rationale"
+  },
+  "escalate": "Refer to senior compliance officer for manual review"
+ },
+ "rules": [
+  {
+   "id": "SANC-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CLR-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "source_of_funds_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_purchase_amount_30d",
+     "op": "lt",
+     "value": 5000
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "STR-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_count_30d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "cash_purchase_amount_30d",
+     "op": "ge",
+     "value": 9000
+    }
+   ]
+  },
+  {
+   "id": "LOW-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "ml_anomaly_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "source_of_funds_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "lt",
+     "value": 1.5
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "standard"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "RESALE-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "resale_within_days",
+     "op": "le",
+     "value": 5
+    },
+    {
+     "attr": "cash_purchase_amount_30d",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "RESALE-001",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "resale_within_days",
+     "op": "le",
+     "value": 10
+    },
+    {
+     "attr": "cash_purchase_amount_30d",
+     "op": "ge",
+     "value": 15000
+    },
+    {
+     "attr": "third_party_payer",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PROV-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "scrap_provenance_unverified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "high_risk_jurisdiction_shipment",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ANOM-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "ml_anomaly_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "in",
+     "value": [
+      "elevated",
+      "high"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "DOC-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "source_of_funds_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ml_anomaly_score",
+     "op": "lt",
+     "value": 0.4
+    },
+    {
+     "attr": "third_party_payer",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check_media",
+    "internal_news_archive",
+    "court_records_index"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "precious metals dealer monitoring"
+}

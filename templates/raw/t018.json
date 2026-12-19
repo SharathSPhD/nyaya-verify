@@ -1,0 +1,261 @@
+{
+ "name": "t018_vendor_invoice_release_review_v18",
+ "theme": "Triage of accounts-payable invoice alerts for fake-vendor, duplicate-billing and insider-collusion fraud before payment release.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "bank_change_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_vendor_master"
+  },
+  {
+   "name": "duplicate_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "AP_duplicate_detection_model"
+  },
+  {
+   "name": "goods_receipt_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_three_way_match"
+  },
+  {
+   "name": "invoice_amount_peer_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "AP_peer_benchmark_engine"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor_feed"
+  },
+  {
+   "name": "employee_vendor_link_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "HR_vendor_conflict_screening"
+  },
+  {
+   "name": "vendor_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_vendor_master"
+  },
+  {
+   "name": "po_match_variance_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_three_way_match"
+  }
+ ],
+ "predicate": {
+  "name": "invoice_fraud_suspicion",
+  "values": [
+   "suspicious",
+   "cleared"
+  ],
+  "decisions": {
+   "suspicious": "Hold payment and open a procurement fraud investigation",
+   "cleared": "Release payment and close the alert"
+  },
+  "escalate": "Route to senior AP fraud analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "DUP-INV",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_match_score",
+     "op": "ge",
+     "value": 0.9
+    }
+   ]
+  },
+  {
+   "id": "DUP-INV",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_match_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "goods_receipt_confirmed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "NEW-VENDOR-BANK-CHG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "bank_change_days",
+     "op": "le",
+     "value": 14
+    },
+    {
+     "attr": "vendor_age_days",
+     "op": "lt",
+     "value": 90
+    },
+    {
+     "attr": "po_match_variance_pct",
+     "op": "gt",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "INSIDER-LINK-OUTLIER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "employee_vendor_link_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "invoice_amount_peer_zscore",
+     "op": "gt",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "CLEAN-THREE-WAY-MATCH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "goods_receipt_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "invoice_amount_peer_zscore",
+     "op": "lt",
+     "value": 1
+    },
+    {
+     "attr": "duplicate_match_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "ESTABLISHED-EXACT-MATCH-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "duplicate_match_score",
+     "op": "lt",
+     "value": 0.1
+    },
+    {
+     "attr": "po_match_variance_pct",
+     "op": "le",
+     "value": 0.5
+    },
+    {
+     "attr": "vendor_age_days",
+     "op": "ge",
+     "value": 1825
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor_feed",
+    "sanctions_watchlist_db"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  },
+  {
+   "attr": "employee_vendor_link_found",
+   "sources": [
+    "hr_master_records",
+    "vendor_address_bank_match_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "procurement and invoice fraud"
+}

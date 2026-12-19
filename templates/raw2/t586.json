@@ -1,0 +1,324 @@
+{
+ "name": "t586_bullion_dealer_cash_and_buyback_monitoring_586",
+ "theme": "Alert review for a precious metals dealer, covering cash-funded bullion purchases, rapid buy-backs, structuring behaviour and verified counterparties.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "cash_purchase_amount_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 2000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dealer_pos_ledger"
+  },
+  {
+   "name": "structuring_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "txn_behavior_model"
+  },
+  {
+   "name": "customer_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail_investor",
+    "jewelry_manufacturer",
+    "corporate_bullion_trader",
+    "scrap_gold_seller",
+    "coin_collector"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_master"
+  },
+  {
+   "name": "sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_engine"
+  },
+  {
+   "name": "adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "media_screening_vendor"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "assay_certificate_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "assay_lab_attestation_portal"
+  },
+  {
+   "name": "source_of_funds_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_document_store"
+  },
+  {
+   "name": "days_to_buyback",
+   "type": "int",
+   "min": 0.0,
+   "max": 365.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dealer_pos_ledger"
+  },
+  {
+   "name": "high_risk_delivery_destination",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "logistics_manifest_system"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 7300.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_account_system"
+  },
+  {
+   "name": "licensed_dealer_registry_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "regulator_licence_registry"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_suspicious_activity_report",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "route_to_senior_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "CASH-STRUCT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_purchase_amount_30d",
+     "op": "ge",
+     "value": 100000
+    },
+    {
+     "attr": "structuring_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "KYC-ESTAB",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "source_of_funds_documented",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_type",
+     "op": "in",
+     "value": [
+      "jewelry_manufacturer",
+      "corporate_bullion_trader"
+     ]
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 730
+    }
+   ]
+  },
+  {
+   "id": "BUYBACK-FAST",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "days_to_buyback",
+     "op": "le",
+     "value": 10
+    },
+    {
+     "attr": "cash_purchase_amount_30d",
+     "op": "ge",
+     "value": 50000
+    }
+   ]
+  },
+  {
+   "id": "BUYBACK-FAST",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "days_to_buyback",
+     "op": "le",
+     "value": 5
+    },
+    {
+     "attr": "cash_purchase_amount_30d",
+     "op": "ge",
+     "value": 40000
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "REGISTRY-CLEAR-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "licensed_dealer_registry_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "assay_certificate_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "HIGHRISK-DELIVERY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-02-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "high_risk_delivery_destination",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "CLEAN-ASSAY-HINT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "assay_certificate_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_found",
+   "sources": [
+    "world_check",
+    "internal_case_db",
+    "news_archive"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "precious metals dealer monitoring"
+}

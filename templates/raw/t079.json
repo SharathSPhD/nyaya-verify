@@ -1,0 +1,340 @@
+{
+ "name": "t079_high_risk_merchant_onboarding_gate_v79",
+ "theme": "Decides whether a high-risk merchant applicant (card-not-present, subscription, travel, marketplace) is declined or approved at onboarding, based on screening hits, projected chargebacks, ownership transparency and licensing evidence.",
+ "subject_kind": "merchant",
+ "attributes": [
+  {
+   "name": "mcc_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "prohibited"
+   ],
+   "pramana": "pratyaksha",
+   "source": "merchant_master_mcc_registry"
+  },
+  {
+   "name": "business_model",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "card_present_retail",
+    "ecommerce",
+    "subscription",
+    "marketplace",
+    "travel_booking",
+    "digital_goods"
+   ],
+   "pramana": "pratyaksha",
+   "source": "onboarding_application_system"
+  },
+  {
+   "name": "sanctions_screening_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_engine"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  },
+  {
+   "name": "terminated_merchant_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "scheme_tmf_match_list"
+  },
+  {
+   "name": "projected_monthly_volume_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "applicant_declared_financials"
+  },
+  {
+   "name": "expected_chargeback_ratio_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "chargeback_forecast_model"
+  },
+  {
+   "name": "years_in_business",
+   "type": "float",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "business_registry_extract"
+  },
+  {
+   "name": "beneficial_owners_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyb_case_management"
+  },
+  {
+   "name": "director_pep_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "pep_screening_engine"
+  },
+  {
+   "name": "domain_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "whois_domain_lookup"
+  },
+  {
+   "name": "registry_license_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "regulator_license_registry"
+  },
+  {
+   "name": "peer_volume_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "onboarding_fraud_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "merchant_fraud_scoring_model"
+  }
+ ],
+ "predicate": {
+  "name": "onboarding_risk",
+  "values": [
+   "decline_high_risk",
+   "approve_standard"
+  ],
+  "decisions": {
+   "decline_high_risk": "Decline onboarding or hold pending enhanced due diligence",
+   "approve_standard": "Approve onboarding with standard monitoring and reserve terms"
+  },
+  "escalate": "Refer to merchant risk committee for manual enhanced due diligence review"
+ },
+ "rules": [
+  {
+   "id": "MRC-LICCLEAR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "approve_standard",
+   "conditions": [
+    {
+     "attr": "registry_license_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_screening_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "beneficial_owners_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MRC-SANC-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "decline_high_risk",
+   "conditions": [
+    {
+     "attr": "sanctions_screening_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MRC-CLEANHIST-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-15",
+   "effective_to": null,
+   "conclusion": "approve_standard",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "terminated_merchant_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "years_in_business",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "MRC-CBK-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "decline_high_risk",
+   "conditions": [
+    {
+     "attr": "expected_chargeback_ratio_pct",
+     "op": "ge",
+     "value": 1.5
+    },
+    {
+     "attr": "business_model",
+     "op": "in",
+     "value": [
+      "ecommerce",
+      "subscription",
+      "travel_booking"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "MRC-CBK-04",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "decline_high_risk",
+   "conditions": [
+    {
+     "attr": "expected_chargeback_ratio_pct",
+     "op": "ge",
+     "value": 1.0
+    },
+    {
+     "attr": "mcc_risk_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "prohibited"
+     ]
+    },
+    {
+     "attr": "projected_monthly_volume_usd",
+     "op": "ge",
+     "value": 100000
+    }
+   ]
+  },
+  {
+   "id": "MRC-NEWDOM-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "decline_high_risk",
+   "conditions": [
+    {
+     "attr": "peer_volume_deviation_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "domain_age_days",
+     "op": "lt",
+     "value": 90
+    },
+    {
+     "attr": "onboarding_fraud_score",
+     "op": "ge",
+     "value": 600
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "web_news_index",
+    "regulator_enforcement_feeds"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "terminated_merchant_match",
+   "sources": [
+    "scheme_tmf_match_list",
+    "acquirer_internal_termination_db"
+   ],
+   "min_variants": 2,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "merchant onboarding risk (high-risk merchants)"
+}

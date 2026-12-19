@@ -1,0 +1,380 @@
+{
+ "name": "t537_payroll_card_misuse_mule_cashout_policy_537",
+ "theme": "Detect payroll card misuse such as mule cash-out, card farming and sham employers, while clearing verified, low-risk salary spending.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "card_program_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "payroll_direct",
+    "gig_platform",
+    "contractor_stipend",
+    "government_benefit"
+   ],
+   "pramana": "pratyaksha",
+   "source": "CardIssuerCore"
+  },
+  {
+   "name": "employer_verification_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified",
+    "unverified",
+    "shell_suspected"
+   ],
+   "pramana": "shabda",
+   "source": "EmployerRegistryDocs"
+  },
+  {
+   "name": "cash_out_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "atm",
+    "pos",
+    "p2p_transfer",
+    "crypto_onramp"
+   ],
+   "pramana": "pratyaksha",
+   "source": "TxnMonitor"
+  },
+  {
+   "name": "distinct_cards_same_device",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "DeviceFingerprintDB"
+  },
+  {
+   "name": "hours_to_drain",
+   "type": "float",
+   "min": 0.0,
+   "max": 720.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CardLedger"
+  },
+  {
+   "name": "peer_deviation_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBenchmarkEngine"
+  },
+  {
+   "name": "mule_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "MuleRiskModel"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaScreen"
+  },
+  {
+   "name": "watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "InternalWatchlist"
+  }
+ ],
+ "predicate": {
+  "name": "misuse_assessment",
+  "values": [
+   "payroll_card_misuse",
+   "legitimate_use"
+  ],
+  "decisions": {
+   "payroll_card_misuse": "Freeze card and file suspicious activity referral",
+   "legitimate_use": "Clear alert and close case"
+  },
+  "escalate": "Route to senior financial-crime analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "PCM-LEG-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "legitimate_use",
+   "conditions": [
+    {
+     "attr": "employer_verification_status",
+     "op": "eq",
+     "value": "verified"
+    },
+    {
+     "attr": "watchlist_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "mule_model_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "PCM-MIS-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "payroll_card_misuse",
+   "conditions": [
+    {
+     "attr": "watchlist_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "employer_verification_status",
+     "op": "eq",
+     "value": "shell_suspected"
+    }
+   ]
+  },
+  {
+   "id": "PCM-MIS-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "payroll_card_misuse",
+   "conditions": [
+    {
+     "attr": "distinct_cards_same_device",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "hours_to_drain",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "PCM-LEG-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "legitimate_use",
+   "conditions": [
+    {
+     "attr": "card_program_type",
+     "op": "eq",
+     "value": "payroll_direct"
+    },
+    {
+     "attr": "peer_deviation_score",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "PCM-LEG-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "legitimate_use",
+   "conditions": [
+    {
+     "attr": "card_program_type",
+     "op": "eq",
+     "value": "government_benefit"
+    },
+    {
+     "attr": "cash_out_channel",
+     "op": "eq",
+     "value": "pos"
+    },
+    {
+     "attr": "distinct_cards_same_device",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "PCM-MIS-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "payroll_card_misuse",
+   "conditions": [
+    {
+     "attr": "mule_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "cash_out_channel",
+     "op": "in",
+     "value": [
+      "p2p_transfer",
+      "crypto_onramp"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PCM-MIS-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-20",
+   "effective_to": null,
+   "conclusion": "payroll_card_misuse",
+   "conditions": [
+    {
+     "attr": "peer_deviation_score",
+     "op": "ge",
+     "value": 3.5
+    },
+    {
+     "attr": "hours_to_drain",
+     "op": "le",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "PCM-MIS-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "payroll_card_misuse",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "employer_verification_status",
+     "op": "eq",
+     "value": "unverified"
+    }
+   ]
+  },
+  {
+   "id": "PCM-LEG-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-20",
+   "effective_to": null,
+   "conclusion": "legitimate_use",
+   "conditions": [
+    {
+     "attr": "card_program_type",
+     "op": "eq",
+     "value": "payroll_direct"
+    },
+    {
+     "attr": "cash_out_channel",
+     "op": "eq",
+     "value": "pos"
+    },
+    {
+     "attr": "mule_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "PCM-MIS-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-08-01",
+   "effective_to": null,
+   "conclusion": "payroll_card_misuse",
+   "conditions": [
+    {
+     "attr": "cash_out_channel",
+     "op": "eq",
+     "value": "crypto_onramp"
+    },
+    {
+     "attr": "card_program_type",
+     "op": "in",
+     "value": [
+      "gig_platform",
+      "contractor_stipend"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "GlobalNewsScreen",
+    "LocalRegistryNews",
+    "EmployerComplaintLog"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  },
+  {
+   "attr": "watchlist_hit",
+   "sources": [
+    "InternalWatchlist",
+    "ConsortiumShareList"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "payroll card misuse"
+}

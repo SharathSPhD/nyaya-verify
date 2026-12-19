@@ -1,0 +1,297 @@
+{
+ "name": "t118_auto_claim_siu_referral_triage_v118",
+ "theme": "Triage of motor insurance claims for referral to the Special Investigations Unit versus fast-track payment, using policy, loss, telematics and third-party evidence.",
+ "subject_kind": "claim",
+ "attributes": [
+  {
+   "name": "days_since_policy_inception",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PolicyAdminSystem"
+  },
+  {
+   "name": "claim_to_sum_insured_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.5,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ClaimsCore"
+  },
+  {
+   "name": "prior_claims_24m",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ClaimsCore"
+  },
+  {
+   "name": "repair_estimate_deviation_pct",
+   "type": "float",
+   "min": -50.0,
+   "max": 300.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "RepairCostBenchmarkEngine"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ClaimsFraudModel"
+  },
+  {
+   "name": "witness_statement_inconsistent",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdjusterStatementReview"
+  },
+  {
+   "name": "police_report_filed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "PoliceReportIntake"
+  },
+  {
+   "name": "shared_address_with_flagged_claimant",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "EntityResolutionService"
+  },
+  {
+   "name": "telematics_corroborates_loss",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TelematicsPlatform"
+  },
+  {
+   "name": "known_fraud_ring_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SIUCaseDB"
+  }
+ ],
+ "predicate": {
+  "name": "fraud_suspicion",
+  "values": [
+   "refer_to_siu",
+   "fast_track_pay"
+  ],
+  "decisions": {
+   "refer_to_siu": "Suspend payment and open an SIU investigation file",
+   "fast_track_pay": "Release the claim to straight-through settlement"
+  },
+  "escalate": "Route to a senior claims adjuster for manual review"
+ },
+ "rules": [
+  {
+   "id": "R-TELEMATICS-POLICE-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "fast_track_pay",
+   "conditions": [
+    {
+     "attr": "telematics_corroborates_loss",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "police_report_filed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "witness_statement_inconsistent",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-RING-MATCH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "refer_to_siu",
+   "conditions": [
+    {
+     "attr": "known_fraud_ring_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "R-EARLY-LARGE-LOSS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "refer_to_siu",
+   "conditions": [
+    {
+     "attr": "days_since_policy_inception",
+     "op": "lt",
+     "value": 45
+    },
+    {
+     "attr": "claim_to_sum_insured_ratio",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "R-EARLY-LARGE-LOSS",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "refer_to_siu",
+   "conditions": [
+    {
+     "attr": "days_since_policy_inception",
+     "op": "lt",
+     "value": 60
+    },
+    {
+     "attr": "claim_to_sum_insured_ratio",
+     "op": "ge",
+     "value": 0.5
+    },
+    {
+     "attr": "repair_estimate_deviation_pct",
+     "op": "gt",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "R-CLEAN-HISTORY-LOW-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "fast_track_pay",
+   "conditions": [
+    {
+     "attr": "prior_claims_24m",
+     "op": "le",
+     "value": 0
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.25
+    },
+    {
+     "attr": "claim_to_sum_insured_ratio",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "R-INFLATED-ESTIMATE-LINKED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-08-15",
+   "effective_to": null,
+   "conclusion": "refer_to_siu",
+   "conditions": [
+    {
+     "attr": "repair_estimate_deviation_pct",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "shared_address_with_flagged_claimant",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-WITNESS-NO-POLICE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-08-15",
+   "effective_to": null,
+   "conclusion": "refer_to_siu",
+   "conditions": [
+    {
+     "attr": "witness_statement_inconsistent",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "police_report_filed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "known_fraud_ring_match",
+   "sources": [
+    "SIUCaseDB",
+    "ISOClaimSearch",
+    "InternalWatchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "insurance claim fraud triage"
+}

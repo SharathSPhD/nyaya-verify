@@ -1,0 +1,288 @@
+{
+ "name": "t059_crypto_mixer_exposure_review_p59",
+ "theme": "Triage of customer alerts where on-chain analytics trace inbound or outbound crypto value to mixers, tumblers, CoinJoin pools or chain-hopping bridges.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "mixer_exposure_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "chain_analytics_engine"
+  },
+  {
+   "name": "mixer_hops",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "chain_analytics_engine"
+  },
+  {
+   "name": "mixer_service_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "custodial_mixer",
+    "coinjoin",
+    "chain_hopping_bridge",
+    "none_identified"
+   ],
+   "pramana": "shabda",
+   "source": "third_party_attribution_feed"
+  },
+  {
+   "name": "customer_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "standard",
+    "elevated",
+    "high"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_core"
+  },
+  {
+   "name": "sanctioned_mixer_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_address_screening"
+  },
+  {
+   "name": "verified_source_of_funds",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "edd_document_vault"
+  },
+  {
+   "name": "peer_mixer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "media_screening_hub"
+  },
+  {
+   "name": "darknet_market_link",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "chain_analytics_engine"
+  }
+ ],
+ "predicate": {
+  "name": "mixer_exposure_risk",
+  "values": [
+   "elevated_exposure",
+   "no_material_exposure"
+  ],
+  "decisions": {
+   "elevated_exposure": "open_edd_case_and_prepare_sar_review",
+   "no_material_exposure": "close_alert_no_action"
+  },
+  "escalate": "refer_to_financial_crime_investigations_lead"
+ },
+ "rules": [
+  {
+   "id": "MIX-SANC-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "elevated_exposure",
+   "conditions": [
+    {
+     "attr": "sanctioned_mixer_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MIX-CLR-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "no_material_exposure",
+   "conditions": [
+    {
+     "attr": "verified_source_of_funds",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctioned_mixer_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "MIX-EXP-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "elevated_exposure",
+   "conditions": [
+    {
+     "attr": "mixer_exposure_pct",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "MIX-EXP-003",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "elevated_exposure",
+   "conditions": [
+    {
+     "attr": "mixer_exposure_pct",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "mixer_service_type",
+     "op": "in",
+     "value": [
+      "custodial_mixer",
+      "chain_hopping_bridge"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "MIX-DNM-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "elevated_exposure",
+   "conditions": [
+    {
+     "attr": "darknet_market_link",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mixer_hops",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "MIX-PEER-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-01-10",
+   "effective_to": null,
+   "conclusion": "elevated_exposure",
+   "conditions": [
+    {
+     "attr": "peer_mixer_volume_ratio",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "in",
+     "value": [
+      "elevated",
+      "high"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "MIX-LOW-006",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "no_material_exposure",
+   "conditions": [
+    {
+     "attr": "mixer_exposure_pct",
+     "op": "lt",
+     "value": 2
+    },
+    {
+     "attr": "mixer_hops",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check",
+    "internal_news_screen",
+    "regulator_enforcement_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "darknet_market_link",
+   "sources": [
+    "chainalysis_reactor",
+    "elliptic_lens"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "crypto mixer exposure review"
+}

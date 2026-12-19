@@ -1,0 +1,330 @@
+{
+ "name": "t385_high_risk_merchant_onboarding_screening_385",
+ "theme": "Onboarding review of high-risk merchants (e.g. gaming, crypto, travel) that combines screening, ownership verification, processor performance and model scores to decide whether to flag a merchant as suspicious.",
+ "subject_kind": "merchant",
+ "attributes": [
+  {
+   "name": "sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SanctionsScreeningEngine"
+  },
+  {
+   "name": "regulated_licence_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "LicenceRegistryLookup"
+  },
+  {
+   "name": "beneficial_owner_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYBCaseSystem"
+  },
+  {
+   "name": "mcc_high_risk",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "MerchantMasterData"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaAggregator"
+  },
+  {
+   "name": "business_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CompanyRegistryExtract"
+  },
+  {
+   "name": "declared_monthly_volume_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "MerchantApplicationForm"
+  },
+  {
+   "name": "chargeback_ratio_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AcquirerChargebackLedger"
+  },
+  {
+   "name": "model_fraud_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "MerchantRiskModelV4"
+  },
+  {
+   "name": "peer_volume_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerCohortAnalytics"
+  }
+ ],
+ "predicate": {
+  "name": "merchant_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "decline_onboarding_and_file_internal_risk_report",
+   "not_suspicious": "approve_onboarding_with_standard_monitoring"
+  },
+  "escalate": "refer_to_senior_merchant_risk_committee"
+ },
+ "rules": [
+  {
+   "id": "MR-SANCTIONS-HIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MR-LICENSED-CLEAN-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "regulated_licence_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "MR-MODEL-CHARGEBACK-SEVERE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "model_fraud_score",
+     "op": "ge",
+     "value": 85
+    },
+    {
+     "attr": "chargeback_ratio_pct",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "MR-ESTABLISHED-VERIFIED-OWNER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "business_age_months",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "beneficial_owner_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MR-ADVERSE-MEDIA",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MR-HIGHRISK-MCC-LARGE-VOLUME",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "mcc_high_risk",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "declared_monthly_volume_usd",
+     "op": "ge",
+     "value": 500000
+    }
+   ]
+  },
+  {
+   "id": "MR-PEER-VOLUME-DEVIATION",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-05-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_deviation_ratio",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "MR-PEER-VOLUME-DEVIATION",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_deviation_ratio",
+     "op": "ge",
+     "value": 4.5
+    },
+    {
+     "attr": "mcc_high_risk",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MR-SEASONED-LOW-CHARGEBACK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "business_age_months",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "chargeback_ratio_pct",
+     "op": "lt",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "MR-LOW-SCORE-CLEAN-MEDIA",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "model_fraud_score",
+     "op": "le",
+     "value": 20
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "AdverseMediaAggregator",
+    "InternalCaseNotesDB",
+    "LocalNewsArchive"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "merchant onboarding risk (high-risk merchants)"
+}

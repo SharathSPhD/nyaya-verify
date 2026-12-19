@@ -1,0 +1,282 @@
+{
+ "name": "t273_procurement_invoice_release_screening_273",
+ "theme": "Screening of accounts-payable supplier invoices before payment release to detect duplicate billing, vendor impersonation, shell suppliers and inflated pricing.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "vendor_bank_change_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_vendor_master_audit_log"
+  },
+  {
+   "name": "invoice_amount",
+   "type": "float",
+   "min": 0.0,
+   "max": 10000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AP_invoice_system"
+  },
+  {
+   "name": "duplicate_invoice_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AP_duplicate_detection_engine"
+  },
+  {
+   "name": "vendor_approved_in_master",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_vendor_master"
+  },
+  {
+   "name": "goods_receipt_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "WMS_goods_receipt"
+  },
+  {
+   "name": "vendor_shell_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "supplier_risk_model_v4"
+  },
+  {
+   "name": "approver_vendor_conflict_declared",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "HR_conflict_of_interest_register"
+  },
+  {
+   "name": "adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening_vendor"
+  },
+  {
+   "name": "peer_price_deviation_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "category_price_benchmark_service"
+  },
+  {
+   "name": "po_invoice_variance_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_three_way_match"
+  }
+ ],
+ "predicate": {
+  "name": "invoice_fraud_risk",
+  "values": [
+   "suspicious",
+   "legitimate"
+  ],
+  "decisions": {
+   "suspicious": "Hold payment and refer invoice to procurement fraud investigations",
+   "legitimate": "Release payment in the next scheduled payment run"
+  },
+  "escalate": "Escalate to senior procurement fraud analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "DUP-INV-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2019-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_invoice_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "goods_receipt_confirmed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BANK-CHG-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "vendor_bank_change_age_days",
+     "op": "le",
+     "value": 14
+    },
+    {
+     "attr": "invoice_amount",
+     "op": "ge",
+     "value": 50000
+    }
+   ]
+  },
+  {
+   "id": "BANK-CHG-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "vendor_bank_change_age_days",
+     "op": "le",
+     "value": 30
+    },
+    {
+     "attr": "invoice_amount",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "SHELL-VEND-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "vendor_shell_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "vendor_approved_in_master",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PRICE-INFL-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_price_deviation_pct",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "approver_vendor_conflict_declared",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CLEAN-MATCH-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "goods_receipt_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "LOWVAL-CLEAR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "invoice_amount",
+     "op": "le",
+     "value": 500
+    },
+    {
+     "attr": "vendor_approved_in_master",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_found",
+   "sources": [
+    "adverse_media_screening_vendor",
+    "sanctions_watchlist_db",
+    "corporate_registry_enforcement_notices"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "procurement and invoice fraud"
+}

@@ -1,0 +1,314 @@
+{
+ "name": "t400_human_trafficking_financial_indicators_policy_400",
+ "theme": "Alert review for transaction patterns consistent with human trafficking or forced-labour proceeds, such as shared-address account clusters, structured cash, high-risk corridor payments and third-party funding.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "structured_cash_deposits_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "transaction_monitoring_core"
+  },
+  {
+   "name": "accounts_sharing_address",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_master_data"
+  },
+  {
+   "name": "payments_to_high_risk_corridor",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_screening_engine"
+  },
+  {
+   "name": "victim_pattern_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ml_typology_scoring_service"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_aggregator"
+  },
+  {
+   "name": "peer_activity_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 25.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "account_profile",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "individual",
+    "hospitality_business",
+    "staffing_agency",
+    "money_service_business",
+    "charity"
+   ],
+   "pramana": "pratyaksha",
+   "source": "customer_onboarding_system"
+  },
+  {
+   "name": "funding_pattern",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "salary_like",
+    "cash_heavy",
+    "third_party_funded",
+    "mixed"
+   ],
+   "pramana": "anumana",
+   "source": "funds_flow_classifier"
+  },
+  {
+   "name": "law_enforcement_referral_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "inquiry_open",
+    "confirmed_case",
+    "cleared"
+   ],
+   "pramana": "shabda",
+   "source": "fiu_liaison_register"
+  }
+ ],
+ "predicate": {
+  "name": "trafficking_suspicion",
+  "values": [
+   "suspicious_trafficking_indicators",
+   "no_trafficking_concern"
+  ],
+  "decisions": {
+   "suspicious_trafficking_indicators": "file_suspicious_activity_report_and_restrict_review",
+   "no_trafficking_concern": "close_alert_no_action"
+  },
+  "escalate": "route_to_human_trafficking_specialist_queue"
+ },
+ "rules": [
+  {
+   "id": "TRF-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious_trafficking_indicators",
+   "conditions": [
+    {
+     "attr": "accounts_sharing_address",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "structured_cash_deposits_7d",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "TRF-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious_trafficking_indicators",
+   "conditions": [
+    {
+     "attr": "accounts_sharing_address",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "structured_cash_deposits_7d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "funding_pattern",
+     "op": "in",
+     "value": [
+      "cash_heavy",
+      "third_party_funded"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TRF-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious_trafficking_indicators",
+   "conditions": [
+    {
+     "attr": "law_enforcement_referral_status",
+     "op": "eq",
+     "value": "confirmed_case"
+    },
+    {
+     "attr": "payments_to_high_risk_corridor",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TRF-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "no_trafficking_concern",
+   "conditions": [
+    {
+     "attr": "victim_pattern_model_score",
+     "op": "lt",
+     "value": 0.15
+    },
+    {
+     "attr": "peer_activity_deviation_ratio",
+     "op": "lt",
+     "value": 1.5
+    },
+    {
+     "attr": "account_profile",
+     "op": "in",
+     "value": [
+      "individual",
+      "charity"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TRF-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious_trafficking_indicators",
+   "conditions": [
+    {
+     "attr": "payments_to_high_risk_corridor",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_profile",
+     "op": "in",
+     "value": [
+      "staffing_agency",
+      "hospitality_business",
+      "money_service_business"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TRF-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious_trafficking_indicators",
+   "conditions": [
+    {
+     "attr": "victim_pattern_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "peer_activity_deviation_ratio",
+     "op": "ge",
+     "value": 4.0
+    }
+   ]
+  },
+  {
+   "id": "TRF-006",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2025-03-01",
+   "effective_to": null,
+   "conclusion": "no_trafficking_concern",
+   "conditions": [
+    {
+     "attr": "law_enforcement_referral_status",
+     "op": "eq",
+     "value": "cleared"
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "structured_cash_deposits_7d",
+     "op": "lt",
+     "value": 3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check_media",
+    "internal_case_database",
+    "regional_news_index"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "human-trafficking financial indicators"
+}

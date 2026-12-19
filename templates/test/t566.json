@@ -1,0 +1,281 @@
+{
+ "name": "t566_tbml_trade_finance_alert_review_566",
+ "theme": "Review of trade-based money laundering alerts on trade finance transactions, covering invoice pricing, shipping documents, routing, counterparty history and customs verification.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "unit_price_deviation_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 400.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "TradePriceBenchmarkService"
+  },
+  {
+   "name": "shipping_docs_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "DocumentaryCheckingTool"
+  },
+  {
+   "name": "transshipment_via_high_risk_port",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "VesselRoutingFeed"
+  },
+  {
+   "name": "third_party_payer_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PaymentsLedger"
+  },
+  {
+   "name": "customs_declaration_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CustomsGatewayAPI"
+  },
+  {
+   "name": "counterparty_relationship_years",
+   "type": "float",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CorporateCRM"
+  },
+  {
+   "name": "goods_hs_code_dual_use",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "HSCodeRegistry"
+  },
+  {
+   "name": "trade_finance_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "TBMLScoringModel"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaAggregator"
+  },
+  {
+   "name": "repeat_amended_lc_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TradeFinancePlatform"
+  }
+ ],
+ "predicate": {
+  "name": "tbml_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Refer case to FIU for suspicious activity report drafting and place trade lines on hold",
+   "not_suspicious": "Close alert with documented rationale and no further action"
+  },
+  "escalate": "Route to senior TBML analyst for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "TBML-R1-PRICE-DOC-ROUTE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "unit_price_deviation_pct",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "shipping_docs_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "transshipment_via_high_risk_port",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TBML-R2-VERIFIED-ESTABLISHED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "customs_declaration_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "counterparty_relationship_years",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "trade_finance_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "TBML-R3-PAYER-LC-CHURN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "third_party_payer_count_90d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "repeat_amended_lc_count",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "TBML-R4-DUALUSE-HIGHSCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "goods_hs_code_dual_use",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "trade_finance_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "TBML-R5-LONGSTANDING-FAIRPRICE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_relationship_years",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "unit_price_deviation_pct",
+     "op": "lt",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "TBML-R6-CLEAN-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "goods_hs_code_dual_use",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "trade_finance_model_score",
+     "op": "lt",
+     "value": 0.1
+    },
+    {
+     "attr": "third_party_payer_count_90d",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "WorldCheck",
+    "DowJonesAdverseMedia",
+    "InternalCaseNotes"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "trade-based money laundering review"
+}

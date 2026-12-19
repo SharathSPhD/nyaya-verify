@@ -1,0 +1,358 @@
+{
+ "name": "t235_romance_investment_scam_victim_triage_v235",
+ "theme": "Triage of outbound payment alerts to spot customers who are likely victims of romance or investment (pig-butchering style) scams so a hold and outreach can be applied before funds are lost.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 110.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_profile"
+  },
+  {
+   "name": "peer_outflow_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "payee_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "individual",
+    "crypto_exchange",
+    "investment_platform",
+    "utility_or_merchant"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_ledger"
+  },
+  {
+   "name": "contact_origin",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none_known",
+    "dating_app",
+    "social_media_ad",
+    "messaging_group"
+   ],
+   "pramana": "shabda",
+   "source": "customer_interview_notes"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "standard",
+    "vulnerable_flagged",
+    "business"
+   ],
+   "pramana": "pratyaksha",
+   "source": "crm_segmentation"
+  },
+  {
+   "name": "scam_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "scam_typology_scorer"
+  },
+  {
+   "name": "teller_coaching_reported",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "branch_incident_reports"
+  },
+  {
+   "name": "adverse_hit_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "scam_registry_screening"
+  },
+  {
+   "name": "payee_established_12m",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_ledger"
+  }
+ ],
+ "predicate": {
+  "name": "scam_victim_risk",
+  "values": [
+   "likely_victim",
+   "unlikely_victim"
+  ],
+  "decisions": {
+   "likely_victim": "Place temporary payment hold and start victim outreach call",
+   "unlikely_victim": "Close alert with no further action"
+  },
+  "escalate": "Route to vulnerable customer specialist team for manual review"
+ },
+ "rules": [
+  {
+   "id": "R-CLEAR-ESTAB",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "unlikely_victim",
+   "conditions": [
+    {
+     "attr": "payee_established_12m",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_hit_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-REGISTRY-HIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-06-15",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "adverse_hit_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_type",
+     "op": "in",
+     "value": [
+      "crypto_exchange",
+      "investment_platform"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-COACH-HOLD",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "teller_coaching_reported",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "contact_origin",
+     "op": "in",
+     "value": [
+      "dating_app",
+      "social_media_ad",
+      "messaging_group"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-MODEL-HIGH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "scam_model_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "R-MODEL-HIGH",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "scam_model_score",
+     "op": "ge",
+     "value": 0.78
+    },
+    {
+     "attr": "contact_origin",
+     "op": "ne",
+     "value": "none_known"
+    }
+   ]
+  },
+  {
+   "id": "R-PEER-OUTFLOW",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "peer_outflow_ratio",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "payee_type",
+     "op": "in",
+     "value": [
+      "crypto_exchange",
+      "investment_platform"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-ELDER-NEWPAYEE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "payee_type",
+     "op": "in",
+     "value": [
+      "crypto_exchange",
+      "investment_platform"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-DATING-CRYPTO",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-08-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "contact_origin",
+     "op": "eq",
+     "value": "dating_app"
+    },
+    {
+     "attr": "payee_type",
+     "op": "eq",
+     "value": "crypto_exchange"
+    }
+   ]
+  },
+  {
+   "id": "R-LOWSCORE-UTIL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "unlikely_victim",
+   "conditions": [
+    {
+     "attr": "scam_model_score",
+     "op": "le",
+     "value": 0.15
+    },
+    {
+     "attr": "payee_type",
+     "op": "eq",
+     "value": "utility_or_merchant"
+    }
+   ]
+  },
+  {
+   "id": "R-BUSINESS-LOWRISK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "unlikely_victim",
+   "conditions": [
+    {
+     "attr": "customer_segment",
+     "op": "eq",
+     "value": "business"
+    },
+    {
+     "attr": "scam_model_score",
+     "op": "lt",
+     "value": 0.4
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_hit_found",
+   "sources": [
+    "consortium_scam_registry",
+    "internal_mule_account_db",
+    "adverse_media_feed"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "romance and investment scam victim detection"
+}

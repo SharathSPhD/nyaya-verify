@@ -1,0 +1,238 @@
+{
+ "name": "t475_auto_claim_fraud_triage_policy_475",
+ "theme": "Triage of incoming auto-insurance damage claims for referral to the special investigations unit versus straight-through settlement.",
+ "subject_kind": "claim",
+ "attributes": [
+  {
+   "name": "prior_claims_24m",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_core_system"
+  },
+  {
+   "name": "days_since_inception",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "policy_admin_system"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "claims_fraud_scoring_model"
+  },
+  {
+   "name": "peer_amount_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_claims_benchmark_engine"
+  },
+  {
+   "name": "police_report_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "police_report_verification_portal"
+  },
+  {
+   "name": "repair_shop_on_watchlist",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "provider_network_registry"
+  },
+  {
+   "name": "telematics_confirms_loss",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "telematics_platform"
+  },
+  {
+   "name": "siu_watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "siu_case_database"
+  }
+ ],
+ "predicate": {
+  "name": "claim_fraud_suspicion",
+  "values": [
+   "refer_to_siu",
+   "fast_track"
+  ],
+  "decisions": {
+   "refer_to_siu": "Hold payment and refer the claim to the Special Investigations Unit",
+   "fast_track": "Release the claim to straight-through settlement"
+  },
+  "escalate": "Route to a senior claims fraud analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "R-CLEAR-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "fast_track",
+   "conditions": [
+    {
+     "attr": "telematics_confirms_loss",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "police_report_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "siu_watchlist_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-SHOP-NEWPOLICY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "refer_to_siu",
+   "conditions": [
+    {
+     "attr": "repair_shop_on_watchlist",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "days_since_inception",
+     "op": "le",
+     "value": 45
+    }
+   ]
+  },
+  {
+   "id": "R-LOWRISK-CLEANHIST",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "fast_track",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.15
+    },
+    {
+     "attr": "prior_claims_24m",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "R-CLAIM-VELOCITY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "refer_to_siu",
+   "conditions": [
+    {
+     "attr": "prior_claims_24m",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "R-CLAIM-VELOCITY",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "refer_to_siu",
+   "conditions": [
+    {
+     "attr": "prior_claims_24m",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "peer_amount_zscore",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  },
+  {
+   "id": "R-HIGH-MODEL-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "refer_to_siu",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "siu_watchlist_hit",
+   "sources": [
+    "siu_case_database",
+    "industry_claims_index",
+    "provider_blacklist_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "insurance claim fraud triage"
+}

@@ -1,0 +1,344 @@
+{
+ "name": "t524_first_party_credit_application_fraud_policy_524",
+ "theme": "Triage of unsecured credit applications for first-party fraud, such as income inflation, bust-out intent and repeat-application abuse, as distinct from third-party identity theft.",
+ "subject_kind": "application",
+ "attributes": [
+  {
+   "name": "stated_to_verified_income_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "payroll_verification_vendor"
+  },
+  {
+   "name": "bustout_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "bustout_propensity_model"
+  },
+  {
+   "name": "apps_same_device_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_store"
+  },
+  {
+   "name": "credit_file_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau"
+  },
+  {
+   "name": "linked_prior_chargeoff",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "internal_chargeoff_db"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "news_screening"
+  },
+  {
+   "name": "peer_utilization_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "portfolio_peer_cohort_analytics"
+  },
+  {
+   "name": "employer_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "employment_verification_vendor"
+  },
+  {
+   "name": "identity_theft_report_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fraud_victim_case_system"
+  }
+ ],
+ "predicate": {
+  "name": "first_party_fraud_suspicion",
+  "values": [
+   "suspected_first_party_fraud",
+   "not_suspected"
+  ],
+  "decisions": {
+   "suspected_first_party_fraud": "decline_application_and_refer_to_fraud_investigations",
+   "not_suspected": "proceed_with_standard_underwriting"
+  },
+  "escalate": "route_to_senior_fraud_analyst_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "FP-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspected",
+   "conditions": [
+    {
+     "attr": "identity_theft_report_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "linked_prior_chargeoff",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "FP-INC-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "stated_to_verified_income_ratio",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "apps_same_device_30d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "FP-VER-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspected",
+   "conditions": [
+    {
+     "attr": "employer_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "ge",
+     "value": 84
+    },
+    {
+     "attr": "bustout_model_score",
+     "op": "le",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "FP-CHG-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "linked_prior_chargeoff",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "bustout_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "FP-CHG-04",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "linked_prior_chargeoff",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "bustout_model_score",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "peer_utilization_percentile",
+     "op": "ge",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "FP-MED-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "stated_to_verified_income_ratio",
+     "op": "ge",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "FP-BUS-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "bustout_model_score",
+     "op": "ge",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "FP-UTL-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "peer_utilization_percentile",
+     "op": "ge",
+     "value": 95
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "le",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "FP-DEV-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_first_party_fraud",
+   "conditions": [
+    {
+     "attr": "apps_same_device_30d",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "FP-CLR-09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspected",
+   "conditions": [
+    {
+     "attr": "employer_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "stated_to_verified_income_ratio",
+     "op": "le",
+     "value": 1.2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "linked_prior_chargeoff",
+   "sources": [
+    "internal_chargeoff_db",
+    "consortium_chargeoff_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "news_screening",
+    "court_records_search"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "first-party credit application fraud"
+}

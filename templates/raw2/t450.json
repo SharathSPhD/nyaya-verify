@@ -1,0 +1,300 @@
+{
+ "name": "t450_crs_fatca_tax_evasion_indicator_review_450",
+ "theme": "Review of CRS/FATCA self-certification, offshore flow and tax-authority signals on account holders to decide whether a tax-evasion alert is suspicious.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "residence_country_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_Onboarding_System"
+  },
+  {
+   "name": "adverse_media_tax_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMedia_Screening_DB"
+  },
+  {
+   "name": "foreign_account_match_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CRS_Inbound_Exchange_Repository"
+  },
+  {
+   "name": "tax_authority_inquiry_notice",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Legal_Notices_Registry"
+  },
+  {
+   "name": "offshore_inflow_12m_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core_Banking_Ledger"
+  },
+  {
+   "name": "tax_risk_model_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Tax_Risk_Scoring_Engine"
+  },
+  {
+   "name": "peer_cash_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Group_Analytics"
+  },
+  {
+   "name": "account_holder_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "individual",
+    "passive_nfe",
+    "active_nfe",
+    "financial_institution"
+   ],
+   "pramana": "pratyaksha",
+   "source": "CRS_Classification_Register"
+  },
+  {
+   "name": "self_cert_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "valid",
+    "expired",
+    "missing"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Tax_Self_Certification_Store"
+  }
+ ],
+ "predicate": {
+  "name": "tax_evasion_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_case_to_tax_compliance_unit_for_reporting_assessment",
+   "not_suspicious": "close_alert_with_no_further_action"
+  },
+  "escalate": "escalate_to_senior_tax_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "TAX-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "residence_country_mismatch",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "foreign_account_match_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "tax_risk_model_score",
+     "op": "le",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "TAX-SUS-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "tax_authority_inquiry_notice",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "offshore_inflow_12m_usd",
+     "op": "ge",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "TAX-CLR-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "account_holder_type",
+     "op": "eq",
+     "value": "financial_institution"
+    },
+    {
+     "attr": "self_cert_status",
+     "op": "eq",
+     "value": "valid"
+    }
+   ]
+  },
+  {
+   "id": "TAX-IND-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "residence_country_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "self_cert_status",
+     "op": "in",
+     "value": [
+      "expired",
+      "missing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TAX-IND-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_tax_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "tax_risk_model_score",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "TAX-IND-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_cash_deviation_ratio",
+     "op": "ge",
+     "value": 4.0
+    },
+    {
+     "attr": "account_holder_type",
+     "op": "eq",
+     "value": "passive_nfe"
+    }
+   ]
+  },
+  {
+   "id": "TAX-IND-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "tax_risk_model_score",
+     "op": "le",
+     "value": 30
+    },
+    {
+     "attr": "peer_cash_deviation_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_tax_hit",
+   "sources": [
+    "AdverseMedia_Screening_DB",
+    "Sanctions_And_PEP_Watchlist",
+    "Public_Tax_Enforcement_Bulletins"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "foreign_account_match_hit",
+   "sources": [
+    "CRS_Inbound_Exchange_Repository",
+    "FATCA_IDES_Reports",
+    "Internal_Customer_Master"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "tax-evasion indicator review (CRS/FATCA)"
+}

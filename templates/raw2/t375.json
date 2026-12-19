@@ -1,0 +1,333 @@
+{
+ "name": "t375_vendor_payment_hold_triage_375",
+ "theme": "Triage of accounts-payable invoices for procurement and invoice fraud, covering vendor bank-detail change, duplicate billing, conflicts of interest and clean three-way-matched invoices.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "vendor_bank_account_changed_days_ago",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_vendor_master"
+  },
+  {
+   "name": "invoice_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_accounts_payable"
+  },
+  {
+   "name": "duplicate_invoice_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "AP_analytics_engine"
+  },
+  {
+   "name": "po_match_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "three_way_match",
+    "two_way_match",
+    "no_po"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ERP_procurement"
+  },
+  {
+   "name": "vendor_onboarding_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "tender_portal",
+    "email_request",
+    "employee_referral",
+    "legacy_import"
+   ],
+   "pramana": "pratyaksha",
+   "source": "vendor_onboarding_system"
+  },
+  {
+   "name": "vendor_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "anumana",
+   "source": "third_party_risk_model"
+  },
+  {
+   "name": "approver_is_requester",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "workflow_audit_log"
+  },
+  {
+   "name": "vendor_tax_id_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "national_tax_registry_check"
+  },
+  {
+   "name": "invoice_amount_vs_peer_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "spend_benchmarking_tool"
+  },
+  {
+   "name": "sanctions_or_debarment_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "screening_gateway"
+  },
+  {
+   "name": "shared_bank_or_address_with_employee",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "vendor_hr_crossmatch"
+  }
+ ],
+ "predicate": {
+  "name": "invoice_fraud_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Hold payment and open a procurement fraud investigation",
+   "not_suspicious": "Release payment in the normal payment run"
+  },
+  "escalate": "Route to a senior procurement-fraud analyst for manual review before any payment action"
+ },
+ "rules": [
+  {
+   "id": "PROC-SANC-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_or_debarment_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PROC-CLEAR-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-07-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "po_match_status",
+     "op": "eq",
+     "value": "three_way_match"
+    },
+    {
+     "attr": "duplicate_invoice_match_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "sanctions_or_debarment_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PROC-BANKCHG-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "vendor_bank_account_changed_days_ago",
+     "op": "le",
+     "value": 10
+    },
+    {
+     "attr": "approver_is_requester",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "invoice_amount_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "PROC-TRUSTED-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "vendor_risk_tier",
+     "op": "eq",
+     "value": "low"
+    },
+    {
+     "attr": "vendor_tax_id_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "vendor_onboarding_channel",
+     "op": "eq",
+     "value": "tender_portal"
+    }
+   ]
+  },
+  {
+   "id": "PROC-CONFLICT-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "shared_bank_or_address_with_employee",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "po_match_status",
+     "op": "eq",
+     "value": "no_po"
+    }
+   ]
+  },
+  {
+   "id": "PROC-OUTLIER-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "invoice_amount_vs_peer_median_ratio",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "vendor_onboarding_channel",
+     "op": "in",
+     "value": [
+      "email_request",
+      "employee_referral"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PROC-ROUTINE-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "invoice_amount_vs_peer_median_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "po_match_status",
+     "op": "in",
+     "value": [
+      "three_way_match",
+      "two_way_match"
+     ]
+    },
+    {
+     "attr": "vendor_bank_account_changed_days_ago",
+     "op": "ge",
+     "value": 180
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "sanctions_or_debarment_hit",
+   "sources": [
+    "sanctions_screening_db",
+    "public_debarment_list_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "shared_bank_or_address_with_employee",
+   "sources": [
+    "hr_master_db",
+    "vendor_master_db"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "procurement and invoice fraud"
+}

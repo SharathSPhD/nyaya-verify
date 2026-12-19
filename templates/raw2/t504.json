@@ -1,0 +1,295 @@
+{
+ "name": "t504_cash_intensive_alert_triage_504",
+ "theme": "Triage of transaction-monitoring alerts on cash-intensive small businesses, balancing structuring and layering red flags against verified armored-car logistics and POS reconciliation evidence.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "structuring_events_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TransactionMonitoringSystem"
+  },
+  {
+   "name": "rapid_outbound_wire_after_cash",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBankingLedger"
+  },
+  {
+   "name": "armored_car_contract_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "KYC_DocumentVault"
+  },
+  {
+   "name": "pos_reconciliation_variance_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "MerchantPOS_Reconciliation"
+  },
+  {
+   "name": "peer_cash_ratio_percentile",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBenchmarkEngine"
+  },
+  {
+   "name": "anomaly_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "CashBehaviorMLModel"
+  },
+  {
+   "name": "business_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "restaurant",
+    "car_wash",
+    "laundromat",
+    "convenience_store",
+    "vending_operator",
+    "other"
+   ],
+   "pramana": "shabda",
+   "source": "KYC_Profile"
+  },
+  {
+   "name": "account_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 240.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBankingLedger"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "MediaScreeningVendor"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_for_SAR_investigation",
+   "not_suspicious": "close_alert_with_rationale"
+  },
+  "escalate": "route_to_senior_financial_crime_investigator"
+ },
+ "rules": [
+  {
+   "id": "CIB-STRUCT-WIRE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_events_30d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "rapid_outbound_wire_after_cash",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CIB-LOGISTICS-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "armored_car_contract_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "pos_reconciliation_variance_pct",
+     "op": "le",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "CIB-SEASONED-LOWRISK-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "anomaly_model_score",
+     "op": "le",
+     "value": 0.05
+    },
+    {
+     "attr": "account_age_months",
+     "op": "ge",
+     "value": 84
+    }
+   ]
+  },
+  {
+   "id": "CIB-ADVERSE-MEDIA",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2020-01-01",
+   "effective_to": "2024-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CIB-ADVERSE-MEDIA",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_cash_ratio_percentile",
+     "op": "ge",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "CIB-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_cash_ratio_percentile",
+     "op": "ge",
+     "value": 95
+    }
+   ]
+  },
+  {
+   "id": "CIB-MODEL-HIGHRISK-SECTOR",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "anomaly_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "business_type",
+     "op": "in",
+     "value": [
+      "car_wash",
+      "laundromat",
+      "vending_operator"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CIB-ESTABLISHED-TYPICAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "account_age_months",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "peer_cash_ratio_percentile",
+     "op": "le",
+     "value": 60
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "MediaScreeningVendor",
+    "InternalCaseDatabase",
+    "SanctionsWatchlistFeed"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "cash-intensive business monitoring"
+}

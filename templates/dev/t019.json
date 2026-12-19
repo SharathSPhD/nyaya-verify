@@ -1,0 +1,391 @@
+{
+ "name": "t019_insider_trading_pretrade_event_surveillance_v19",
+ "theme": "Review of employee and connected-person trading alerts around material corporate events, to decide whether the activity indicates misuse of material non-public information.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "days_to_announcement",
+   "type": "int",
+   "min": 0.0,
+   "max": 90.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TradeSurveillanceDB"
+  },
+  {
+   "name": "position_size_vs_adv_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OrderManagementSystem"
+  },
+  {
+   "name": "on_restricted_list",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "RestrictedListService"
+  },
+  {
+   "name": "has_mnpi_access",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "WallCrossingLog"
+  },
+  {
+   "name": "pre_cleared",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PreClearanceWorkflow"
+  },
+  {
+   "name": "under_10b5_1_plan",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TradingPlanRegistry"
+  },
+  {
+   "name": "employee_role",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "investment_banking",
+    "research",
+    "trading_desk",
+    "operations",
+    "executive_insider",
+    "external_client"
+   ],
+   "pramana": "pratyaksha",
+   "source": "HRMasterData"
+  },
+  {
+   "name": "event_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "earnings",
+    "merger_acquisition",
+    "regulatory_approval",
+    "guidance_change",
+    "none"
+   ],
+   "pramana": "shabda",
+   "source": "CorporateEventsFeed"
+  },
+  {
+   "name": "counterparty_relationship",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "family",
+    "former_colleague",
+    "social_contact"
+   ],
+   "pramana": "shabda",
+   "source": "KYCRelationshipGraph"
+  },
+  {
+   "name": "peer_deviation_zscore",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBehaviorAnalytics"
+  },
+  {
+   "name": "suspicious_comms_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "CommsLexiconModel"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "NewsScreeningVendor"
+  },
+  {
+   "name": "prior_alerts_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CaseManagementSystem"
+  }
+ ],
+ "predicate": {
+  "name": "mnpi_misuse_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_internal_suspicion_report_and_freeze_account_pending_review",
+   "not_suspicious": "close_alert_with_rationale"
+  },
+  "escalate": "refer_to_compliance_committee_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "INS-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-02-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "days_to_announcement",
+     "op": "le",
+     "value": 5
+    },
+    {
+     "attr": "has_mnpi_access",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "position_size_vs_adv_pct",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "INS-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "days_to_announcement",
+     "op": "le",
+     "value": 7
+    },
+    {
+     "attr": "has_mnpi_access",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "position_size_vs_adv_pct",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "INS-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "on_restricted_list",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "pre_cleared",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "days_to_announcement",
+     "op": "le",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "INS-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "event_type",
+     "op": "in",
+     "value": [
+      "merger_acquisition",
+      "earnings"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "INS-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_relationship",
+     "op": "in",
+     "value": [
+      "family",
+      "former_colleague"
+     ]
+    },
+    {
+     "attr": "days_to_announcement",
+     "op": "le",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "INS-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "pre_cleared",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "employee_role",
+     "op": "in",
+     "value": [
+      "operations",
+      "external_client"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "INS-006",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "under_10b5_1_plan",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "on_restricted_list",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "prior_alerts_12m",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "INS-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "event_type",
+     "op": "eq",
+     "value": "none"
+    },
+    {
+     "attr": "has_mnpi_access",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "lt",
+     "value": 1.0
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "suspicious_comms_found",
+   "sources": [
+    "email_archive",
+    "chat_logs",
+    "voice_recordings"
+   ],
+   "min_variants": 2,
+   "window_days": 60
+  },
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "news_screening_vendor",
+    "regulatory_enforcement_db"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "insider trading surveillance"
+}

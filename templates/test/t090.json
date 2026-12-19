@@ -1,0 +1,353 @@
+{
+ "name": "t090_ewallet_topup_abuse_review_v90",
+ "theme": "Review of e-wallet top-up alerts to separate card-testing, mule-funded and structured top-ups from legitimate regular funding.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "topup_count_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wallet_ledger"
+  },
+  {
+   "name": "distinct_funding_instruments_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payment_instrument_registry"
+  },
+  {
+   "name": "topup_amount_24h",
+   "type": "float",
+   "min": 0.0,
+   "max": 100000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wallet_ledger"
+  },
+  {
+   "name": "card_decline_ratio_24h",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_acquiring_gateway"
+  },
+  {
+   "name": "funding_source_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "debit_card",
+    "credit_card",
+    "bank_transfer",
+    "cash_agent",
+    "voucher",
+    "crypto_onramp"
+   ],
+   "pramana": "pratyaksha",
+   "source": "wallet_ledger"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "mule_network_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "graph_risk_model"
+  },
+  {
+   "name": "peer_topup_deviation",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "kyc_verified_full",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "chargeback_notice_received",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "acquirer_dispute_feed"
+  },
+  {
+   "name": "negative_screening_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "screening_aggregator"
+  }
+ ],
+ "predicate": {
+  "name": "topup_abuse",
+  "values": [
+   "abusive",
+   "legitimate"
+  ],
+  "decisions": {
+   "abusive": "Suspend top-ups, hold wallet balance and open an investigation case",
+   "legitimate": "Close alert with no action and record rationale"
+  },
+  "escalate": "Route to senior fraud analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "TU-CARDTEST",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "abusive",
+   "conditions": [
+    {
+     "attr": "card_decline_ratio_24h",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "topup_count_24h",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "funding_source_type",
+     "op": "in",
+     "value": [
+      "debit_card",
+      "credit_card"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TU-CARDTEST",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "abusive",
+   "conditions": [
+    {
+     "attr": "card_decline_ratio_24h",
+     "op": "ge",
+     "value": 0.5
+    },
+    {
+     "attr": "topup_count_24h",
+     "op": "ge",
+     "value": 12
+    },
+    {
+     "attr": "funding_source_type",
+     "op": "in",
+     "value": [
+      "debit_card",
+      "credit_card"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TU-MULE-FUNDING",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "abusive",
+   "conditions": [
+    {
+     "attr": "mule_network_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "distinct_funding_instruments_7d",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "TU-REGULAR-FUNDING",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "kyc_verified_full",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    },
+    {
+     "attr": "peer_topup_deviation",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "TU-VERIFIED-BANK-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "funding_source_type",
+     "op": "eq",
+     "value": "bank_transfer"
+    },
+    {
+     "attr": "kyc_verified_full",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "negative_screening_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TU-STRUCTURING-NEWACCT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "abusive",
+   "conditions": [
+    {
+     "attr": "topup_amount_24h",
+     "op": "ge",
+     "value": 9000
+    },
+    {
+     "attr": "peer_topup_deviation",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "TU-CHARGEBACK-BURST",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "abusive",
+   "conditions": [
+    {
+     "attr": "chargeback_notice_received",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "topup_count_24h",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "TU-CASH-VOUCHER-SPREAD",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-08-01",
+   "effective_to": null,
+   "conclusion": "abusive",
+   "conditions": [
+    {
+     "attr": "funding_source_type",
+     "op": "in",
+     "value": [
+      "cash_agent",
+      "voucher"
+     ]
+    },
+    {
+     "attr": "distinct_funding_instruments_7d",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "negative_screening_hit",
+   "sources": [
+    "sanctions_watchlist",
+    "internal_fraud_registry",
+    "adverse_media_api"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "e-wallet top-up abuse"
+}

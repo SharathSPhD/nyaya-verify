@@ -1,0 +1,353 @@
+{
+ "name": "t352_partner_bank_fintech_program_alert_review_352",
+ "theme": "Partner-bank oversight of sponsored fintech program accounts, deciding whether an alert on an end-customer account should be treated as suspicious or closed.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "monthly_ach_inbound_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ach_processor"
+  },
+  {
+   "name": "p2p_counterparty_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 2000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "fintech_event_stream"
+  },
+  {
+   "name": "pct_funds_out_within_48h",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "mule_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fraud_ml_platform"
+  },
+  {
+   "name": "kyc_doc_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified",
+    "expired",
+    "mismatch",
+    "pending"
+   ],
+   "pramana": "shabda",
+   "source": "idv_vendor"
+  },
+  {
+   "name": "program_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "prepaid_card",
+    "wallet",
+    "checking_bba",
+    "lending_disbursement"
+   ],
+   "pramana": "pratyaksha",
+   "source": "program_registry"
+  },
+  {
+   "name": "device_shared_accounts",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_graph"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "news_screening_vendor"
+  },
+  {
+   "name": "sanctions_potential_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ofac_screening"
+  },
+  {
+   "name": "peer_volume_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmarking"
+  },
+  {
+   "name": "verified_payroll_employer",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "payroll_verification"
+  },
+  {
+   "name": "cash_load_30d_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "retail_cash_network"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "open_internal_referral_and_restrict_outbound_transfers",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "route_to_bsa_officer_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "R-VEL-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "pct_funds_out_within_48h",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "p2p_counterparty_count_30d",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 90
+    },
+    {
+     "attr": "mule_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "R-PAY-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_payroll_employer",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "kyc_doc_status",
+     "op": "eq",
+     "value": "verified"
+    },
+    {
+     "attr": "peer_volume_zscore",
+     "op": "lt",
+     "value": 1.5
+    },
+    {
+     "attr": "device_shared_accounts",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "R-ACH-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_zscore",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "monthly_ach_inbound_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "R-ACH-03",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_volume_zscore",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "monthly_ach_inbound_usd",
+     "op": "ge",
+     "value": 15000
+    },
+    {
+     "attr": "program_tier",
+     "op": "in",
+     "value": [
+      "wallet",
+      "checking_bba"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-KYC-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "kyc_doc_status",
+     "op": "in",
+     "value": [
+      "expired",
+      "mismatch"
+     ]
+    },
+    {
+     "attr": "cash_load_30d_usd",
+     "op": "ge",
+     "value": 5000
+    },
+    {
+     "attr": "device_shared_accounts",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "R-CLR-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "program_tier",
+     "op": "eq",
+     "value": "prepaid_card"
+    },
+    {
+     "attr": "cash_load_30d_usd",
+     "op": "le",
+     "value": 250
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "sanctions_potential_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor_feed",
+    "internal_case_notes"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "sanctions_potential_match",
+   "sources": [
+    "ofac_sdn_list",
+    "eu_consolidated_list",
+    "un_security_council_list"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "fintech partner-bank program review"
+}

@@ -1,0 +1,337 @@
+{
+ "name": "t463_msb_cash_flow_alert_triage_463",
+ "theme": "Alert review policy for AML monitoring of money service businesses, balancing structuring and unregistered-agent red flags against compliance-track-record evidence.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "msb_license_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "active",
+    "pending_renewal",
+    "expired",
+    "revoked",
+    "unknown"
+   ],
+   "pramana": "pratyaksha",
+   "source": "FinCEN MSB Registry"
+  },
+  {
+   "name": "daily_cash_in_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core Ledger"
+  },
+  {
+   "name": "structuring_pattern_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Transaction Monitoring System"
+  },
+  {
+   "name": "high_risk_corridor_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Corridor Risk Analytics"
+  },
+  {
+   "name": "agent_network_size",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Agent Management Portal"
+  },
+  {
+   "name": "peer_volume_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer Benchmark Engine"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Media Screening Vendor"
+  },
+  {
+   "name": "sanctions_list_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Sanctions Screening Engine"
+  },
+  {
+   "name": "ctr_filing_timeliness_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Regulatory Reporting Database"
+  },
+  {
+   "name": "independent_audit_passed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Third-Party Audit Reports"
+  },
+  {
+   "name": "sar_filed_prior_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Case Management System"
+  },
+  {
+   "name": "ml_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Behavioral Risk Model"
+  },
+  {
+   "name": "unregistered_agent_activity",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Agent Management Portal"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "open_sar_investigation_and_refer_to_fiu",
+   "not_suspicious": "close_alert_with_documented_rationale"
+  },
+  "escalate": "escalate_to_senior_bsa_officer"
+ },
+ "rules": [
+  {
+   "id": "MSB-CLEAR-VERIFIED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "independent_audit_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_list_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "ml_risk_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "MSB-SANCTIONS-HIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2019-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_list_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MSB-STRUCT-UNREG",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_count_30d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "unregistered_agent_activity",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MSB-COMPLIANT-PEER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "ctr_filing_timeliness_pct",
+     "op": "ge",
+     "value": 98
+    },
+    {
+     "attr": "msb_license_status",
+     "op": "eq",
+     "value": "active"
+    },
+    {
+     "attr": "peer_volume_deviation_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "MSB-CORRIDOR-MODEL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "high_risk_corridor_share_pct",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "ml_risk_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "MSB-MEDIA-PRIORSAR",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sar_filed_prior_12m",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "MSB-SMALL-LICENSED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "agent_network_size",
+     "op": "le",
+     "value": 25
+    },
+    {
+     "attr": "daily_cash_in_usd",
+     "op": "lt",
+     "value": 250000
+    },
+    {
+     "attr": "msb_license_status",
+     "op": "in",
+     "value": [
+      "active",
+      "pending_renewal"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "LexisNexis WorldCompliance",
+    "Dow Jones Factiva"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "sanctions_list_match",
+   "sources": [
+    "OFAC SDN",
+    "UN Consolidated List",
+    "EU Consolidated List"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "AML monitoring of money service businesses"
+}

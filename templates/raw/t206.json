@@ -1,0 +1,370 @@
+{
+ "name": "t206_pep_onboarding_tiered_screening_206",
+ "theme": "Determine at customer onboarding whether an applicant is a politically exposed person (or a relative or close associate) by combining watchlist hits, fuzzy name and DOB matching, office tenure and risk context, with analyst-adjudicated false positives overriding the rest.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "screening_engine_fuzzy_matcher"
+  },
+  {
+   "name": "dob_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_onboarding_system"
+  },
+  {
+   "name": "pep_relationship_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "self",
+    "family_member",
+    "close_associate",
+    "none"
+   ],
+   "pramana": "shabda",
+   "source": "pep_data_vendor_profile"
+  },
+  {
+   "name": "country_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "country_risk_model"
+  },
+  {
+   "name": "pep_watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "watchlist_screening_platform"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_aggregator"
+  },
+  {
+   "name": "is_current_office_holder",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "pep_data_vendor_profile"
+  },
+  {
+   "name": "months_since_office_exit",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "pep_data_vendor_profile"
+  },
+  {
+   "name": "sow_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_document_review"
+  },
+  {
+   "name": "expected_monthly_volume_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "onboarding_application_form"
+  },
+  {
+   "name": "id_doc_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "idv_provider"
+  },
+  {
+   "name": "adjudicated_false_positive",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "segment_peer_benchmark_service"
+  },
+  {
+   "name": "senior_mgmt_approval_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "approvals_register"
+  }
+ ],
+ "predicate": {
+  "name": "pep_status",
+  "values": [
+   "pep_confirmed",
+   "not_pep"
+  ],
+  "decisions": {
+   "pep_confirmed": "apply_enhanced_due_diligence_and_obtain_senior_management_approval",
+   "not_pep": "proceed_with_standard_onboarding"
+  },
+  "escalate": "refer_to_compliance_officer_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "PEP-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2019-06-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "dob_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "is_current_office_holder",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PEP-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 85
+    },
+    {
+     "attr": "dob_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "pep_watchlist_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PEP-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "pep_relationship_type",
+     "op": "in",
+     "value": [
+      "family_member",
+      "close_associate"
+     ]
+    },
+    {
+     "attr": "pep_watchlist_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "CLR-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "not_pep",
+   "conditions": [
+    {
+     "attr": "dob_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "id_doc_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "months_since_office_exit",
+     "op": "ge",
+     "value": 120
+    }
+   ]
+  },
+  {
+   "id": "CLR-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_pep",
+   "conditions": [
+    {
+     "attr": "adjudicated_false_positive",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "id_doc_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PEP-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "country_risk_score",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "gt",
+     "value": 3
+    },
+    {
+     "attr": "sow_verified",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CLR-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "not_pep",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 70
+    },
+    {
+     "attr": "country_risk_score",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "pep_watchlist_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "pep_watchlist_hit",
+   "sources": [
+    "dow_jones_rca",
+    "lexisnexis_bridger",
+    "internal_pep_register"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  },
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "factiva_adverse_media",
+    "local_press_archive"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "PEP screening at onboarding"
+}

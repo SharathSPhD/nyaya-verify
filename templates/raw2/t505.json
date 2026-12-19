@@ -1,0 +1,367 @@
+{
+ "name": "t505_fintech_sponsor_bank_program_alert_review_505",
+ "theme": "Partner-bank sponsored fintech program review of account-level monitoring alerts, deciding whether an alert is suspicious and needs referral to the sponsor bank's BSA officer.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "kyc_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "basic",
+    "standard",
+    "enhanced"
+   ],
+   "pramana": "pratyaksha",
+   "source": "KYC_Platform"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core_Ledger"
+  },
+  {
+   "name": "cash_load_30d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Retail_Cash_Network_Feed"
+  },
+  {
+   "name": "ach_return_rate_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ACH_Processor"
+  },
+  {
+   "name": "sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Sanctions_Screening_Engine"
+  },
+  {
+   "name": "device_shared_account_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Device_Graph_Service"
+  },
+  {
+   "name": "ml_txn_anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Txn_Anomaly_Model_v4"
+  },
+  {
+   "name": "peer_velocity_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Cohort_Analytics"
+  },
+  {
+   "name": "adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse_Media_Vendor"
+  },
+  {
+   "name": "beneficial_owner_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYB_Platform"
+  },
+  {
+   "name": "funding_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "ach",
+    "card",
+    "wire",
+    "cash_network",
+    "crypto_onramp"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Payments_Hub"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "consumer",
+    "sole_proprietor",
+    "small_business",
+    "marketplace_seller"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Program_CRM"
+  },
+  {
+   "name": "income_document_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Document_Verification_Vendor"
+  },
+  {
+   "name": "payroll_direct_deposit_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core_Ledger"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Refer case to sponsor bank BSA officer and place a temporary restriction on outbound transfers",
+   "not_suspicious": "Close alert with no action and document rationale in the program monitoring log"
+  },
+  "escalate": "Route to joint fintech and sponsor-bank compliance committee for manual review"
+ },
+ "rules": [
+  {
+   "id": "PB-SAN-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PB-OVR-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "kyc_tier",
+     "op": "eq",
+     "value": "enhanced"
+    },
+    {
+     "attr": "payroll_direct_deposit_months",
+     "op": "ge",
+     "value": 12
+    },
+    {
+     "attr": "beneficial_owner_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PB-STR-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "funding_channel",
+     "op": "in",
+     "value": [
+      "cash_network",
+      "crypto_onramp"
+     ]
+    },
+    {
+     "attr": "cash_load_30d_usd",
+     "op": "ge",
+     "value": 30000
+    },
+    {
+     "attr": "device_shared_account_count",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "PB-SEAS-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "ach_return_rate_pct",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "income_document_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PB-IND-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "ml_txn_anomaly_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "peer_velocity_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "PB-IND-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "ach_return_rate_pct",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 90
+    },
+    {
+     "attr": "customer_segment",
+     "op": "in",
+     "value": [
+      "sole_proprietor",
+      "small_business"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PB-IND-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "kyc_tier",
+     "op": "in",
+     "value": [
+      "standard",
+      "enhanced"
+     ]
+    },
+    {
+     "attr": "ml_txn_anomaly_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_found",
+   "sources": [
+    "Adverse_Media_Vendor",
+    "Internal_News_Monitor",
+    "Sponsor_Bank_Watchlist_Notes"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "fintech partner-bank program review"
+}

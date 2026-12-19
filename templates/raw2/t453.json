@@ -1,0 +1,351 @@
+{
+ "name": "t453_cash_intensive_business_monitoring_453",
+ "theme": "Alert adjudication for cash-intensive small-business accounts (car washes, laundromats, convenience stores) using deposit structuring patterns, revenue reconciliation and peer comparison.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "monthly_cash_deposits_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "cash_to_declared_revenue_variance_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "revenue_reconciliation_engine"
+  },
+  {
+   "name": "peer_cash_ratio_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_benchmarking"
+  },
+  {
+   "name": "sub_threshold_deposit_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "transaction_monitoring"
+  },
+  {
+   "name": "depositing_branch_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_teller_logs"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_aggregator"
+  },
+  {
+   "name": "armored_car_contract_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_management_system"
+  },
+  {
+   "name": "pos_reconciliation_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "merchant_acquiring_platform"
+  },
+  {
+   "name": "structuring_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "structuring_detection_model_v4"
+  },
+  {
+   "name": "kyc_review_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 120.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_case_system"
+  },
+  {
+   "name": "third_party_deposit_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "transaction_monitoring"
+  },
+  {
+   "name": "business_licence_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "state_business_registry"
+  },
+  {
+   "name": "sar_filed_prior_12m",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "open_investigation_and_prepare_sar_referral",
+   "not_suspicious": "close_alert_with_documented_rationale"
+  },
+  "escalate": "refer_to_senior_aml_analyst_for_manual_determination"
+ },
+ "rules": [
+  {
+   "id": "CIB-STRUCT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sub_threshold_deposit_count_30d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "depositing_branch_count_30d",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "CIB-LEGIT-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "pos_reconciliation_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "armored_car_contract_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "business_licence_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CIB-CLEAR-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-07-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "monthly_cash_deposits_usd",
+     "op": "lt",
+     "value": 15000
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "structuring_model_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "CIB-MODEL-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "sar_filed_prior_12m",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CIB-VAR-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_to_declared_revenue_variance_pct",
+     "op": "ge",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "CIB-PEER-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_cash_ratio_zscore",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "monthly_cash_deposits_usd",
+     "op": "ge",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "CIB-THIRD-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-02-20",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "third_party_deposit_count_30d",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "CIB-KYC-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "kyc_review_age_months",
+     "op": "le",
+     "value": 6
+    },
+    {
+     "attr": "peer_cash_ratio_zscore",
+     "op": "lt",
+     "value": 1.0
+    }
+   ]
+  },
+  {
+   "id": "CIB-PRIOR-09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sar_filed_prior_12m",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "depositing_branch_count_30d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "worldcheck_media_feed",
+    "internal_news_archive",
+    "regional_press_index"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "cash-intensive business monitoring"
+}

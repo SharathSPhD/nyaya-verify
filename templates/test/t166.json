@@ -1,0 +1,416 @@
+{
+ "name": "t166_synthetic_identity_onboarding_gate_166",
+ "theme": "Screening new retail account applications for synthetic identities built from real or fabricated SSNs, thin or piggybacked credit files, and shared contact or device infrastructure.",
+ "subject_kind": "application",
+ "attributes": [
+  {
+   "name": "ssn_verification_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "match",
+    "no_match",
+    "not_issued",
+    "deceased_flag",
+    "unavailable"
+   ],
+   "pramana": "shabda",
+   "source": "SSA_eCBSV"
+  },
+  {
+   "name": "address_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "residential_owner",
+    "residential_rental",
+    "cmra_mailbox",
+    "hotel_shelter",
+    "po_box",
+    "commercial"
+   ],
+   "pramana": "pratyaksha",
+   "source": "AddressVerification"
+  },
+  {
+   "name": "ssn_issued_before_dob_year",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SSA_eCBSV"
+  },
+  {
+   "name": "credit_file_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CreditBureau_Header"
+  },
+  {
+   "name": "authorized_user_tradelines_only",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CreditBureau_Tradelines"
+  },
+  {
+   "name": "shared_phone_applicant_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "IdentityGraph"
+  },
+  {
+   "name": "device_farm_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "DeviceIntel"
+  },
+  {
+   "name": "synthetic_model_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "SynthID_Model_v4"
+  },
+  {
+   "name": "email_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 7000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "EmailIntel"
+  },
+  {
+   "name": "document_liveness_pass",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "IDV_Vendor"
+  },
+  {
+   "name": "peer_income_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Underwriting_PeerBenchmark"
+  },
+  {
+   "name": "prior_customer_relationship_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 480.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking"
+  },
+  {
+   "name": "consortium_fraud_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "FraudConsortium"
+  },
+  {
+   "name": "employer_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "WorkNumber"
+  }
+ ],
+ "predicate": {
+  "name": "synthetic_identity_risk",
+  "values": [
+   "suspected_synthetic",
+   "likely_genuine"
+  ],
+  "decisions": {
+   "suspected_synthetic": "decline_onboarding_and_file_fraud_referral",
+   "likely_genuine": "approve_standard_onboarding"
+  },
+  "escalate": "route_to_fraud_investigator"
+ },
+ "rules": [
+  {
+   "id": "SYN-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "ssn_verification_result",
+     "op": "eq",
+     "value": "not_issued"
+    },
+    {
+     "attr": "ssn_issued_before_dob_year",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SYN-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "ssn_verification_result",
+     "op": "in",
+     "value": [
+      "not_issued",
+      "deceased_flag",
+      "no_match"
+     ]
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "lt",
+     "value": 36
+    }
+   ]
+  },
+  {
+   "id": "SYN-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-05-15",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "shared_phone_applicant_count_90d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "device_farm_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "document_liveness_pass",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SYN-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "credit_file_age_months",
+     "op": "lt",
+     "value": 24
+    },
+    {
+     "attr": "authorized_user_tradelines_only",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "address_type",
+     "op": "in",
+     "value": [
+      "cmra_mailbox",
+      "hotel_shelter",
+      "po_box"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SYN-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "synthetic_model_score",
+     "op": "ge",
+     "value": 750
+    },
+    {
+     "attr": "email_age_days",
+     "op": "lt",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "SYN-005",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-05-15",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "prior_customer_relationship_months",
+     "op": "ge",
+     "value": 12
+    },
+    {
+     "attr": "ssn_verification_result",
+     "op": "eq",
+     "value": "match"
+    },
+    {
+     "attr": "employer_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_income_deviation_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "SYN-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "employer_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_income_deviation_ratio",
+     "op": "le",
+     "value": 1.3
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "ge",
+     "value": 84
+    }
+   ]
+  },
+  {
+   "id": "SYN-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "document_liveness_pass",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ssn_verification_result",
+     "op": "eq",
+     "value": "match"
+    },
+    {
+     "attr": "consortium_fraud_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "prior_customer_relationship_months",
+     "op": "ge",
+     "value": 36
+    }
+   ]
+  },
+  {
+   "id": "SYN-008",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "consortium_fraud_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "synthetic_model_score",
+     "op": "ge",
+     "value": 600
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_fraud_hit",
+   "sources": [
+    "consortium_fraud_db",
+    "internal_sar_index",
+    "bureau_fraud_alert_registry"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "synthetic identity onboarding fraud"
+}

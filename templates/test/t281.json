@@ -1,0 +1,350 @@
+{
+ "name": "t281_remittance_corridor_mule_and_funnel_review_281",
+ "theme": "Alert review of cross-border remittances to detect mule-account funneling, structuring below reporting thresholds, and sanctions-adjacent corridor abuse, with a verified-family override for clearing.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "sender_country_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "sanctioned_adjacent"
+   ],
+   "pramana": "anumana",
+   "source": "CorridorRiskMatrix"
+  },
+  {
+   "name": "remittance_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "bank_wire",
+    "mobile_wallet",
+    "cash_agent",
+    "card_push"
+   ],
+   "pramana": "pratyaksha",
+   "source": "PaymentGatewayLog"
+  },
+  {
+   "name": "amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PaymentGatewayLog"
+  },
+  {
+   "name": "transfers_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TransactionWarehouse"
+  },
+  {
+   "name": "distinct_senders_to_beneficiary_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TransactionWarehouse"
+  },
+  {
+   "name": "mule_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "MuleDetectionModel_v4"
+  },
+  {
+   "name": "peer_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerGroupAnalytics"
+  },
+  {
+   "name": "adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaScreening"
+  },
+  {
+   "name": "verified_family_relationship",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "KYCDocumentVault"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "hold_payment_and_open_investigation_case",
+   "not_suspicious": "release_payment_and_close_alert"
+  },
+  "escalate": "route_to_senior_financial_crime_analyst"
+ },
+ "rules": [
+  {
+   "id": "SANCTIONS-ADJ-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sender_country_risk_tier",
+     "op": "eq",
+     "value": "sanctioned_adjacent"
+    },
+    {
+     "attr": "amount_usd",
+     "op": "ge",
+     "value": 3000
+    },
+    {
+     "attr": "remittance_channel",
+     "op": "in",
+     "value": [
+      "cash_agent",
+      "mobile_wallet"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "FUNNEL-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "distinct_senders_to_beneficiary_30d",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "transfers_7d",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "FUNNEL-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "distinct_senders_to_beneficiary_30d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "transfers_7d",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "MULE-MODEL-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "mule_model_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "PEER-DEV-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "amount_usd",
+     "op": "ge",
+     "value": 1500
+    }
+   ]
+  },
+  {
+   "id": "LOW-RISK-BANK-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "remittance_channel",
+     "op": "eq",
+     "value": "bank_wire"
+    },
+    {
+     "attr": "sender_country_risk_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "medium"
+     ]
+    },
+    {
+     "attr": "mule_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "FAMILY-VERIFIED-OVERRIDE-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_family_relationship",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sender_country_risk_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "medium",
+      "high"
+     ]
+    },
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "ADVERSE-MEDIA-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "amount_usd",
+     "op": "ge",
+     "value": 1000
+    }
+   ]
+  },
+  {
+   "id": "CASH-STRUCT-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "remittance_channel",
+     "op": "eq",
+     "value": "cash_agent"
+    },
+    {
+     "attr": "amount_usd",
+     "op": "ge",
+     "value": 2700
+    },
+    {
+     "attr": "transfers_7d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_found",
+   "sources": [
+    "adverse_media_db",
+    "sanctions_watchlist_aggregator",
+    "local_fiu_bulletins"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "cross-border remittance monitoring"
+}

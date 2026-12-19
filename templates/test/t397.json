@@ -1,0 +1,349 @@
+{
+ "name": "t397_bnpl_instalment_first_party_and_ring_fraud_review_397",
+ "theme": "Review of buy-now-pay-later instalment applications for synthetic-identity, mule-address and first-party fraud before the first instalment plan is approved.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "device_shared_account_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_graph_service"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "bnpl_risk_model_v4"
+  },
+  {
+   "name": "order_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "checkout_order_service"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_account_db"
+  },
+  {
+   "name": "prior_bnpl_repaid_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "loan_servicing_ledger"
+  },
+  {
+   "name": "identity_doc_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "idv_vendor_report"
+  },
+  {
+   "name": "consortium_fraud_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_fraud_exchange"
+  },
+  {
+   "name": "mule_address_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "address_risk_registry"
+  },
+  {
+   "name": "basket_peer_deviation",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_basket_benchmark"
+  }
+ ],
+ "predicate": {
+  "name": "bnpl_fraud_suspicion",
+  "values": [
+   "suspicious",
+   "clear"
+  ],
+  "decisions": {
+   "suspicious": "decline_plan_and_hold_order",
+   "clear": "approve_instalment_plan"
+  },
+  "escalate": "route_to_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "BNPL-RING-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "consortium_fraud_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "BNPL-SEASONED-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "clear",
+   "conditions": [
+    {
+     "attr": "prior_bnpl_repaid_count",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    },
+    {
+     "attr": "order_amount_usd",
+     "op": "le",
+     "value": 500
+    }
+   ]
+  },
+  {
+   "id": "BNPL-VERIFIED-CLEAR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "clear",
+   "conditions": [
+    {
+     "attr": "identity_doc_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "consortium_fraud_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "mule_address_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "BNPL-MULE-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "mule_address_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "order_amount_usd",
+     "op": "ge",
+     "value": 300
+    }
+   ]
+  },
+  {
+   "id": "BNPL-VEL-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "device_shared_account_count",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "BNPL-VEL-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "device_shared_account_count",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "BNPL-MODEL-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "BNPL-BASKET-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "basket_peer_deviation",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "order_amount_usd",
+     "op": "ge",
+     "value": 400
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "BNPL-LOWRISK-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "clear",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "le",
+     "value": 0.15
+    },
+    {
+     "attr": "prior_bnpl_repaid_count",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "BNPL-NEWHIGH-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 14
+    },
+    {
+     "attr": "order_amount_usd",
+     "op": "ge",
+     "value": 800
+    },
+    {
+     "attr": "identity_doc_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_fraud_hit",
+   "sources": [
+    "consortium_fraud_exchange",
+    "internal_fraud_case_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "mule_address_hit",
+   "sources": [
+    "address_risk_registry",
+    "shipping_carrier_blocklist"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "BNPL fraud review"
+}

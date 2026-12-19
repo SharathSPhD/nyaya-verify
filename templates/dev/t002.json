@@ -1,0 +1,298 @@
+{
+ "name": "t002_pep_onboarding_screening_policy_2",
+ "theme": "Decide at onboarding whether a prospective retail or private-banking customer is a politically exposed person who needs enhanced due diligence, weighing screening-engine matches, office-tenure recency, and cleared prior false positives.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fuzzy_name_screening_engine"
+  },
+  {
+   "name": "dob_match_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "exact",
+    "year_only",
+    "mismatch",
+    "not_available"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_identity_store"
+  },
+  {
+   "name": "pep_list_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "foreign_senior_official",
+    "domestic_senior_official",
+    "family_member",
+    "close_associate",
+    "state_enterprise_executive"
+   ],
+   "pramana": "shabda",
+   "source": "commercial_pep_data_vendor"
+  },
+  {
+   "name": "onboarding_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "digital",
+    "intermediary"
+   ],
+   "pramana": "pratyaksha",
+   "source": "onboarding_workflow_system"
+  },
+  {
+   "name": "months_since_leaving_office",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "commercial_pep_data_vendor"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_aggregator"
+  },
+  {
+   "name": "pep_database_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "pep_screening_results_table"
+  },
+  {
+   "name": "expected_monthly_volume_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "customer_declared_profile"
+  },
+  {
+   "name": "income_to_peer_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "prior_false_positive_cleared",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  }
+ ],
+ "predicate": {
+  "name": "pep_exposure",
+  "values": [
+   "pep_exposure_confirmed",
+   "no_pep_exposure"
+  ],
+  "decisions": {
+   "pep_exposure_confirmed": "Route to enhanced due diligence and obtain senior management approval before account opening",
+   "no_pep_exposure": "Proceed with standard onboarding and record the screening outcome"
+  },
+  "escalate": "Refer to the compliance officer for manual PEP review before any onboarding decision"
+ },
+ "rules": [
+  {
+   "id": "PEP-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "pep_exposure_confirmed",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "pep_list_category",
+     "op": "in",
+     "value": [
+      "foreign_senior_official",
+      "domestic_senior_official",
+      "state_enterprise_executive"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PEP-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "pep_exposure_confirmed",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "pep_list_category",
+     "op": "in",
+     "value": [
+      "foreign_senior_official",
+      "domestic_senior_official",
+      "state_enterprise_executive"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PEP-02",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "pep_exposure_confirmed",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "onboarding_channel",
+     "op": "eq",
+     "value": "intermediary"
+    }
+   ]
+  },
+  {
+   "id": "PEP-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "no_pep_exposure",
+   "conditions": [
+    {
+     "attr": "pep_list_category",
+     "op": "in",
+     "value": [
+      "domestic_senior_official",
+      "family_member"
+     ]
+    },
+    {
+     "attr": "months_since_leaving_office",
+     "op": "gt",
+     "value": 120
+    }
+   ]
+  },
+  {
+   "id": "PEP-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "pep_exposure_confirmed",
+   "conditions": [
+    {
+     "attr": "pep_database_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dob_match_status",
+     "op": "eq",
+     "value": "exact"
+    }
+   ]
+  },
+  {
+   "id": "PEP-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "no_pep_exposure",
+   "conditions": [
+    {
+     "attr": "prior_false_positive_cleared",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dob_match_status",
+     "op": "eq",
+     "value": "mismatch"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "pep_database_hit",
+   "sources": [
+    "worldcheck",
+    "dowjones_rca",
+    "national_pep_registry"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  },
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "dow_jones_adverse_media",
+    "internal_case_db",
+    "regional_news_index"
+   ],
+   "min_variants": 2,
+   "window_days": 1095
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 6,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "PEP screening at onboarding"
+}

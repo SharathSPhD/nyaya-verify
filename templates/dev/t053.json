@@ -1,0 +1,312 @@
+{
+ "name": "t053_pep_onboarding_screening_multisource_v53",
+ "theme": "Deciding at customer onboarding whether a natural-person applicant should be treated as a politically exposed person (PEP) or relative/close associate, using list hits, name and date-of-birth matching, declarations, adverse media and peer-graph similarity.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "NameScreeningEngine"
+  },
+  {
+   "name": "dob_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_Core"
+  },
+  {
+   "name": "pep_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CommercialPEPListProvider"
+  },
+  {
+   "name": "customer_self_declared_pep",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OnboardingForm_Database"
+  },
+  {
+   "name": "rca_link_declared",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CustomerDeclarationDocuments"
+  },
+  {
+   "name": "adverse_media_hits_24m",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaFeed"
+  },
+  {
+   "name": "peer_pep_cluster_similarity",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerGraphAnalytics"
+  },
+  {
+   "name": "pep_record_found_any_source",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "MultiSourceSearchAggregator"
+  }
+ ],
+ "predicate": {
+  "name": "pep_status",
+  "values": [
+   "pep_match",
+   "not_pep"
+  ],
+  "decisions": {
+   "pep_match": "apply_enhanced_due_diligence_with_senior_management_approval",
+   "not_pep": "proceed_with_standard_onboarding"
+  },
+  "escalate": "refer_to_mlro_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "PEP-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "pep_match",
+   "conditions": [
+    {
+     "attr": "pep_list_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 0.92
+    },
+    {
+     "attr": "dob_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PEP-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2020-06-01",
+   "effective_to": null,
+   "conclusion": "pep_match",
+   "conditions": [
+    {
+     "attr": "customer_self_declared_pep",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PEP-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-15",
+   "effective_to": null,
+   "conclusion": "pep_match",
+   "conditions": [
+    {
+     "attr": "rca_link_declared",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_hits_24m",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "PEP-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2019-09-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "pep_match",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "adverse_media_hits_24m",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "PEP-004",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "pep_match",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "peer_pep_cluster_similarity",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "PEP-005",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "not_pep",
+   "conditions": [
+    {
+     "attr": "pep_record_found_any_source",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "PEP-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_pep",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 0.75
+    },
+    {
+     "attr": "dob_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PEP-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "not_pep",
+   "conditions": [
+    {
+     "attr": "dob_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 0.7
+    },
+    {
+     "attr": "customer_self_declared_pep",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PEP-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "pep_match",
+   "conditions": [
+    {
+     "attr": "peer_pep_cluster_similarity",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "adverse_media_hits_24m",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "pep_record_found_any_source",
+   "sources": [
+    "WorldCheck",
+    "DowJonesRiskCenter",
+    "NationalPEPRegistry",
+    "InternalWatchlist"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "PEP screening at onboarding"
+}

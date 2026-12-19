@@ -1,0 +1,391 @@
+{
+ "name": "t228_casino_cage_and_floor_aml_alert_review_228",
+ "theme": "Review of casino cage and gaming-floor AML alerts covering cash buy-ins, chip redemptions with little play, and patron risk profile, where a verified-source low-risk override can close alerts.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "cash_in_24h_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "casino_management_system"
+  },
+  {
+   "name": "redemption_without_play_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "play_behavior_analytics"
+  },
+  {
+   "name": "distinct_cash_buyins_72h",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "cage_transaction_ledger"
+  },
+  {
+   "name": "patron_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "standard",
+    "high",
+    "pep"
+   ],
+   "pramana": "shabda",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "funding_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "cash",
+    "wire",
+    "front_money_deposit",
+    "cheque",
+    "crypto_voucher"
+   ],
+   "pramana": "pratyaksha",
+   "source": "cage_transaction_ledger"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "screening_vendor"
+  },
+  {
+   "name": "source_of_funds_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "edd_case_system"
+  },
+  {
+   "name": "peer_deviation_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "structuring_pattern_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "aml_scoring_model"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_to_mlro_for_str_filing",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_senior_compliance_committee"
+ },
+ "rules": [
+  {
+   "id": "R-VERIFIED-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "source_of_funds_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "patron_risk_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "standard"
+     ]
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-STRUCT-CASH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "funding_channel",
+     "op": "eq",
+     "value": "cash"
+    },
+    {
+     "attr": "distinct_cash_buyins_72h",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "R-PEP-MEDIA",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "patron_risk_tier",
+     "op": "eq",
+     "value": "pep"
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_in_24h_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "R-CHIP-DUMP",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "redemption_without_play_ratio",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "cash_in_24h_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "R-CHIP-DUMP",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "redemption_without_play_ratio",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "cash_in_24h_usd",
+     "op": "ge",
+     "value": 8000
+    },
+    {
+     "attr": "funding_channel",
+     "op": "in",
+     "value": [
+      "cash",
+      "crypto_voucher"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-CRYPTO-VOUCHER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "funding_channel",
+     "op": "eq",
+     "value": "crypto_voucher"
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "R-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_score",
+     "op": "ge",
+     "value": 7.5
+    },
+    {
+     "attr": "cash_in_24h_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "R-HIGHTIER-UNVERIFIED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "patron_risk_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "pep"
+     ]
+    },
+    {
+     "attr": "peer_deviation_score",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "source_of_funds_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-LOW-ACTIVITY",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cash_in_24h_usd",
+     "op": "lt",
+     "value": 3000
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "lt",
+     "value": 20
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-FRONT-MONEY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "funding_channel",
+     "op": "eq",
+     "value": "front_money_deposit"
+    },
+    {
+     "attr": "source_of_funds_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "structuring_pattern_score",
+     "op": "lt",
+     "value": 40
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "worldcheck",
+    "internal_case_db",
+    "gaming_regulator_notices"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "casino and gaming AML"
+}

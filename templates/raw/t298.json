@@ -1,0 +1,329 @@
+{
+ "name": "t298_trafficking_fin_indicators_lodging_structuring_p298",
+ "theme": "Review of accounts for financial patterns associated with human trafficking and exploitation, such as structured cash deposits, shared-address clusters, lodging and travel spend, and links to online adult-services advertising.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "structured_cash_deposits_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "distinct_depositors_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "adult_ad_link_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "online_ad_correlation_model"
+  },
+  {
+   "name": "shared_address_account_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_customer_master"
+  },
+  {
+   "name": "lodging_travel_spend_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_transaction_store"
+  },
+  {
+   "name": "law_enforcement_referral",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fiu_referral_inbox"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "peer_deviation_zscore",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "payroll_income_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "income_verification_service"
+  }
+ ],
+ "predicate": {
+  "name": "trafficking_suspicion",
+  "values": [
+   "indicative",
+   "not_indicative"
+  ],
+  "decisions": {
+   "indicative": "File a suspicious activity report and open an enhanced due diligence case",
+   "not_indicative": "Close the alert with a documented rationale"
+  },
+  "escalate": "Escalate to the financial crimes human-trafficking specialist unit for manual review"
+ },
+ "rules": [
+  {
+   "id": "TRF-LEA-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "indicative",
+   "conditions": [
+    {
+     "attr": "law_enforcement_referral",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "lodging_travel_spend_ratio",
+     "op": "ge",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "TRF-STR-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "indicative",
+   "conditions": [
+    {
+     "attr": "structured_cash_deposits_30d",
+     "op": "ge",
+     "value": 12
+    },
+    {
+     "attr": "distinct_depositors_7d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "payroll_income_verified",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "adult_ad_link_score",
+     "op": "ge",
+     "value": 0.4
+    }
+   ]
+  },
+  {
+   "id": "TRF-ADV-002",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "indicative",
+   "conditions": [
+    {
+     "attr": "adult_ad_link_score",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "distinct_depositors_7d",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "TRF-ADV-002",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "indicative",
+   "conditions": [
+    {
+     "attr": "adult_ad_link_score",
+     "op": "ge",
+     "value": 0.5
+    },
+    {
+     "attr": "distinct_depositors_7d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "shared_address_account_count",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "TRF-HSE-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "indicative",
+   "conditions": [
+    {
+     "attr": "shared_address_account_count",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "payroll_income_verified",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "lodging_travel_spend_ratio",
+     "op": "ge",
+     "value": 0.25
+    }
+   ]
+  },
+  {
+   "id": "TRF-PER-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "indicative",
+   "conditions": [
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "ge",
+     "value": 3.5
+    },
+    {
+     "attr": "lodging_travel_spend_ratio",
+     "op": "ge",
+     "value": 0.4
+    }
+   ]
+  },
+  {
+   "id": "TRF-CLR-006",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "not_indicative",
+   "conditions": [
+    {
+     "attr": "payroll_income_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "adult_ad_link_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "shared_address_account_count",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "TRF-LOW-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "not_indicative",
+   "conditions": [
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "lt",
+     "value": 1.0
+    },
+    {
+     "attr": "structured_cash_deposits_30d",
+     "op": "le",
+     "value": 2
+    },
+    {
+     "attr": "lodging_travel_spend_ratio",
+     "op": "lt",
+     "value": 0.1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "worldcheck_adverse_media",
+    "factiva_news_archive",
+    "internal_case_notes"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 8,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "human-trafficking financial indicators"
+}

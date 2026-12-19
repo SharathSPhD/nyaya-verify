@@ -1,0 +1,331 @@
+{
+ "name": "t227_re_purchase_aml_layering_review_227",
+ "theme": "Anti-money-laundering review of residential and commercial real-estate purchases, focusing on cash-heavy closings, newly formed buyer entities and price anomalies.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "cash_portion_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "closing_statement_system"
+  },
+  {
+   "name": "buyer_pep_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_screening_platform"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "news_screening_db"
+  },
+  {
+   "name": "sanctions_match_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_watchlist_db"
+  },
+  {
+   "name": "buyer_entity_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 36500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_registry_feed"
+  },
+  {
+   "name": "price_deviation_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "comparable_sales_valuation_engine"
+  },
+  {
+   "name": "funds_source_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "escrow_document_vault"
+  },
+  {
+   "name": "layering_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "aml_graph_model_v4"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_suspicious_activity_report_and_hold_closing",
+   "not_suspicious": "close_alert_with_clearance_note"
+  },
+  "escalate": "refer_to_senior_aml_officer_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "RE-CLEAR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_match_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "funds_source_documented",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "layering_model_score",
+     "op": "lt",
+     "value": 0.15
+    }
+   ]
+  },
+  {
+   "id": "RE-SANC-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_match_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RE-PEP-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_pep_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "funds_source_documented",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RE-SHELL-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_entity_age_days",
+     "op": "lt",
+     "value": 180
+    },
+    {
+     "attr": "price_deviation_pct",
+     "op": "gt",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "RE-DOC-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "funds_source_documented",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "layering_model_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RE-CASH-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-03-01",
+   "effective_to": "2024-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_portion_pct",
+     "op": "ge",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "RE-CASH-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_portion_pct",
+     "op": "ge",
+     "value": 30
+    },
+    {
+     "attr": "funds_source_documented",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RE-LAYER-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "layering_model_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "RE-MEDIA-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RE-AGE-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_entity_age_days",
+     "op": "gt",
+     "value": 1825
+    },
+    {
+     "attr": "price_deviation_pct",
+     "op": "le",
+     "value": 10
+    },
+    {
+     "attr": "buyer_pep_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "news_screening_db",
+    "regulatory_enforcement_db",
+    "court_records_db"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  },
+  {
+   "attr": "sanctions_match_found",
+   "sources": [
+    "sanctions_watchlist_db",
+    "internal_blocklist_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "real-estate purchase AML review"
+}

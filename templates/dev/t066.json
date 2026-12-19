@@ -1,0 +1,368 @@
+{
+ "name": "t066_mobile_check_deposit_fraud_hold_policy_66",
+ "theme": "Decides whether a mobile or remote check deposit should be held as suspected fraud or released, based on image integrity, payor-bank confirmation, account behavior and consortium intelligence.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "deposit_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "mobile_deposit_platform"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "image_duplicate_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "check_image_hash_service"
+  },
+  {
+   "name": "micr_mismatch_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "check_image_analytics"
+  },
+  {
+   "name": "payor_bank_positive_pay_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "payor_bank_positive_pay_network"
+  },
+  {
+   "name": "prior_returned_items_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "deposit_returns_ledger"
+  },
+  {
+   "name": "funds_withdrawn_within_24h_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "device_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "device_intelligence_engine"
+  },
+  {
+   "name": "endorsement_name_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "check_image_analytics"
+  },
+  {
+   "name": "amount_vs_peer_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "verified_payroll_relationship",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "employer_verification_service"
+  },
+  {
+   "name": "consortium_fraud_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_check_fraud_db"
+  }
+ ],
+ "predicate": {
+  "name": "check_deposit_suspicion",
+  "values": [
+   "suspicious",
+   "legitimate"
+  ],
+  "decisions": {
+   "suspicious": "place_hold_and_open_fraud_case",
+   "legitimate": "release_funds_per_standard_availability"
+  },
+  "escalate": "refer_to_senior_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "CDF-DUP-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "image_duplicate_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "deposit_amount_usd",
+     "op": "ge",
+     "value": 500
+    }
+   ]
+  },
+  {
+   "id": "CDF-NET-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "consortium_fraud_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CDF-MICR-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "payor_bank_positive_pay_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "micr_mismatch_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "CDF-END-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 4,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "endorsement_name_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "funds_withdrawn_within_24h_pct",
+     "op": "ge",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "CDF-VEL-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 60
+    },
+    {
+     "attr": "funds_withdrawn_within_24h_pct",
+     "op": "ge",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "CDF-VEL-005",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 90
+    },
+    {
+     "attr": "funds_withdrawn_within_24h_pct",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "deposit_amount_usd",
+     "op": "ge",
+     "value": 2000
+    }
+   ]
+  },
+  {
+   "id": "CDF-PEER-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "amount_vs_peer_median_ratio",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "device_risk_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "CDF-RET-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "prior_returned_items_90d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "CDF-PAY-008",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "verified_payroll_relationship",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payor_bank_positive_pay_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "consortium_fraud_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CDF-SEAS-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 1825
+    },
+    {
+     "attr": "prior_returned_items_90d",
+     "op": "eq",
+     "value": 0
+    },
+    {
+     "attr": "deposit_amount_usd",
+     "op": "lt",
+     "value": 1500
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_fraud_hit",
+   "sources": [
+    "consortium_check_fraud_db",
+    "internal_fraud_case_history",
+    "payor_bank_alert_feed"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "check deposit fraud"
+}

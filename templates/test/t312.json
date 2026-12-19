@@ -1,0 +1,266 @@
+{
+ "name": "t312_correspondent_respondent_bank_edd_gate_v312",
+ "theme": "Decides whether a respondent bank relationship requires elevated risk handling or can proceed under standard due diligence, using ownership, jurisdiction, nested-activity and peer-deviation evidence.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "shell_bank_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_Registry"
+  },
+  {
+   "name": "fatf_listed_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Sanctions_Screening_Engine"
+  },
+  {
+   "name": "jurisdiction_cpi_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Transparency_Index_Feed"
+  },
+  {
+   "name": "nested_relationship_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Transaction_Monitoring_Platform"
+  },
+  {
+   "name": "respondent_risk_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Counterparty_Risk_Model"
+  },
+  {
+   "name": "wolfsberg_questionnaire_current",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Respondent_Document_Vault"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Media_Screening_Hub"
+  },
+  {
+   "name": "peer_volume_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Group_Analytics"
+  },
+  {
+   "name": "regulated_group_affiliate_attested",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Regulator_Attestation_Letters"
+  },
+  {
+   "name": "enforcement_action_36m",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Regulatory_Actions_Database"
+  }
+ ],
+ "predicate": {
+  "name": "respondent_relationship_risk",
+  "values": [
+   "elevated_risk",
+   "standard_risk"
+  ],
+  "decisions": {
+   "elevated_risk": "Withhold onboarding or renewal and apply enhanced due diligence with restricted services",
+   "standard_risk": "Proceed under standard correspondent due diligence with periodic review"
+  },
+  "escalate": "Refer to Correspondent Banking Risk Committee"
+ },
+ "rules": [
+  {
+   "id": "CB-312-AFFILIATE-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "standard_risk",
+   "conditions": [
+    {
+     "attr": "regulated_group_affiliate_attested",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "enforcement_action_36m",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "fatf_listed_jurisdiction",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CB-312-SHELL-BAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2019-06-15",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "shell_bank_confirmed",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CB-312-FATF-NESTED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-01-10",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "fatf_listed_jurisdiction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "nested_relationship_count",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "CB-312-LOWRISK-DOCUMENTED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "standard_risk",
+   "conditions": [
+    {
+     "attr": "wolfsberg_questionnaire_current",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "respondent_risk_model_score",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "nested_relationship_count",
+     "op": "lt",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "CB-312-PEER-NESTING-FLAG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "peer_volume_deviation_ratio",
+     "op": "ge",
+     "value": 3.5
+    },
+    {
+     "attr": "nested_relationship_count",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "CB-312-WEAK-JURIS-STALE-DOC",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-15",
+   "effective_to": null,
+   "conclusion": "elevated_risk",
+   "conditions": [
+    {
+     "attr": "jurisdiction_cpi_score",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "wolfsberg_questionnaire_current",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "WorldCheck",
+    "Factiva",
+    "Internal_Case_Notes"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "correspondent banking due diligence"
+}

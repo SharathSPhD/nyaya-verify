@@ -1,0 +1,371 @@
+{
+ "name": "t155_pep_onboarding_screening_policy_155",
+ "theme": "Decides whether a prospective customer is confirmed as a politically exposed person (PEP) or cleared at onboarding, using name-match strength, position seniority, and enhanced-due-diligence signals.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "pep_name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "name_screening_engine"
+  },
+  {
+   "name": "pep_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "domestic_pep",
+    "foreign_pep",
+    "intl_org_pep",
+    "relative_close_associate"
+   ],
+   "pramana": "shabda",
+   "source": "pep_data_vendor"
+  },
+  {
+   "name": "position_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "head_of_state",
+    "ministerial",
+    "legislative",
+    "judicial_military",
+    "local_government"
+   ],
+   "pramana": "shabda",
+   "source": "pep_data_vendor"
+  },
+  {
+   "name": "onboarding_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "digital",
+    "introducer",
+    "corporate_referral"
+   ],
+   "pramana": "pratyaksha",
+   "source": "onboarding_workflow"
+  },
+  {
+   "name": "dob_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_document_store"
+  },
+  {
+   "name": "identity_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "idv_service"
+  },
+  {
+   "name": "country_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "country_risk_model"
+  },
+  {
+   "name": "months_since_leaving_office",
+   "type": "int",
+   "min": 0.0,
+   "max": 240.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "pep_data_vendor"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  },
+  {
+   "name": "adjacent_watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "watchlist_aggregator"
+  },
+  {
+   "name": "source_of_wealth_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_document_store"
+  },
+  {
+   "name": "expected_monthly_volume_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "onboarding_questionnaire"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "segment_peer_analytics"
+  },
+  {
+   "name": "adjudicated_false_positive",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  }
+ ],
+ "predicate": {
+  "name": "pep_exposure",
+  "values": [
+   "pep_confirmed",
+   "pep_cleared"
+  ],
+  "decisions": {
+   "pep_confirmed": "apply_enhanced_due_diligence_and_obtain_senior_management_approval",
+   "pep_cleared": "proceed_with_standard_onboarding"
+  },
+  "escalate": "refer_to_pep_review_committee"
+ },
+ "rules": [
+  {
+   "id": "PEP-FP-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "pep_cleared",
+   "conditions": [
+    {
+     "attr": "adjudicated_false_positive",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "identity_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PEP-STRONG-MATCH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "pep_name_match_score",
+     "op": "ge",
+     "value": 85
+    },
+    {
+     "attr": "dob_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PEP-STRONG-MATCH",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "pep_name_match_score",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "dob_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "pep_category",
+     "op": "in",
+     "value": [
+      "domestic_pep",
+      "foreign_pep",
+      "intl_org_pep"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PEP-CLEAR-NO-SIGNAL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "pep_cleared",
+   "conditions": [
+    {
+     "attr": "pep_name_match_score",
+     "op": "lt",
+     "value": 40
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "adjacent_watchlist_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PEP-SENIOR-OFFICE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "position_tier",
+     "op": "in",
+     "value": [
+      "head_of_state",
+      "ministerial"
+     ]
+    },
+    {
+     "attr": "months_since_leaving_office",
+     "op": "le",
+     "value": 12
+    },
+    {
+     "attr": "pep_name_match_score",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "PEP-RCA-NO-SOW",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "pep_category",
+     "op": "eq",
+     "value": "relative_close_associate"
+    },
+    {
+     "attr": "source_of_wealth_documented",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PEP-INTRODUCER-VOLUME",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "pep_confirmed",
+   "conditions": [
+    {
+     "attr": "onboarding_channel",
+     "op": "eq",
+     "value": "introducer"
+    },
+    {
+     "attr": "expected_monthly_volume_usd",
+     "op": "gt",
+     "value": 250000
+    },
+    {
+     "attr": "pep_category",
+     "op": "ne",
+     "value": "none"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "internal_case_history"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  },
+  {
+   "attr": "adjacent_watchlist_hit",
+   "sources": [
+    "sanctions_consolidated",
+    "law_enforcement_watchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "PEP screening at onboarding"
+}

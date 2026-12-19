@@ -1,0 +1,377 @@
+{
+ "name": "t246_crs_fatca_tax_evasion_indicator_review_v246",
+ "theme": "Review of CRS/FATCA-related alerts to decide whether account activity and self-certification data indicate likely offshore tax evasion.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "crs_selfcert_residence_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CRS_Onboarding_DB"
+  },
+  {
+   "name": "us_indicia_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "FATCA_Indicia_Engine"
+  },
+  {
+   "name": "cross_border_inflow_12m_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core_Ledger"
+  },
+  {
+   "name": "dormant_reactivation_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Account_Lifecycle_System"
+  },
+  {
+   "name": "nominee_shell_link_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Entity_Graph_Model"
+  },
+  {
+   "name": "peer_offshore_transfer_zscore",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Analytics_Engine"
+  },
+  {
+   "name": "third_party_tip_received",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Tax_Authority_Exchange_Inbox"
+  },
+  {
+   "name": "w8_w9_form_valid",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Documentation_Vault"
+  },
+  {
+   "name": "account_holder_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "individual",
+    "passive_nfe",
+    "active_nfe",
+    "financial_institution"
+   ],
+   "pramana": "pratyaksha",
+   "source": "CRS_Onboarding_DB"
+  },
+  {
+   "name": "jurisdiction_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "non_cooperative"
+   ],
+   "pramana": "anumana",
+   "source": "Jurisdiction_Risk_Model"
+  },
+  {
+   "name": "voluntary_disclosure_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Tax_Disclosure_Register"
+  },
+  {
+   "name": "adverse_media_tax_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Media_Screening"
+  },
+  {
+   "name": "prior_tax_authority_inquiry_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Tax_Inquiry_Registry"
+  }
+ ],
+ "predicate": {
+  "name": "tax_evasion_suspicion",
+  "values": [
+   "evasion_suspected",
+   "no_evasion_indicated"
+  ],
+  "decisions": {
+   "evasion_suspected": "file_tax_evasion_suspicion_report_and_restrict_account",
+   "no_evasion_indicated": "close_alert_with_documented_rationale"
+  },
+  "escalate": "refer_to_tax_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "TE-VDP-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "no_evasion_indicated",
+   "conditions": [
+    {
+     "attr": "voluntary_disclosure_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_tax_authority_inquiry_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TE-TIP-HIGHRISK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "evasion_suspected",
+   "conditions": [
+    {
+     "attr": "third_party_tip_received",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "jurisdiction_risk_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "non_cooperative"
+     ]
+    },
+    {
+     "attr": "cross_border_inflow_12m_usd",
+     "op": "ge",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "TE-DOCS-CLEAN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "no_evasion_indicated",
+   "conditions": [
+    {
+     "attr": "w8_w9_form_valid",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_tax_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "prior_tax_authority_inquiry_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TE-PASSIVE-NFE-US",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "evasion_suspected",
+   "conditions": [
+    {
+     "attr": "account_holder_type",
+     "op": "eq",
+     "value": "passive_nfe"
+    },
+    {
+     "attr": "us_indicia_count",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "w8_w9_form_valid",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TE-CERT-MISMATCH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "evasion_suspected",
+   "conditions": [
+    {
+     "attr": "crs_selfcert_residence_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cross_border_inflow_12m_usd",
+     "op": "ge",
+     "value": 100000
+    }
+   ]
+  },
+  {
+   "id": "TE-CERT-MISMATCH",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "evasion_suspected",
+   "conditions": [
+    {
+     "attr": "crs_selfcert_residence_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cross_border_inflow_12m_usd",
+     "op": "ge",
+     "value": 150000
+    },
+    {
+     "attr": "w8_w9_form_valid",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TE-SHELL-REACTIVATION",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "evasion_suspected",
+   "conditions": [
+    {
+     "attr": "nominee_shell_link_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "dormant_reactivation_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TE-LOWSIGNAL-PEER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "no_evasion_indicated",
+   "conditions": [
+    {
+     "attr": "us_indicia_count",
+     "op": "eq",
+     "value": 0
+    },
+    {
+     "attr": "peer_offshore_transfer_zscore",
+     "op": "lt",
+     "value": 1.0
+    },
+    {
+     "attr": "crs_selfcert_residence_mismatch",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_tax_hit",
+   "sources": [
+    "Media_Screening",
+    "Court_Records",
+    "Sanctions_Watchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "prior_tax_authority_inquiry_found",
+   "sources": [
+    "Tax_Inquiry_Registry",
+    "Internal_Case_DB"
+   ],
+   "min_variants": 2,
+   "window_days": 1095
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "tax-evasion indicator review (CRS/FATCA)"
+}

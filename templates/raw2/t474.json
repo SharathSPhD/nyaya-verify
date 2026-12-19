@@ -1,0 +1,360 @@
+{
+ "name": "t474_check_deposit_fraud_review_474",
+ "theme": "Triage of remote and branch check deposits for counterfeit, altered, duplicated or kited items before funds are released.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "check_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 250000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "deposit_capture_platform"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "micr_validation_failed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "check_imaging_system"
+  },
+  {
+   "name": "duplicate_check_image_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "deposit_dedup_service"
+  },
+  {
+   "name": "payer_bank_return_notice",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "drawee_bank_return_feed"
+  },
+  {
+   "name": "payee_name_alteration_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "image_forensics_model"
+  },
+  {
+   "name": "check_image_forensics_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "image_forensics_model"
+  },
+  {
+   "name": "deposits_last_7d_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "avg_deposit_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "rapid_withdrawal_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "verified_payer_relationship",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "customer_documentation_vault"
+  },
+  {
+   "name": "issuer_positive_pay_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "positive_pay_exchange"
+  },
+  {
+   "name": "consortium_fraud_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_fraud_db"
+  }
+ ],
+ "predicate": {
+  "name": "check_deposit_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Place extended hold on deposited funds and open a fraud referral",
+   "not_suspicious": "Release funds under standard availability schedule"
+  },
+  "escalate": "Route to senior check-fraud analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "POSPAY-SEASONED-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "issuer_positive_pay_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    },
+    {
+     "attr": "check_amount_usd",
+     "op": "le",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "ALTERED-PAYEE-MICR-HOLD",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "payee_name_alteration_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "micr_validation_failed",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "DUPLICATE-IMAGE-HOLD",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_check_image_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "VERIFIED-PAYER-OVERRIDE-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_payer_relationship",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "consortium_fraud_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "payer_bank_return_notice",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "check_amount_usd",
+     "op": "le",
+     "value": 15000
+    }
+   ]
+  },
+  {
+   "id": "IND-NEWACCT-LARGE-CHECK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 60
+    },
+    {
+     "attr": "check_amount_usd",
+     "op": "ge",
+     "value": 3000
+    }
+   ]
+  },
+  {
+   "id": "IND-RAPID-WITHDRAWAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "rapid_withdrawal_pct",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "deposits_last_7d_count",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "IND-RAPID-WITHDRAWAL",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "rapid_withdrawal_pct",
+     "op": "ge",
+     "value": 75
+    },
+    {
+     "attr": "deposits_last_7d_count",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "check_amount_usd",
+     "op": "ge",
+     "value": 1500
+    }
+   ]
+  },
+  {
+   "id": "IND-PEER-OUTLIER-IMAGE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "avg_deposit_peer_ratio",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "check_image_forensics_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "IND-CONSORTIUM-HIT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "consortium_fraud_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_fraud_hit",
+   "sources": [
+    "consortium_fraud_db",
+    "internal_case_history"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "check deposit fraud"
+}

@@ -1,0 +1,349 @@
+{
+ "name": "t420_mule_account_pass_through_review_v420",
+ "theme": "Triage of retail accounts flagged for possible money-mule behaviour, using pass-through velocity, sender fan-in, device sharing and verified legitimacy evidence.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "pass_through_ratio_48h",
+   "type": "float",
+   "min": 0.0,
+   "max": 2.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_ledger"
+  },
+  {
+   "name": "distinct_senders_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 12000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "shared_device_accounts",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  },
+  {
+   "name": "kyc_liveness_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "mule_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ml_scoring_service"
+  },
+  {
+   "name": "peer_velocity_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "adverse_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_mule_registry"
+  },
+  {
+   "name": "holder_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "student",
+    "salaried",
+    "self_employed",
+    "gig_worker",
+    "licensed_agent"
+   ],
+   "pramana": "pratyaksha",
+   "source": "customer_master"
+  },
+  {
+   "name": "payroll_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payroll_integration"
+  }
+ ],
+ "predicate": {
+  "name": "mule_suspicion",
+  "values": [
+   "mule_likely",
+   "not_mule"
+  ],
+  "decisions": {
+   "mule_likely": "freeze_account_and_file_str",
+   "not_mule": "release_and_close_alert"
+  },
+  "escalate": "escalate_to_financial_intelligence_analyst"
+ },
+ "rules": [
+  {
+   "id": "MULE-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "mule_likely",
+   "conditions": [
+    {
+     "attr": "pass_through_ratio_48h",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "distinct_senders_7d",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "LEGIT-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "payroll_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 730
+    }
+   ]
+  },
+  {
+   "id": "LEGIT-900",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "holder_segment",
+     "op": "eq",
+     "value": "licensed_agent"
+    },
+    {
+     "attr": "adverse_report_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "MULE-002",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "mule_likely",
+   "conditions": [
+    {
+     "attr": "shared_device_accounts",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "account_age_days",
+     "op": "le",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "MULE-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-15",
+   "effective_to": null,
+   "conclusion": "mule_likely",
+   "conditions": [
+    {
+     "attr": "mule_model_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "MULE-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "mule_likely",
+   "conditions": [
+    {
+     "attr": "peer_velocity_zscore",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "holder_segment",
+     "op": "in",
+     "value": [
+      "student",
+      "gig_worker"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "LEGIT-002",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-15",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "mule_model_score",
+     "op": "le",
+     "value": 0.2
+    },
+    {
+     "attr": "kyc_liveness_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MULE-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "mule_likely",
+   "conditions": [
+    {
+     "attr": "distinct_senders_7d",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "account_age_days",
+     "op": "le",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "MULE-005",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "mule_likely",
+   "conditions": [
+    {
+     "attr": "distinct_senders_7d",
+     "op": "ge",
+     "value": 20
+    },
+    {
+     "attr": "kyc_liveness_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "LEGIT-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "adverse_report_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "peer_velocity_zscore",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_report_found",
+   "sources": [
+    "consortium_mule_registry",
+    "fiu_shared_watchlist",
+    "law_enforcement_requests_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "mule account detection"
+}

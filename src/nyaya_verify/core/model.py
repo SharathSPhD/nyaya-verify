@@ -113,3 +113,10 @@ class Argument(BaseModel):
     rebuttals: list[Rebuttal] = Field(default_factory=list)
     absence_claims: list[AbsenceClaim] = Field(default_factory=list)
     narrative: str = ""
+
+
+class HistoryCase(BaseModel):
+    """A past, outcome-labelled case: the data a vyapti is tested against (upadhi audit)."""
+    facts: dict[str, FactValue]
+    outcome: str
+    cited: str | None = None   # id of the rule the adjudicated decision relied on

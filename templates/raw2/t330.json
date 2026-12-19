@@ -1,0 +1,340 @@
+{
+ "name": "t330_casino_cage_and_floor_aml_alert_triage_330",
+ "theme": "Alert triage for land-based and online casino AML covering cage cash activity, ticket-in/ticket-out redemptions, and source-of-funds evidence.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "cash_in_24h_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "cage_cash_ledger"
+  },
+  {
+   "name": "cashout_to_turnover_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "player_tracking_system"
+  },
+  {
+   "name": "structuring_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "txn_monitoring_model"
+  },
+  {
+   "name": "player_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "standard",
+    "high",
+    "pep"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "primary_game_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "slots",
+    "table_games",
+    "sportsbook",
+    "poker_peer",
+    "online_casino"
+   ],
+   "pramana": "pratyaksha",
+   "source": "player_tracking_system"
+  },
+  {
+   "name": "funds_source_evidence",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "documented",
+    "partial",
+    "none"
+   ],
+   "pramana": "shabda",
+   "source": "source_of_funds_documents"
+  },
+  {
+   "name": "sanctions_watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "screening_engine"
+  },
+  {
+   "name": "adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "media_screening_vendor"
+  },
+  {
+   "name": "third_party_cash_handoff_observed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "surveillance_incident_log"
+  },
+  {
+   "name": "peer_deviation_zscore",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "player_account_master"
+  },
+  {
+   "name": "ticket_redemptions_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "slot_ticket_system"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_suspicious_transaction_report_and_hold_payouts",
+   "not_suspicious": "close_alert_with_no_action"
+  },
+  "escalate": "route_to_mlro_review"
+ },
+ "rules": [
+  {
+   "id": "CAS-CLEAR-DOCUMENTED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "funds_source_evidence",
+     "op": "eq",
+     "value": "documented"
+    },
+    {
+     "attr": "sanctions_watchlist_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "cash_in_24h_usd",
+     "op": "le",
+     "value": 15000
+    },
+    {
+     "attr": "player_risk_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "standard"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CAS-STRUCTURING",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "cash_in_24h_usd",
+     "op": "ge",
+     "value": 8000
+    }
+   ]
+  },
+  {
+   "id": "CAS-ESTABLISHED-PEER-NORMAL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_zscore",
+     "op": "le",
+     "value": 1.0
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 1095
+    },
+    {
+     "attr": "primary_game_type",
+     "op": "in",
+     "value": [
+      "slots",
+      "table_games"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CAS-TITO-CHURN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "ticket_redemptions_7d",
+     "op": "ge",
+     "value": 20
+    },
+    {
+     "attr": "cashout_to_turnover_ratio",
+     "op": "ge",
+     "value": 0.9
+    }
+   ]
+  },
+  {
+   "id": "CAS-TITO-CHURN",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "ticket_redemptions_7d",
+     "op": "ge",
+     "value": 12
+    },
+    {
+     "attr": "cashout_to_turnover_ratio",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "third_party_cash_handoff_observed",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CAS-HIGHRISK-MEDIA",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "player_risk_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "pep"
+     ]
+    },
+    {
+     "attr": "funds_source_evidence",
+     "op": "in",
+     "value": [
+      "partial",
+      "none"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_found",
+   "sources": [
+    "worldcheck_media",
+    "local_news_index",
+    "regulator_enforcement_notices"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "third_party_cash_handoff_observed",
+   "sources": [
+    "surveillance_incident_log",
+    "pit_boss_notes"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "casino and gaming AML"
+}

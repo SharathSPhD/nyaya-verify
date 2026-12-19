@@ -1,0 +1,330 @@
+{
+ "name": "t343_ctr_structuring_cash_review_policy_343",
+ "theme": "Triage of potential structuring of cash deposits below the currency transaction report threshold, balancing pattern-based red flags against verified cash-business and exemption evidence.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "near_threshold_deposit_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "aggregate_cash_in_7d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "max_single_cash_deposit_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 100000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "distinct_branches_used_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system"
+  },
+  {
+   "name": "cash_deposit_days_in_last_7",
+   "type": "int",
+   "min": 0.0,
+   "max": 7.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "structuring_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "aml_ml_scoring_service"
+  },
+  {
+   "name": "peer_cash_ratio_vs_cohort",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "customer_stated_cash_business",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_onboarding_documents"
+  },
+  {
+   "name": "documented_cash_source_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_edd_file"
+  },
+  {
+   "name": "teller_reported_evasion_remark",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "teller_incident_notes"
+  },
+  {
+   "name": "exempt_person_designated",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ctr_exemption_registry"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  },
+  {
+   "name": "linked_party_structuring_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_and_entity_graph"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  }
+ ],
+ "predicate": {
+  "name": "structuring_suspicion",
+  "values": [
+   "suspected_structuring",
+   "no_structuring_concern"
+  ],
+  "decisions": {
+   "suspected_structuring": "Open SAR investigation case and place account on enhanced monitoring",
+   "no_structuring_concern": "Close alert with documented rationale and no filing"
+  },
+  "escalate": "Route to BSA officer for manual review"
+ },
+ "rules": [
+  {
+   "id": "STRUCT-PATTERN-CASH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspected_structuring",
+   "conditions": [
+    {
+     "attr": "near_threshold_deposit_count_7d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "aggregate_cash_in_7d_usd",
+     "op": "ge",
+     "value": 25000
+    },
+    {
+     "attr": "distinct_branches_used_7d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "STRUCT-PATTERN-CASH",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspected_structuring",
+   "conditions": [
+    {
+     "attr": "near_threshold_deposit_count_7d",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "aggregate_cash_in_7d_usd",
+     "op": "ge",
+     "value": 18000
+    },
+    {
+     "attr": "distinct_branches_used_7d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "VERIFIED-CASH-BUSINESS-PROFILE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "no_structuring_concern",
+   "conditions": [
+    {
+     "attr": "customer_stated_cash_business",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "documented_cash_source_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_cash_ratio_vs_cohort",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "CTR-EXEMPT-CLEAN-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "no_structuring_concern",
+   "conditions": [
+    {
+     "attr": "exempt_person_designated",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "linked_party_structuring_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TELLER-EVASION-FLAG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_structuring",
+   "conditions": [
+    {
+     "attr": "teller_reported_evasion_remark",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "max_single_cash_deposit_usd",
+     "op": "ge",
+     "value": 9000
+    },
+    {
+     "attr": "cash_deposit_days_in_last_7",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "MODEL-NEW-ACCOUNT-FLAG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_structuring",
+   "conditions": [
+    {
+     "attr": "structuring_model_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 180
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "internal_case_management"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "linked_party_structuring_hit",
+   "sources": [
+    "device_and_entity_graph",
+    "core_banking_linkage"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "currency transaction report structuring"
+}

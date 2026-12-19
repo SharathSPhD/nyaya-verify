@@ -1,0 +1,338 @@
+{
+ "name": "t554_wildlife_trafficking_proceeds_indicators_554",
+ "theme": "Alert review of accounts whose activity suggests laundering of proceeds from illegal wildlife trade, balancing watchlist, cash, cross-border and permit evidence.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "counterparty_on_wildlife_watchlist",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SanctionsScreeningEngine"
+  },
+  {
+   "name": "cash_deposits_30d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBankingLedger"
+  },
+  {
+   "name": "cross_border_wire_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "WireTransferHub"
+  },
+  {
+   "name": "destination_region",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "transit_hub_high_risk",
+    "source_range_state",
+    "consumer_market_state",
+    "domestic",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "WireTransferHub"
+  },
+  {
+   "name": "wildlife_typology_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "TypologyScoringService"
+  },
+  {
+   "name": "peer_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerGroupAnalytics"
+  },
+  {
+   "name": "cites_permit_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "TradeDocumentVerificationDesk"
+  },
+  {
+   "name": "adverse_media_wildlife_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaScreen"
+  }
+ ],
+ "predicate": {
+  "name": "illicit_wildlife_proceeds_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Open investigation case and prepare suspicious activity report for MLRO review",
+   "not_suspicious": "Close alert with documented rationale"
+  },
+  "escalate": "Escalate to senior financial-crime analyst for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "WL-CASH-HIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_on_wildlife_watchlist",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposits_30d_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "PERMIT-LOWSCORE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cites_permit_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "wildlife_typology_model_score",
+     "op": "le",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "DOMESTIC-QUIET-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "destination_region",
+     "op": "eq",
+     "value": "domestic"
+    },
+    {
+     "attr": "cross_border_wire_count_30d",
+     "op": "le",
+     "value": 0
+    },
+    {
+     "attr": "cash_deposits_30d_usd",
+     "op": "lt",
+     "value": 2000
+    },
+    {
+     "attr": "adverse_media_wildlife_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "WIRE-VELOCITY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-03-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cross_border_wire_count_30d",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "destination_region",
+     "op": "in",
+     "value": [
+      "transit_hub_high_risk",
+      "source_range_state"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "WIRE-VELOCITY",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cross_border_wire_count_30d",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "destination_region",
+     "op": "in",
+     "value": [
+      "transit_hub_high_risk",
+      "source_range_state",
+      "consumer_market_state"
+     ]
+    },
+    {
+     "attr": "cash_deposits_30d_usd",
+     "op": "ge",
+     "value": 8000
+    }
+   ]
+  },
+  {
+   "id": "MODEL-HIGH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "wildlife_typology_model_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "PEER-DEVIATION-CASH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "cash_deposits_30d_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "ADVERSE-MEDIA-ROUTE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_wildlife_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "destination_region",
+     "op": "in",
+     "value": [
+      "transit_hub_high_risk",
+      "source_range_state",
+      "consumer_market_state"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PERMIT-PEER-NORMAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cites_permit_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "le",
+     "value": 2
+    },
+    {
+     "attr": "adverse_media_wildlife_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_wildlife_hit",
+   "sources": [
+    "GlobalNewsScreen",
+    "LawEnforcementBulletins",
+    "EnvironmentalCrimeRegistry"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "wildlife-trafficking proceeds indicators"
+}

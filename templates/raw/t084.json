@@ -1,0 +1,375 @@
+{
+ "name": "t084_dual_use_export_diversion_screening_v84",
+ "theme": "Screening outbound dual-use goods shipments for diversion to restricted end users or embargoed destinations via transshipment hubs.",
+ "subject_kind": "export_shipment",
+ "attributes": [
+  {
+   "name": "destination_country_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "tier_1_allied",
+    "tier_2_standard",
+    "tier_3_transshipment_hub",
+    "tier_4_embargoed"
+   ],
+   "pramana": "pratyaksha",
+   "source": "TradeRoutingSystem"
+  },
+  {
+   "name": "eccn_control_class",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "ear99",
+    "cat_3_electronics",
+    "cat_5_telecom_crypto",
+    "cat_6_sensors_lasers",
+    "cat_9_aerospace"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ProductClassificationDB"
+  },
+  {
+   "name": "end_user_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "government_military",
+    "research_institution",
+    "commercial_manufacturer",
+    "distributor_reseller",
+    "individual"
+   ],
+   "pramana": "shabda",
+   "source": "EndUserCertificateStore"
+  },
+  {
+   "name": "valid_export_license",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "LicenseRegistry"
+  },
+  {
+   "name": "end_user_on_restricted_list",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ConsolidatedScreeningList"
+  },
+  {
+   "name": "declared_value_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CustomsDeclaration"
+  },
+  {
+   "name": "freight_forwarder_is_consignee",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ShippingManifest"
+  },
+  {
+   "name": "diversion_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "DiversionRiskModel"
+  },
+  {
+   "name": "unit_price_deviation_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerPriceBenchmark"
+  },
+  {
+   "name": "prior_clean_shipments_24m",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExportHistoryDB"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaFeed"
+  },
+  {
+   "name": "end_use_statement_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "EndUserCertificateStore"
+  }
+ ],
+ "predicate": {
+  "name": "diversion_risk",
+  "values": [
+   "high_diversion_risk",
+   "low_diversion_risk"
+  ],
+  "decisions": {
+   "high_diversion_risk": "hold_shipment_and_file_internal_report",
+   "low_diversion_risk": "release_shipment"
+  },
+  "escalate": "refer_to_export_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "EXP-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2019-03-01",
+   "effective_to": null,
+   "conclusion": "high_diversion_risk",
+   "conditions": [
+    {
+     "attr": "end_user_on_restricted_list",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EXP-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2019-03-01",
+   "effective_to": null,
+   "conclusion": "low_diversion_risk",
+   "conditions": [
+    {
+     "attr": "valid_export_license",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "end_user_on_restricted_list",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "destination_country_tier",
+     "op": "ne",
+     "value": "tier_4_embargoed"
+    }
+   ]
+  },
+  {
+   "id": "EXP-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "high_diversion_risk",
+   "conditions": [
+    {
+     "attr": "destination_country_tier",
+     "op": "eq",
+     "value": "tier_3_transshipment_hub"
+    },
+    {
+     "attr": "freight_forwarder_is_consignee",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "declared_value_usd",
+     "op": "gt",
+     "value": 50000
+    }
+   ]
+  },
+  {
+   "id": "EXP-003",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "high_diversion_risk",
+   "conditions": [
+    {
+     "attr": "destination_country_tier",
+     "op": "eq",
+     "value": "tier_3_transshipment_hub"
+    },
+    {
+     "attr": "freight_forwarder_is_consignee",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "eccn_control_class",
+     "op": "in",
+     "value": [
+      "cat_3_electronics",
+      "cat_5_telecom_crypto",
+      "cat_6_sensors_lasers",
+      "cat_9_aerospace"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EXP-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "high_diversion_risk",
+   "conditions": [
+    {
+     "attr": "diversion_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "unit_price_deviation_pct",
+     "op": "gt",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "EXP-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "low_diversion_risk",
+   "conditions": [
+    {
+     "attr": "prior_clean_shipments_24m",
+     "op": "ge",
+     "value": 24
+    },
+    {
+     "attr": "end_use_statement_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "destination_country_tier",
+     "op": "in",
+     "value": [
+      "tier_1_allied",
+      "tier_2_standard"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EXP-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "high_diversion_risk",
+   "conditions": [
+    {
+     "attr": "end_user_type",
+     "op": "eq",
+     "value": "distributor_reseller"
+    },
+    {
+     "attr": "end_use_statement_verified",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "eccn_control_class",
+     "op": "in",
+     "value": [
+      "cat_5_telecom_crypto",
+      "cat_6_sensors_lasers",
+      "cat_9_aerospace"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EXP-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2019-03-01",
+   "effective_to": null,
+   "conclusion": "low_diversion_risk",
+   "conditions": [
+    {
+     "attr": "eccn_control_class",
+     "op": "eq",
+     "value": "ear99"
+    },
+    {
+     "attr": "declared_value_usd",
+     "op": "lt",
+     "value": 5000
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "AdverseMediaFeed",
+    "TradePressArchive",
+    "SanctionsNewsWire"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "dual-use goods export screening"
+}

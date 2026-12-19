@@ -1,0 +1,367 @@
+{
+ "name": "t043_hospitality_cash_control_trafficking_screen_v43",
+ "theme": "Screens payment and cash-deposit activity for financial indicators of human trafficking and exploitation, such as third-party control of accounts, structured cash deposits across locations, shared addresses and lodging-heavy spend.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "distinct_deposit_locations_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "structured_deposit_ratio_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "cash_transaction_monitor"
+  },
+  {
+   "name": "lodging_spend_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor_feed"
+  },
+  {
+   "name": "escort_ad_phone_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "online_ad_intelligence_vendor"
+  },
+  {
+   "name": "third_party_atm_access",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "atm_session_logs"
+  },
+  {
+   "name": "shared_address_account_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_address_graph"
+  },
+  {
+   "name": "typology_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "trafficking_typology_model"
+  },
+  {
+   "name": "travel_spend_peer_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "fiu_advisory_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fiu_advisory_feed"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "global_adverse_media_vendor"
+  },
+  {
+   "name": "employment_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "salaried",
+    "self_employed",
+    "unemployed",
+    "student",
+    "unknown"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_profile"
+  },
+  {
+   "name": "dominant_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "atm",
+    "mobile",
+    "card_present",
+    "wire"
+   ],
+   "pramana": "pratyaksha",
+   "source": "channel_analytics"
+  },
+  {
+   "name": "customer_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "pratyaksha",
+   "source": "customer_risk_rating_engine"
+  },
+  {
+   "name": "verified_hospitality_merchant",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "merchant_onboarding_registry"
+  }
+ ],
+ "predicate": {
+  "name": "trafficking_concern",
+  "values": [
+   "trafficking_suspected",
+   "no_trafficking_concern"
+  ],
+  "decisions": {
+   "trafficking_suspected": "Open a human-trafficking case, file a SAR within regulatory deadline and refer to the specialist financial-crime unit",
+   "no_trafficking_concern": "Close the alert with documented rationale and apply standard monitoring"
+  },
+  "escalate": "Route to a senior human-trafficking typology analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "TRF-ADV-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "trafficking_suspected",
+   "conditions": [
+    {
+     "attr": "fiu_advisory_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "shared_address_account_count",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "TRF-ADV-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "trafficking_suspected",
+   "conditions": [
+    {
+     "attr": "fiu_advisory_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "shared_address_account_count",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "third_party_atm_access",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TRF-CTRL-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-05-15",
+   "effective_to": null,
+   "conclusion": "trafficking_suspected",
+   "conditions": [
+    {
+     "attr": "third_party_atm_access",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "shared_address_account_count",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "structured_deposit_ratio_30d",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "distinct_deposit_locations_7d",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "TRF-CLR-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "no_trafficking_concern",
+   "conditions": [
+    {
+     "attr": "verified_hospitality_merchant",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "fiu_advisory_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "typology_model_score",
+     "op": "lt",
+     "value": 0.35
+    }
+   ]
+  },
+  {
+   "id": "TRF-LODG-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "trafficking_suspected",
+   "conditions": [
+    {
+     "attr": "lodging_spend_30d",
+     "op": "ge",
+     "value": 3500
+    },
+    {
+     "attr": "travel_spend_peer_zscore",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "dominant_channel",
+     "op": "in",
+     "value": [
+      "card_present",
+      "atm"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TRF-MODEL-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "trafficking_suspected",
+   "conditions": [
+    {
+     "attr": "typology_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "customer_risk_tier",
+     "op": "in",
+     "value": [
+      "medium",
+      "high"
+     ]
+    },
+    {
+     "attr": "employment_status",
+     "op": "in",
+     "value": [
+      "unemployed",
+      "student",
+      "unknown"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "global_adverse_media_vendor",
+    "internal_case_notes"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "fiu_advisory_match",
+   "sources": [
+    "fiu_advisory_feed",
+    "law_enforcement_314a_list",
+    "internal_watchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "human-trafficking financial indicators"
+}

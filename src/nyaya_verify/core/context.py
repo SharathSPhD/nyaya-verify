@@ -6,7 +6,7 @@ from datetime import datetime
 from functools import cached_property
 
 from .facts import Record, resolve_record
-from .model import Argument, Case
+from .model import Argument, Case, HistoryCase
 from .pack import DomainPack
 from .rules import Rule, RuleStore
 
@@ -17,6 +17,7 @@ class VerificationContext:
     argument: Argument
     pack: DomainPack
     config: object | None = None
+    history: list[HistoryCase] | None = None
     store: RuleStore = field(init=False)
     record: Record = field(init=False)
 
@@ -85,6 +86,7 @@ class VerificationContext:
         opp = self.opposite
         return [r for r in self.store.in_force(self.t)
                 if self._on_thesis_predicate(r) and r.conclusion.value == opp
+                and r.kind in getattr(self.config, "defeater_kinds", ["vyapti"])
                 and r.satisfied_by(self.subject_record)]
 
     @property

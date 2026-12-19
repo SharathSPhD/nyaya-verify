@@ -1,0 +1,287 @@
+{
+ "name": "t247_trafficking_cash_travel_lodging_review_247",
+ "theme": "Alert review of financial indicators of human trafficking and forced labor, such as multi-city cash structuring, third-party funded travel, and payments to classified-ad, lodging, and wellness counterparties.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "distinct_cash_deposit_cities_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_txn_ledger"
+  },
+  {
+   "name": "peer_outflow_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics_engine"
+  },
+  {
+   "name": "third_party_funded_travel",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_and_travel_booking_feed"
+  },
+  {
+   "name": "counterparty_sector",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "lodging_hospitality",
+    "classified_ads",
+    "massage_wellness",
+    "staffing_agency",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payment_processor_mcc_registry"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "individual",
+    "sole_proprietor",
+    "registered_company",
+    "licensed_labor_recruiter"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_master_record"
+  },
+  {
+   "name": "referral_origin",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "ngo_hotline",
+    "law_enforcement_request",
+    "internal_review"
+   ],
+   "pramana": "shabda",
+   "source": "case_intake_referral_log"
+  },
+  {
+   "name": "typology_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "trafficking_typology_ml_model_v3"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening_service"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_suspicious_activity_report_and_open_enhanced_investigation",
+   "not_suspicious": "close_alert_with_documented_rationale"
+  },
+  "escalate": "route_to_financial_intelligence_unit_senior_analyst"
+ },
+ "rules": [
+  {
+   "id": "TH-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "referral_origin",
+     "op": "in",
+     "value": [
+      "law_enforcement_request",
+      "ngo_hotline"
+     ]
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TH-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "referral_origin",
+     "op": "in",
+     "value": [
+      "law_enforcement_request",
+      "ngo_hotline"
+     ]
+    },
+    {
+     "attr": "typology_model_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "TH-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "customer_segment",
+     "op": "eq",
+     "value": "licensed_labor_recruiter"
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "typology_model_score",
+     "op": "lt",
+     "value": 0.35
+    }
+   ]
+  },
+  {
+   "id": "TH-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "distinct_cash_deposit_cities_7d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "counterparty_sector",
+     "op": "in",
+     "value": [
+      "classified_ads",
+      "lodging_hospitality"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TH-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "peer_outflow_ratio",
+     "op": "lt",
+     "value": 1.5
+    },
+    {
+     "attr": "typology_model_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "third_party_funded_travel",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TH-005",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "third_party_funded_travel",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "counterparty_sector",
+     "op": "in",
+     "value": [
+      "classified_ads",
+      "massage_wellness",
+      "lodging_hospitality"
+     ]
+    },
+    {
+     "attr": "typology_model_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "global_adverse_media_feed",
+    "law_enforcement_bulletin_archive",
+    "ngo_trafficking_watchlist"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "human-trafficking financial indicators"
+}

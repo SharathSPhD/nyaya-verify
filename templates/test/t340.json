@@ -1,0 +1,319 @@
+{
+ "name": "t340_vessel_sanctions_evasion_triage_v340",
+ "theme": "Triage of maritime shipping alerts for sanctions evasion through AIS manipulation, ship-to-ship transfers, flag hopping and designated-owner exposure.",
+ "subject_kind": "vessel_voyage",
+ "attributes": [
+  {
+   "name": "ais_dark_hours_72h",
+   "type": "int",
+   "min": 0.0,
+   "max": 72.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AIS_Tracking_Platform"
+  },
+  {
+   "name": "sts_transfer_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Maritime_Behavior_Analytics"
+  },
+  {
+   "name": "flag_state_changes_24m",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Ship_Registry_Feed"
+  },
+  {
+   "name": "owner_designated_50pct_rule",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Sanctions_Screening_Engine"
+  },
+  {
+   "name": "cargo_origin_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Bill_of_Lading_vs_Customs_Declaration"
+  },
+  {
+   "name": "declared_price_deviation_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 300.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Commodity_Price_Benchmark_Peer_Comparison"
+  },
+  {
+   "name": "vessel_age_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Ship_Registry_Feed"
+  },
+  {
+   "name": "insurer_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "ig_pandi_club",
+    "non_ig_insurer",
+    "unverified"
+   ],
+   "pramana": "shabda",
+   "source": "Insurance_Certificate_Review"
+  },
+  {
+   "name": "evasion_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Maritime_Evasion_ML_Model"
+  },
+  {
+   "name": "adverse_sanctions_link_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Adverse_Findings_Search_Aggregator"
+  },
+  {
+   "name": "charterer_bo_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_Case_Management"
+  },
+  {
+   "name": "high_risk_port_calls_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Port_Call_History_Database"
+  },
+  {
+   "name": "humanitarian_license_valid",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "General_License_Document_Repository"
+  }
+ ],
+ "predicate": {
+  "name": "sanctions_evasion_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "hold_transaction_and_file_sanctions_evasion_report",
+   "not_suspicious": "close_alert_with_rationale"
+  },
+  "escalate": "escalate_to_sanctions_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "SHIP-OWN-SDN-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "owner_designated_50pct_rule",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SHIP-DARK-STS-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "ais_dark_hours_72h",
+     "op": "ge",
+     "value": 24
+    },
+    {
+     "attr": "sts_transfer_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "flag_state_changes_24m",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "SHIP-CLEAN-PNI-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "insurer_type",
+     "op": "eq",
+     "value": "ig_pandi_club"
+    },
+    {
+     "attr": "charterer_bo_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "vessel_age_years",
+     "op": "le",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "SHIP-HUMAN-CLR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "humanitarian_license_valid",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "owner_designated_50pct_rule",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "adverse_sanctions_link_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SHIP-PRICE-IND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "declared_price_deviation_pct",
+     "op": "ge",
+     "value": 20
+    },
+    {
+     "attr": "cargo_origin_mismatch",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SHIP-MODEL-IND-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "evasion_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "SHIP-MODEL-IND-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "evasion_model_score",
+     "op": "ge",
+     "value": 0.62
+    },
+    {
+     "attr": "high_risk_port_calls_12m",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_sanctions_link_found",
+   "sources": [
+    "OFAC_SDN_List",
+    "EU_Consolidated_Sanctions_List",
+    "UK_OFSI_Consolidated_List",
+    "Lloyds_List_Intelligence"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "vessel and shipping sanctions evasion"
+}

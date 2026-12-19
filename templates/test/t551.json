@@ -1,0 +1,323 @@
+{
+ "name": "t551_loan_stacking_concurrent_credit_review_551",
+ "theme": "Detect borrowers who take several unsecured loans from different lenders in a short window before any of them shows up in bureau balances.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "credit_inquiries_14d",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_inquiry_feed"
+  },
+  {
+   "name": "new_tradelines_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_tradeline_feed"
+  },
+  {
+   "name": "applications_other_lenders_72h",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_data_exchange"
+  },
+  {
+   "name": "peer_inquiry_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "stacking_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ml_scoring_service"
+  },
+  {
+   "name": "undisclosed_debt_gap_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "affordability_engine"
+  },
+  {
+   "name": "requested_amount_to_income_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "affordability_engine"
+  },
+  {
+   "name": "verified_income_monthly",
+   "type": "float",
+   "min": 0.0,
+   "max": 100000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "payroll_verification_vendor"
+  },
+  {
+   "name": "employer_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "payroll_verification_vendor"
+  },
+  {
+   "name": "refinance_payoff_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "disbursement_ledger"
+  },
+  {
+   "name": "consortium_overlap_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_exchange"
+  },
+  {
+   "name": "device_shared_with_other_applicants",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  },
+  {
+   "name": "days_since_account_open",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "disbursement_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "web",
+    "mobile_app",
+    "broker"
+   ],
+   "pramana": "pratyaksha",
+   "source": "loan_origination_system"
+  }
+ ],
+ "predicate": {
+  "name": "loan_stacking_suspicion",
+  "values": [
+   "stacking_suspected",
+   "no_stacking"
+  ],
+  "decisions": {
+   "stacking_suspected": "Hold disbursement and route the application to enhanced credit-fraud verification",
+   "no_stacking": "Proceed with standard underwriting and disbursement"
+  },
+  "escalate": "Refer to a senior credit-fraud analyst for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "LS-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "applications_other_lenders_72h",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "new_tradelines_30d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "LS-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "no_stacking",
+   "conditions": [
+    {
+     "attr": "refinance_payoff_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "employer_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "LS-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "no_stacking",
+   "conditions": [
+    {
+     "attr": "consortium_overlap_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "stacking_model_score",
+     "op": "le",
+     "value": 0.15
+    }
+   ]
+  },
+  {
+   "id": "LS-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "credit_inquiries_14d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "peer_inquiry_percentile",
+     "op": "ge",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "LS-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "device_shared_with_other_applicants",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "days_since_account_open",
+     "op": "le",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "LS-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "undisclosed_debt_gap_pct",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "requested_amount_to_income_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "LS-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "no_stacking",
+   "conditions": [
+    {
+     "attr": "verified_income_monthly",
+     "op": "ge",
+     "value": 6000
+    },
+    {
+     "attr": "disbursement_channel",
+     "op": "eq",
+     "value": "branch"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_overlap_found",
+   "sources": [
+    "credit_bureau_primary",
+    "credit_bureau_secondary",
+    "consortium_exchange"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "loan stacking detection"
+}

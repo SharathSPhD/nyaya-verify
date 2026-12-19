@@ -1,0 +1,348 @@
+{
+ "name": "t501_crs_fatca_tax_evasion_indicator_review_501",
+ "theme": "Triage of CRS/FATCA-related tax-evasion alerts on account holders by combining self-certification quality, offshore flow patterns, model scores and leak-database screening.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "self_cert_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "valid",
+    "expired",
+    "missing",
+    "contradicted"
+   ],
+   "pramana": "shabda",
+   "source": "CRS_SelfCert_Repository"
+  },
+  {
+   "name": "tax_jurisdiction_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "non_cooperative"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Tax_Residency_Reference_Data"
+  },
+  {
+   "name": "account_holder_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "individual",
+    "passive_nfe",
+    "active_nfe",
+    "financial_institution"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Core_KYC_Platform"
+  },
+  {
+   "name": "us_indicia_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 6.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "FATCA_Indicia_Engine"
+  },
+  {
+   "name": "offshore_transfer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payments_Data_Warehouse"
+  },
+  {
+   "name": "peer_deviation_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Group_Analytics"
+  },
+  {
+   "name": "evasion_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Tax_Evasion_ML_Model"
+  },
+  {
+   "name": "leaks_database_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Offshore_Leaks_Screening"
+  }
+ ],
+ "predicate": {
+  "name": "tax_evasion_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "open_tax_evasion_case_and_prepare_CRS_FATCA_reporting_review",
+   "not_suspicious": "close_alert_with_no_reporting_action"
+  },
+  "escalate": "route_to_tax_compliance_officer_for_manual_adjudication"
+ },
+ "rules": [
+  {
+   "id": "CRS-OFF-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "offshore_transfer_ratio",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "evasion_model_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "CRS-SELF-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "self_cert_status",
+     "op": "eq",
+     "value": "valid"
+    },
+    {
+     "attr": "account_holder_type",
+     "op": "eq",
+     "value": "active_nfe"
+    }
+   ]
+  },
+  {
+   "id": "CRS-FI-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "account_holder_type",
+     "op": "eq",
+     "value": "financial_institution"
+    },
+    {
+     "attr": "leaks_database_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CRS-SELF-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "self_cert_status",
+     "op": "eq",
+     "value": "contradicted"
+    },
+    {
+     "attr": "us_indicia_count",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "CRS-JUR-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-01-01",
+   "effective_to": "2024-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "tax_jurisdiction_risk",
+     "op": "eq",
+     "value": "high"
+    },
+    {
+     "attr": "offshore_transfer_ratio",
+     "op": "ge",
+     "value": 0.4
+    }
+   ]
+  },
+  {
+   "id": "CRS-JUR-001",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "tax_jurisdiction_risk",
+     "op": "in",
+     "value": [
+      "high",
+      "non_cooperative"
+     ]
+    },
+    {
+     "attr": "offshore_transfer_ratio",
+     "op": "ge",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "CRS-PEER-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_score",
+     "op": "ge",
+     "value": 7
+    },
+    {
+     "attr": "account_holder_type",
+     "op": "eq",
+     "value": "passive_nfe"
+    }
+   ]
+  },
+  {
+   "id": "CRS-INDIC-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "us_indicia_count",
+     "op": "ge",
+     "value": 1
+    },
+    {
+     "attr": "self_cert_status",
+     "op": "in",
+     "value": [
+      "missing",
+      "expired"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CRS-LEAK-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "leaks_database_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "evasion_model_score",
+     "op": "ge",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "CRS-CLEAN-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "peer_deviation_score",
+     "op": "le",
+     "value": 2
+    },
+    {
+     "attr": "evasion_model_score",
+     "op": "le",
+     "value": 0.2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "leaks_database_hit",
+   "sources": [
+    "offshore_leaks_index",
+    "adverse_media_db",
+    "tax_authority_inquiry_log"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "tax-evasion indicator review (CRS/FATCA)"
+}

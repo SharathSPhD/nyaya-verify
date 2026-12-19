@@ -1,0 +1,370 @@
+{
+ "name": "t571_ato_session_takeover_triage_v571",
+ "theme": "Triage of digital-banking session alerts to decide whether a customer account has been taken over, balancing credential-change and payee-change signals against customer-confirmed activity and trusted-device evidence.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "new_device_login",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "auth_logs"
+  },
+  {
+   "name": "password_reset_last_24h",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "identity_platform"
+  },
+  {
+   "name": "failed_logins_1h",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "auth_logs"
+  },
+  {
+   "name": "geo_velocity_kmh",
+   "type": "float",
+   "min": 0.0,
+   "max": 3000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "geo_velocity_engine"
+  },
+  {
+   "name": "device_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "device_intel_service"
+  },
+  {
+   "name": "payee_added_last_hour",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_core"
+  },
+  {
+   "name": "outbound_amount_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_baseline_analytics"
+  },
+  {
+   "name": "channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mobile_app",
+    "web",
+    "call_center",
+    "api"
+   ],
+   "pramana": "pratyaksha",
+   "source": "session_gateway"
+  },
+  {
+   "name": "verification_method",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "biometric",
+    "otp_sms",
+    "hardware_token",
+    "knowledge_answers",
+    "none"
+   ],
+   "pramana": "pratyaksha",
+   "source": "auth_logs"
+  },
+  {
+   "name": "customer_confirmed_activity",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "customer_callback_notes"
+  },
+  {
+   "name": "credential_leak_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "breach_intel_feed"
+  },
+  {
+   "name": "trusted_device_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_registry"
+  }
+ ],
+ "predicate": {
+  "name": "account_takeover_suspicion",
+  "values": [
+   "likely_takeover",
+   "not_takeover"
+  ],
+  "decisions": {
+   "likely_takeover": "freeze_session_and_force_credential_reset",
+   "not_takeover": "release_alert_no_action"
+  },
+  "escalate": "route_to_fraud_analyst_queue"
+ },
+ "rules": [
+  {
+   "id": "ATO-R01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "password_reset_last_24h",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payee_added_last_hour",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATO-R02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "not_takeover",
+   "conditions": [
+    {
+     "attr": "customer_confirmed_activity",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "verification_method",
+     "op": "in",
+     "value": [
+      "hardware_token",
+      "biometric"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ATO-R03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-06-15",
+   "effective_to": null,
+   "conclusion": "not_takeover",
+   "conditions": [
+    {
+     "attr": "trusted_device_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "geo_velocity_kmh",
+     "op": "lt",
+     "value": 100
+    }
+   ]
+  },
+  {
+   "id": "ATO-R04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "geo_velocity_kmh",
+     "op": "gt",
+     "value": 900
+    },
+    {
+     "attr": "new_device_login",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATO-R05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "failed_logins_1h",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "channel",
+     "op": "in",
+     "value": [
+      "web",
+      "api"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ATO-R06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-11-10",
+   "effective_to": null,
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "device_risk_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "ATO-R07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-20",
+   "effective_to": null,
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "outbound_amount_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "payee_added_last_hour",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATO-R08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "likely_takeover",
+   "conditions": [
+    {
+     "attr": "credential_leak_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATO-R09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-08-01",
+   "effective_to": null,
+   "conclusion": "not_takeover",
+   "conditions": [
+    {
+     "attr": "verification_method",
+     "op": "eq",
+     "value": "hardware_token"
+    },
+    {
+     "attr": "outbound_amount_ratio",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "ATO-R10",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-08-01",
+   "effective_to": null,
+   "conclusion": "not_takeover",
+   "conditions": [
+    {
+     "attr": "new_device_login",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "failed_logins_1h",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "credential_leak_hit",
+   "sources": [
+    "breach_intel_feed",
+    "dark_web_monitor",
+    "internal_cred_stuffing_db"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "account takeover detection"
+}

@@ -1,0 +1,368 @@
+{
+ "name": "t217_synthetic_identity_onboarding_bureau_thin_file_policy_2",
+ "theme": "Detect synthetic identities at digital and partner-channel account onboarding by combining thin-file and authorized-user tradeline patterns, shared-contact velocity, and consortium and SSN-verification absence checks, while letting strong in-person verification override suspicion.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "ssn_issue_gap_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 80.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ssa_verification_service"
+  },
+  {
+   "name": "credit_file_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_header"
+  },
+  {
+   "name": "authorized_user_tradeline_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_tradelines"
+  },
+  {
+   "name": "shared_phone_applications_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "onboarding_application_store"
+  },
+  {
+   "name": "device_identities_linked",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  },
+  {
+   "name": "synthetic_id_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "identity_risk_ml_engine"
+  },
+  {
+   "name": "address_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "residential",
+    "multi_unit_dwelling",
+    "commercial_mailbox",
+    "po_box",
+    "institutional"
+   ],
+   "pramana": "shabda",
+   "source": "address_validation_vendor"
+  },
+  {
+   "name": "onboarding_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "mobile_app",
+    "web",
+    "partner_api"
+   ],
+   "pramana": "pratyaksha",
+   "source": "onboarding_gateway"
+  },
+  {
+   "name": "document_liveness_passed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "idv_liveness_provider"
+  },
+  {
+   "name": "consortium_synthetic_flag_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_fraud_db"
+  },
+  {
+   "name": "deceased_or_minor_ssn_match_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ssa_death_master"
+  },
+  {
+   "name": "email_domain_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 7000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "email_intelligence_vendor"
+  },
+  {
+   "name": "peer_velocity_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "cohort_analytics_platform"
+  },
+  {
+   "name": "in_person_gov_id_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system"
+  }
+ ],
+ "predicate": {
+  "name": "synthetic_identity_risk",
+  "values": [
+   "likely_synthetic",
+   "likely_genuine"
+  ],
+  "decisions": {
+   "likely_synthetic": "decline_application_and_open_fraud_case",
+   "likely_genuine": "approve_onboarding_standard_limits"
+  },
+  "escalate": "route_to_identity_fraud_investigator"
+ },
+ "rules": [
+  {
+   "id": "SYN-THINFILE-AU",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "likely_synthetic",
+   "conditions": [
+    {
+     "attr": "credit_file_age_months",
+     "op": "lt",
+     "value": 18
+    },
+    {
+     "attr": "authorized_user_tradeline_share_pct",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "synthetic_id_model_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "SYN-THINFILE-AU",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "likely_synthetic",
+   "conditions": [
+    {
+     "attr": "credit_file_age_months",
+     "op": "lt",
+     "value": 24
+    },
+    {
+     "attr": "authorized_user_tradeline_share_pct",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "synthetic_id_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "ssn_issue_gap_years",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "GEN-CLEAN-FOOTPRINT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "document_liveness_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "consortium_synthetic_flag_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "device_identities_linked",
+     "op": "le",
+     "value": 2
+    },
+    {
+     "attr": "peer_velocity_ratio",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "SYN-MAILBOX-VELOCITY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "likely_synthetic",
+   "conditions": [
+    {
+     "attr": "address_type",
+     "op": "in",
+     "value": [
+      "commercial_mailbox",
+      "po_box"
+     ]
+    },
+    {
+     "attr": "shared_phone_applications_30d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "email_domain_age_days",
+     "op": "lt",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "SYN-LATE-SSN-REMOTE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "likely_synthetic",
+   "conditions": [
+    {
+     "attr": "ssn_issue_gap_years",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "onboarding_channel",
+     "op": "in",
+     "value": [
+      "web",
+      "partner_api"
+     ]
+    },
+    {
+     "attr": "device_identities_linked",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "GEN-VERIFIED-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "likely_genuine",
+   "conditions": [
+    {
+     "attr": "in_person_gov_id_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "document_liveness_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "consortium_synthetic_flag_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "deceased_or_minor_ssn_match_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_synthetic_flag_found",
+   "sources": [
+    "consortium_fraud_db",
+    "bureau_header_search",
+    "internal_fraud_case_history"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  },
+  {
+   "attr": "deceased_or_minor_ssn_match_found",
+   "sources": [
+    "ssa_death_master",
+    "ssa_verification_service"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "synthetic identity onboarding fraud"
+}

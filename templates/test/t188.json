@@ -1,0 +1,364 @@
+{
+ "name": "t188_third_country_diversion_sanctions_evasion_p188",
+ "theme": "Detecting sanctions evasion in cross-border payments that are routed through transshipment or diversion-risk third countries, using ownership, trade-goods, pricing and licence evidence.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "corridor_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "direct_sanctioned",
+    "transshipment_hub",
+    "high_diversion_risk",
+    "standard"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Payments Hub Corridor Table"
+  },
+  {
+   "name": "beneficial_owner_listed_link",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Corporate Registry Ownership Feed"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse Media Screening Vendor"
+  },
+  {
+   "name": "dual_use_goods_hs_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Trade Finance Document Parser"
+  },
+  {
+   "name": "invoice_value_deviation_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Trade Price Benchmark Service"
+  },
+  {
+   "name": "counterparty_incorporation_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Company Registry Extract"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payments Hub"
+  },
+  {
+   "name": "intermediary_hop_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SWIFT Message Chain Analyzer"
+  },
+  {
+   "name": "evasion_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Sanctions Evasion ML Scorer"
+  },
+  {
+   "name": "valid_licence_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Regulatory Licence Repository"
+  },
+  {
+   "name": "prior_clean_reviews",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Case Management System"
+  },
+  {
+   "name": "peer_corridor_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer Group Analytics Warehouse"
+  }
+ ],
+ "predicate": {
+  "name": "evasion_suspicion",
+  "values": [
+   "suspected_evasion",
+   "no_evasion_concern"
+  ],
+  "decisions": {
+   "suspected_evasion": "hold_payment_and_file_internal_sanctions_report",
+   "no_evasion_concern": "release_payment_and_close_alert"
+  },
+  "escalate": "refer_to_sanctions_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "SEV-LICENSED-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "no_evasion_concern",
+   "conditions": [
+    {
+     "attr": "valid_licence_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "beneficial_owner_listed_link",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "corridor_risk_tier",
+     "op": "ne",
+     "value": "direct_sanctioned"
+    }
+   ]
+  },
+  {
+   "id": "SEV-LISTED-OWNER-HUB",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "beneficial_owner_listed_link",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "corridor_risk_tier",
+     "op": "in",
+     "value": [
+      "transshipment_hub",
+      "high_diversion_risk"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SEV-DUALUSE-HOPS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "dual_use_goods_hs_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "intermediary_hop_count",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "corridor_risk_tier",
+     "op": "in",
+     "value": [
+      "transshipment_hub",
+      "high_diversion_risk"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SEV-DUALUSE-HOPS",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "dual_use_goods_hs_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "intermediary_hop_count",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "invoice_value_deviation_pct",
+     "op": "gt",
+     "value": 25
+    },
+    {
+     "attr": "corridor_risk_tier",
+     "op": "in",
+     "value": [
+      "transshipment_hub",
+      "high_diversion_risk"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SEV-MODEL-SHELL-SPIKE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "evasion_model_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "counterparty_incorporation_age_days",
+     "op": "lt",
+     "value": 180
+    },
+    {
+     "attr": "peer_corridor_volume_ratio",
+     "op": "gt",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "SEV-ESTABLISHED-LOW-RISK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "no_evasion_concern",
+   "conditions": [
+    {
+     "attr": "evasion_model_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "prior_clean_reviews",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "corridor_risk_tier",
+     "op": "eq",
+     "value": "standard"
+    }
+   ]
+  },
+  {
+   "id": "SEV-HIGHVALUE-HUB-ROUTING",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_evasion",
+   "conditions": [
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 500000
+    },
+    {
+     "attr": "corridor_risk_tier",
+     "op": "eq",
+     "value": "transshipment_hub"
+    },
+    {
+     "attr": "intermediary_hop_count",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "World-Check",
+    "Dow Jones Adverse Media",
+    "Internal Case Notes"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  },
+  {
+   "attr": "beneficial_owner_listed_link",
+   "sources": [
+    "OpenOwnership Register",
+    "National Company Registries",
+    "Sanctions List Ownership Graph"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "sanctions evasion via third countries"
+}

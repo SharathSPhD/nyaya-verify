@@ -1,0 +1,369 @@
+{
+ "name": "t205_corporate_counterparty_sanctions_screening_205",
+ "theme": "Alert review of corporate counterparties screened against multi-list sanctions data, combining name-match scores, ownership look-through, jurisdiction exposure and verified delisting evidence.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "sdn_name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "WatchlistScreeningEngine"
+  },
+  {
+   "name": "ownership_pct_by_listed_party",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "UBO_Registry"
+  },
+  {
+   "name": "registered_in_comprehensive_sanctions_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CorporateRegistry"
+  },
+  {
+   "name": "delisting_notice_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "OFAC_Recent_Actions_Feed"
+  },
+  {
+   "name": "watchlist_variant_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "WatchlistScreeningEngine"
+  },
+  {
+   "name": "director_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "DirectorScreeningModel"
+  },
+  {
+   "name": "shared_address_with_listed_entity",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AddressGraphStore"
+  },
+  {
+   "name": "jurisdiction_risk_index",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerJurisdictionBenchmark"
+  },
+  {
+   "name": "lei_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "GLEIF_Lookup"
+  },
+  {
+   "name": "trade_volume_with_listed_jurisdictions_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TradeFinanceLedger"
+  },
+  {
+   "name": "incorporation_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CorporateRegistry"
+  },
+  {
+   "name": "peer_shell_similarity",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "ShellCompanyPeerModel"
+  }
+ ],
+ "predicate": {
+  "name": "sanctions_exposure",
+  "values": [
+   "potential_match",
+   "cleared"
+  ],
+  "decisions": {
+   "potential_match": "freeze_onboarding_and_refer_to_sanctions_officer",
+   "cleared": "release_alert_and_record_rationale"
+  },
+  "escalate": "escalate_to_head_of_sanctions_compliance"
+ },
+ "rules": [
+  {
+   "id": "SAN-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2019-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "sdn_name_match_score",
+     "op": "ge",
+     "value": 95
+    }
+   ]
+  },
+  {
+   "id": "SAN-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "sdn_name_match_score",
+     "op": "ge",
+     "value": 92
+    },
+    {
+     "attr": "delisting_notice_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SAN-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-01-15",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "ownership_pct_by_listed_party",
+     "op": "ge",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "SAN-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "lei_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sdn_name_match_score",
+     "op": "lt",
+     "value": 60
+    },
+    {
+     "attr": "watchlist_variant_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SAN-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "delisting_notice_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ownership_pct_by_listed_party",
+     "op": "lt",
+     "value": 50
+    },
+    {
+     "attr": "registered_in_comprehensive_sanctions_jurisdiction",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SAN-005",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "registered_in_comprehensive_sanctions_jurisdiction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "trade_volume_with_listed_jurisdictions_usd",
+     "op": "ge",
+     "value": 250000
+    }
+   ]
+  },
+  {
+   "id": "SAN-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "shared_address_with_listed_entity",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "director_match_score",
+     "op": "ge",
+     "value": 85
+    }
+   ]
+  },
+  {
+   "id": "SAN-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "peer_shell_similarity",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "incorporation_age_months",
+     "op": "lt",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "SAN-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "jurisdiction_risk_index",
+     "op": "ge",
+     "value": 75
+    },
+    {
+     "attr": "trade_volume_with_listed_jurisdictions_usd",
+     "op": "ge",
+     "value": 500000
+    }
+   ]
+  },
+  {
+   "id": "SAN-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "incorporation_age_months",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "lei_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sdn_name_match_score",
+     "op": "lt",
+     "value": 75
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "watchlist_variant_hit",
+   "sources": [
+    "OFAC_SDN",
+    "EU_Consolidated_List",
+    "UN_1267_List",
+    "UK_OFSI_List"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "sanctions screening of corporate counterparties"
+}

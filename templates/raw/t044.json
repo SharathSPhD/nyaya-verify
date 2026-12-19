@@ -1,0 +1,351 @@
+{
+ "name": "t044_wildlife_trafficking_proceeds_indicators_v44",
+ "theme": "Detecting laundering of illicit wildlife trade proceeds (ivory, pangolin scales, exotic timber, live animals) through front businesses, cash-intensive deposits, and trade-finance mismatches.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "customer_business_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "exotic_pet_dealer",
+    "timber_exporter",
+    "seafood_wholesaler",
+    "traditional_medicine_supplier",
+    "art_antiques_dealer",
+    "logistics_forwarder",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "KYC_core"
+  },
+  {
+   "name": "transaction_corridor_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "source_country",
+    "transit_hub",
+    "destination_market",
+    "domestic_only",
+    "unrelated"
+   ],
+   "pramana": "anumana",
+   "source": "TM_geo_risk_model"
+  },
+  {
+   "name": "payment_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "wire",
+    "cash_deposit",
+    "crypto_offramp",
+    "mobile_money",
+    "trade_finance"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_ledger"
+  },
+  {
+   "name": "cash_deposits_30d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_ledger"
+  },
+  {
+   "name": "structuring_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "TM_structuring_model"
+  },
+  {
+   "name": "cites_permit_discrepancy",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "customs_document_review"
+  },
+  {
+   "name": "valid_cites_permit_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "trade_document_repository"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "counterparty_on_wildlife_crime_watchlist",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "watchlist_screening"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "shell_company_link_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "entity_graph_engine"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "account_master"
+  },
+  {
+   "name": "rapid_pass_through_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_ledger"
+  }
+ ],
+ "predicate": {
+  "name": "wildlife_proceeds_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_suspicious_activity_report_and_restrict_account",
+   "not_suspicious": "close_alert_with_no_action"
+  },
+  "escalate": "escalate_to_environmental_crime_financial_investigations_unit"
+ },
+ "rules": [
+  {
+   "id": "WTP-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_on_wildlife_crime_watchlist",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposits_30d_usd",
+     "op": "ge",
+     "value": 50000
+    }
+   ]
+  },
+  {
+   "id": "WTP-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_on_wildlife_crime_watchlist",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "rapid_pass_through_pct",
+     "op": "ge",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "WTP-002",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-03-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "customer_business_type",
+     "op": "in",
+     "value": [
+      "exotic_pet_dealer",
+      "traditional_medicine_supplier",
+      "art_antiques_dealer"
+     ]
+    },
+    {
+     "attr": "payment_channel",
+     "op": "in",
+     "value": [
+      "cash_deposit",
+      "crypto_offramp"
+     ]
+    },
+    {
+     "attr": "transaction_corridor_risk",
+     "op": "in",
+     "value": [
+      "transit_hub",
+      "destination_market"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "WTP-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-03-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "valid_cites_permit_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cites_permit_discrepancy",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "WTP-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "shell_company_link_count",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 180
+    }
+   ]
+  },
+  {
+   "id": "WTP-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cites_permit_discrepancy",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "transaction_corridor_risk",
+     "op": "in",
+     "value": [
+      "source_country",
+      "transit_hub"
+     ]
+    },
+    {
+     "attr": "payment_channel",
+     "op": "eq",
+     "value": "trade_finance"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check",
+    "factiva_news_archive",
+    "regional_environmental_press_index"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "wildlife-trafficking proceeds indicators"
+}

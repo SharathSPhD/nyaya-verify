@@ -51,7 +51,9 @@ def satisfying_value(c: Condition, rng: random.Random, avoid=None):
     if c.op == "in":
         return c.value[0]
     if isinstance(c.value, bool):
-        return c.value
+        return (not c.value) if c.op == "ne" else c.value
+    if c.op == "ne" and isinstance(c.value, str):
+        return c.value + "_other"
     step = 1 if isinstance(c.value, int) and not isinstance(c.value, bool) else 0.01
     for _ in range(20):
         k = rng.randint(1, 5) * step

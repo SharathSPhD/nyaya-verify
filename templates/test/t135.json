@@ -1,0 +1,367 @@
+{
+ "name": "t135_dual_use_export_diversion_screening_v135",
+ "theme": "Screening of outbound dual-use goods shipments for diversion to restricted end users or destinations, using license status, party screening, routing and buyer behavior.",
+ "subject_kind": "shipment",
+ "attributes": [
+  {
+   "name": "eccn_control_class",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none_ear99",
+    "category_3_electronics",
+    "category_5_encryption",
+    "category_6_sensors",
+    "category_9_propulsion"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ClassificationRegistry"
+  },
+  {
+   "name": "destination_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "tier_1_allied",
+    "tier_2_standard",
+    "tier_3_transshipment_hub",
+    "tier_4_embargo_adjacent"
+   ],
+   "pramana": "shabda",
+   "source": "CountryRiskMatrix"
+  },
+  {
+   "name": "end_user_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "government_military",
+    "research_institution",
+    "commercial_manufacturer",
+    "trading_intermediary",
+    "individual"
+   ],
+   "pramana": "shabda",
+   "source": "EndUserCertificateStore"
+  },
+  {
+   "name": "export_license_valid",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "LicenseManagementSystem"
+  },
+  {
+   "name": "denied_party_match_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ConsolidatedScreeningService"
+  },
+  {
+   "name": "declared_value_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_Orders"
+  },
+  {
+   "name": "end_use_statement_consistent",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "EndUserCertificateStore"
+  },
+  {
+   "name": "buyer_diversion_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "DiversionRiskModel"
+  },
+  {
+   "name": "route_stops_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "FreightBookingSystem"
+  },
+  {
+   "name": "buyer_relationship_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 7300.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CRM"
+  },
+  {
+   "name": "order_volume_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerBenchmarkService"
+  },
+  {
+   "name": "freight_forwarder_is_consignee",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "FreightBookingSystem"
+  }
+ ],
+ "predicate": {
+  "name": "diversion_risk",
+  "values": [
+   "high_risk",
+   "low_risk"
+  ],
+  "decisions": {
+   "high_risk": "hold_shipment_and_file_compliance_referral",
+   "low_risk": "release_shipment"
+  },
+  "escalate": "route_to_export_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "DU-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "denied_party_match_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "DU-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "export_license_valid",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "eccn_control_class",
+     "op": "in",
+     "value": [
+      "category_6_sensors",
+      "category_9_propulsion"
+     ]
+    },
+    {
+     "attr": "destination_risk_tier",
+     "op": "eq",
+     "value": "tier_4_embargo_adjacent"
+    }
+   ]
+  },
+  {
+   "id": "DU-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "buyer_diversion_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "route_stops_count",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "DU-03",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "buyer_diversion_score",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "destination_risk_tier",
+     "op": "in",
+     "value": [
+      "tier_3_transshipment_hub",
+      "tier_4_embargo_adjacent"
+     ]
+    },
+    {
+     "attr": "route_stops_count",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "DU-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "end_user_type",
+     "op": "in",
+     "value": [
+      "trading_intermediary",
+      "individual"
+     ]
+    },
+    {
+     "attr": "freight_forwarder_is_consignee",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "end_use_statement_consistent",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "DU-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "order_volume_vs_peer_ratio",
+     "op": "ge",
+     "value": 5.0
+    },
+    {
+     "attr": "buyer_relationship_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "DU-06",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "destination_risk_tier",
+     "op": "eq",
+     "value": "tier_1_allied"
+    },
+    {
+     "attr": "eccn_control_class",
+     "op": "eq",
+     "value": "none_ear99"
+    },
+    {
+     "attr": "buyer_diversion_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "DU-07",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "export_license_valid",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "denied_party_match_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "end_use_statement_consistent",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "denied_party_match_found",
+   "sources": [
+    "OFAC_SDN",
+    "BIS_Entity_List",
+    "EU_Consolidated_List"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "dual-use goods export screening"
+}

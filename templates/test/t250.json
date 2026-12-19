@@ -1,0 +1,338 @@
+{
+ "name": "t250_fintech_sponsor_bank_program_alert_review_v250",
+ "theme": "Sponsor-bank oversight of a fintech BaaS program, deciding whether program customer alerts are referred for SAR review or cleared based on funding behaviour, screening, device linkage and peer comparison.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "kyc_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "basic",
+    "standard",
+    "enhanced"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Onboarding_KYC_DB"
+  },
+  {
+   "name": "funding_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "ach_pull",
+    "card_load",
+    "wire_in",
+    "crypto_offramp",
+    "cash_agent"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Program_Ledger"
+  },
+  {
+   "name": "rapid_pass_through_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Program_Ledger"
+  },
+  {
+   "name": "sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Sanctions_Screening_Engine"
+  },
+  {
+   "name": "adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Third_Party_Media_Screening"
+  },
+  {
+   "name": "linked_account_fraud_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Consortium_Fraud_Network"
+  },
+  {
+   "name": "device_cluster_size",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Device_Fingerprint_Service"
+  },
+  {
+   "name": "ml_behavior_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Behavioral_Risk_Model"
+  },
+  {
+   "name": "peer_volume_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Cohort_Analytics"
+  }
+ ],
+ "predicate": {
+  "name": "program_alert_disposition",
+  "values": [
+   "refer_for_sar_review",
+   "clear_alert"
+  ],
+  "decisions": {
+   "refer_for_sar_review": "Open a case with the sponsor bank BSA team and begin SAR decision workflow",
+   "clear_alert": "Close the alert with documented rationale and no further action"
+  },
+  "escalate": "Route to the sponsor bank BSA Officer for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "SANC-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "refer_for_sar_review",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PASS-002",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "refer_for_sar_review",
+   "conditions": [
+    {
+     "attr": "rapid_pass_through_ratio",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "funding_channel",
+     "op": "in",
+     "value": [
+      "cash_agent",
+      "crypto_offramp"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PASS-002",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "refer_for_sar_review",
+   "conditions": [
+    {
+     "attr": "rapid_pass_through_ratio",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "funding_channel",
+     "op": "in",
+     "value": [
+      "cash_agent",
+      "crypto_offramp"
+     ]
+    },
+    {
+     "attr": "peer_volume_zscore",
+     "op": "gt",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "DEVCL-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-02-15",
+   "effective_to": null,
+   "conclusion": "refer_for_sar_review",
+   "conditions": [
+    {
+     "attr": "device_cluster_size",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "linked_account_fraud_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "kyc_tier",
+     "op": "ne",
+     "value": "enhanced"
+    }
+   ]
+  },
+  {
+   "id": "ML-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "refer_for_sar_review",
+   "conditions": [
+    {
+     "attr": "ml_behavior_score",
+     "op": "ge",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "LOWRISK-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "clear_alert",
+   "conditions": [
+    {
+     "attr": "peer_volume_zscore",
+     "op": "lt",
+     "value": 1
+    },
+    {
+     "attr": "ml_behavior_score",
+     "op": "lt",
+     "value": 30
+    },
+    {
+     "attr": "linked_account_fraud_flag",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CLR-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "clear_alert",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "kyc_tier",
+     "op": "eq",
+     "value": "enhanced"
+    },
+    {
+     "attr": "ml_behavior_score",
+     "op": "lt",
+     "value": 20
+    },
+    {
+     "attr": "device_cluster_size",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "ADV-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-08-01",
+   "effective_to": null,
+   "conclusion": "refer_for_sar_review",
+   "conditions": [
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "kyc_tier",
+     "op": "in",
+     "value": [
+      "basic",
+      "standard"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_found",
+   "sources": [
+    "Dow_Jones_Risk_Center",
+    "LexisNexis_Bridger",
+    "Internal_Case_Notes"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  },
+  {
+   "attr": "linked_account_fraud_flag",
+   "sources": [
+    "Consortium_Fraud_Network",
+    "Internal_Chargeback_DB",
+    "Sponsor_Bank_Case_Mgmt"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 8,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "fintech partner-bank program review"
+}

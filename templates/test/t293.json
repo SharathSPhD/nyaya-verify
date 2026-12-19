@@ -1,0 +1,264 @@
+{
+ "name": "t293_pb_sow_substantiation_review_293",
+ "theme": "Private banking source-of-wealth review that decides whether a client's declared wealth origin is substantiated by evidence or must be held for follow-up.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "documented_wealth_coverage_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "KYC_Document_Vault"
+  },
+  {
+   "name": "independent_audit_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Third_Party_Auditor_Attestations"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Media_Screening_Hub"
+  },
+  {
+   "name": "pep_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Client_Master_Record"
+  },
+  {
+   "name": "high_risk_origin_funds_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Wealth_Origin_Ledger"
+  },
+  {
+   "name": "wealth_plausibility_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "SOW_Plausibility_Model"
+  },
+  {
+   "name": "peer_wealth_multiple",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Segment_Benchmarking"
+  },
+  {
+   "name": "relationship_tenure_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Core_Banking_CRM"
+  }
+ ],
+ "predicate": {
+  "name": "sow_status",
+  "values": [
+   "sow_unsubstantiated",
+   "sow_substantiated"
+  ],
+  "decisions": {
+   "sow_unsubstantiated": "Place restriction on new inflows and refer file to the Financial Intelligence Unit",
+   "sow_substantiated": "Close the review and schedule the standard 24-month SOW refresh"
+  },
+  "escalate": "Route to Head of Private Banking Compliance for manual senior review"
+ },
+ "rules": [
+  {
+   "id": "SOW-CLEAR-AUDIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "sow_substantiated",
+   "conditions": [
+    {
+     "attr": "independent_audit_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "documented_wealth_coverage_pct",
+     "op": "ge",
+     "value": 85
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SOW-GAP-COVERAGE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "sow_unsubstantiated",
+   "conditions": [
+    {
+     "attr": "documented_wealth_coverage_pct",
+     "op": "lt",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "SOW-GAP-COVERAGE",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "sow_unsubstantiated",
+   "conditions": [
+    {
+     "attr": "documented_wealth_coverage_pct",
+     "op": "lt",
+     "value": 70
+    },
+    {
+     "attr": "high_risk_origin_funds_pct",
+     "op": "ge",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "SOW-HRJ-MEDIA",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "sow_unsubstantiated",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "high_risk_origin_funds_pct",
+     "op": "ge",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "SOW-PEP-LOWPLAUS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "sow_unsubstantiated",
+   "conditions": [
+    {
+     "attr": "pep_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "wealth_plausibility_score",
+     "op": "lt",
+     "value": 0.4
+    }
+   ]
+  },
+  {
+   "id": "SOW-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "sow_unsubstantiated",
+   "conditions": [
+    {
+     "attr": "peer_wealth_multiple",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "documented_wealth_coverage_pct",
+     "op": "lt",
+     "value": 85
+    }
+   ]
+  },
+  {
+   "id": "SOW-NEWCLIENT-IMPLAUSIBLE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "sow_unsubstantiated",
+   "conditions": [
+    {
+     "attr": "wealth_plausibility_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "relationship_tenure_years",
+     "op": "lt",
+     "value": 2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "Media_Screening_Hub",
+    "Factiva_News_Archive",
+    "Regulatory_Enforcement_Registers"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "private banking source-of-wealth review"
+}

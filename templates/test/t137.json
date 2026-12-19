@@ -1,0 +1,415 @@
+{
+ "name": "t137_third_country_transshipment_evasion_review_v137",
+ "theme": "Detecting sanctions evasion through third-country transshipment, shell intermediaries and rerouting of dual-use trade flows.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "destination_country_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "tier_1_high_transshipment",
+    "tier_2_medium",
+    "tier_3_low"
+   ],
+   "pramana": "shabda",
+   "source": "Country_Risk_Matrix"
+  },
+  {
+   "name": "dual_use_goods_hs_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Trade_Finance_Platform"
+  },
+  {
+   "name": "beneficiary_sanctions_nexus_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Network_Analytics_Engine"
+  },
+  {
+   "name": "counterparty_incorporated_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Corporate_Registry_Feed"
+  },
+  {
+   "name": "shared_address_with_designated_party",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_Entity_Graph"
+  },
+  {
+   "name": "transshipment_hops",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Trade_Finance_Platform"
+  },
+  {
+   "name": "invoice_value_deviation_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Trade_Price_Benchmark"
+  },
+  {
+   "name": "name_variant_screening_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Sanctions_Screening_Engine"
+  },
+  {
+   "name": "third_country_intermediary_bank",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "SWIFT_Message_Store"
+  },
+  {
+   "name": "end_user_certificate_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Document_Verification_Service"
+  },
+  {
+   "name": "prior_sanctions_alerts_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Case_Management_System"
+  },
+  {
+   "name": "peer_group_volume_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Analytics_Engine"
+  },
+  {
+   "name": "export_licence_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Licence_Repository"
+  },
+  {
+   "name": "rerouting_after_designation",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Trade_Flow_Anomaly_Model"
+  }
+ ],
+ "predicate": {
+  "name": "sanctions_evasion_assessment",
+  "values": [
+   "evasion_suspected",
+   "no_evasion_concern"
+  ],
+  "decisions": {
+   "evasion_suspected": "hold_payment_and_file_internal_sanctions_report",
+   "no_evasion_concern": "release_payment_and_close_alert"
+  },
+  "escalate": "refer_to_sanctions_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "TPE-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "evasion_suspected",
+   "conditions": [
+    {
+     "attr": "dual_use_goods_hs_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "transshipment_hops",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "TPE-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "evasion_suspected",
+   "conditions": [
+    {
+     "attr": "dual_use_goods_hs_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "transshipment_hops",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "destination_country_risk_tier",
+     "op": "in",
+     "value": [
+      "tier_1_high_transshipment"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TPE-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-15",
+   "effective_to": null,
+   "conclusion": "evasion_suspected",
+   "conditions": [
+    {
+     "attr": "name_variant_screening_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "beneficiary_sanctions_nexus_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "TPE-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "evasion_suspected",
+   "conditions": [
+    {
+     "attr": "invoice_value_deviation_pct",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "counterparty_incorporated_days",
+     "op": "lt",
+     "value": 180
+    }
+   ]
+  },
+  {
+   "id": "TPE-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "evasion_suspected",
+   "conditions": [
+    {
+     "attr": "peer_group_volume_zscore",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "third_country_intermediary_bank",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TPE-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "evasion_suspected",
+   "conditions": [
+    {
+     "attr": "rerouting_after_designation",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_sanctions_alerts_12m",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "TPE-006",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "no_evasion_concern",
+   "conditions": [
+    {
+     "attr": "export_licence_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "end_user_certificate_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "beneficiary_sanctions_nexus_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "TPE-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "no_evasion_concern",
+   "conditions": [
+    {
+     "attr": "destination_country_risk_tier",
+     "op": "eq",
+     "value": "tier_3_low"
+    },
+    {
+     "attr": "prior_sanctions_alerts_12m",
+     "op": "eq",
+     "value": 0
+    },
+    {
+     "attr": "invoice_value_deviation_pct",
+     "op": "lt",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "TPE-008",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "no_evasion_concern",
+   "conditions": [
+    {
+     "attr": "name_variant_screening_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "shared_address_with_designated_party",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "beneficiary_sanctions_nexus_score",
+     "op": "lt",
+     "value": 0.1
+    }
+   ]
+  },
+  {
+   "id": "TPE-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "evasion_suspected",
+   "conditions": [
+    {
+     "attr": "shared_address_with_designated_party",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "export_licence_on_file",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "destination_country_risk_tier",
+     "op": "in",
+     "value": [
+      "tier_1_high_transshipment",
+      "tier_2_medium"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "name_variant_screening_hit",
+   "sources": [
+    "OFAC_SDN_list",
+    "EU_consolidated_list",
+    "UN_security_council_list"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "sanctions evasion via third countries"
+}

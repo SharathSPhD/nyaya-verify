@@ -1,0 +1,384 @@
+{
+ "name": "t396_ewallet_topup_abuse_review_396",
+ "theme": "Review of e-wallet top-up alerts for card-testing, mule funding and chargeback-driven top-up abuse.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "topup_count_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wallet_ledger"
+  },
+  {
+   "name": "topup_total_24h_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 100000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wallet_ledger"
+  },
+  {
+   "name": "distinct_funding_cards_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_vault"
+  },
+  {
+   "name": "chargeback_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "disputes_db"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "account_master"
+  },
+  {
+   "name": "kyc_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "basic",
+    "full"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_system"
+  },
+  {
+   "name": "device_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "device_intel_model"
+  },
+  {
+   "name": "withdrawal_to_topup_ratio_7d",
+   "type": "float",
+   "min": 0.0,
+   "max": 5.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wallet_ledger"
+  },
+  {
+   "name": "peer_topup_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmark_engine"
+  },
+  {
+   "name": "verified_payroll_deposit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "open_banking_feed"
+  },
+  {
+   "name": "shared_device_ring_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_graph"
+  },
+  {
+   "name": "issuer_fraud_confirmation",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "issuer_dispute_letters"
+  },
+  {
+   "name": "prepaid_card_share",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_vault"
+  }
+ ],
+ "predicate": {
+  "name": "topup_abuse_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Apply top-up limit freeze and open an abuse investigation case",
+   "not_suspicious": "Close the alert with no action"
+  },
+  "escalate": "Route to senior fraud analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "TU-CLEAR-LOWVALUE-FULLKYC",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "topup_total_24h_usd",
+     "op": "le",
+     "value": 40
+    },
+    {
+     "attr": "kyc_tier",
+     "op": "eq",
+     "value": "full"
+    },
+    {
+     "attr": "chargeback_count_90d",
+     "op": "eq",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "TU-CARD-CYCLING-CHARGEBACK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "distinct_funding_cards_7d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "chargeback_count_90d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "TU-PAYROLL-ESTABLISHED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "verified_payroll_deposit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "kyc_tier",
+     "op": "eq",
+     "value": "full"
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 730
+    }
+   ]
+  },
+  {
+   "id": "TU-DEVICE-RING-HIGHRISK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2024-02-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "shared_device_ring_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "device_risk_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "TU-ISSUER-CONFIRMED-FRAUD",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "issuer_fraud_confirmation",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TU-HIGH-VELOCITY-VALUE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "topup_count_24h",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "topup_total_24h_usd",
+     "op": "ge",
+     "value": 2000
+    }
+   ]
+  },
+  {
+   "id": "TU-BENIGN-PEER-PROFILE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    },
+    {
+     "attr": "peer_topup_zscore",
+     "op": "le",
+     "value": 1
+    },
+    {
+     "attr": "device_risk_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "TU-FAST-CASHOUT-NEWACCT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "withdrawal_to_topup_ratio_7d",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "TU-PREPAID-LOWKYC",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "prepaid_card_share",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "kyc_tier",
+     "op": "in",
+     "value": [
+      "none",
+      "basic"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TU-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_topup_zscore",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "shared_device_ring_match",
+   "sources": [
+    "device_graph",
+    "fraud_consortium_db",
+    "internal_case_history"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "e-wallet top-up abuse"
+}

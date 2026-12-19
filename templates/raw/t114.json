@@ -1,0 +1,337 @@
+{
+ "name": "t114_mule_account_pass_through_triage_v114",
+ "theme": "Triage of retail account alerts to decide whether an account is being used as a money mule for pass-through of illicit funds.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "pass_through_pct_24h",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "distinct_senders_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 12000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "mule_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ml_scoring_service"
+  },
+  {
+   "name": "linked_to_known_mule_network",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "entity_link_graph"
+  },
+  {
+   "name": "account_holder_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "student",
+    "salaried",
+    "self_employed",
+    "gig_worker",
+    "retired"
+   ],
+   "pramana": "shabda",
+   "source": "kyc_onboarding_documents"
+  },
+  {
+   "name": "dominant_inbound_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "payroll_credit",
+    "upi",
+    "wire",
+    "cash_deposit",
+    "card_refund"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "volume_vs_peer_multiple",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  }
+ ],
+ "predicate": {
+  "name": "mule_likelihood",
+  "values": [
+   "likely_mule",
+   "unlikely_mule"
+  ],
+  "decisions": {
+   "likely_mule": "restrict_outbound_and_file_str",
+   "unlikely_mule": "close_alert_no_action"
+  },
+  "escalate": "route_to_senior_financial_crime_investigator"
+ },
+ "rules": [
+  {
+   "id": "MULE-NEG-PAYROLL-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "unlikely_mule",
+   "conditions": [
+    {
+     "attr": "dominant_inbound_channel",
+     "op": "eq",
+     "value": "payroll_credit"
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    }
+   ]
+  },
+  {
+   "id": "MULE-POS-NETWORK-FORWARD",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "likely_mule",
+   "conditions": [
+    {
+     "attr": "linked_to_known_mule_network",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "pass_through_pct_24h",
+     "op": "ge",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "MULE-POS-MODEL-FANIN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "likely_mule",
+   "conditions": [
+    {
+     "attr": "mule_model_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "distinct_senders_7d",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "MULE-IND-NEWACCT-FORWARD",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "likely_mule",
+   "conditions": [
+    {
+     "attr": "pass_through_pct_24h",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "MULE-IND-CASH-UPI-FANIN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "likely_mule",
+   "conditions": [
+    {
+     "attr": "dominant_inbound_channel",
+     "op": "in",
+     "value": [
+      "cash_deposit",
+      "upi"
+     ]
+    },
+    {
+     "attr": "distinct_senders_7d",
+     "op": "ge",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "MULE-IND-PEER-VOLUME",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "likely_mule",
+   "conditions": [
+    {
+     "attr": "volume_vs_peer_multiple",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "MULE-IND-STUDENT-FANIN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2020-05-01",
+   "effective_to": null,
+   "conclusion": "likely_mule",
+   "conditions": [
+    {
+     "attr": "account_holder_segment",
+     "op": "eq",
+     "value": "student"
+    },
+    {
+     "attr": "distinct_senders_7d",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "MULE-NEG-CLEAN-LOWSCORE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "unlikely_mule",
+   "conditions": [
+    {
+     "attr": "linked_to_known_mule_network",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "mule_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "MULE-NEG-IND-SEASONED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "unlikely_mule",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 730
+    },
+    {
+     "attr": "mule_model_score",
+     "op": "lt",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "MULE-NEG-IND-RETIREE-LOWFLOW",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2020-02-01",
+   "effective_to": null,
+   "conclusion": "unlikely_mule",
+   "conditions": [
+    {
+     "attr": "account_holder_segment",
+     "op": "eq",
+     "value": "retired"
+    },
+    {
+     "attr": "pass_through_pct_24h",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "linked_to_known_mule_network",
+   "sources": [
+    "internal_case_management_db",
+    "consortium_mule_registry",
+    "device_fingerprint_graph"
+   ],
+   "min_variants": 3,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "mule account detection"
+}

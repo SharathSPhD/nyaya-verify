@@ -1,0 +1,383 @@
+{
+ "name": "t050_employee_expense_fraud_claim_review_v50",
+ "theme": "Review of employee expense-report line items for fabricated, duplicated, split or conflict-of-interest claims, with a documented pre-approval override that clears a claim.",
+ "subject_kind": "expense_claim",
+ "attributes": [
+  {
+   "name": "claim_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 100000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "receipt_attached",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "duplicate_receipt_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "receipt_hash_index"
+  },
+  {
+   "name": "vendor_related_party_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "hr_coi_register"
+  },
+  {
+   "name": "split_claims_below_limit_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "merchant_category_mismatch_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "expense_anomaly_model"
+  },
+  {
+   "name": "peer_spend_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "weekend_or_holiday_spend",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "manager_preapproval_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "approval_workflow_documents"
+  },
+  {
+   "name": "travel_itinerary_conflict",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "travel_booking_and_leave_records"
+  },
+  {
+   "name": "prior_confirmed_violations_24m",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "internal_audit_case_system"
+  }
+ ],
+ "predicate": {
+  "name": "expense_fraud_suspicion",
+  "values": [
+   "suspicious",
+   "legitimate"
+  ],
+  "decisions": {
+   "suspicious": "hold_reimbursement_and_open_investigation",
+   "legitimate": "release_reimbursement_and_close_alert"
+  },
+  "escalate": "refer_to_forensic_audit_team"
+ },
+ "rules": [
+  {
+   "id": "EXP-OVR-PREAPPROVED-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "manager_preapproval_documented",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "duplicate_receipt_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "vendor_related_party_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EXP-DUP-RECEIPT-HIGH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_receipt_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 75
+    }
+   ]
+  },
+  {
+   "id": "EXP-RELATED-VENDOR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "vendor_related_party_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "manager_preapproval_documented",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EXP-NO-RECEIPT-HIGH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2020-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "receipt_attached",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 250
+    },
+    {
+     "attr": "manager_preapproval_documented",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EXP-LOWVALUE-CLEAN-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-04-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "claim_amount_usd",
+     "op": "le",
+     "value": 100
+    },
+    {
+     "attr": "receipt_attached",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_confirmed_violations_24m",
+     "op": "eq",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "EXP-SPLIT-CLAIMS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "split_claims_below_limit_30d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "lt",
+     "value": 500
+    }
+   ]
+  },
+  {
+   "id": "EXP-PEER-OUTLIER-WEEKEND",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_spend_zscore",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "weekend_or_holiday_spend",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EXP-REPEAT-MISMATCH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-05",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "prior_confirmed_violations_24m",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "merchant_category_mismatch_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "EXP-ITINERARY-CONFLICT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "travel_itinerary_conflict",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 200
+    }
+   ]
+  },
+  {
+   "id": "EXP-PEER-NORMAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "peer_spend_zscore",
+     "op": "le",
+     "value": 1.0
+    },
+    {
+     "attr": "merchant_category_mismatch_score",
+     "op": "le",
+     "value": 0.2
+    },
+    {
+     "attr": "receipt_attached",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "duplicate_receipt_match",
+   "sources": [
+    "receipt_hash_index",
+    "prior_claims_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "vendor_related_party_match",
+   "sources": [
+    "hr_coi_register",
+    "vendor_master",
+    "ap_ledger"
+   ],
+   "min_variants": 2,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "employee expense fraud"
+}

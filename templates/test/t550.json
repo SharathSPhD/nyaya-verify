@@ -1,0 +1,285 @@
+{
+ "name": "t550_bnpl_checkout_fraud_review_550",
+ "theme": "Pay-in-4 buy-now-pay-later checkout fraud review, weighing device, identity, shipping and consortium signals to decide whether to approve the instalment plan or hold it as suspected fraud.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "device_linked_to_flagged_accounts",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_graph"
+  },
+  {
+   "name": "consortium_fraud_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "fraud_consortium_api"
+  },
+  {
+   "name": "order_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "checkout_service"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_core"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "bnpl_risk_model_v4"
+  },
+  {
+   "name": "shipping_address_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "matches_billing",
+    "matches_prior_order",
+    "new_address",
+    "freight_forwarder"
+   ],
+   "pramana": "pratyaksha",
+   "source": "checkout_service"
+  },
+  {
+   "name": "identity_verification_level",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "document_basic",
+    "document_plus_liveness"
+   ],
+   "pramana": "shabda",
+   "source": "idv_vendor"
+  },
+  {
+   "name": "merchant_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "upamana",
+   "source": "merchant_peer_benchmark"
+  }
+ ],
+ "predicate": {
+  "name": "fraud_suspicion",
+  "values": [
+   "suspected_fraud",
+   "likely_legitimate"
+  ],
+  "decisions": {
+   "suspected_fraud": "decline_plan_and_hold_order",
+   "likely_legitimate": "approve_instalment_plan"
+  },
+  "escalate": "route_to_senior_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "FR-140",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "consortium_fraud_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "FR-140",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "consortium_fraud_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "identity_verification_level",
+     "op": "ne",
+     "value": "document_plus_liveness"
+    }
+   ]
+  },
+  {
+   "id": "FR-201",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "device_linked_to_flagged_accounts",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "shipping_address_type",
+     "op": "eq",
+     "value": "freight_forwarder"
+    }
+   ]
+  },
+  {
+   "id": "FR-305",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "likely_legitimate",
+   "conditions": [
+    {
+     "attr": "identity_verification_level",
+     "op": "eq",
+     "value": "document_plus_liveness"
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "le",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "FR-110",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "order_amount_usd",
+     "op": "ge",
+     "value": 1500
+    },
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "FR-120",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-20",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "merchant_risk_tier",
+     "op": "eq",
+     "value": "high"
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "FR-130",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "likely_legitimate",
+   "conditions": [
+    {
+     "attr": "shipping_address_type",
+     "op": "eq",
+     "value": "matches_prior_order"
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 180
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "device_linked_to_flagged_accounts",
+   "sources": [
+    "device_graph",
+    "internal_device_blocklist"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "consortium_fraud_hit",
+   "sources": [
+    "fraud_consortium_api",
+    "chargeback_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "BNPL fraud review"
+}

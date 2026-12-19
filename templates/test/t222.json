@@ -1,0 +1,358 @@
+{
+ "name": "t222_vendor_invoice_release_screening_222",
+ "theme": "Pre-payment screening of supplier invoices for duplicate billing, bank-detail takeover, collusion and inflated pricing before accounts payable releases funds.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "duplicate_invoice_match_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AP_Ledger"
+  },
+  {
+   "name": "invoice_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_Invoice_Register"
+  },
+  {
+   "name": "vendor_bank_change_days_ago",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Vendor_Master_Audit_Log"
+  },
+  {
+   "name": "vendor_bank_country_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Vendor_Master"
+  },
+  {
+   "name": "vendor_onboarded_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 9000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Vendor_Master"
+  },
+  {
+   "name": "three_way_match_passed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_Matching_Engine"
+  },
+  {
+   "name": "invoice_pct_over_po",
+   "type": "float",
+   "min": -100.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_Matching_Engine"
+  },
+  {
+   "name": "approver_vendor_shared_address",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Entity_Resolution_Service"
+  },
+  {
+   "name": "vendor_fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "AP_Fraud_Scoring_Model"
+  },
+  {
+   "name": "peer_price_deviation_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Spend_Analytics_Benchmark"
+  },
+  {
+   "name": "vendor_callback_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Treasury_Callback_Log"
+  },
+  {
+   "name": "amount_just_below_approval_limit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Approval_Workflow_System"
+  }
+ ],
+ "predicate": {
+  "name": "invoice_fraud_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Hold payment and open a procurement fraud investigation",
+   "not_suspicious": "Release payment in the normal run"
+  },
+  "escalate": "Route to senior procurement-fraud analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "INV-DUP-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_invoice_match_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "invoice_amount_usd",
+     "op": "gt",
+     "value": 1000
+    }
+   ]
+  },
+  {
+   "id": "INV-BANK-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-07-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "vendor_bank_change_days_ago",
+     "op": "le",
+     "value": 14
+    },
+    {
+     "attr": "vendor_callback_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "INV-COI-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "approver_vendor_shared_address",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "three_way_match_passed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "INV-PO-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "invoice_pct_over_po",
+     "op": "gt",
+     "value": 25
+    },
+    {
+     "attr": "three_way_match_passed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "INV-ML-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "vendor_fraud_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "INV-PEER-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_price_deviation_pct",
+     "op": "gt",
+     "value": 60
+    },
+    {
+     "attr": "vendor_onboarded_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "INV-LIMIT-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "amount_just_below_approval_limit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "vendor_onboarded_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "INV-CLEAR-008",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_invoice_match_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "vendor_callback_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "INV-LOWRISK-009",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "invoice_amount_usd",
+     "op": "lt",
+     "value": 500
+    },
+    {
+     "attr": "vendor_fraud_model_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "INV-GEO-010",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-01-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "vendor_bank_country_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "vendor_bank_change_days_ago",
+     "op": "le",
+     "value": 30
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "duplicate_invoice_match_found",
+   "sources": [
+    "AP_Ledger",
+    "Vendor_Master_Archive",
+    "Legacy_ERP_Invoice_Store"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "procurement and invoice fraud"
+}

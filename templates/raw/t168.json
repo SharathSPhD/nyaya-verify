@@ -1,0 +1,341 @@
+{
+ "name": "t168_remote_check_deposit_fraud_triage_v168",
+ "theme": "Triage of alerts on remotely deposited paper checks (mobile and scanner), combining image forensics, duplicate-presentment checks, payer-bank callbacks and post-deposit fund movement to decide whether to hold and reject the deposit or release it.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "deposit_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "mobile",
+    "atm",
+    "branch",
+    "remote_scan"
+   ],
+   "pramana": "pratyaksha",
+   "source": "deposit_capture_platform"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "check_amount",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "deposit_capture_platform"
+  },
+  {
+   "name": "micr_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "check_image_analyzer"
+  },
+  {
+   "name": "image_tamper_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "image_forensics_model"
+  },
+  {
+   "name": "duplicate_presentment_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "duplicate_check_registry"
+  },
+  {
+   "name": "payer_bank_confirmation",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "confirmed",
+    "not_confirmed",
+    "unreachable",
+    "not_requested"
+   ],
+   "pramana": "shabda",
+   "source": "payer_bank_callback_log"
+  },
+  {
+   "name": "customer_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "anumana",
+   "source": "customer_risk_scoring"
+  },
+  {
+   "name": "deposits_last_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "amount_vs_peer_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "funds_withdrawn_pct_24h",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "payee_name_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ocr_name_matcher"
+  },
+  {
+   "name": "new_device_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  }
+ ],
+ "predicate": {
+  "name": "deposit_fraud_suspicion",
+  "values": [
+   "fraudulent_deposit",
+   "legitimate_deposit"
+  ],
+  "decisions": {
+   "fraudulent_deposit": "place_hold_reject_deposit_and_file_internal_fraud_case",
+   "legitimate_deposit": "release_funds_and_close_alert"
+  },
+  "escalate": "refer_to_fraud_investigator_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "FRD-DUP-PRESENT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "fraudulent_deposit",
+   "conditions": [
+    {
+     "attr": "duplicate_presentment_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "check_amount",
+     "op": "gt",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "FRD-DUP-PRESENT",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "fraudulent_deposit",
+   "conditions": [
+    {
+     "attr": "duplicate_presentment_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "FRD-ALTERED-IMAGE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "fraudulent_deposit",
+   "conditions": [
+    {
+     "attr": "image_tamper_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "micr_mismatch",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "FRD-NEWACCT-DRAIN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "fraudulent_deposit",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "lt",
+     "value": 60
+    },
+    {
+     "attr": "funds_withdrawn_pct_24h",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "amount_vs_peer_median_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "LEG-PAYER-BANK-CONFIRMED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "legitimate_deposit",
+   "conditions": [
+    {
+     "attr": "payer_bank_confirmation",
+     "op": "eq",
+     "value": "confirmed"
+    },
+    {
+     "attr": "duplicate_presentment_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "image_tamper_score",
+     "op": "lt",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "FRD-REMOTE-VELOCITY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "fraudulent_deposit",
+   "conditions": [
+    {
+     "attr": "deposit_channel",
+     "op": "in",
+     "value": [
+      "mobile",
+      "remote_scan"
+     ]
+    },
+    {
+     "attr": "deposits_last_7d",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "new_device_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "LEG-SEASONED-CUSTOMER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "legitimate_deposit",
+   "conditions": [
+    {
+     "attr": "customer_risk_tier",
+     "op": "eq",
+     "value": "low"
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 1095
+    },
+    {
+     "attr": "payee_name_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "duplicate_presentment_found",
+   "sources": [
+    "duplicate_check_registry",
+    "image_hash_database",
+    "consortium_negative_file"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "check deposit fraud"
+}

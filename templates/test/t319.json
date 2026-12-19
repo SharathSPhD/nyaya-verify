@@ -1,0 +1,322 @@
+{
+ "name": "t319_synthetic_id_onboarding_thin_file_graph_policy_v319",
+ "theme": "Flags new-account applications that show synthetic identity traits such as thin or piggybacked credit files, mismatched SSN issuance, shared contact points across applicants, and tampered documents, while clearing well-evidenced in-branch applicants.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "ssn_issuance_lag_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 80.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ssa_verification_service"
+  },
+  {
+   "name": "credit_file_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_api"
+  },
+  {
+   "name": "synthetic_identity_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fraud_ml_platform"
+  },
+  {
+   "name": "shared_contact_applicants_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "identity_graph_db"
+  },
+  {
+   "name": "device_emulator_detected",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_intelligence_sdk"
+  },
+  {
+   "name": "document_authenticity_result",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "authentic",
+    "tampered",
+    "unreadable",
+    "not_submitted"
+   ],
+   "pramana": "shabda",
+   "source": "idv_vendor"
+  },
+  {
+   "name": "onboarding_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "mobile_app",
+    "web",
+    "broker_api"
+   ],
+   "pramana": "pratyaksha",
+   "source": "onboarding_platform"
+  },
+  {
+   "name": "authorized_user_tradeline_only",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_api"
+  },
+  {
+   "name": "peer_velocity_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "cohort_analytics"
+  },
+  {
+   "name": "adverse_identity_hit_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_fraud_db"
+  }
+ ],
+ "predicate": {
+  "name": "synthetic_identity_suspicion",
+  "values": [
+   "suspected_synthetic",
+   "not_synthetic"
+  ],
+  "decisions": {
+   "suspected_synthetic": "hold_account_opening_and_open_synthetic_id_case",
+   "not_synthetic": "approve_standard_onboarding"
+  },
+  "escalate": "route_to_senior_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "SYN-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "synthetic_identity_model_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "lt",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "SYN-01",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "synthetic_identity_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "lt",
+     "value": 18
+    },
+    {
+     "attr": "shared_contact_applicants_30d",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "SYN-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "document_authenticity_result",
+     "op": "eq",
+     "value": "tampered"
+    },
+    {
+     "attr": "device_emulator_detected",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SYN-03",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspected_synthetic",
+   "conditions": [
+    {
+     "attr": "ssn_issuance_lag_years",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "authorized_user_tradeline_only",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_velocity_ratio",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "SYN-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "not_synthetic",
+   "conditions": [
+    {
+     "attr": "authorized_user_tradeline_only",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "ssn_issuance_lag_years",
+     "op": "lt",
+     "value": 3
+    },
+    {
+     "attr": "peer_velocity_ratio",
+     "op": "lt",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "SYN-05",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "not_synthetic",
+   "conditions": [
+    {
+     "attr": "document_authenticity_result",
+     "op": "eq",
+     "value": "authentic"
+    },
+    {
+     "attr": "credit_file_age_months",
+     "op": "ge",
+     "value": 12
+    },
+    {
+     "attr": "synthetic_identity_model_score",
+     "op": "lt",
+     "value": 0.9
+    }
+   ]
+  },
+  {
+   "id": "SYN-06",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "not_synthetic",
+   "conditions": [
+    {
+     "attr": "onboarding_channel",
+     "op": "eq",
+     "value": "branch"
+    },
+    {
+     "attr": "document_authenticity_result",
+     "op": "eq",
+     "value": "authentic"
+    },
+    {
+     "attr": "device_emulator_detected",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "adverse_identity_hit_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_identity_hit_found",
+   "sources": [
+    "consortium_fraud_db",
+    "internal_case_history",
+    "address_history_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "synthetic identity onboarding fraud"
+}

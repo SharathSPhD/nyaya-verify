@@ -1,0 +1,321 @@
+{
+ "name": "t069_invoice_payment_release_integrity_69",
+ "theme": "Triage of accounts-payable invoices for procurement and invoice fraud, covering fictitious vendors, duplicate billing, bank-detail swaps and approver conflicts of interest before payment release.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "bank_change_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_vendor_master_audit_log"
+  },
+  {
+   "name": "po_variance_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ERP_three_way_match"
+  },
+  {
+   "name": "vendor_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "goods",
+    "professional_services",
+    "construction",
+    "logistics",
+    "software_licensing"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ERP_vendor_master"
+  },
+  {
+   "name": "duplicate_invoice_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "AP_duplicate_detection_model"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "third_party_vendor_screening_provider"
+  },
+  {
+   "name": "approver_vendor_link",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "HR_vendor_address_and_account_matching"
+  },
+  {
+   "name": "goods_receipt_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "WMS_receiving_and_service_acceptance_records"
+  },
+  {
+   "name": "unit_price_vs_peer_median_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "procurement_peer_price_benchmark"
+  }
+ ],
+ "predicate": {
+  "name": "invoice_fraud_suspicion",
+  "values": [
+   "suspicious",
+   "legitimate"
+  ],
+  "decisions": {
+   "suspicious": "hold_payment_and_refer_to_fraud_investigations",
+   "legitimate": "release_payment_in_normal_cycle"
+  },
+  "escalate": "route_to_procurement_integrity_committee"
+ },
+ "rules": [
+  {
+   "id": "AP-CONFLICT-NO-RECEIPT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "approver_vendor_link",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "goods_receipt_confirmed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "AP-NEAR-DUPLICATE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_invoice_score",
+     "op": "ge",
+     "value": 0.95
+    }
+   ]
+  },
+  {
+   "id": "AP-CLEAN-THREE-WAY-MATCH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-06-15",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "goods_receipt_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "po_variance_pct",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "AP-BANK-CHANGE-RECENT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "bank_change_age_days",
+     "op": "le",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "AP-BANK-CHANGE-RECENT",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "bank_change_age_days",
+     "op": "le",
+     "value": 14
+    },
+    {
+     "attr": "goods_receipt_confirmed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "AP-SERVICES-NO-ACCEPTANCE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "vendor_category",
+     "op": "in",
+     "value": [
+      "professional_services",
+      "software_licensing"
+     ]
+    },
+    {
+     "attr": "goods_receipt_confirmed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "AP-CONSTRUCTION-OVERRUN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "vendor_category",
+     "op": "eq",
+     "value": "construction"
+    },
+    {
+     "attr": "po_variance_pct",
+     "op": "gt",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "AP-PRICE-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "unit_price_vs_peer_median_pct",
+     "op": "gt",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "AP-LOGISTICS-IN-TOLERANCE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "vendor_category",
+     "op": "eq",
+     "value": "logistics"
+    },
+    {
+     "attr": "po_variance_pct",
+     "op": "le",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "AP-PRICE-IN-LINE-NO-LINK",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "unit_price_vs_peer_median_pct",
+     "op": "le",
+     "value": 5
+    },
+    {
+     "attr": "approver_vendor_link",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "third_party_adverse_media_db",
+    "government_debarment_registry",
+    "corporate_registry_filings"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 10,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "procurement and invoice fraud"
+}

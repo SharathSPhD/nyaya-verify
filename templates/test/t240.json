@@ -1,0 +1,275 @@
+{
+ "name": "t240_sar_narrative_eligibility_cash_structuring_v240",
+ "theme": "Decide whether an alerted account has enough corroborated evidence to proceed to SAR narrative drafting, or whether documented legitimacy and clean screening should close it out.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "structuring_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "txn_behavior_model"
+  },
+  {
+   "name": "cash_deposits_30d_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "counterparty_jurisdiction_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "sanctioned"
+   ],
+   "pramana": "shabda",
+   "source": "external_jurisdiction_risk_feed"
+  },
+  {
+   "name": "customer_segment",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail",
+    "small_business",
+    "money_services_business",
+    "nonprofit"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_master"
+  },
+  {
+   "name": "verified_source_of_funds_docs",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_management_system"
+  },
+  {
+   "name": "peer_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "prior_sar_count_24m",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  }
+ ],
+ "predicate": {
+  "name": "sar_narrative_eligibility",
+  "values": [
+   "eligible_for_sar_narrative",
+   "not_eligible"
+  ],
+  "decisions": {
+   "eligible_for_sar_narrative": "assign_to_investigator_for_sar_narrative_drafting",
+   "not_eligible": "close_alert_with_documented_rationale"
+  },
+  "escalate": "route_to_bsa_officer_review"
+ },
+ "rules": [
+  {
+   "id": "R-NEG-CLEARED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_eligible",
+   "conditions": [
+    {
+     "attr": "verified_source_of_funds_docs",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "counterparty_jurisdiction_risk",
+     "op": "ne",
+     "value": "sanctioned"
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-POS-SANCTIONED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "eligible_for_sar_narrative",
+   "conditions": [
+    {
+     "attr": "counterparty_jurisdiction_risk",
+     "op": "eq",
+     "value": "sanctioned"
+    },
+    {
+     "attr": "cash_deposits_30d_count",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "R-POS-STRUCT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "eligible_for_sar_narrative",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "cash_deposits_30d_count",
+     "op": "ge",
+     "value": 8
+    }
+   ]
+  },
+  {
+   "id": "R-POS-STRUCT",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "eligible_for_sar_narrative",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "cash_deposits_30d_count",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "customer_segment",
+     "op": "in",
+     "value": [
+      "retail",
+      "small_business",
+      "money_services_business"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-NEG-DOCS-PEER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_eligible",
+   "conditions": [
+    {
+     "attr": "verified_source_of_funds_docs",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "lt",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "R-POS-PEER-REPEAT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "eligible_for_sar_narrative",
+   "conditions": [
+    {
+     "attr": "peer_deviation_ratio",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "prior_sar_count_24m",
+     "op": "ge",
+     "value": 1
+    },
+    {
+     "attr": "customer_segment",
+     "op": "in",
+     "value": [
+      "small_business",
+      "money_services_business"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "adverse_media_vendor",
+    "internal_case_db",
+    "sanctions_screening_log"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "SAR narrative eligibility review"
+}

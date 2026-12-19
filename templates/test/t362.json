@@ -1,0 +1,312 @@
+{
+ "name": "t362_tbml_documentary_trade_alert_review_362",
+ "theme": "Triage of trade-finance alerts for trade-based money laundering, using price, shipment, documentary and counterparty signals to decide on a suspicion referral or closure.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "invoice_price_deviation_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "TradePriceBenchmarkService"
+  },
+  {
+   "name": "shipment_container_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PortCustomsFeed"
+  },
+  {
+   "name": "high_risk_transshipment",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "VesselRoutingTracker"
+  },
+  {
+   "name": "counterparty_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 20000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CorporateRegistryExtract"
+  },
+  {
+   "name": "lc_amendment_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TradeFinanceCore"
+  },
+  {
+   "name": "goods_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "electronics",
+    "textiles",
+    "precious_metals",
+    "agri_commodities",
+    "machinery",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "TradeFinanceCore"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "MediaScreeningHub"
+  },
+  {
+   "name": "inspector_certificate_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ThirdPartyInspectionPortal"
+  },
+  {
+   "name": "tbml_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "TBMLScoringModel"
+  },
+  {
+   "name": "customer_tenure_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CustomerMasterData"
+  },
+  {
+   "name": "peer_volume_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerGroupAnalytics"
+  }
+ ],
+ "predicate": {
+  "name": "tbml_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Open TBML case and prepare suspicious activity report referral",
+   "not_suspicious": "Close alert with documented rationale"
+  },
+  "escalate": "Escalate to senior trade-finance financial crime analyst for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "TBML-R01-VERIFIED-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "inspector_certificate_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "tbml_model_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "TBML-R02-CONTAINER-ROUTE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "shipment_container_mismatch",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "high_risk_transshipment",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "TBML-R03-ESTABLISHED-CLEAN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "customer_tenure_years",
+     "op": "ge",
+     "value": 10
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "TBML-R04-PRICE-HIGHVALUE-GOODS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "invoice_price_deviation_pct",
+     "op": "ge",
+     "value": 35
+    },
+    {
+     "attr": "goods_category",
+     "op": "in",
+     "value": [
+      "electronics",
+      "precious_metals"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "TBML-R05-LC-AMENDMENTS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "lc_amendment_count",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "TBML-R06-NEW-SHELL-VOLUME",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "counterparty_age_days",
+     "op": "lt",
+     "value": 90
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "gt",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "TBML-R07-IN-LINE-PRICING",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "invoice_price_deviation_pct",
+     "op": "le",
+     "value": 10
+    },
+    {
+     "attr": "peer_volume_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "TBML-R08-HIGH-MODEL-SCORE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "tbml_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "MediaScreeningHub",
+    "InternalCaseDatabase",
+    "TradePressArchive"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "trade-based money laundering review"
+}

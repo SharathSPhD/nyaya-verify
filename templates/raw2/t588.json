@@ -1,0 +1,369 @@
+{
+ "name": "t588_payroll_card_misuse_policy_588",
+ "theme": "Detecting misuse of prepaid payroll and payout cards, such as mule-style cash-out, multi-employer loading, and shared-device clusters, while protecting legitimate wage earners.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "card_program",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "payroll_card",
+    "gig_payout_card",
+    "corporate_expense_card"
+   ],
+   "pramana": "pratyaksha",
+   "source": "card_issuing_platform"
+  },
+  {
+   "name": "dominant_channel_30d",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "pos",
+    "atm",
+    "ecom",
+    "wallet_transfer"
+   ],
+   "pramana": "pratyaksha",
+   "source": "card_transaction_ledger"
+  },
+  {
+   "name": "employer_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "shabda",
+   "source": "employer_kyb_vendor"
+  },
+  {
+   "name": "atm_cashout_pct_48h",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_transaction_ledger"
+  },
+  {
+   "name": "distinct_atms_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "atm_switch_logs"
+  },
+  {
+   "name": "unrelated_employer_loads_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "funding_source_registry"
+  },
+  {
+   "name": "employment_confirmed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "employer_hr_attestation"
+  },
+  {
+   "name": "misuse_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "card_misuse_ml_service"
+  },
+  {
+   "name": "shared_device_cluster_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_graph_db"
+  },
+  {
+   "name": "employer_complaint_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "employer_complaint_inbox"
+  }
+ ],
+ "predicate": {
+  "name": "card_misuse_assessment",
+  "values": [
+   "suspected_misuse",
+   "no_misuse"
+  ],
+  "decisions": {
+   "suspected_misuse": "freeze_card_and_file_internal_alert",
+   "no_misuse": "close_alert_no_action"
+  },
+  "escalate": "refer_to_senior_payments_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "PCM-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspected_misuse",
+   "conditions": [
+    {
+     "attr": "atm_cashout_pct_48h",
+     "op": "ge",
+     "value": 85
+    },
+    {
+     "attr": "distinct_atms_24h",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "PCM-001",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspected_misuse",
+   "conditions": [
+    {
+     "attr": "atm_cashout_pct_48h",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "distinct_atms_24h",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "dominant_channel_30d",
+     "op": "eq",
+     "value": "atm"
+    }
+   ]
+  },
+  {
+   "id": "PCM-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_misuse",
+   "conditions": [
+    {
+     "attr": "unrelated_employer_loads_30d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "misuse_model_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "PCM-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "no_misuse",
+   "conditions": [
+    {
+     "attr": "employment_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "employer_risk_tier",
+     "op": "eq",
+     "value": "low"
+    },
+    {
+     "attr": "card_program",
+     "op": "eq",
+     "value": "payroll_card"
+    }
+   ]
+  },
+  {
+   "id": "PCM-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-06-15",
+   "effective_to": null,
+   "conclusion": "no_misuse",
+   "conditions": [
+    {
+     "attr": "card_program",
+     "op": "eq",
+     "value": "corporate_expense_card"
+    },
+    {
+     "attr": "employment_confirmed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "misuse_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "PCM-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_misuse",
+   "conditions": [
+    {
+     "attr": "shared_device_cluster_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dominant_channel_30d",
+     "op": "eq",
+     "value": "wallet_transfer"
+    }
+   ]
+  },
+  {
+   "id": "PCM-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "no_misuse",
+   "conditions": [
+    {
+     "attr": "dominant_channel_30d",
+     "op": "eq",
+     "value": "pos"
+    },
+    {
+     "attr": "atm_cashout_pct_48h",
+     "op": "lt",
+     "value": 20
+    }
+   ]
+  },
+  {
+   "id": "PCM-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-01-10",
+   "effective_to": null,
+   "conclusion": "suspected_misuse",
+   "conditions": [
+    {
+     "attr": "employer_risk_tier",
+     "op": "eq",
+     "value": "high"
+    },
+    {
+     "attr": "employer_complaint_on_file",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PCM-008",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_misuse",
+   "conditions": [
+    {
+     "attr": "atm_cashout_pct_48h",
+     "op": "ge",
+     "value": 95
+    },
+    {
+     "attr": "distinct_atms_24h",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "card_program",
+     "op": "in",
+     "value": [
+      "payroll_card",
+      "gig_payout_card"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "shared_device_cluster_hit",
+   "sources": [
+    "device_graph_db",
+    "fraud_consortium_feed"
+   ],
+   "min_variants": 2,
+   "window_days": 60
+  },
+  {
+   "attr": "employer_complaint_on_file",
+   "sources": [
+    "employer_complaint_inbox",
+    "case_management_system",
+    "regulator_referral_log"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "payroll card misuse"
+}

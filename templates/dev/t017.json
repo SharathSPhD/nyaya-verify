@@ -1,0 +1,369 @@
+{
+ "name": "t017_claims_integrity_triage_siu_v17",
+ "theme": "Triage of outpatient and ancillary provider claims for billing fraud such as upcoding, unbundling, duplicate billing, phantom services and billing by excluded providers.",
+ "subject_kind": "claim",
+ "attributes": [
+  {
+   "name": "upcoding_ratio_vs_peers",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmark_engine"
+  },
+  {
+   "name": "level5_visit_share",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_warehouse"
+  },
+  {
+   "name": "claims_per_provider_day",
+   "type": "int",
+   "min": 0.0,
+   "max": 400.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_warehouse"
+  },
+  {
+   "name": "duplicate_claim_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "adjudication_engine"
+  },
+  {
+   "name": "patient_not_eligible",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "eligibility_270_271_service"
+  },
+  {
+   "name": "exclusion_list_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "exclusion_screening_service"
+  },
+  {
+   "name": "provider_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "physician",
+    "dme_supplier",
+    "lab",
+    "home_health",
+    "ambulance"
+   ],
+   "pramana": "pratyaksha",
+   "source": "provider_enrollment_registry"
+  },
+  {
+   "name": "prior_auth_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "approved",
+    "not_required",
+    "missing",
+    "denied"
+   ],
+   "pramana": "pratyaksha",
+   "source": "utilization_management_system"
+  },
+  {
+   "name": "billed_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_warehouse"
+  },
+  {
+   "name": "anomaly_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fwa_anomaly_model"
+  },
+  {
+   "name": "beneficiary_complaint_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "member_services_complaint_log"
+  },
+  {
+   "name": "services_after_death_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "vital_records_match"
+  },
+  {
+   "name": "medical_record_support_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "medical_record_review_portal"
+  },
+  {
+   "name": "unbundling_code_pairs",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ncci_edit_engine"
+  }
+ ],
+ "predicate": {
+  "name": "billing_fraud_suspicion",
+  "values": [
+   "fraud_suspected",
+   "billing_legitimate"
+  ],
+  "decisions": {
+   "fraud_suspected": "suspend payment and refer claim to Special Investigations Unit",
+   "billing_legitimate": "release claim for payment through standard adjudication"
+  },
+  "escalate": "route to senior SIU investigator and compliance officer for manual review"
+ },
+ "rules": [
+  {
+   "id": "CLR-RECORD-VERIFIED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "billing_legitimate",
+   "conditions": [
+    {
+     "attr": "medical_record_support_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "exclusion_list_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "services_after_death_flag",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "FRD-EXCLUDED-PROVIDER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2019-06-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "exclusion_list_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "FRD-SERVICE-AFTER-DEATH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2020-01-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "services_after_death_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "FRD-DUPLICATE-BILLING",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "billed_amount_usd",
+     "op": "ge",
+     "value": 5000
+    }
+   ]
+  },
+  {
+   "id": "FRD-DUPLICATE-BILLING",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "billed_amount_usd",
+     "op": "ge",
+     "value": 2500
+    },
+    {
+     "attr": "provider_type",
+     "op": "in",
+     "value": [
+      "dme_supplier",
+      "lab",
+      "home_health"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "IND-UPCODING-PATTERN",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "upcoding_ratio_vs_peers",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "level5_visit_share",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "beneficiary_complaint_count_90d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "IND-UNBUNDLING-VOLUME",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "unbundling_code_pairs",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "anomaly_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "claims_per_provider_day",
+     "op": "ge",
+     "value": 100
+    }
+   ]
+  },
+  {
+   "id": "CLR-LOW-RISK-AUTHORIZED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "billing_legitimate",
+   "conditions": [
+    {
+     "attr": "anomaly_model_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "prior_auth_status",
+     "op": "eq",
+     "value": "approved"
+    },
+    {
+     "attr": "patient_not_eligible",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "exclusion_list_hit",
+   "sources": [
+    "OIG_LEIE",
+    "SAM_gov",
+    "State_Medicaid_Exclusions"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "healthcare billing fraud"
+}

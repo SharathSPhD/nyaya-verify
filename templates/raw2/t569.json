@@ -1,0 +1,344 @@
+{
+ "name": "t569_mixer_exposure_review_policy_569",
+ "theme": "Triage of blockchain-analytics alerts for customer wallets and deposits with indirect or direct exposure to cryptocurrency mixers or tumblers.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "mixer_exposure_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ChainAnalytics_RiskEngine"
+  },
+  {
+   "name": "direct_mixer_hops",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ChainAnalytics_GraphTrace"
+  },
+  {
+   "name": "mixer_volume_usd_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CryptoLedger_Core"
+  },
+  {
+   "name": "wallet_attribution_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "exchange_hosted",
+    "self_custody_known",
+    "self_custody_unknown",
+    "darknet_linked"
+   ],
+   "pramana": "shabda",
+   "source": "ThirdParty_AttributionVendor"
+  },
+  {
+   "name": "sanctioned_mixer_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OFAC_SDN_AddressScreening"
+  },
+  {
+   "name": "customer_kyc_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_Platform"
+  },
+  {
+   "name": "source_of_funds_doc_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Document_Review_Portal"
+  },
+  {
+   "name": "peer_mixer_usage_zscore",
+   "type": "float",
+   "min": -3.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerGroup_Analytics"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMedia_Screening"
+  }
+ ],
+ "predicate": {
+  "name": "mixer_risk",
+  "values": [
+   "high_risk",
+   "low_risk"
+  ],
+  "decisions": {
+   "high_risk": "Open enhanced due diligence case, restrict withdrawals and prepare SAR referral",
+   "low_risk": "Close alert with documented rationale and continue standard monitoring"
+  },
+  "escalate": "Route to senior financial crimes analyst for manual adjudication"
+ },
+ "rules": [
+  {
+   "id": "MIX-SANC-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "sanctioned_mixer_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "direct_mixer_hops",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "MIX-SOF-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "source_of_funds_doc_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "customer_kyc_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "MIX-EXP-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "mixer_exposure_pct",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "mixer_volume_usd_30d",
+     "op": "ge",
+     "value": 50000
+    }
+   ]
+  },
+  {
+   "id": "MIX-DUST-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "mixer_volume_usd_30d",
+     "op": "lt",
+     "value": 1000
+    },
+    {
+     "attr": "mixer_exposure_pct",
+     "op": "lt",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "MIX-PEER-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "peer_mixer_usage_zscore",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "MIX-DARK-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-05-10",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "wallet_attribution_tier",
+     "op": "eq",
+     "value": "darknet_linked"
+    }
+   ]
+  },
+  {
+   "id": "MIX-FAR-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-08-01",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "mixer_exposure_pct",
+     "op": "lt",
+     "value": 5
+    },
+    {
+     "attr": "direct_mixer_hops",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "MIX-NEAR-08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "direct_mixer_hops",
+     "op": "le",
+     "value": 3
+    },
+    {
+     "attr": "mixer_exposure_pct",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "MIX-KNOWN-09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-01-20",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "wallet_attribution_tier",
+     "op": "in",
+     "value": [
+      "exchange_hosted",
+      "self_custody_known"
+     ]
+    },
+    {
+     "attr": "customer_kyc_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MIX-CLEAR-10",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "low_risk",
+   "conditions": [
+    {
+     "attr": "wallet_attribution_tier",
+     "op": "eq",
+     "value": "exchange_hosted"
+    },
+    {
+     "attr": "sanctioned_mixer_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "mixer_volume_usd_30d",
+     "op": "lt",
+     "value": 10000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "world_check",
+    "internal_case_db",
+    "news_aggregator"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 10,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "crypto mixer exposure review"
+}

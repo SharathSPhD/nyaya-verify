@@ -1,0 +1,342 @@
+{
+ "name": "t307_corporate_counterparty_sanctions_screening_307",
+ "theme": "Alert disposition for sanctions screening of corporate counterparties, combining list-match evidence, ownership look-through, and a verified-delisting override.",
+ "subject_kind": "counterparty",
+ "attributes": [
+  {
+   "name": "name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fuzzy_name_matcher"
+  },
+  {
+   "name": "exact_list_entity_id_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_list_engine"
+  },
+  {
+   "name": "ownership_pct_sanctioned_holder",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "corporate_registry_extracts"
+  },
+  {
+   "name": "jurisdiction_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "country_risk_model"
+  },
+  {
+   "name": "adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "media_screening_vendor"
+  },
+  {
+   "name": "verified_delisting_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_document_store"
+  },
+  {
+   "name": "counterparty_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyb_onboarding_system"
+  },
+  {
+   "name": "peer_cluster_similarity",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  }
+ ],
+ "predicate": {
+  "name": "sanctions_exposure",
+  "values": [
+   "sanctions_hit",
+   "cleared"
+  ],
+  "decisions": {
+   "sanctions_hit": "Freeze the relationship, block pending transactions, and file a sanctions report",
+   "cleared": "Close the alert as a false positive and release held transactions"
+  },
+  "escalate": "Route to the sanctions compliance officer for manual review"
+ },
+ "rules": [
+  {
+   "id": "SAN-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2019-06-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "sanctions_hit",
+   "conditions": [
+    {
+     "attr": "exact_list_entity_id_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SAN-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "sanctions_hit",
+   "conditions": [
+    {
+     "attr": "exact_list_entity_id_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "verified_delisting_on_file",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SAN-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-02-15",
+   "effective_to": null,
+   "conclusion": "sanctions_hit",
+   "conditions": [
+    {
+     "attr": "ownership_pct_sanctioned_holder",
+     "op": "ge",
+     "value": 50
+    },
+    {
+     "attr": "verified_delisting_on_file",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SAN-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "sanctions_hit",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 85
+    },
+    {
+     "attr": "jurisdiction_risk_score",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "SAN-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "sanctions_hit",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SAN-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "counterparty_age_months",
+     "op": "ge",
+     "value": 120
+    },
+    {
+     "attr": "jurisdiction_risk_score",
+     "op": "lt",
+     "value": 40
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 96
+    }
+   ]
+  },
+  {
+   "id": "SAN-006",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "verified_delisting_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "exact_list_entity_id_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "ownership_pct_sanctioned_holder",
+     "op": "lt",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "SAN-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2020-03-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 60
+    },
+    {
+     "attr": "exact_list_entity_id_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SAN-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "sanctions_hit",
+   "conditions": [
+    {
+     "attr": "peer_cluster_similarity",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "SAN-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "counterparty_age_months",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 80
+    },
+    {
+     "attr": "peer_cluster_similarity",
+     "op": "lt",
+     "value": 0.4
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_found",
+   "sources": [
+    "world_check",
+    "dow_jones_factiva",
+    "internal_news_archive"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 10,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "sanctions screening of corporate counterparties"
+}

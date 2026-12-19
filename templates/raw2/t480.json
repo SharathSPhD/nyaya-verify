@@ -1,0 +1,352 @@
+{
+ "name": "t480_bribery_corruption_payment_review_480",
+ "theme": "Review of outbound third-party payments for bribery and corruption risk, weighing PEP exposure, intermediary use, country risk and due diligence currency.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "payee_pep_linked",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PEP_Screening_System"
+  },
+  {
+   "name": "recipient_country_cpi_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "TI_CPI_Feed"
+  },
+  {
+   "name": "payment_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "AP_Ledger"
+  },
+  {
+   "name": "payment_purpose_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "consulting_fee",
+    "facilitation",
+    "gifts_hospitality",
+    "charitable_donation",
+    "logistics",
+    "license_permit",
+    "routine_supplier"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ERP_Payment_Request"
+  },
+  {
+   "name": "intermediary_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "none",
+    "agent",
+    "distributor",
+    "lobbyist",
+    "jv_partner"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Third_Party_Register"
+  },
+  {
+   "name": "due_diligence_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "completed_current",
+    "expired",
+    "not_performed"
+   ],
+   "pramana": "pratyaksha",
+   "source": "TPDD_Case_Manager"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse_Media_Aggregator"
+  },
+  {
+   "name": "peer_median_amount_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Spend_Analytics_Peer_Benchmark"
+  },
+  {
+   "name": "anomaly_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ABC_Anomaly_Model_v3"
+  }
+ ],
+ "predicate": {
+  "name": "bribery_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "Hold payment and open anti-corruption investigation referral",
+   "not_suspicious": "Release payment and close alert"
+  },
+  "escalate": "Route to senior anti-corruption compliance officer for manual review"
+ },
+ "rules": [
+  {
+   "id": "ABC-SUS-PEP-PURPOSE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "payee_pep_linked",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "payment_purpose_category",
+     "op": "in",
+     "value": [
+      "facilitation",
+      "license_permit"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ABC-CLR-DILIGENCED-SMALL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "due_diligence_status",
+     "op": "eq",
+     "value": "completed_current"
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "lt",
+     "value": 5000
+    },
+    {
+     "attr": "intermediary_type",
+     "op": "eq",
+     "value": "none"
+    }
+   ]
+  },
+  {
+   "id": "ABC-SUS-ADVERSE-AGENT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "intermediary_type",
+     "op": "in",
+     "value": [
+      "agent",
+      "lobbyist"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ABC-CLR-ROUTINE-LOWRISK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2020-01-10",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "payment_purpose_category",
+     "op": "eq",
+     "value": "routine_supplier"
+    },
+    {
+     "attr": "recipient_country_cpi_score",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "anomaly_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "ABC-IND-HIGHRISK-COUNTRY-OVERPRICED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "recipient_country_cpi_score",
+     "op": "lt",
+     "value": 40
+    },
+    {
+     "attr": "peer_median_amount_ratio",
+     "op": "gt",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "ABC-IND-GIFTS-LARGE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2019-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "payment_purpose_category",
+     "op": "eq",
+     "value": "gifts_hospitality"
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "gt",
+     "value": 500
+    }
+   ]
+  },
+  {
+   "id": "ABC-IND-ANOMALY-HIGH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "anomaly_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "ABC-IND-STALE-DD-LARGE-INTERMEDIARY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "due_diligence_status",
+     "op": "in",
+     "value": [
+      "expired",
+      "not_performed"
+     ]
+    },
+    {
+     "attr": "payment_amount_usd",
+     "op": "ge",
+     "value": 250000
+    },
+    {
+     "attr": "intermediary_type",
+     "op": "ne",
+     "value": "none"
+    }
+   ]
+  },
+  {
+   "id": "ABC-IND-PEER-ALIGNED-DILIGENCED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-07-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "peer_median_amount_ratio",
+     "op": "le",
+     "value": 1.2
+    },
+    {
+     "attr": "due_diligence_status",
+     "op": "eq",
+     "value": "completed_current"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "Adverse_Media_Aggregator",
+    "WorldCheck_Enhanced",
+    "Local_Court_Records"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "bribery and corruption payment review"
+}

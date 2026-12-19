@@ -1,0 +1,312 @@
+{
+ "name": "t006_correspondent_respondent_bank_relationship_risk_v6",
+ "theme": "Periodic due diligence on foreign respondent banks to decide whether a correspondent clearing relationship should be exited or kept and renewed.",
+ "subject_kind": "respondent_bank_relationship",
+ "attributes": [
+  {
+   "name": "shell_bank_indicator",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_Entity_Registry"
+  },
+  {
+   "name": "fatf_listed_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CountryRiskDB"
+  },
+  {
+   "name": "nested_relationship_depth",
+   "type": "int",
+   "min": 0.0,
+   "max": 5.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "RespondentDDQuestionnaire"
+  },
+  {
+   "name": "payable_through_accounts_offered",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "RespondentDDQuestionnaire"
+  },
+  {
+   "name": "questionnaire_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "DocumentManagementSystem"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMediaScreeningService"
+  },
+  {
+   "name": "enforcement_action_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "RegulatorEnforcementDB"
+  },
+  {
+   "name": "aml_audit_passed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "IndependentAuditReportRepository"
+  },
+  {
+   "name": "respondent_ml_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "CounterpartyRiskModel"
+  },
+  {
+   "name": "volume_deviation_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerGroupAnalytics"
+  },
+  {
+   "name": "high_risk_corridor_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PaymentsClearingLedger"
+  },
+  {
+   "name": "monthly_usd_clearing_volume_m",
+   "type": "float",
+   "min": 0.0,
+   "max": 5000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PaymentsClearingLedger"
+  },
+  {
+   "name": "jurisdiction_cpi_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "TransparencyIntl_CPI_Feed"
+  }
+ ],
+ "predicate": {
+  "name": "relationship_risk",
+  "values": [
+   "unacceptable_risk",
+   "acceptable_risk"
+  ],
+  "decisions": {
+   "unacceptable_risk": "Restrict activity and start relationship exit via the correspondent banking committee",
+   "acceptable_risk": "Renew relationship at standard review cycle"
+  },
+  "escalate": "Refer to Correspondent Banking Risk Committee for manual enhanced due diligence"
+ },
+ "rules": [
+  {
+   "id": "CBDD-SHELL-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2019-03-01",
+   "effective_to": null,
+   "conclusion": "unacceptable_risk",
+   "conditions": [
+    {
+     "attr": "shell_bank_indicator",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CBDD-FATF-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "unacceptable_risk",
+   "conditions": [
+    {
+     "attr": "fatf_listed_jurisdiction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "nested_relationship_depth",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "CBDD-FATF-02",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "unacceptable_risk",
+   "conditions": [
+    {
+     "attr": "fatf_listed_jurisdiction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "nested_relationship_depth",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "CBDD-CLEAN-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "aml_audit_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "respondent_ml_risk_score",
+     "op": "le",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "CBDD-PTA-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "unacceptable_risk",
+   "conditions": [
+    {
+     "attr": "payable_through_accounts_offered",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "questionnaire_age_months",
+     "op": "gt",
+     "value": 24
+    }
+   ]
+  },
+  {
+   "id": "CBDD-PEERDEV-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "unacceptable_risk",
+   "conditions": [
+    {
+     "attr": "volume_deviation_vs_peer_ratio",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "high_risk_corridor_share_pct",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "CBDD-TRANSP-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "jurisdiction_cpi_score",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "questionnaire_age_months",
+     "op": "le",
+     "value": 12
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "AdverseMediaScreeningService",
+    "NewsScreeningVendor"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  },
+  {
+   "attr": "enforcement_action_found",
+   "sources": [
+    "RegulatorEnforcementDB",
+    "SanctionsListsDB"
+   ],
+   "min_variants": 2,
+   "window_days": 1825
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "correspondent banking due diligence"
+}

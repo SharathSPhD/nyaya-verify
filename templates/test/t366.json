@@ -1,0 +1,375 @@
+{
+ "name": "t366_cnp_fraud_authorisation_policy_366",
+ "theme": "Authorisation decisioning for card-not-present e-commerce transactions, balancing 3DS and issuer confirmation against velocity and geolocation red flags.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "cvv_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "auth_gateway"
+  },
+  {
+   "name": "three_ds_authenticated",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "3ds_directory_server"
+  },
+  {
+   "name": "device_previously_seen",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_db"
+  },
+  {
+   "name": "ip_country_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "geo_ip_service"
+  },
+  {
+   "name": "txn_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "auth_gateway"
+  },
+  {
+   "name": "card_age_days_on_file",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_vault"
+  },
+  {
+   "name": "attempts_last_hour",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "velocity_engine"
+  },
+  {
+   "name": "ml_fraud_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "realtime_fraud_model"
+  },
+  {
+   "name": "issuer_confirmed_cardholder",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "issuer_callback_api"
+  },
+  {
+   "name": "card_on_stolen_list",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "consortium_hotlist"
+  },
+  {
+   "name": "prior_chargeback_on_card",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "chargeback_ledger"
+  },
+  {
+   "name": "amount_vs_peer_median_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_spend_benchmark"
+  }
+ ],
+ "predicate": {
+  "name": "transaction_legitimacy",
+  "values": [
+   "legitimate",
+   "fraudulent"
+  ],
+  "decisions": {
+   "legitimate": "approve_authorisation",
+   "fraudulent": "decline_authorisation"
+  },
+  "escalate": "route_to_fraud_analyst_queue"
+ },
+ "rules": [
+  {
+   "id": "FRD-HOTLIST-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-10",
+   "effective_to": null,
+   "conclusion": "fraudulent",
+   "conditions": [
+    {
+     "attr": "card_on_stolen_list",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "LEG-3DS-ISSUER-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "three_ds_authenticated",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "issuer_confirmed_cardholder",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "txn_amount_usd",
+     "op": "le",
+     "value": 2000
+    }
+   ]
+  },
+  {
+   "id": "FRD-VELOCITY-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "fraudulent",
+   "conditions": [
+    {
+     "attr": "attempts_last_hour",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "ml_fraud_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "ip_country_mismatch",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "LEG-DEVICE-HISTORY-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-03-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "device_previously_seen",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cvv_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ml_fraud_score",
+     "op": "le",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "LEG-DEVICE-HISTORY-003",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "device_previously_seen",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cvv_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ml_fraud_score",
+     "op": "le",
+     "value": 0.3
+    },
+    {
+     "attr": "prior_chargeback_on_card",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "IND-NEWCARD-HIGHAMT-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-15",
+   "effective_to": null,
+   "conclusion": "fraudulent",
+   "conditions": [
+    {
+     "attr": "card_age_days_on_file",
+     "op": "lt",
+     "value": 14
+    },
+    {
+     "attr": "txn_amount_usd",
+     "op": "ge",
+     "value": 1500
+    }
+   ]
+  },
+  {
+   "id": "IND-PEER-OUTLIER-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-02-15",
+   "effective_to": null,
+   "conclusion": "fraudulent",
+   "conditions": [
+    {
+     "attr": "amount_vs_peer_median_ratio",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "device_previously_seen",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "IND-CVV-GEO-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "fraudulent",
+   "conditions": [
+    {
+     "attr": "cvv_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "ip_country_mismatch",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "IND-FAMILIAR-LOWSPEND-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "device_previously_seen",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cvv_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "amount_vs_peer_median_ratio",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "card_on_stolen_list",
+   "sources": [
+    "consortium_hotlist",
+    "issuer_block_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  },
+  {
+   "attr": "prior_chargeback_on_card",
+   "sources": [
+    "chargeback_ledger",
+    "dispute_case_management"
+   ],
+   "min_variants": 1,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "card-not-present fraud authorisation"
+}

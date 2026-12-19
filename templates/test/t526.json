@@ -1,0 +1,398 @@
+{
+ "name": "t526_claim_fraud_triage_siu_referral_526",
+ "theme": "Triage of incoming property and casualty insurance claims to decide whether to refer them to the Special Investigations Unit or fast-clear them.",
+ "subject_kind": "claim",
+ "attributes": [
+  {
+   "name": "claim_amount_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_core"
+  },
+  {
+   "name": "days_since_policy_inception",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "policy_admin"
+  },
+  {
+   "name": "claim_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "auto_collision",
+    "property_water",
+    "theft",
+    "medical",
+    "liability"
+   ],
+   "pramana": "pratyaksha",
+   "source": "claims_core"
+  },
+  {
+   "name": "prior_claims_24m",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_core"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "siu_scoring_engine"
+  },
+  {
+   "name": "repair_estimate_deviation_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 300.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "estimating_platform_peer_benchmark"
+  },
+  {
+   "name": "police_report_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "police_records_portal"
+  },
+  {
+   "name": "photo_metadata_tampered",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "image_forensics_service"
+  },
+  {
+   "name": "claimant_on_watchlist",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "siu_watchlist_db"
+  },
+  {
+   "name": "provider_network_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "provider_risk_registry"
+  },
+  {
+   "name": "late_reporting_hours",
+   "type": "int",
+   "min": 0.0,
+   "max": 720.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "fnol_system"
+  },
+  {
+   "name": "independent_adjuster_confirmed_damage",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "field_adjuster_reports"
+  },
+  {
+   "name": "telematics_confirms_incident",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "telematics_platform"
+  },
+  {
+   "name": "external_fraud_db_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "industry_fraud_databases"
+  }
+ ],
+ "predicate": {
+  "name": "fraud_suspicion",
+  "values": [
+   "fraud_suspected",
+   "fraud_cleared"
+  ],
+  "decisions": {
+   "fraud_suspected": "Refer claim to SIU and hold payment pending investigation",
+   "fraud_cleared": "Release claim to standard adjudication and payment"
+  },
+  "escalate": "Route to senior SIU claims manager for manual review of conflicting evidence"
+ },
+ "rules": [
+  {
+   "id": "R-WATCH-TAMPER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "claimant_on_watchlist",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "photo_metadata_tampered",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-CORROBORATED-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "fraud_cleared",
+   "conditions": [
+    {
+     "attr": "telematics_confirms_incident",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "independent_adjuster_confirmed_damage",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "police_report_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-DBHIT-HIGHSCORE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "external_fraud_db_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "R-LOWVALUE-OVERRIDE-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "fraud_cleared",
+   "conditions": [
+    {
+     "attr": "claim_amount_usd",
+     "op": "le",
+     "value": 750
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.15
+    },
+    {
+     "attr": "prior_claims_24m",
+     "op": "le",
+     "value": 1
+    },
+    {
+     "attr": "provider_network_flag",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "I-EARLY-LARGE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "days_since_policy_inception",
+     "op": "le",
+     "value": 45
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 20000
+    }
+   ]
+  },
+  {
+   "id": "I-INFLATED-PROVIDER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-11-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "repair_estimate_deviation_pct",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "provider_network_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "I-LATE-UNREPORTED-LOSS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "late_reporting_hours",
+     "op": "ge",
+     "value": 168
+    },
+    {
+     "attr": "police_report_verified",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "claim_type",
+     "op": "in",
+     "value": [
+      "theft",
+      "property_water"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "I-CLEAN-HISTORY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-05-01",
+   "effective_to": null,
+   "conclusion": "fraud_cleared",
+   "conditions": [
+    {
+     "attr": "external_fraud_db_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "prior_claims_24m",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "I-PROMPT-TELEMATICS-SMALL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "fraud_cleared",
+   "conditions": [
+    {
+     "attr": "telematics_confirms_incident",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "late_reporting_hours",
+     "op": "le",
+     "value": 24
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "le",
+     "value": 5000
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "external_fraud_db_match",
+   "sources": [
+    "ISO_ClaimSearch",
+    "NICB_ForeWARN"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "insurance claim fraud triage"
+}

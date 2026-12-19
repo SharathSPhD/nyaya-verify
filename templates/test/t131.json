@@ -1,0 +1,259 @@
+{
+ "name": "t131_chargeback_friendly_fraud_review_p131",
+ "theme": "Triage of card-not-present chargebacks to decide whether to contest as friendly fraud or accept as a legitimate dispute, using delivery proof, device history, dispute behaviour and account-takeover evidence.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "prior_disputes_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "dispute_ledger"
+  },
+  {
+   "name": "delivery_confirmed_signed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "carrier_tracking"
+  },
+  {
+   "name": "device_match_prior_orders",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_db"
+  },
+  {
+   "name": "dispute_to_order_ratio_12m",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "risk_scoring_engine"
+  },
+  {
+   "name": "days_since_purchase",
+   "type": "int",
+   "min": 0.0,
+   "max": 540.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "order_management"
+  },
+  {
+   "name": "cardholder_claims_unrecognized",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "issuer_dispute_file"
+  },
+  {
+   "name": "merchant_peer_chargeback_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "merchant_benchmarking"
+  },
+  {
+   "name": "account_takeover_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "identity_security_events"
+  }
+ ],
+ "predicate": {
+  "name": "dispute_validity",
+  "values": [
+   "friendly_fraud",
+   "legitimate_dispute"
+  ],
+  "decisions": {
+   "friendly_fraud": "contest_chargeback_with_representment",
+   "legitimate_dispute": "accept_chargeback_and_refund"
+  },
+  "escalate": "route_to_senior_disputes_analyst"
+ },
+ "rules": [
+  {
+   "id": "FF-SIGNED-DELIVERY-KNOWN-DEVICE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-03-01",
+   "effective_to": "2024-12-31",
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "delivery_confirmed_signed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "device_match_prior_orders",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "FF-SIGNED-DELIVERY-KNOWN-DEVICE",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-01-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "device_match_prior_orders",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_disputes_90d",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "LEG-ACCOUNT-TAKEOVER-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "account_takeover_flag",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "FF-SERIAL-DISPUTER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "prior_disputes_90d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "dispute_to_order_ratio_12m",
+     "op": "ge",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "LEG-UNRECOGNIZED-NEW-DEVICE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "cardholder_claims_unrecognized",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "device_match_prior_orders",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "FF-LATE-ELEVATED-RATIO",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-04-10",
+   "effective_to": null,
+   "conclusion": "friendly_fraud",
+   "conditions": [
+    {
+     "attr": "dispute_to_order_ratio_12m",
+     "op": "ge",
+     "value": 0.3
+    },
+    {
+     "attr": "days_since_purchase",
+     "op": "ge",
+     "value": 75
+    }
+   ]
+  },
+  {
+   "id": "LEG-OUTLIER-MERCHANT-NO-PROOF",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-04-10",
+   "effective_to": null,
+   "conclusion": "legitimate_dispute",
+   "conditions": [
+    {
+     "attr": "merchant_peer_chargeback_percentile",
+     "op": "ge",
+     "value": 95
+    },
+    {
+     "attr": "delivery_confirmed_signed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "account_takeover_flag",
+   "sources": [
+    "login_anomaly_db",
+    "credential_breach_feed",
+    "device_fingerprint_db"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "chargeback and friendly-fraud review"
+}

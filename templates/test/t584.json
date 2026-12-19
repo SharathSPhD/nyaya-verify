@@ -1,0 +1,382 @@
+{
+ "name": "t584_real_estate_purchase_aml_review_584",
+ "theme": "Anti-money-laundering review of residential and commercial real-estate purchases, covering ownership opacity, funding structure, and pricing anomalies.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "buyer_is_pep",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PEP_Screening_System"
+  },
+  {
+   "name": "sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Sanctions_Watchlist_Engine"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse_Media_Aggregator"
+  },
+  {
+   "name": "cash_portion_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Escrow_Ledger"
+  },
+  {
+   "name": "purchase_price_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 100000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Closing_Disclosure_Record"
+  },
+  {
+   "name": "price_deviation_pct",
+   "type": "float",
+   "min": -100.0,
+   "max": 300.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Comparable_Sales_Valuation"
+  },
+  {
+   "name": "ownership_layers",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Corporate_Registry_Documents"
+  },
+  {
+   "name": "funds_origin_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Source_of_Funds_Dossier"
+  },
+  {
+   "name": "buyer_jurisdiction_risk",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "secrecy"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Country_Risk_Table"
+  },
+  {
+   "name": "third_party_payer_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payment_Origination_Log"
+  },
+  {
+   "name": "model_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Property_AML_Risk_Model"
+  },
+  {
+   "name": "days_since_prior_sale",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Land_Registry_Feed"
+  },
+  {
+   "name": "buyer_is_regulated_entity",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Regulator_Licence_Register"
+  },
+  {
+   "name": "licensed_bank_mortgage_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Mortgage_Origination_System"
+  }
+ ],
+ "predicate": {
+  "name": "aml_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_internal_SAR_referral_and_hold_closing",
+   "not_suspicious": "clear_review_and_release_closing"
+  },
+  "escalate": "escalate_to_MLRO_manual_review"
+ },
+ "rules": [
+  {
+   "id": "REA-SANC-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "REA-REGENT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_is_regulated_entity",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "buyer_is_pep",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "REA-LAYER-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "ownership_layers",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "funds_origin_documented",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "REA-MORT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "licensed_bank_mortgage_share_pct",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "cash_portion_pct",
+     "op": "le",
+     "value": 20
+    },
+    {
+     "attr": "buyer_jurisdiction_risk",
+     "op": "eq",
+     "value": "low"
+    }
+   ]
+  },
+  {
+   "id": "REA-PEP-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_is_pep",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "purchase_price_usd",
+     "op": "ge",
+     "value": 1500000
+    }
+   ]
+  },
+  {
+   "id": "REA-CASH-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_jurisdiction_risk",
+     "op": "in",
+     "value": [
+      "high",
+      "secrecy"
+     ]
+    },
+    {
+     "attr": "cash_portion_pct",
+     "op": "ge",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "REA-FLIP-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "days_since_prior_sale",
+     "op": "le",
+     "value": 90
+    },
+    {
+     "attr": "price_deviation_pct",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "REA-MODEL-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "model_risk_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "third_party_payer_count",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "REA-LOWRISK-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "model_risk_score",
+     "op": "le",
+     "value": 0.2
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "Adverse_Media_Aggregator",
+    "Local_News_Archive",
+    "Court_Records_DB"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  },
+  {
+   "attr": "sanctions_screen_hit",
+   "sources": [
+    "Sanctions_Watchlist_Engine",
+    "Internal_Blocklist"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "real-estate purchase AML review"
+}

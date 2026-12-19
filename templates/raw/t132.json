@@ -1,0 +1,315 @@
+{
+ "name": "t132_elder_exploitation_alert_triage_v132",
+ "theme": "Triage of alerts for suspected financial exploitation of older account holders, combining payment behaviour, cognitive-risk signals, branch testimony and trusted-contact confirmation.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 110.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "cash_withdrawal_ratio_30d",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "behavior_baseline_engine"
+  },
+  {
+   "name": "new_payee_count_14d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "wire_to_new_beneficiary_amount",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wire_gateway"
+  },
+  {
+   "name": "cognitive_decline_risk_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "vulnerable_customer_model"
+  },
+  {
+   "name": "teller_concern_note_filed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "branch_incident_log"
+  },
+  {
+   "name": "trusted_contact_confirmed_txn",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "trusted_contact_callback_records"
+  },
+  {
+   "name": "prior_exploitation_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_system"
+  },
+  {
+   "name": "transaction_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "atm",
+    "online_banking",
+    "wire_desk",
+    "card_present"
+   ],
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  }
+ ],
+ "predicate": {
+  "name": "exploitation_suspicion",
+  "values": [
+   "suspected_exploitation",
+   "no_exploitation_concern"
+  ],
+  "decisions": {
+   "suspected_exploitation": "place_temporary_hold_and_refer_to_elder_protection_team",
+   "no_exploitation_concern": "close_alert_with_documented_rationale"
+  },
+  "escalate": "route_to_senior_fraud_analyst_review"
+ },
+ "rules": [
+  {
+   "id": "EFE-CLR-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "trusted_contact_confirmed_txn",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "teller_concern_note_filed",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "cognitive_decline_risk_score",
+     "op": "lt",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "EFE-WIRE-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-15",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 65
+    },
+    {
+     "attr": "wire_to_new_beneficiary_amount",
+     "op": "ge",
+     "value": 25000
+    },
+    {
+     "attr": "new_payee_count_14d",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "EFE-WIRE-001",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 65
+    },
+    {
+     "attr": "wire_to_new_beneficiary_amount",
+     "op": "ge",
+     "value": 7500
+    },
+    {
+     "attr": "transaction_channel",
+     "op": "in",
+     "value": [
+      "wire_desk",
+      "online_banking"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EFE-PAYEE-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "new_payee_count_14d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 75
+    },
+    {
+     "attr": "cognitive_decline_risk_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "EFE-LOW-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-05-01",
+   "effective_to": null,
+   "conclusion": "no_exploitation_concern",
+   "conditions": [
+    {
+     "attr": "prior_exploitation_report_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "new_payee_count_14d",
+     "op": "le",
+     "value": 1
+    },
+    {
+     "attr": "cash_withdrawal_ratio_30d",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "EFE-CASH-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 70
+    },
+    {
+     "attr": "cash_withdrawal_ratio_30d",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "transaction_channel",
+     "op": "in",
+     "value": [
+      "branch",
+      "atm"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EFE-TELL-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspected_exploitation",
+   "conditions": [
+    {
+     "attr": "teller_concern_note_filed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cognitive_decline_risk_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_exploitation_report_found",
+   "sources": [
+    "case_management_system",
+    "sar_archive",
+    "adult_protective_services_referral_log"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "elder financial exploitation alerts"
+}

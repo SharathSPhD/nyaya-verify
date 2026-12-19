@@ -1,0 +1,322 @@
+{
+ "name": "t165_mule_account_pass_through_triage_v165",
+ "theme": "Triage of retail account alerts for money-mule behaviour, where rapid pass-through of funds from many unrelated senders is weighed against account maturity, model score and third-party intelligence.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "inbound_outbound_ratio_24h",
+   "type": "float",
+   "min": 0.0,
+   "max": 5.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "distinct_senders_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_hub"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "customer_information_file"
+  },
+  {
+   "name": "mule_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fincrime_ml_scoring"
+  },
+  {
+   "name": "peer_cash_out_deviation",
+   "type": "float",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "kyc_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "digital_self_onboard",
+    "agent_assisted",
+    "third_party_referral"
+   ],
+   "pramana": "pratyaksha",
+   "source": "onboarding_system"
+  },
+  {
+   "name": "consortium_mule_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "interbank_mule_consortium_db"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "media_screening_vendor"
+  }
+ ],
+ "predicate": {
+  "name": "mule_likelihood",
+  "values": [
+   "mule_suspected",
+   "not_mule"
+  ],
+  "decisions": {
+   "mule_suspected": "restrict_outbound_payments_and_open_str_referral",
+   "not_mule": "close_alert_no_action"
+  },
+  "escalate": "route_to_senior_fincrime_analyst"
+ },
+ "rules": [
+  {
+   "id": "MULE-R1-CONSORTIUM-CONFIRMED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "consortium_mule_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "mule_model_score",
+     "op": "ge",
+     "value": 0.5
+    }
+   ]
+  },
+  {
+   "id": "MULE-R2-RAPID-PASSTHROUGH-NEW-ACCOUNT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-09-15",
+   "effective_to": null,
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "distinct_senders_7d",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "inbound_outbound_ratio_24h",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "account_age_days",
+     "op": "le",
+     "value": 60
+    },
+    {
+     "attr": "mule_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  },
+  {
+   "id": "MULE-R3-FANIN-PEER-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-09-15",
+   "effective_to": null,
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "distinct_senders_7d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "inbound_outbound_ratio_24h",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "peer_cash_out_deviation",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "MULE-R4-LOW-SCORE-SEASONED-ACCOUNT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "mule_model_score",
+     "op": "lt",
+     "value": 0.3
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 365
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "MULE-R5-REMOTE-ONBOARD-BURST",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "mule_suspected",
+   "conditions": [
+    {
+     "attr": "kyc_channel",
+     "op": "in",
+     "value": [
+      "digital_self_onboard",
+      "third_party_referral"
+     ]
+    },
+    {
+     "attr": "account_age_days",
+     "op": "le",
+     "value": 45
+    },
+    {
+     "attr": "distinct_senders_7d",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "MULE-R6-CLEAN-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "consortium_mule_flag",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "mule_model_score",
+     "op": "lt",
+     "value": 0.15
+    },
+    {
+     "attr": "distinct_senders_7d",
+     "op": "le",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "MULE-R7-BRANCH-LONGSTANDING-NORMAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "not_mule",
+   "conditions": [
+    {
+     "attr": "kyc_channel",
+     "op": "eq",
+     "value": "branch"
+    },
+    {
+     "attr": "account_age_days",
+     "op": "ge",
+     "value": 1095
+    },
+    {
+     "attr": "peer_cash_out_deviation",
+     "op": "lt",
+     "value": 2.0
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_mule_flag",
+   "sources": [
+    "interbank_mule_consortium_db",
+    "internal_fraud_case_db",
+    "fiu_shared_typology_list"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  },
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "media_screening_vendor",
+    "sanctions_pep_screening",
+    "internal_watchlist"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "mule account detection"
+}

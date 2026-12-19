@@ -1,0 +1,271 @@
+{
+ "name": "t388_romance_investment_scam_victim_screen_388",
+ "theme": "Detect customers likely to be victims of romance or investment (pig-butchering) scams from outbound payment behaviour, payee intelligence and customer testimony, and release low-risk cases without friction.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "transfers_to_new_payees_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_ledger"
+  },
+  {
+   "name": "outbound_30d_amount",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking"
+  },
+  {
+   "name": "scam_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "scam_ml_scoring_service"
+  },
+  {
+   "name": "payee_on_scam_registry",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_scam_db"
+  },
+  {
+   "name": "regulator_warning_listed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "regulator_warning_feed"
+  },
+  {
+   "name": "customer_reports_online_only_partner",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "contact_centre_call_notes"
+  },
+  {
+   "name": "payee_verified_family_member",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyc_relationship_records"
+  },
+  {
+   "name": "outbound_vs_peer_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "callback_confirmed_legit_purpose",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "outbound_callback_log"
+  }
+ ],
+ "predicate": {
+  "name": "victim_risk",
+  "values": [
+   "likely_victim",
+   "not_likely_victim"
+  ],
+  "decisions": {
+   "likely_victim": "Place a temporary hold on outbound payments and contact the customer through a verified channel for a scam-awareness conversation",
+   "not_likely_victim": "Release the payments and close the alert with no customer intervention"
+  },
+  "escalate": "Route the case to a senior fraud analyst for manual review before any hold or release"
+ },
+ "rules": [
+  {
+   "id": "R-REGISTRY-HIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "payee_on_scam_registry",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "outbound_30d_amount",
+     "op": "ge",
+     "value": 1000
+    }
+   ]
+  },
+  {
+   "id": "R-FAMILY-LOWSCORE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-01-15",
+   "effective_to": null,
+   "conclusion": "not_likely_victim",
+   "conditions": [
+    {
+     "attr": "payee_verified_family_member",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "scam_model_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "R-CALLBACK-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "not_likely_victim",
+   "conditions": [
+    {
+     "attr": "callback_confirmed_legit_purpose",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "regulator_warning_listed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "R-NEWPAYEE-BURST",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "transfers_to_new_payees_7d",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "R-NEWPAYEE-BURST",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "transfers_to_new_payees_7d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "outbound_vs_peer_ratio",
+     "op": "ge",
+     "value": 4
+    }
+   ]
+  },
+  {
+   "id": "R-ONLINE-PARTNER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "customer_reports_online_only_partner",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "outbound_30d_amount",
+     "op": "ge",
+     "value": 2000
+    }
+   ]
+  },
+  {
+   "id": "R-MODEL-HIGH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "likely_victim",
+   "conditions": [
+    {
+     "attr": "scam_model_score",
+     "op": "ge",
+     "value": 0.8
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "payee_on_scam_registry",
+   "sources": [
+    "consortium_scam_db",
+    "internal_case_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "regulator_warning_listed",
+   "sources": [
+    "fca_warning_list",
+    "esma_warning_list"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "romance and investment scam victim detection"
+}

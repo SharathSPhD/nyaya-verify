@@ -1,0 +1,292 @@
+{
+ "name": "t431_real_estate_purchase_aml_review_431",
+ "theme": "Anti-money-laundering review of residential and commercial real-estate purchases before closing, weighing cash use, PEP exposure, ownership transparency, price anomalies and verified financing.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "cash_portion_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "escrow_ledger"
+  },
+  {
+   "name": "buyer_is_pep",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "kyc_screening_vendor"
+  },
+  {
+   "name": "funds_from_high_risk_jurisdiction",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "wire_transfer_gateway"
+  },
+  {
+   "name": "beneficial_owner_unverified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "corporate_registry_extract"
+  },
+  {
+   "name": "price_to_comparable_median_ratio",
+   "type": "float",
+   "min": 0.2,
+   "max": 4.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "valuation_peer_engine"
+  },
+  {
+   "name": "bank_financed_over_80pct",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "mortgage_origination_system"
+  },
+  {
+   "name": "source_of_funds_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_review_queue"
+  },
+  {
+   "name": "ml_risk_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "txn_risk_model_v5"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "media_screening_service"
+  },
+  {
+   "name": "court_ordered_sale",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "land_registry_feed"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_internal_suspicion_report_and_hold_closing",
+   "not_suspicious": "clear_and_proceed_to_closing"
+  },
+  "escalate": "refer_to_mlro_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "RE-PEP-CASH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "buyer_is_pep",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_portion_pct",
+     "op": "ge",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "RE-BANKFIN-SOF",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "bank_financed_over_80pct",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "source_of_funds_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RE-COURT-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2021-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "court_ordered_sale",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "beneficial_owner_unverified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RE-HRJ-OPAQUE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "funds_from_high_risk_jurisdiction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "beneficial_owner_unverified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RE-HRJ-OPAQUE",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "funds_from_high_risk_jurisdiction",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "beneficial_owner_unverified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_portion_pct",
+     "op": "ge",
+     "value": 15
+    }
+   ]
+  },
+  {
+   "id": "RE-PRICE-DEV",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "price_to_comparable_median_ratio",
+     "op": "ge",
+     "value": 1.35
+    },
+    {
+     "attr": "ml_risk_score",
+     "op": "ge",
+     "value": 65
+    }
+   ]
+  },
+  {
+   "id": "RE-LOWSCORE-DOCS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "ml_risk_score",
+     "op": "le",
+     "value": 20
+    },
+    {
+     "attr": "source_of_funds_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "buyer_is_pep",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "global_watchlist_db",
+    "local_news_archive",
+    "court_records_db"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "real-estate purchase AML review"
+}

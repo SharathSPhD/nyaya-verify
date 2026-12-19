@@ -1,0 +1,314 @@
+{
+ "name": "t231_payroll_card_misuse_cash_out_and_shared_device_policy_v",
+ "theme": "Triage of alerts on employer-funded payroll prepaid cards for signs of misuse such as rapid cash-out, shared-device mule networks, and post-termination loads.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "atm_cash_out_pct_72h",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor_ledger"
+  },
+  {
+   "name": "distinct_atms_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "atm_switch_logs"
+  },
+  {
+   "name": "employer_payroll_deposit_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "employer_payroll_file_confirmation"
+  },
+  {
+   "name": "load_to_drain_minutes",
+   "type": "int",
+   "min": 0.0,
+   "max": 10080.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor_ledger"
+  },
+  {
+   "name": "cardholders_sharing_device",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_fingerprint_service"
+  },
+  {
+   "name": "misuse_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "payroll_card_risk_model"
+  },
+  {
+   "name": "peer_spend_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_group_analytics"
+  },
+  {
+   "name": "employer_reported_termination",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "employer_hr_notice"
+  },
+  {
+   "name": "foreign_pos_txn_count_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_processor_ledger"
+  },
+  {
+   "name": "prior_misuse_record_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management_search"
+  }
+ ],
+ "predicate": {
+  "name": "card_misuse_suspicion",
+  "values": [
+   "suspicious",
+   "legitimate"
+  ],
+  "decisions": {
+   "suspicious": "file_alert_and_freeze_card",
+   "legitimate": "close_alert_no_action"
+  },
+  "escalate": "route_to_senior_payroll_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "PCM-R01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "employer_payroll_deposit_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_misuse_record_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "PCM-R02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cardholders_sharing_device",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "atm_cash_out_pct_72h",
+     "op": "ge",
+     "value": 80
+    }
+   ]
+  },
+  {
+   "id": "PCM-R08",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "employer_reported_termination",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "atm_cash_out_pct_72h",
+     "op": "ge",
+     "value": 50
+    }
+   ]
+  },
+  {
+   "id": "PCM-R03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-09-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "distinct_atms_24h",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "load_to_drain_minutes",
+     "op": "le",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "PCM-R03",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "distinct_atms_24h",
+     "op": "ge",
+     "value": 6
+    },
+    {
+     "attr": "load_to_drain_minutes",
+     "op": "le",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "PCM-R06",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-08-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "misuse_model_score",
+     "op": "lt",
+     "value": 0.15
+    },
+    {
+     "attr": "atm_cash_out_pct_72h",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "PCM-R04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_spend_deviation_ratio",
+     "op": "ge",
+     "value": 4.0
+    }
+   ]
+  },
+  {
+   "id": "PCM-R05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-05-20",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "foreign_pos_txn_count_7d",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "misuse_model_score",
+     "op": "ge",
+     "value": 0.6
+    }
+   ]
+  },
+  {
+   "id": "PCM-R07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-02-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "peer_spend_deviation_ratio",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_misuse_record_found",
+   "sources": [
+    "case_management",
+    "consortium_misuse_db",
+    "employer_complaint_log"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 9,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "payroll card misuse"
+}

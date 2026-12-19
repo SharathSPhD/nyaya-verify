@@ -1,0 +1,338 @@
+{
+ "name": "t356_employee_expense_fraud_triage_356",
+ "theme": "Triage of employee expense reports for fraud using receipt integrity, claim-splitting patterns, pre-approval evidence and peer-spend comparison.",
+ "subject_kind": "expense_claim",
+ "attributes": [
+  {
+   "name": "claim_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "receipt_attached",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "duplicate_receipt_hash_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "receipt_ocr_service"
+  },
+  {
+   "name": "split_claims_same_merchant_7d",
+   "type": "int",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "merchant_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "meals",
+    "travel",
+    "lodging",
+    "office_supplies",
+    "entertainment",
+    "fuel",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "card_program_feed"
+  },
+  {
+   "name": "weekend_or_holiday_spend",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_program_feed"
+  },
+  {
+   "name": "manager_preapproval_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "workflow_approval_log"
+  },
+  {
+   "name": "peer_spend_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmark_engine"
+  },
+  {
+   "name": "ml_anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "expense_anomaly_model"
+  },
+  {
+   "name": "employee_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 480.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "hris"
+  },
+  {
+   "name": "prior_violation_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "hr_case_db"
+  },
+  {
+   "name": "card_network_dispute_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "card_network_notice"
+  },
+  {
+   "name": "vendor_is_related_party",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "conflict_of_interest_declarations"
+  },
+  {
+   "name": "mileage_claim_vs_route_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 5.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "route_validation_service"
+  }
+ ],
+ "predicate": {
+  "name": "expense_fraud_suspicion",
+  "values": [
+   "suspicious",
+   "legitimate"
+  ],
+  "decisions": {
+   "suspicious": "refer_to_internal_investigations",
+   "legitimate": "approve_and_close_alert"
+  },
+  "escalate": "route_to_senior_expense_audit_manager"
+ },
+ "rules": [
+  {
+   "id": "EXP-DUP-RECEIPT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_receipt_hash_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "EXP-SPLIT-BELOW-LIMIT",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "split_claims_same_merchant_7d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "lt",
+     "value": 75
+    },
+    {
+     "attr": "receipt_attached",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EXP-PREAPPROVED-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "manager_preapproval_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "merchant_category",
+     "op": "in",
+     "value": [
+      "travel",
+      "lodging"
+     ]
+    },
+    {
+     "attr": "peer_spend_zscore",
+     "op": "le",
+     "value": 1.0
+    },
+    {
+     "attr": "prior_violation_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EXP-ANOMALY-FLAG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "ml_anomaly_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "employee_tenure_months",
+     "op": "lt",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "EXP-ANOMALY-FLAG",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "ml_anomaly_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "weekend_or_holiday_spend",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "card_network_dispute_flag",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "vendor_is_related_party",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EXP-FUEL-MILEAGE-INFLATION",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "mileage_claim_vs_route_ratio",
+     "op": "ge",
+     "value": 1.4
+    },
+    {
+     "attr": "merchant_category",
+     "op": "eq",
+     "value": "fuel"
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 100
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_violation_found",
+   "sources": [
+    "hr_case_db",
+    "audit_findings_db",
+    "card_program_violation_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "employee expense fraud"
+}

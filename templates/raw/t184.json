@@ -1,0 +1,335 @@
+{
+ "name": "t184_romance_investment_scam_victim_screen_v184",
+ "theme": "Identify retail customers who are likely victims of romance or pig-butchering investment scams from outbound payment behavior, payee intelligence and customer statements.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "scam_cluster_match_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "crypto_analytics_vendor"
+  },
+  {
+   "name": "new_payee_crypto_transfers_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_ledger"
+  },
+  {
+   "name": "outbound_value_vs_baseline_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "behavioral_baseline_engine"
+  },
+  {
+   "name": "customer_age",
+   "type": "int",
+   "min": 18.0,
+   "max": 110.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_crm"
+  },
+  {
+   "name": "victim_self_reported_scam",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "contact_centre_notes"
+  },
+  {
+   "name": "scam_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "scam_victim_ml_model"
+  },
+  {
+   "name": "days_since_first_payee_contact",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "customer_submitted_chat_records"
+  },
+  {
+   "name": "payee_is_verified_regulated_broker",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "regulator_register_lookup"
+  },
+  {
+   "name": "branch_interview_cleared",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "branch_interview_system"
+  }
+ ],
+ "predicate": {
+  "name": "scam_victim_status",
+  "values": [
+   "likely_scam_victim",
+   "no_victim_indication"
+  ],
+  "decisions": {
+   "likely_scam_victim": "Place a payment hold, route to the fraud-victim support team and call the customer within 24 hours",
+   "no_victim_indication": "Close the alert with no customer contact and retain the rationale"
+  },
+  "escalate": "Send to a senior fraud analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "ROM-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "no_victim_indication",
+   "conditions": [
+    {
+     "attr": "payee_is_verified_regulated_broker",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "scam_cluster_match_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "branch_interview_cleared",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ROM-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "likely_scam_victim",
+   "conditions": [
+    {
+     "attr": "victim_self_reported_scam",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "outbound_value_vs_baseline_ratio",
+     "op": "ge",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "id": "ROM-005",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-06-15",
+   "effective_to": null,
+   "conclusion": "no_victim_indication",
+   "conditions": [
+    {
+     "attr": "scam_model_score",
+     "op": "le",
+     "value": 0.15
+    },
+    {
+     "attr": "scam_cluster_match_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "branch_interview_cleared",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ROM-004",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "likely_scam_victim",
+   "conditions": [
+    {
+     "attr": "scam_cluster_match_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "outbound_value_vs_baseline_ratio",
+     "op": "ge",
+     "value": 2.0
+    }
+   ]
+  },
+  {
+   "id": "ROM-003",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "likely_scam_victim",
+   "conditions": [
+    {
+     "attr": "new_payee_crypto_transfers_30d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 65
+    }
+   ]
+  },
+  {
+   "id": "ROM-003",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "likely_scam_victim",
+   "conditions": [
+    {
+     "attr": "new_payee_crypto_transfers_30d",
+     "op": "ge",
+     "value": 2
+    },
+    {
+     "attr": "customer_age",
+     "op": "ge",
+     "value": 60
+    },
+    {
+     "attr": "outbound_value_vs_baseline_ratio",
+     "op": "ge",
+     "value": 2.0
+    }
+   ]
+  },
+  {
+   "id": "ROM-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "likely_scam_victim",
+   "conditions": [
+    {
+     "attr": "scam_model_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "days_since_first_payee_contact",
+     "op": "le",
+     "value": 120
+    }
+   ]
+  },
+  {
+   "id": "ROM-007",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "likely_scam_victim",
+   "conditions": [
+    {
+     "attr": "days_since_first_payee_contact",
+     "op": "le",
+     "value": 60
+    },
+    {
+     "attr": "outbound_value_vs_baseline_ratio",
+     "op": "ge",
+     "value": 4.0
+    }
+   ]
+  },
+  {
+   "id": "ROM-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "no_victim_indication",
+   "conditions": [
+    {
+     "attr": "customer_age",
+     "op": "lt",
+     "value": 45
+    },
+    {
+     "attr": "outbound_value_vs_baseline_ratio",
+     "op": "lt",
+     "value": 2.0
+    },
+    {
+     "attr": "payee_is_verified_regulated_broker",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "scam_cluster_match_found",
+   "sources": [
+    "crypto_analytics_vendor",
+    "fraud_consortium_feed",
+    "internal_case_mgmt"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "romance and investment scam victim detection"
+}

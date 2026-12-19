@@ -1,0 +1,310 @@
+{
+ "name": "t427_insider_trading_pretrade_event_window_surveillance_v427",
+ "theme": "Alert disposition for employee and affiliated-account trading near material non-public events, balancing restricted-list and pre-planned-trade evidence against statistical anomaly signals.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "days_to_material_event",
+   "type": "int",
+   "min": 0.0,
+   "max": 90.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trade_blotter_and_corporate_events_calendar"
+  },
+  {
+   "name": "position_pct_of_avg_daily_volume",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trade_blotter"
+  },
+  {
+   "name": "on_restricted_list",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "compliance_restricted_list_db"
+  },
+  {
+   "name": "preclearance_approved",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "preclearance_workflow"
+  },
+  {
+   "name": "plan_adopted_before_event",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "trading_plan_registry"
+  },
+  {
+   "name": "insider_role",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "director",
+    "executive",
+    "employee",
+    "contractor",
+    "none"
+   ],
+   "pramana": "pratyaksha",
+   "source": "hr_and_insider_list_system"
+  },
+  {
+   "name": "anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "surveillance_ml_model"
+  },
+  {
+   "name": "peer_pnl_zscore",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmarking_engine"
+  },
+  {
+   "name": "whistleblower_tip_received",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "ethics_hotline_case_system"
+  },
+  {
+   "name": "account_relationship",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "self",
+    "spouse_family",
+    "third_party_nominee",
+    "corporate"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_beneficial_ownership_db"
+  },
+  {
+   "name": "comms_keyword_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "communications_surveillance_platform"
+  },
+  {
+   "name": "information_barrier_breach",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "access_control_logs"
+  },
+  {
+   "name": "market_cap_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "large_cap",
+    "mid_cap",
+    "small_cap"
+   ],
+   "pramana": "pratyaksha",
+   "source": "security_master"
+  }
+ ],
+ "predicate": {
+  "name": "insider_trading_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "file_internal_referral_and_freeze_account_pending_review",
+   "not_suspicious": "close_alert_with_documented_rationale"
+  },
+  "escalate": "route_to_compliance_committee_for_manual_adjudication"
+ },
+ "rules": [
+  {
+   "id": "R-PLAN-CLEARED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "plan_adopted_before_event",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "preclearance_approved",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "R-RESTRICTED-WINDOW",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "on_restricted_list",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "days_to_material_event",
+     "op": "le",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "R-LOW-SIGNAL",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "anomaly_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "peer_pnl_zscore",
+     "op": "lt",
+     "value": 1.0
+    }
+   ]
+  },
+  {
+   "id": "R-TIP-PROXY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "whistleblower_tip_received",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_relationship",
+     "op": "in",
+     "value": [
+      "spouse_family",
+      "third_party_nominee"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "R-VOLUME-SPIKE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "position_pct_of_avg_daily_volume",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "days_to_material_event",
+     "op": "le",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "R-VOLUME-SPIKE",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "position_pct_of_avg_daily_volume",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "insider_role",
+     "op": "in",
+     "value": [
+      "director",
+      "executive",
+      "employee"
+     ]
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "comms_keyword_hit",
+   "sources": [
+    "email_archive",
+    "chat_archive",
+    "voice_surveillance"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 6,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "insider trading surveillance"
+}

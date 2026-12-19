@@ -1,0 +1,346 @@
+{
+ "name": "t452_wildlife_trafficking_proceeds_indicators_v452",
+ "theme": "Alert review of accounts showing possible laundering of illegal wildlife-trade proceeds, such as ivory, pangolin scales, rhino horn and exotic live animals, through cash, trade-front and pass-through activity.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "customer_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "individual",
+    "import_export_firm",
+    "curio_or_taxidermy_retailer",
+    "exotic_pet_dealer",
+    "shell_or_holding_company",
+    "nonprofit"
+   ],
+   "pramana": "pratyaksha",
+   "source": "KYC_Core"
+  },
+  {
+   "name": "cash_deposit_total_30d_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 1000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking_Ledger"
+  },
+  {
+   "name": "high_risk_corridor_payment_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TxnMonitoring_Engine"
+  },
+  {
+   "name": "cites_permit_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "CITES_Permit_Registry_Lookup"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "AdverseMedia_Screening"
+  },
+  {
+   "name": "network_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "GraphAnalytics_TraffickingModel"
+  },
+  {
+   "name": "peer_volume_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerCohort_Analytics"
+  },
+  {
+   "name": "freight_forwarder_counterparty_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TxnMonitoring_Engine"
+  },
+  {
+   "name": "declared_goods_match_invoices",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "TradeDocs_Review"
+  },
+  {
+   "name": "rapid_pass_through_within_48h",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "TxnMonitoring_Engine"
+  },
+  {
+   "name": "licensed_wildlife_dealer_status",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "National_Wildlife_Licensing_Registry"
+  },
+  {
+   "name": "account_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CoreBanking_Ledger"
+  }
+ ],
+ "predicate": {
+  "name": "wildlife_proceeds_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "open_case_and_refer_for_SAR_filing_review",
+   "not_suspicious": "close_alert_with_no_further_action"
+  },
+  "escalate": "escalate_to_senior_financial_crime_analyst_for_manual_decision"
+ },
+ "rules": [
+  {
+   "id": "WLD-NEG-LICENSED-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "licensed_wildlife_dealer_status",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cites_permit_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "WLD-POS-PASSTHROUGH-CASH",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "rapid_pass_through_within_48h",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposit_total_30d_usd",
+     "op": "ge",
+     "value": 50000
+    },
+    {
+     "attr": "high_risk_corridor_payment_pct",
+     "op": "ge",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "WLD-NEG-DOCUMENTED-TRADE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "declared_goods_match_invoices",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "account_age_months",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "network_model_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "WLD-IND-NETWORK-PEER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "network_model_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "peer_volume_deviation_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "WLD-IND-FRONT-FORWARDERS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2021-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "customer_type",
+     "op": "in",
+     "value": [
+      "shell_or_holding_company",
+      "exotic_pet_dealer"
+     ]
+    },
+    {
+     "attr": "freight_forwarder_counterparty_count_90d",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "WLD-IND-MEDIA-CORRIDOR",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2020-05-20",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "high_risk_corridor_payment_pct",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "WLD-IND-PERMITTED-PEER-NORMAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cites_permit_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_volume_deviation_ratio",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "WLD-IND-NEW-ACCOUNT-CASH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2019-11-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_deposit_total_30d_usd",
+     "op": "ge",
+     "value": 20000
+    },
+    {
+     "attr": "account_age_months",
+     "op": "lt",
+     "value": 6
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "AdverseMedia_Screening",
+    "Enforcement_Actions_Database",
+    "Wildlife_NGO_Investigations_Feed"
+   ],
+   "min_variants": 3,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "wildlife-trafficking proceeds indicators"
+}

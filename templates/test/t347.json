@@ -1,0 +1,327 @@
+{
+ "name": "t347_loan_stacking_rapid_multi_origination_review_347",
+ "theme": "Detect borrowers who stack several unsecured loans in a short window before bureau tradelines and obligations catch up, while sparing documented debt-consolidation refinancing.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "new_credit_inquiries_14d",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_inquiry_feed"
+  },
+  {
+   "name": "new_loans_opened_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "bureau_tradeline_feed"
+  },
+  {
+   "name": "obligation_understatement_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 5.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "affordability_engine"
+  },
+  {
+   "name": "loan_purpose_declared",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "debt_consolidation",
+    "working_capital",
+    "vehicle",
+    "home_improvement",
+    "education",
+    "unspecified"
+   ],
+   "pramana": "shabda",
+   "source": "loan_application_form"
+  },
+  {
+   "name": "origination_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "broker",
+    "online_direct",
+    "partner_api"
+   ],
+   "pramana": "pratyaksha",
+   "source": "loan_origination_system"
+  },
+  {
+   "name": "employment_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "salaried",
+    "self_employed",
+    "gig",
+    "retired"
+   ],
+   "pramana": "shabda",
+   "source": "employer_verification_document"
+  },
+  {
+   "name": "peer_inquiry_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "stacking_model_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "stacking_risk_model_v3"
+  },
+  {
+   "name": "undisclosed_loan_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "bureau_consortium_search"
+  },
+  {
+   "name": "shared_device_flag",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "device_graph_service"
+  },
+  {
+   "name": "payoff_letter_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "document_verification_queue"
+  }
+ ],
+ "predicate": {
+  "name": "loan_stacking_suspicion",
+  "values": [
+   "stacking_suspected",
+   "stacking_not_suspected"
+  ],
+  "decisions": {
+   "stacking_suspected": "hold_disbursement_and_open_stacking_investigation",
+   "stacking_not_suspected": "release_application_to_standard_underwriting"
+  },
+  "escalate": "route_to_senior_credit_fraud_analyst"
+ },
+ "rules": [
+  {
+   "id": "LS-NEG-OVERRIDE-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "stacking_not_suspected",
+   "conditions": [
+    {
+     "attr": "payoff_letter_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "loan_purpose_declared",
+     "op": "eq",
+     "value": "debt_consolidation"
+    },
+    {
+     "attr": "undisclosed_loan_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "new_loans_opened_30d",
+     "op": "le",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "LS-POS-VELOCITY-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "new_loans_opened_30d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "obligation_understatement_ratio",
+     "op": "ge",
+     "value": 0.5
+    },
+    {
+     "attr": "new_credit_inquiries_14d",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "LS-NEG-TRUSTED-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "stacking_not_suspected",
+   "conditions": [
+    {
+     "attr": "employment_type",
+     "op": "eq",
+     "value": "salaried"
+    },
+    {
+     "attr": "origination_channel",
+     "op": "in",
+     "value": [
+      "branch",
+      "partner_api"
+     ]
+    },
+    {
+     "attr": "stacking_model_score",
+     "op": "le",
+     "value": 150
+    },
+    {
+     "attr": "shared_device_flag",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "LS-POS-INQUIRY-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "new_credit_inquiries_14d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "peer_inquiry_percentile",
+     "op": "ge",
+     "value": 95
+    }
+   ]
+  },
+  {
+   "id": "LS-POS-HIDDEN-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-01-10",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "undisclosed_loan_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "loan_purpose_declared",
+     "op": "in",
+     "value": [
+      "unspecified",
+      "working_capital"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "LS-NEG-QUIET-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-10",
+   "effective_to": null,
+   "conclusion": "stacking_not_suspected",
+   "conditions": [
+    {
+     "attr": "peer_inquiry_percentile",
+     "op": "le",
+     "value": 40
+    },
+    {
+     "attr": "new_loans_opened_30d",
+     "op": "le",
+     "value": 1
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "undisclosed_loan_found",
+   "sources": [
+    "credit_bureau_a",
+    "credit_bureau_b",
+    "consortium_registry"
+   ],
+   "min_variants": 2,
+   "window_days": 30
+  },
+  {
+   "attr": "shared_device_flag",
+   "sources": [
+    "device_graph",
+    "application_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 6,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "loan stacking detection"
+}

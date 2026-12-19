@@ -1,0 +1,325 @@
+{
+ "name": "t556_fintech_program_partner_bank_review_556",
+ "theme": "Partner-bank oversight review of fintech-sponsored program portfolios, deciding whether a program warrants an adverse compliance finding.",
+ "subject_kind": "program",
+ "attributes": [
+  {
+   "name": "program_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "prepaid_card",
+    "bnpl",
+    "wallet",
+    "payroll_card",
+    "marketplace_payout"
+   ],
+   "pramana": "pratyaksha",
+   "source": "program_registry"
+  },
+  {
+   "name": "kyc_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "simplified",
+    "standard",
+    "enhanced"
+   ],
+   "pramana": "pratyaksha",
+   "source": "kyc_platform"
+  },
+  {
+   "name": "sponsor_review_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "current",
+    "overdue",
+    "under_remediation"
+   ],
+   "pramana": "shabda",
+   "source": "partner_bank_attestation_portal"
+  },
+  {
+   "name": "monthly_volume_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_ledger"
+  },
+  {
+   "name": "cross_border_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_gateway"
+  },
+  {
+   "name": "chargeback_ratio_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_network_reports"
+  },
+  {
+   "name": "complaint_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 500.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "complaint_management_system"
+  },
+  {
+   "name": "sar_filed_prior_12m",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "case_management"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "media_screening_vendor"
+  },
+  {
+   "name": "txn_monitoring_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "txn_monitoring_engine"
+  },
+  {
+   "name": "peer_velocity_deviation",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "account_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "program_registry"
+  },
+  {
+   "name": "independent_audit_passed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "third_party_audit_reports"
+  }
+ ],
+ "predicate": {
+  "name": "program_risk_finding",
+  "values": [
+   "adverse_finding",
+   "no_finding"
+  ],
+  "decisions": {
+   "adverse_finding": "Record an adverse finding and notify the partner bank compliance committee",
+   "no_finding": "Close the review item without a finding"
+  },
+  "escalate": "Route to the BSA/AML officer for manual review and a joint decision with the partner bank"
+ },
+ "rules": [
+  {
+   "id": "PBR-DEMINIMIS-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2025-01-15",
+   "effective_to": null,
+   "conclusion": "no_finding",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "monthly_volume_usd",
+     "op": "lt",
+     "value": 25000
+    },
+    {
+     "attr": "peer_velocity_deviation",
+     "op": "lt",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "PBR-CBACK-XBORDER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "adverse_finding",
+   "conditions": [
+    {
+     "attr": "chargeback_ratio_pct",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "cross_border_share_pct",
+     "op": "gt",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "id": "PBR-CONTROLS-STRONG",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "no_finding",
+   "conditions": [
+    {
+     "attr": "independent_audit_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sponsor_review_status",
+     "op": "eq",
+     "value": "current"
+    },
+    {
+     "attr": "kyc_tier",
+     "op": "eq",
+     "value": "enhanced"
+    }
+   ]
+  },
+  {
+   "id": "PBR-MODEL-PEER-SAR",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "adverse_finding",
+   "conditions": [
+    {
+     "attr": "txn_monitoring_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "peer_velocity_deviation",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "sar_filed_prior_12m",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "PBR-COMPLAINT-SPIKE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "adverse_finding",
+   "conditions": [
+    {
+     "attr": "complaint_count_90d",
+     "op": "ge",
+     "value": 25
+    },
+    {
+     "attr": "program_type",
+     "op": "in",
+     "value": [
+      "bnpl",
+      "prepaid_card"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "PBR-MATURE-QUIET",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "no_finding",
+   "conditions": [
+    {
+     "attr": "account_age_days",
+     "op": "gt",
+     "value": 730
+    },
+    {
+     "attr": "complaint_count_90d",
+     "op": "lt",
+     "value": 5
+    },
+    {
+     "attr": "txn_monitoring_model_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "media_screening_vendor",
+    "sanctions_watchlist_db",
+    "court_records_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "fintech partner-bank program review"
+}

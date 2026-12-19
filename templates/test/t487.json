@@ -1,0 +1,364 @@
+{
+ "name": "t487_merchant_onboarding_high_risk_policy_487",
+ "theme": "Onboarding risk decisioning for high-risk merchants (e.g. card-not-present, high-chargeback verticals) at an acquirer, combining KYB evidence, scheme termination data, and peer comparison.",
+ "subject_kind": "merchant",
+ "attributes": [
+  {
+   "name": "mcc_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high",
+    "prohibited_adjacent"
+   ],
+   "pramana": "pratyaksha",
+   "source": "mcc_registry"
+  },
+  {
+   "name": "ownership_transparency",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "fully_verified",
+    "partially_verified",
+    "opaque"
+   ],
+   "pramana": "shabda",
+   "source": "kyb_provider"
+  },
+  {
+   "name": "terminated_merchant_list_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "card_scheme_match_database"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "screening_hub"
+  },
+  {
+   "name": "projected_monthly_volume_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "merchant_application_form"
+  },
+  {
+   "name": "peer_chargeback_ratio_multiple",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "portfolio_peer_benchmarking"
+  },
+  {
+   "name": "years_in_operation",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "business_registry_extract"
+  },
+  {
+   "name": "license_verified_with_regulator",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "regulator_license_lookup"
+  },
+  {
+   "name": "website_domain_age_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 9000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "domain_whois_service"
+  },
+  {
+   "name": "beneficial_owner_pep",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "pep_screening_service"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "merchant_fraud_model_v4"
+  },
+  {
+   "name": "refund_policy_documented",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "merchant_document_upload"
+  },
+  {
+   "name": "sanctions_screen_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_engine"
+  },
+  {
+   "name": "avg_ticket_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 10000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "merchant_application_form"
+  }
+ ],
+ "predicate": {
+  "name": "merchant_onboarding_risk",
+  "values": [
+   "unacceptable_risk",
+   "acceptable_risk"
+  ],
+  "decisions": {
+   "unacceptable_risk": "decline_onboarding",
+   "acceptable_risk": "approve_with_standard_monitoring"
+  },
+  "escalate": "route_to_merchant_risk_committee"
+ },
+ "rules": [
+  {
+   "id": "MRC-001",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "unacceptable_risk",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "MRC-001",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "unacceptable_risk",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "website_domain_age_days",
+     "op": "lt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "MRC-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "unacceptable_risk",
+   "conditions": [
+    {
+     "attr": "terminated_merchant_list_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "projected_monthly_volume_usd",
+     "op": "ge",
+     "value": 50000
+    }
+   ]
+  },
+  {
+   "id": "MRC-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "license_verified_with_regulator",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "years_in_operation",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "refund_policy_documented",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MRC-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-06-15",
+   "effective_to": null,
+   "conclusion": "unacceptable_risk",
+   "conditions": [
+    {
+     "attr": "mcc_risk_tier",
+     "op": "in",
+     "value": [
+      "high",
+      "prohibited_adjacent"
+     ]
+    },
+    {
+     "attr": "peer_chargeback_ratio_multiple",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  },
+  {
+   "id": "MRC-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "unacceptable_risk",
+   "conditions": [
+    {
+     "attr": "beneficial_owner_pep",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ownership_transparency",
+     "op": "in",
+     "value": [
+      "partially_verified",
+      "opaque"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "MRC-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.2
+    },
+    {
+     "attr": "avg_ticket_usd",
+     "op": "lt",
+     "value": 150
+    }
+   ]
+  },
+  {
+   "id": "MRC-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "ownership_transparency",
+     "op": "eq",
+     "value": "fully_verified"
+    },
+    {
+     "attr": "sanctions_screen_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "terminated_merchant_list_match",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "news_screening_db",
+    "litigation_db",
+    "regulatory_enforcement_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 8,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "merchant onboarding risk (high-risk merchants)"
+}

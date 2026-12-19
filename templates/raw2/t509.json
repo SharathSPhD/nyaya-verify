@@ -1,0 +1,344 @@
+{
+ "name": "t509_employee_expense_claim_fraud_review_509",
+ "theme": "Triage of employee expense reimbursement claims for fabricated, duplicated, or collusive spending, balancing receipt and card-feed verification against duplicate and vendor red flags.",
+ "subject_kind": "expense_claim",
+ "attributes": [
+  {
+   "name": "claim_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExpenseManagementSystem"
+  },
+  {
+   "name": "expense_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "meals",
+    "travel",
+    "lodging",
+    "gifts",
+    "client_entertainment",
+    "office_supplies"
+   ],
+   "pramana": "pratyaksha",
+   "source": "ExpenseManagementSystem"
+  },
+  {
+   "name": "employee_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "anumana",
+   "source": "InsiderRiskScoringModel"
+  },
+  {
+   "name": "approval_path",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "self_approved",
+    "manager_only",
+    "manager_and_finance"
+   ],
+   "pramana": "pratyaksha",
+   "source": "WorkflowApprovalLog"
+  },
+  {
+   "name": "duplicate_claim_match_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ExpenseDuplicateDetector"
+  },
+  {
+   "name": "vendor_watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "VendorMasterScreening"
+  },
+  {
+   "name": "receipt_matches_card_feed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "CorporateCardFeedReconciler"
+  },
+  {
+   "name": "peer_spend_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "PeerGroupAnalytics"
+  }
+ ],
+ "predicate": {
+  "name": "expense_fraud_suspicion",
+  "values": [
+   "fraud_suspected",
+   "legitimate"
+  ],
+  "decisions": {
+   "fraud_suspected": "Hold reimbursement and open an expense fraud investigation",
+   "legitimate": "Release reimbursement to the employee"
+  },
+  "escalate": "Route to Internal Audit senior reviewer for manual determination"
+ },
+ "rules": [
+  {
+   "id": "EXP-DUP-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_match_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 200
+    }
+   ]
+  },
+  {
+   "id": "EXP-VER-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "receipt_matches_card_feed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "approval_path",
+     "op": "eq",
+     "value": "manager_and_finance"
+    },
+    {
+     "attr": "vendor_watchlist_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "employee_risk_tier",
+     "op": "in",
+     "value": [
+      "low",
+      "medium"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EXP-MIN-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "legitimate",
+   "conditions": [
+    {
+     "attr": "claim_amount_usd",
+     "op": "lt",
+     "value": 25
+    },
+    {
+     "attr": "receipt_matches_card_feed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "vendor_watchlist_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EXP-VND-04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "vendor_watchlist_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "expense_category",
+     "op": "in",
+     "value": [
+      "gifts",
+      "client_entertainment"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EXP-MEAL-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "expense_category",
+     "op": "eq",
+     "value": "meals"
+    },
+    {
+     "attr": "peer_spend_ratio",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "receipt_matches_card_feed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "EXP-SELF-06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "approval_path",
+     "op": "eq",
+     "value": "self_approved"
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 1000
+    },
+    {
+     "attr": "employee_risk_tier",
+     "op": "eq",
+     "value": "high"
+    }
+   ]
+  },
+  {
+   "id": "EXP-LODG-07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "expense_category",
+     "op": "eq",
+     "value": "lodging"
+    },
+    {
+     "attr": "peer_spend_ratio",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "EXP-LODG-07",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "fraud_suspected",
+   "conditions": [
+    {
+     "attr": "expense_category",
+     "op": "eq",
+     "value": "lodging"
+    },
+    {
+     "attr": "peer_spend_ratio",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "ge",
+     "value": 500
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "duplicate_claim_match_found",
+   "sources": [
+    "expense_db",
+    "card_feed_db"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  },
+  {
+   "attr": "vendor_watchlist_hit",
+   "sources": [
+    "vendor_master",
+    "sanctions_screening"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 8,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 2,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "employee expense fraud"
+}

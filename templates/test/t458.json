@@ -1,0 +1,385 @@
+{
+ "name": "t458_employee_expense_fraud_review_458",
+ "theme": "Triage of employee expense reimbursement claims for fabricated, duplicated, or inflated spend using receipt evidence, peer comparison, and approval records.",
+ "subject_kind": "expense_claim",
+ "attributes": [
+  {
+   "name": "claim_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 50000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "receipt_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "original_verified",
+    "missing",
+    "altered_suspected",
+    "duplicate_image"
+   ],
+   "pramana": "pratyaksha",
+   "source": "receipt_ocr_service"
+  },
+  {
+   "name": "expense_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "meals",
+    "travel",
+    "lodging",
+    "gifts",
+    "client_entertainment",
+    "other"
+   ],
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  },
+  {
+   "name": "duplicate_claim_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_claims_db"
+  },
+  {
+   "name": "merchant_registry_mismatch",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "merchant_registry"
+  },
+  {
+   "name": "peer_spend_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "cost_center_peer_analytics"
+  },
+  {
+   "name": "anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "expense_anomaly_model"
+  },
+  {
+   "name": "preapproval_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "manager_attestation_workflow"
+  },
+  {
+   "name": "submission_lag_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 365.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "expense_management_system"
+  }
+ ],
+ "predicate": {
+  "name": "expense_fraud_suspicion",
+  "values": [
+   "suspected_fraud",
+   "cleared"
+  ],
+  "decisions": {
+   "suspected_fraud": "hold_reimbursement_and_open_investigation_case",
+   "cleared": "release_reimbursement_and_close_alert"
+  },
+  "escalate": "route_to_senior_investigator_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "EXP-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_match",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "merchant_registry_mismatch",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EXP-002",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "preapproval_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "le",
+     "value": 500
+    },
+    {
+     "attr": "expense_category",
+     "op": "in",
+     "value": [
+      "travel",
+      "lodging"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EXP-003",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "receipt_status",
+     "op": "eq",
+     "value": "original_verified"
+    },
+    {
+     "attr": "duplicate_claim_match",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "anomaly_score",
+     "op": "lt",
+     "value": 0.15
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "le",
+     "value": 150
+    }
+   ]
+  },
+  {
+   "id": "EXP-004",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-06-30",
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "anomaly_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "EXP-004",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-07-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "anomaly_score",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "peer_spend_ratio",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  },
+  {
+   "id": "EXP-005",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "receipt_status",
+     "op": "eq",
+     "value": "altered_suspected"
+    },
+    {
+     "attr": "claim_amount_usd",
+     "op": "gt",
+     "value": 200
+    }
+   ]
+  },
+  {
+   "id": "EXP-006",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "submission_lag_days",
+     "op": "gt",
+     "value": 90
+    },
+    {
+     "attr": "receipt_status",
+     "op": "eq",
+     "value": "missing"
+    }
+   ]
+  },
+  {
+   "id": "EXP-007",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "receipt_status",
+     "op": "in",
+     "value": [
+      "altered_suspected",
+      "duplicate_image"
+     ]
+    },
+    {
+     "attr": "anomaly_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "expense_category",
+     "op": "in",
+     "value": [
+      "gifts",
+      "client_entertainment"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "EXP-008",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "cleared",
+   "conditions": [
+    {
+     "attr": "preapproval_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "peer_spend_ratio",
+     "op": "le",
+     "value": 1.2
+    }
+   ]
+  },
+  {
+   "id": "EXP-009",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "peer_spend_ratio",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "expense_category",
+     "op": "eq",
+     "value": "gifts"
+    },
+    {
+     "attr": "preapproval_on_file",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "duplicate_claim_match",
+   "sources": [
+    "expense_claims_db",
+    "corporate_card_feed_archive"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "merchant_registry_mismatch",
+   "sources": [
+    "merchant_registry",
+    "mcc_reference_db"
+   ],
+   "min_variants": 2,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 10,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "employee expense fraud"
+}
