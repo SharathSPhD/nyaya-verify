@@ -36,6 +36,8 @@ class Runs:
             report = write_release(w, out, require_gate=False)
         except ReleaseRejected as e:  # pragma: no cover
             report = {"accepted": False, "error": str(e)}
+        (self.home / rid).mkdir(parents=True, exist_ok=True)
+        (self.home / rid / "run.json").write_text(json.dumps({"size": size, "seed": seed, "over": over}))
         rec = {"run_id": rid, "world": w, "report": report, "dir": out, "built_s": round(time.time() - t0, 2), "created": time.time()}
         with self.lock:
             self.runs[rid] = rec
@@ -43,6 +45,20 @@ class Runs:
             while len(self.order) > 4:                     # keep memory bounded
                 self.runs.pop(self.order.pop(0), None)
         return rec
+
+    def restore(self, background: bool = True) -> list[str]:
+        """Rebuild runs found under home from their run.json (worlds are deterministic in size, seed and overrides), newest first limited to 4."""
+        found = sorted(((p.stat().st_mtime, p) for p in self.home.glob("run-*/run.json")), key=lambda x: x[0])[-4:]
+        specs = [json.loads(p.read_text()) for _, p in found]
+
+        def go():
+            for sp in specs:
+                self.create(sp["size"], sp["seed"], **sp.get("over", {}))
+        if background:
+            threading.Thread(target=go, daemon=True).start()
+        else:
+            go()
+        return [p.parent.name for _, p in found]
 
     def get(self, rid: str | None) -> dict | None:
         with self.lock:
@@ -151,5 +167,6 @@ def make_handler(runs: Runs, api_key: str | None):
 
 def serve(host="127.0.0.1", port=8800, home: str | None = None, api_key: str | None = None):
     runs = Runs(Path(home or os.environ.get("FINTWIN_HOME", "fintwin-runs")))
+    runs.restore()                                       # worlds survive restarts by deterministic rebuild
     srv = ThreadingHTTPServer((host, port), make_handler(runs, api_key or os.environ.get("FINTWIN_API_KEY")))
     return srv, runs
