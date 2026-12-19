@@ -163,3 +163,13 @@ def test_held_out_variants_are_opt_in_and_labelled(tmp_path):
     assert vs <= {("cycle", "split_hops"), ("rapid_pass_through", "long_dwell")} and vs
     assert all(s["evasion"] in ("medium", "high") for s in w.led.schemes if s.get("variant", "base") != "base")
     assert write_release(w, tmp_path / "v")["accepted"]
+
+
+def test_runs_restore_after_restart(tmp_path):
+    from pathlib import Path
+    from fintwin.api import Runs
+    a = Runs(Path(tmp_path))
+    r = a.create("tiny", 7)
+    b = Runs(Path(tmp_path))
+    assert b.restore(background=False) == [r["run_id"]]
+    assert b.get(r["run_id"])["world"].cfg.seed == 7
