@@ -134,7 +134,7 @@ def make_handler(runs: Runs, api_key: str | None):
                 return self._send(200 if g else 404, g or {"error": "unknown scheme"})
             if p == "/v1/vet":
                 return self._send(200, {k: r["report"].get(k) for k in ("accepted", "integrity", "oracle_agreement", "synthetic_identifier_scan",
-                                                                         "calibration", "rule_baseline_utility", "rule_baseline_by_evasion", "counts", "open_data")})
+                                                                         "calibration", "rule_baseline_utility", "rule_baseline_by_evasion", "counts", "open_data", "ecosystem")})
             if p == "/v1/governance":
                 return self._send(200, {"document": "docs/GOVERNANCE.md", "text": GOV.read_text() if GOV.exists() else ""})
             if p == "/v1/release/manifest":
