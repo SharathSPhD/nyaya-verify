@@ -18,6 +18,7 @@ from .names import _word
 from .refdata import (CLEARING, FX_EUR, HS, INCOTERM_TO_FOB, INCOTERM_W, INSTANT, INSTANT_LIMITS_EUR, PAY_METHOD_W, RTGS, ZERO_DEC, ccy_of)
 
 _L = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+TRADE_TYPOLOGIES = ("trade_over_invoicing", "trade_under_invoicing", "genuine_trade_payment", "phantom_shipment", "multiple_invoicing")
 
 
 def _rng(w, tag):
@@ -272,16 +273,33 @@ def build_payments(w):
                     body, typ, fmt_ = M.build_pacs008(canon, a, b_, f"MSG{idx:09d}{h}", t["ts"]), "pacs.008", "MX"
                 msgs.append({"message_id": f"M{len(msgs) + 1:09d}", "txn_id": t["txn_id"], "type": typ, "format": fmt_, "hop": h, "sender_bic": a, "receiver_bic": b_, "uetr": uetr, "body": body})
             if rail == "SWIFT_COVER" and ca:
-                legacy = False
-                msgs.append({"message_id": f"M{len(msgs) + 1:09d}", "txn_id": t["txn_id"], "type": "MT202COV", "format": "MT", "hop": 9, "sender_bic": sb["bic"], "receiver_bic": ca, "uetr": uetr,
-                             "body": M.build_cover(canon, sb["bic"], ca, f"CV{idx:010d}")})
+                if sb["mx_native"]:
+                    typ, fmt_, body = "pacs.009", "MX", M.build_pacs009_cov(canon, sb["bic"], ca, f"CV{idx:010d}", t["ts"])
+                else:
+                    typ, fmt_, body = "MT202COV", "MT", M.build_cover(canon, sb["bic"], ca, f"CV{idx:010d}")
+                msgs.append({"message_id": f"M{len(msgs) + 1:09d}", "txn_id": t["txn_id"], "type": typ, "format": fmt_, "hop": 9, "sender_bic": sb["bic"], "receiver_bic": ca, "uetr": uetr, "body": body})
+            # exceptions and investigations (M02/M03): status rejects, returns, recalls with answers
+            if rng.random() < 0.012:
+                msgs.append({"message_id": f"M{len(msgs) + 1:09d}", "txn_id": t["txn_id"], "type": "pacs.002", "format": "MX", "hop": 20, "sender_bic": rb["bic"], "receiver_bic": sb["bic"], "uetr": uetr,
+                             "body": M.build_status(uetr, "RJCT", rng.choice(["AC04", "AGNT", "RC01", "BE04"]), t["ts"])})
+            elif rng.random() < 0.010:
+                msgs.append({"message_id": f"M{len(msgs) + 1:09d}", "txn_id": t["txn_id"], "type": "pacs.004", "format": "MX", "hop": 21, "sender_bic": rb["bic"], "receiver_bic": sb["bic"], "uetr": uetr,
+                             "body": M.build_return(canon, rng.choice(["AC03", "MD07", "AM04", "NARR"]), t["ts"])})
+            elif rng.random() < 0.015:
+                reason = rng.choice(["DUPL", "FRAD", "TECH", "CUST"])
+                msgs.append({"message_id": f"M{len(msgs) + 1:09d}", "txn_id": t["txn_id"], "type": "camt.056", "format": "MX", "hop": 22, "sender_bic": sb["bic"], "receiver_bic": rb["bic"], "uetr": uetr,
+                             "body": M.build_recall(canon, reason, t["ts"])})
+                msgs.append({"message_id": f"M{len(msgs) + 1:09d}", "txn_id": t["txn_id"], "type": "camt.029", "format": "MX", "hop": 23, "sender_bic": rb["bic"], "receiver_bic": sb["bic"], "uetr": uetr,
+                             "body": M.build_recall_answer(uetr, rng.choice(["CNCL", "RJCR"]), t["ts"])})
         rails.append(row)
     w.eco_rails, w.eco_messages = rails, msgs
 
 
-def _imo(rng):
+def _imo(rng, bad=False):
     d = [rng.randint(1, 9)] + [rng.randint(0, 9) for _ in range(5)]
     chk = sum(x * k for x, k in zip(d, range(7, 1, -1))) % 10
+    if bad:
+        chk = (chk + rng.randint(1, 9)) % 10          # fails the IMO check-digit rule
     return "IMO" + "".join(map(str, d)) + str(chk)
 
 
@@ -293,23 +311,31 @@ def build_trade(w):
         for tid in s["txn_ids"]:
             sch_of[tid] = s
     inv, docs, lcs = [], [], []
+    multi_inv, pair_inv = {}, {}
     hs_keys = sorted(HS)
     for t in w.led.txns:
         if t["payment_format"] != "wire":
             continue
         sb = biz_acct.get(t["src_account"])
         s = sch_of.get(t["txn_id"])
-        if s and s["typology"] not in ("trade_over_invoicing", "genuine_trade_payment"):
+        if s and s["typology"] not in TRADE_TYPOLOGIES:
             continue
         if not sb or sb.sector != "import_export" or t["dst_account"] not in biz_acct:
+            continue
+        pair = (t["src_account"], t["dst_account"])
+        if not s and pair in pair_inv and rng.random() < 0.3:        # lawful instalment: a later payment settles part of an earlier invoice
+            inv[pair_inv[pair]]["payment_txn_ids"] += ";" + t["txn_id"]
             continue
         hs = rng.choice(hs_keys)
         desc, base, sd = HS[hs]
         fair = base * math.exp(rng.gauss(0, sd))
         term = _pick(rng, INCOTERM_W)
         mult = 1.0
-        if s and s["typology"] == "trade_over_invoicing":
+        if s and s["typology"] in ("trade_over_invoicing", "trade_under_invoicing"):
             mult = t["amount"] / s["facts"]["benchmark_unit_value"] if s.get("facts", {}).get("benchmark_unit_value") else 1.0
+        if s and s["typology"] == "multiple_invoicing" and s["scheme_id"] in multi_inv:      # same invoice, further payment to another account
+            inv[multi_inv[s["scheme_id"]]]["payment_txn_ids"] += ";" + t["txn_id"]
+            continue
         usd = t["amount"] / FX_EUR["USD"]
         fob = usd * INCOTERM_TO_FOB[term]
         qty = fob / (fair * mult)                               # kg; price carries the multiple, quantity is the true shipment
@@ -319,8 +345,14 @@ def build_trade(w):
         iid = f"INV{n:08d}"
         qty_bl = qty * (1 + rng.gauss(0, 0.002)) if rng.random() > 0.03 else qty * rng.uniform(1.08, 1.25)      # 3% invoice/BL mismatches exist in lawful trade too
         inv.append({"invoice_id": iid, "txn_id": t["txn_id"], "hs6": hs, "description": desc, "quantity_kg": round(qty, 6), "unit": "KG", "unit_price_usd_per_kg": round(up, 6),
-                    "incoterm": term, "currency": "USD", "invoice_value_usd": round(fob, 2), "payment_method": method, "exporter_account": t["dst_account"], "importer_account": t["src_account"]})
-        docs.append({"invoice_id": iid, "bl_number": f"BL{n:09d}", "vessel_imo": _imo(rng), "port_loading": f"{w.acct_country[t['dst_account']]}{rng.choice(_L)}{rng.choice(_L)}{rng.choice(_L)}",
+                    "incoterm": term, "currency": "USD", "invoice_value_usd": round(fob, 2), "payment_method": method, "exporter_account": t["dst_account"], "importer_account": t["src_account"], "payment_txn_ids": t["txn_id"]})
+        if s and s["typology"] == "multiple_invoicing":
+            multi_inv[s["scheme_id"]] = len(inv) - 1
+        if not s:
+            pair_inv[pair] = len(inv) - 1
+        phantom = bool(s and s["typology"] == "phantom_shipment")
+        docs.append({"invoice_id": iid, "bl_number": "" if (phantom and rng.random() < 0.7) or (not phantom and rng.random() < 0.02) else f"BL{n:09d}",
+                     "vessel_imo": _imo(rng, bad=(phantom and rng.random() < 0.85) or rng.random() < 0.01), "port_loading": f"{w.acct_country[t['dst_account']]}{rng.choice(_L)}{rng.choice(_L)}{rng.choice(_L)}",
                      "port_discharge": f"{w.acct_country[t['src_account']]}{rng.choice(_L)}{rng.choice(_L)}{rng.choice(_L)}", "gross_weight_kg": round(qty_bl * 1.03, 1),
                      "containers": max(1, int(qty_bl / 20000) + 1), "insured_pct": 110 if term in ("CIF", "CIP") else "", "country_of_origin": w.acct_country[t["dst_account"]]})
         if method == "documentary_credit":
@@ -351,6 +383,12 @@ def checks(w) -> dict:
             c = M.parse_mt103(m["body"])
             if [d for d in M.validate_canonical(c) if "town_or_country" not in d]:   # legacy 50K/59 is unstructured by design (P01 defect class)
                 v["mt103_invalid"] += 1
+        elif m["type"] in ("pacs.002", "pacs.004", "pacs.009", "camt.056", "camt.029"):
+            try:
+                if M.message_uetr(m["body"]) != m["uetr"]:
+                    v["exception_uetr_mismatch"] += 1
+            except Exception:
+                v["exception_malformed"] += 1
         elif m["type"] == "pacs.008":
             c = M.parse_pacs008(m["body"])
             if M.validate_canonical(c):
@@ -382,9 +420,15 @@ def checks(w) -> dict:
             "rails": dict(Counter(r["rail"] for r in w.eco_rails).most_common()), "risk_ratings": dict(Counter(r["risk_rating"] for r in w.eco_kyc))}
 
 
+def _imo_ok(imo: str) -> bool:
+    n = imo[3:]
+    return len(n) == 7 and n.isdigit() and sum(int(x) * k for x, k in zip(n[:6], range(7, 1, -1))) % 10 == int(n[6])
+
+
 def trade_price_rule(w) -> dict:
-    """KB P07 method: robust z of log unit value against the per-HS6 median and 1.4826*MAD estimated from the invoices themselves
-    (no generator parameters). Recall on over-invoicing schemes, false alerts on all other invoices."""
+    """KB P07/M07 rules, estimated from the invoices themselves (no generator parameters):
+    price rule = robust z of log unit value per HS6 (median, 1.4826 MAD), |z| > 3; document rule = missing B/L or invalid IMO check digit;
+    duplicate rule = one invoice paid more than once. Recall per typology, false alerts on all other invoices."""
     import statistics
     by = defaultdict(list)
     for i in w.eco_invoices:
@@ -394,18 +438,28 @@ def trade_price_rule(w) -> dict:
         if len(v) >= 10:
             med = statistics.median(v)
             ref[h] = (med, max(0.05, 1.4826 * statistics.median(abs(x - med) for x in v)))
-    bad = {t for s in w.led.schemes if s["typology"] == "trade_over_invoicing" for t in s["txn_ids"]}
-    tp = fn = fp = tn = 0
+    docs = {d["invoice_id"]: d for d in w.eco_trade_docs}
+    typ_of = {}
+    for s in w.led.schemes:
+        for t in s["txn_ids"]:
+            typ_of[t] = s["typology"]
+    out, fp, tn = {}, 0, 0
+    hits = defaultdict(lambda: [0, 0])
     for i in w.eco_invoices:
-        if i["hs6"] not in ref:
-            continue
-        z = (math.log(i["unit_price_usd_per_kg"]) - ref[i["hs6"]][0]) / ref[i["hs6"]][1]
-        flag = abs(z) > 3
-        if i["txn_id"] in bad:
-            tp += flag
-            fn += not flag
+        d = docs[i["invoice_id"]]
+        z = (math.log(i["unit_price_usd_per_kg"]) - ref[i["hs6"]][0]) / ref[i["hs6"]][1] if i["hs6"] in ref else 0.0
+        flags = {"price": abs(z) > 3, "documents": (not d["bl_number"]) or not _imo_ok(d["vessel_imo"]), "duplicate": ";" in i["payment_txn_ids"]}
+        typ = typ_of.get(i["txn_id"], "")
+        want = {"trade_over_invoicing": "price", "trade_under_invoicing": "price", "phantom_shipment": "documents", "multiple_invoicing": "duplicate"}.get(typ)
+        if want:
+            hits[typ][0] += flags[want]
+            hits[typ][1] += 1
         else:
-            fp += flag
-            tn += not flag
-    return {"overinvoicing_recall": round(tp / (tp + fn), 3) if tp + fn else None, "overinvoicing_n": tp + fn,
-            "false_alert_rate_other_invoices": round(fp / (fp + tn), 4) if fp + tn else None, "other_n": fp + tn}
+            fp += any(flags.values())
+            tn += not any(flags.values())
+    for typ, (h, n) in sorted(hits.items()):
+        out[f"{typ}_recall"] = round(h / n, 3)
+        out[f"{typ}_n"] = n
+    out["false_alert_rate_other_invoices"] = round(fp / (fp + tn), 4) if fp + tn else None
+    out["other_n"] = fp + tn
+    return out

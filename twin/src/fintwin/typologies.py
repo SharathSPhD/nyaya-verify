@@ -11,7 +11,8 @@ from .world import World, _wchoice
 
 FINSYNTH_TYPOLOGIES = ["structuring", "smurfing_fan_in", "fan_out_layering", "cycle", "rapid_pass_through",
                        "trade_over_invoicing"]
-TWIN_TYPOLOGIES = ["shell_layering", "mule_app_scam", "sanctions_evasion", "cash_commingling"]
+TWIN_TYPOLOGIES = ["shell_layering", "mule_app_scam", "sanctions_evasion", "cash_commingling",
+                   "trade_under_invoicing", "phantom_shipment", "multiple_invoicing"]
 ALL_TYPOLOGIES = FINSYNTH_TYPOLOGIES + TWIN_TYPOLOGIES
 DECOYS = ["payroll_fan_out", "rent_fan_in", "cash_intensive_business", "reimbursement_round_trip",
           "charity_fan_in", "seasonal_cash_peak", "genuine_trade_payment"]
@@ -236,6 +237,44 @@ class Sim:
                            {"subject": buyer.account, "beneficiary": seller.account, "benchmark_unit_value": round(bench, 2)}, org.oid)
 
     # ---------------------------------------------------------------- twin-only typologies
+    def _trade_parties(self, org):
+        buyer = self.pick_biz("import_export", org.country) if any(
+            b.sector == "import_export" and b.country == org.country for b in self.w.businesses) else self.pick_biz("import_export")
+        return buyer, self.new_shell(self.hub_country(org), org, org.members[0])
+
+    def trade_under_invoicing(self, org: Org, d0: int):
+        """Goods invoiced far below market value (customs/value-transfer abuse); the balance moves outside the bank."""
+        rng = self.rng
+        buyer, seller = self._trade_parties(org)
+        bench = rng.uniform(8000, 20000)
+        mult = rng.uniform(0.15, 0.40)
+        tids = [self.led.add(self.when(d0 + j * 2), buyer.account, seller.account, bench * mult, "wire") for j in range(rng.randint(2, 4))]
+        self.sid_cur = self.sid()
+        return self.scheme("trade_under_invoicing", "laundering", tids, [buyer.account, seller.account], ["invoice_value_far_below_benchmark"],
+                           {"subject": buyer.account, "beneficiary": seller.account, "benchmark_unit_value": round(bench, 2), "price_multiple": round(mult, 3)}, org.oid)
+
+    def phantom_shipment(self, org: Org, d0: int):
+        """Payment for goods that were never shipped; transport documents are absent or invalid."""
+        rng = self.rng
+        buyer, seller = self._trade_parties(org)
+        bench = rng.uniform(15000, 40000)
+        tids = [self.led.add(self.when(d0 + j * 3), buyer.account, seller.account, bench * rng.uniform(0.95, 1.05), "wire") for j in range(rng.randint(1, 3))]
+        self.sid_cur = self.sid()
+        return self.scheme("phantom_shipment", "laundering", tids, [buyer.account, seller.account], ["no_transport_document", "invalid_vessel_identifier"],
+                           {"subject": buyer.account, "beneficiary": seller.account, "benchmark_unit_value": round(bench, 2), "no_shipment": True}, org.oid)
+
+    def multiple_invoicing(self, org: Org, d0: int):
+        """One shipment, one invoice, paid several times to different beneficiary accounts."""
+        rng = self.rng
+        buyer, seller = self._trade_parties(org)
+        sellers = [seller] + [self.new_shell(self.hub_country(org), org, org.members[0]) for _ in range(rng.randint(1, 2))]
+        bench = rng.uniform(10000, 25000)
+        amt = bench * rng.uniform(0.97, 1.03)
+        tids = [self.led.add(self.when(d0 + j), buyer.account, sl.account, amt, "wire") for j, sl in enumerate(sellers)]
+        self.sid_cur = self.sid()
+        return self.scheme("multiple_invoicing", "laundering", tids, [buyer.account] + [sl.account for sl in sellers], ["same_invoice_paid_to_several_accounts"],
+                           {"subject": buyer.account, "beneficiary": seller.account, "benchmark_unit_value": round(bench, 2), "n_payments": len(tids)}, org.oid)
+
     def shell_layering(self, org: Org, d0: int):
         rng = self.rng
         origin = self.pick_biz(country=org.country) if org.country in self.w._biz_by_c else self.pick_biz()
