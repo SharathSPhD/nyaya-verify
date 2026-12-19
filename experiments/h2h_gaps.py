@@ -183,8 +183,10 @@ def score():
         print(f"{g}: n={n} judge flagged {jf}" + (f", nyaya flagged {nf}" if "B2" not in g else ""))
     gold = json.loads((OUT / "gold4.json").read_text())
     for d in jload(OUT / "out_4.json"):
-        got = {norm_rule(r) for r in d["rules"]} if d.get("rules") else set()
-        want = {tuple(x[:7]) + (tuple(tuple(c) for c in x[7]),) for x in gold.get(d["name"], [])}
+        def nz(t):   # ids are not in the documents and the model writes 'true match' for true_match: ignore both
+            return (t[1], t[2], t[3], t[4], t[5], str(t[6]).replace(" ", "_"), tuple(tuple(c) for c in t[7]))
+        got = {nz(norm_rule(r)) for r in d["rules"]} if d.get("rules") else set()
+        want = {nz(x) for x in gold.get(d["name"], [])}
         print(f"B4 {d['name'][:28]}: exact {len(got & want)}/{len(want)}, extra {len(got - want)}")
 
 
