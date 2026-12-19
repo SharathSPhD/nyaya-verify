@@ -24,7 +24,7 @@ def opening_balance(monthly_income: float) -> float:
     return max(OPENING_FLOOR, OPENING_MONTHS * monthly_income)
 
 
-def settle(intents, opening: dict[str, float], constrained: set[str]):
+def settle(intents, opening: dict[str, float], constrained: set[str], horizon: float | None = None):
     """intents: iterable of (day, src, dst, amount, fmt). Returns (executed, declines, stats, balances); executed rows are (day, src, dst, amount, fmt) in time order."""
     bal = dict(opening)
     heap = [(d, i, 0, s, t, a, f) for i, (d, s, t, a, f) in enumerate(intents)]
@@ -50,7 +50,7 @@ def settle(intents, opening: dict[str, float], constrained: set[str]):
             stats["dd_returned"] += 1
             continue
         elif f == "ACH":
-            if not retried:
+            if not retried and (horizon is None or d + RETRY_DAYS < horizon):          # a retry past the last simulated day would spill out of the horizon
                 seq += 1
                 heapq.heappush(heap, (d + RETRY_DAYS, seq, 1, s, t, a, f))
                 stats["ach_retried"] += 1
