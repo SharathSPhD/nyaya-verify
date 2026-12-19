@@ -62,19 +62,19 @@ def test_no_ground_truth_reaches_agents(world):
 
 
 def test_agent_kind_is_recorded_on_every_decision(world):
-    a = run(world, agent="faulty")
+    a = run(world, agent="faulty", pack="aml")
     assert a.decisions and all(d.agent == "simulated-faults" for d in a.decisions)
 
 
 def test_nyaya_flags_injected_faults_in_the_loop(world):
-    a = run(world, agent="faulty")
+    a = run(world, agent="faulty", pack="aml")
     inj = [d for d in a.decisions if d.injected]
     assert len(inj) > 5
     assert sum(1 for d in inj if d.verdict != "accept" or d.rounds > 0) / len(inj) >= 0.9
 
 
 def test_without_verifier_injected_faults_are_acted_on(world):
-    a = run(world, tiers=("rules", "agent"), agent="faulty")
+    a = run(world, tiers=("rules", "agent"), agent="faulty", pack="aml")
     inj = [d for d in a.decisions if d.injected and d.decision == "file_sar"]
     assert inj and all(d.action == "sar" for d in inj)
 
@@ -112,3 +112,21 @@ def test_llm_agent_batches_one_call_and_falls_back_on_budget(world):
     assert llm.calls == 1 and set(out) == {c.id for c in cs}
     out2 = ag.decide_many(cs)                       # budget gone: labelled fallback, no second call
     assert llm.calls == 1 and ag.errors and set(out2) == {c.id for c in cs}
+
+
+def test_live_monitor_flags_transactions_of_sar_accounts(world):
+    from nyaya_verify.live.monitor import LiveMonitor
+    from nyaya_verify.regtech.aml import Txn
+    txns = [Txn(t["txn_id"], __import__("datetime").datetime.fromisoformat(t["ts"]), t["src_account"], t["dst_account"], t["amount"],
+                {"card_purchase": "card"}.get(t["payment_format"], t["payment_format"])) for t in world.led.txns]
+    income = {a["account_id"]: a["monthly_income"] for a in world.led.accounts}
+    sch = next(s for s in world.led.schemes if s["kind"] == "laundering" and s["typology"] == "structuring")
+    end = __import__("datetime").datetime.fromisoformat(sch["end"]) + __import__("datetime").timedelta(days=1)
+    txns = [t for t in txns if end - __import__("datetime").timedelta(days=30) <= t.ts <= end]       # one 30-day review window
+    m = LiveMonitor(agent="scripted", verify=True, pack="aml")
+    flagged = m(txns, income)
+    assert m.last["cases"] > 0
+    assert all(isinstance(v, set) and v for v in flagged.values())
+    truth = set(sch["txn_ids"])
+    assert set(flagged) <= {t.id for t in txns}
+    assert truth & set(flagged)                     # catches some laundering transactions

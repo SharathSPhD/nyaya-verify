@@ -28,13 +28,14 @@ import mesa
 
 from ..adapters.base import get_adapter
 from ..builtin import builtin_features, load_builtin
-from ..core.model import Case, Entity, SearchRecord
+from ..core.model import Case
 from ..core.verifier import Verifier, VerifierConfig
 from ..regtech.aml import AMLConfig, AMLMonitor, Txn
 from ..regtech.fraud import Event
-from ..regtech.pipeline import AMLOutcome, RegTech, _combine, enrich_case
+from ..regtech.pipeline import AMLOutcome, RegTech, _combine
 from ..regtech.screening import WatchEntry
 from .agents import ABSTAIN, make_agent
+from .cases import build_aml_case
 
 EPOCH = datetime(2026, 1, 1)
 FMT = {"card_purchase": "card"}
@@ -67,7 +68,7 @@ class LiveConfig:
     observe_only: bool = False          # collect training rows, take no action (used to train the ML tier)
     collect_rows: bool = False
     neg_sample: float = 0.08
-    pack: str = "aml"
+    pack: str = "aml_live"
 
 
 @dataclass
@@ -165,64 +166,8 @@ class BankAgent(mesa.Agent):
         cases = cases[:cfg.max_cases_per_review]
         if not cases:
             return
-        if "agent" in cfg.tiers:
-            self._agent_path(cases)
-        else:                                                # no AI tier: every alert goes to the capacity-limited MLRO desk
-            for d, _, _ in cases:
-                d.action = "queue"
-            self._desk([(d, o) for d, o, _ in cases])
-        for d, _, _ in cases:
-            if d.desk == "open":                             # not worked this review: stays in the backlog and re-alerts next review
-                m.backlog_unworked += 1
-                continue
-            self.last_case[d.account] = m.day
-            m.decisions.append(d)
-
-    def _agent_path(self, cases):
-        m, cfg = self.model, self.model.cfg
-        cs = [c for _, _, c in cases]
-        outs = m.agent.decide_many(cs)
-        trace: dict[str, object] = {}
-        todo = {c.id: (d, c) for (d, _, c) in cases}
-        for d, _, c in cases:
-            d.agent = outs[c.id].meta.get("agent", m.agent.kind)
-            d.injected = outs[c.id].meta.get("injected")
-        pending = list(todo)
-        for rnd in range(cfg.max_repair_rounds + 1):
-            retry = []
-            for cid in pending:
-                d, c = todo[cid]
-                o = outs[cid]
-                if o.kind == ABSTAIN:
-                    d.verdict, d.decision, d.action = ("n/a", "escalate_mlro", "queue")
-                    continue
-                try:
-                    a = m.json_adapter.to_argument(o, c)
-                except Exception as e:  # noqa: BLE001                                # malformed agent output is a fault the verifier cannot see
-                    d.decision, d.verdict, d.action, d.faults = "escalate_mlro", "malformed", "queue", [f"unparseable: {type(e).__name__}"]
-                    continue
-                d.decision, d.rounds = a.nigamana.decision, rnd
-                if "nyaya" not in cfg.tiers:
-                    d.verdict = "unchecked"
-                    self._act(d, d.decision)
-                    continue
-                tr = m.verifier.verify(c, a)
-                d.verdict, d.faults = tr.verdict, sorted(tr.fault_classes)
-                trace[cid] = tr
-                if tr.verdict == "accept":
-                    self._act(d, d.decision)
-                elif tr.verdict == "repair" and rnd < cfg.max_repair_rounds:
-                    retry.append(cid)
-                else:                                                 # escalate / reject / unrepaired: a human decides, no automatic action
-                    d.action = "queue"
-            if not retry:
-                break
-            rev = m.agent.revise_many([(todo[c][1], outs[c], trace[c].findings) for c in retry])
-            outs.update(rev)
-            pending = retry
-        llm = getattr(m.agent, "llm", None)
-        m.agent_calls = llm.calls if llm else 0
-        self._desk([(d, o) for d, o, _ in cases if d.action == "queue"])
+        for d, out, case in cases:
+            m.review_queue.append((self, d, out, case))
 
     def _desk(self, queue):
         """The MLRO desk works escalated cases (agent abstained, Nyaya escalated or rejected) up to its capacity, highest score first.
@@ -372,6 +317,7 @@ class Arena(mesa.Model):
         self.exit_log: list[dict] = []
         self.agent_calls = 0
         self.backlog_unworked = 0
+        self.review_queue: list = []
         self.banks: dict[str, BankAgent] = {}
         for b in world.banks:
             self.banks[b["bank_id"]] = BankAgent(self, b, b["country"])
@@ -433,29 +379,9 @@ class Arena(mesa.Model):
                 self.banks[bd].ingest(t, (d,))
 
     def case_for(self, bank: BankAgent, acct: str, txs: list[Txn], out: AMLOutcome) -> Case:
-        now = EPOCH + timedelta(days=self.day + 1)
-        types = []
-        for t in txs:
-            inbound = t.dst == acct
-            typ = ("cash_in" if inbound else "cash_out") if t.fmt in ("cash_deposit", "cash_withdrawal") else ("wire_in" if inbound else "wire_out")
-            if t.fmt == "cash_deposit":
-                typ = "cash_in"
-            types.append({"ts": t.ts.isoformat(), "amount": t.amount, "type": typ, "counterparty": t.src if inbound else t.dst})
-        attrs = {"opened": (EPOCH + timedelta(days=int(self.opened[acct]))).date().isoformat(), "country": self.country[acct],
-                 "declared_monthly_income": float(self.income.get(acct, 0)), "transactions": types, "sof_documented": False,
-                 "media_hits": [], "prior_sars": [{"ts": (EPOCH + timedelta(days=bank.sars[acct])).isoformat()}] if acct in bank.sars else []}
-        A = Entity(id="A", kind="account", attributes=attrs)
-        kyc = ["account_age_days", "documented_source_of_funds", "high_risk_jurisdiction"]
-        ev = self.fs.materialise(kyc, subject=A, t=now, observed_at=now - timedelta(days=1))
-        ev += self.fs.materialise(["cash_near_threshold_30d", "pass_through_ratio", "distinct_senders_7d", "activity_matches_profile",
-                                   "adverse_media", "prior_sar"], subject=A, t=now, observed_at=now - timedelta(hours=2))
-        s = [SearchRecord(id="S-AM", pratiyogin="adverse_media", subject="A", sources=["news_api", "gov_db"], variants_checked=2,
-                          window_from=now - timedelta(days=365), window_to=now),
-             SearchRecord(id="S-PS", pratiyogin="prior_sar", subject="A", sources=["case_mgmt"], variants_checked=1,
-                          window_from=now - timedelta(days=1825), window_to=now)]
-        case = Case(id=f"{bank.bank_id}:{acct}:{self.day}", domain="aml", decision_time=now, entities=[A], evidence=ev, searches=s,
-                    meta={"subject": "A", "predicate": "suspicion", "source": "live-arena"})
-        return enrich_case(case, out.evidence("A", now)) if "ml" in self.cfg.tiers or out.alerts else case
+        return build_aml_case(self.fs, f"{bank.bank_id}:{acct}:{self.day}", acct, txs, EPOCH + timedelta(days=self.day + 1),
+                              EPOCH + timedelta(days=int(self.opened[acct])), self.country[acct], float(self.income.get(acct, 0)),
+                              [EPOCH + timedelta(days=bank.sars[acct])] if acct in bank.sars else [], out, "ml" in self.cfg.tiers or bool(out.alerts))
 
     # ------------------------------------------------------------------ onboarding screening and card fraud (own small processes)
     def _setup_onboarding(self):
@@ -501,6 +427,84 @@ class Arena(mesa.Model):
             self.fraud_log.append({"day": self.day, "label": x["label"], "amount": x["amount"], "fraud_type": x["fraud_type"],
                                    "disp": o.disposition, "decoy": x.get("decoy_type", "")})
 
+    # ------------------------------------------------------------------ the AI and verification tiers (one batch per day across banks)
+    CHUNK = 8                                           # cases per LLM call: keeps prompts inside the model's context
+
+    def _agent_stage(self, q):
+        cfg = self.cfg
+        todo = {c.id: (bank, d, c) for bank, d, _, c in q}
+        outs: dict = {}
+        trace: dict = {}
+        ids = list(todo)
+
+        def decide(idlist):
+            for i in range(0, len(idlist), self.CHUNK):
+                part = [todo[x][2] for x in idlist[i:i + self.CHUNK]]
+                outs.update(self.agent.decide_many(part))
+        decide(ids)
+        for cid in ids:
+            _, d, _ = todo[cid]
+            d.agent = outs[cid].meta.get("agent", self.agent.kind)
+            d.injected = outs[cid].meta.get("injected")
+        pending = ids
+        for rnd in range(cfg.max_repair_rounds + 1):
+            retry = []
+            for cid in pending:
+                bank, d, c = todo[cid]
+                o = outs[cid]
+                if o.kind == ABSTAIN:
+                    d.verdict, d.decision, d.action = ("n/a", "escalate_mlro", "queue")
+                    continue
+                try:
+                    a = self.json_adapter.to_argument(o, c)
+                except Exception as e:  # noqa: BLE001  (malformed agent output is a fault the verifier cannot see)
+                    d.decision, d.verdict, d.action, d.faults = "escalate_mlro", "malformed", "queue", [f"unparseable: {type(e).__name__}"]
+                    continue
+                d.decision, d.rounds = a.nigamana.decision, rnd
+                if "nyaya" not in cfg.tiers:
+                    d.verdict = "unchecked"
+                    bank._act(d, d.decision)
+                    continue
+                tr = self.verifier.verify(c, a)
+                d.verdict, d.faults = tr.verdict, sorted(tr.fault_classes)
+                trace[cid] = tr
+                if tr.verdict == "accept":
+                    bank._act(d, d.decision)
+                elif tr.verdict == "repair" and rnd < cfg.max_repair_rounds:
+                    retry.append(cid)
+                else:                                                 # escalate / reject / unrepaired: a human decides, no automatic action
+                    d.action = "queue"
+            if not retry:
+                break
+            for i in range(0, len(retry), self.CHUNK):
+                part = retry[i:i + self.CHUNK]
+                outs.update(self.agent.revise_many([(todo[x][2], outs[x], trace[x].findings) for x in part]))
+            pending = retry
+        llm = getattr(self.agent, "llm", None)
+        self.agent_calls = llm.calls if llm else 0
+
+    def process_queue(self):
+        q, self.review_queue = self.review_queue, []
+        if not q:
+            return
+        if "agent" in self.cfg.tiers:
+            self._agent_stage(q)
+        else:                                                # no AI tier: every alert goes to the capacity-limited MLRO desk
+            for _, d, _, _ in q:
+                d.action = "queue"
+        by: dict = defaultdict(list)
+        for bank, d, out, _ in q:
+            if d.action == "queue":
+                by[bank].append((d, out))
+        for bank, lst in by.items():
+            bank._desk(lst)
+        for bank, d, _, _ in q:
+            if d.desk == "open":                             # not worked this review: stays in the backlog and re-alerts next review
+                self.backlog_unworked += 1
+                continue
+            bank.last_case[d.account] = self.day
+            self.decisions.append(d)
+
     # ------------------------------------------------------------------ mesa step
     def step(self):
         self._apply_exits()
@@ -508,6 +512,7 @@ class Arena(mesa.Model):
         self._screen()
         self._cards()
         self.agents_by_type[BankAgent].shuffle_do("step")
+        self.process_queue()
         self.agents_by_type[OrgAgent].shuffle_do("step")
         self.day += 1
 

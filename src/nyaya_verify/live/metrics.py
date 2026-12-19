@@ -117,4 +117,4 @@ def report(a) -> dict:
     return {"config": {k: (list(v) if isinstance(v, tuple) else v) for k, v in a.cfg.__dict__.items()},
             "world": {"persons": len(a.w.persons), "accounts": len(a.w.led.accounts), "banks": len(a.w.banks), "days": a.w.cfg.days,
                       "txns": len(a.w.led.txns), "orgs": len(a.w.orgs)},
-            "system": system(a), "layers": layers(a), "llm_calls": a.agent_calls}
+            "system": system(a), "layers": layers(a), "llm_calls": a.agent_calls, "agent_errors": list(getattr(a.agent, "errors", []))[:5]}

@@ -1,0 +1,18 @@
+# AML pack for the live arena: the base `aml` policy plus rules over the regtech case evidence (rt_* facts) so that the
+# agent can decide the large share of alerts the base pack leaves undecided. Thresholds are stated policy assumptions.
+extends: aml
+name: aml
+description: AML alert investigation with typology-aware regtech evidence (live arena policy).
+rules:
+  - {id: AML-RT-LAUND, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     conclusion: {predicate: suspicion, value: suspicious},
+     when: {all: [{attr: rt_aml_case_disposition, op: eq, value: alert}, {attr: rt_aml_laundering_score, op: ge, value: 0.6}, {attr: rt_aml_ml, op: ge, value: 0.5}]}}
+  - {id: AML-RT-BENIGN, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     conclusion: {predicate: suspicion, value: not_suspicious},
+     when: {all: [{attr: rt_aml_case_disposition, op: eq, value: clear}]}}
+  - {id: AML-RT-ML, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     conclusion: {predicate: suspicion, value: suspicious},
+     when: {all: [{attr: rt_aml_ml, op: ge, value: 0.8}, {attr: rt_aml_disposition, op: eq, value: alert}]}}
+  - {id: AML-RT-LOWML, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     conclusion: {predicate: suspicion, value: not_suspicious},
+     when: {all: [{attr: rt_aml_ml, op: lt, value: 0.2}, {attr: rt_aml_disposition, op: eq, value: review}]}}
