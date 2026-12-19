@@ -23,6 +23,13 @@ from .emit import emit_item
 CONFIG = Path(__file__).parents[3] / "configs" / "formal.yaml"
 
 
+DEFAULT_AUDITS = {
+    "ashraya_asiddha": "c_ashraya", "svarupa_asiddha": "c_svarupa", "kalatita": "c_kalatita",
+    "badhita": "c_badhita", "viruddha": "c_viruddha", "vyapyatva_asiddha": "c_vyapyatva",
+    "savyabhichara": "c_savyabhichara", "satpratipaksha": "c_satpratipaksha",
+    "anupalabdhi": "c_anupalabdhi", "paksabhasa": "c_paksabhasa"}
+
+
 class FormalConfig(BaseModel):
     antt_bin: str = ""
     antt_lib: str = ""
@@ -34,7 +41,11 @@ class FormalConfig(BaseModel):
 
 
 def load_config(path: str | Path | None = None, **override) -> FormalConfig:
-    raw = Path(path or CONFIG).read_text()
+    cfg_path = Path(path or CONFIG)
+    if not cfg_path.exists():          # installed wheel: no configs/ folder, use the shipped defaults
+        return FormalConfig(audits=dict(DEFAULT_AUDITS), antt_bin=os.environ.get("ANTT_BIN", ""),
+                            antt_lib=os.environ.get("ANTT_LIB", ""), **override)
+    raw = cfg_path.read_text()
     raw = re.sub(r"\$\{(\w+)\}", lambda m: os.environ.get(m.group(1), ""), raw)
     data = {k: v for k, v in (yaml.safe_load(raw) or {}).items() if v is not None}
     data.update(override)
@@ -104,7 +115,7 @@ class AnttArm:
             t0 = time.time()
             proc = subprocess.run(
                 [self.cfg.antt_bin, "report", "-j", str(self.cfg.jobs), "--step-limit", str(self.cfg.step_limit),
-                 str(tmp)], capture_output=True, text=True, env=env, timeout=3600)
+                 str(tmp)], capture_output=True, text=True, env=env, timeout=3600, check=False)
             self.stats.seconds += time.time() - t0
             self.stats.items += len(items)
             return self._parse(proc, mods, keys)

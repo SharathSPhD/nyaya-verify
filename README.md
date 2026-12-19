@@ -74,3 +74,6 @@ Claude copilot outputs and harder operators; see `docs/SPEC.md` §11.
 ## Pivot round (2026-12-19)
 
 See `results/pivot-round-report.md`. Short version: 98% per-class recall is certified at the template level on 520 independently authored held-out policies; Nyaya's measurable advantage over a rule-trace and an LLM judge is testing the *rules* against history (upadhi), not checking a single argument, where an Opus judge is as good. Independent templates live in `templates/`, harnesses in `experiments/`.
+
+## Formal-proof arm (antt)
+`nyaya_verify.formal` checks an argument by having the AnTT proof-assistant kernel accept one theorem per audit, and registers as a core `ProofArm` (`proof_arms: ["nyaya_verify.formal.proof:AnttProofArm"]`, needs `ANTT_BIN`, `ANTT_LIB`). Ties Nyaya on detection, loses on rule audits against noisy history. See `results/formal/formal-arm-report.md`.
