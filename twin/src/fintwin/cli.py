@@ -13,6 +13,9 @@ def main(argv=None):
     g.add_argument("--seed", type=int, default=7)
     g.add_argument("--out", required=True)
     g.add_argument("--allow-failed-gate", action="store_true")
+    g.add_argument("--variants", action="store_true", help="add held-out graph variants (split-hop cycles, long-dwell pass-through)")
+    g.add_argument("--laundering-per-1000", type=float, default=None)
+    g.add_argument("--decoys-per-laundering", type=float, default=None)
     s = sub.add_parser("serve", help="run the REST API and map frontend")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8800)
@@ -21,7 +24,9 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.cmd == "generate":
         from .release import build, config_for, write_release
-        w = build(config_for(a.size, a.seed))
+        over = {k: v for k, v in (("variants", a.variants or None), ("laundering_per_1000", a.laundering_per_1000),
+                                  ("decoys_per_laundering", a.decoys_per_laundering)) if v is not None}
+        w = build(config_for(a.size, a.seed, **over))
         rep = write_release(w, Path(a.out), require_gate=not a.allow_failed_gate)
         print(json.dumps({"accepted": rep["accepted"], "counts": rep["counts"],
                           "calibration": f'{rep["calibration"]["passed"]}/{rep["calibration"]["total"]}'}, indent=1))

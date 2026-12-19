@@ -10,3 +10,6 @@ Loop: the twin generates, the platform vets (`nyaya_verify.connectors.fintwin.ve
 5. **Scale-out** to 10^6 agents on the Spark host; Repast4Py if a single node is not enough.
 6. **Bias slicing** on synthetic demographic attributes (AI Act Art. 10 route) as a separate documented extension.
 7. **Scheduled enrichment job:** `fintwin refresh` weekly, open a PR when snapshots change and calibration checks move.
+
+## Held-out variants (done)
+`fintwin generate --variants --seed N` adds graph-visible variants the rules were not tuned for: `cycle` with every hop split across two accounts (`variant: split_hops`) and `rapid_pass_through` with a ~30-day dwell (`variant: long_dwell`), only at medium/high evasion, recorded per scheme with its evasion level. Default output is unchanged. Use a different seed and `--laundering-per-1000` / `--decoys-per-laundering` for a different organisation and parameter draw.
