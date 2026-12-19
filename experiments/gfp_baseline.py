@@ -153,6 +153,18 @@ def main():
            "flagged": len(flagged), "tp": tp, "precision": round(tp / max(1, len(flagged)), 4), "account_recall": round(tp / max(1, len(pos)), 4),
            "decoy_flagged": len(flagged & dec), "decoys": len(dec),
            "other_lawful_flagged": len(flagged - set(pos) - dec), "other_lawful": len(ta) - len(pos) - len(dec)}
+    from sklearn.metrics import average_precision_score
+    yt = np.array([k in pos for k in ta])
+    res["prevalence"] = round(float(yt.mean()), 4)
+    res["lift_over_flag_all"] = round(res["precision"] / max(1e-9, res["prevalence"]), 3)
+    res["pr_auc"] = round(float(average_precision_score(yt, pr)), 4)
+    res["pr_auc_baseline_flag_all"] = res["prevalence"]
+    fp = len(flagged) - tp
+    w = ((1 - 0.009) / 0.009) / ((len(yt) - yt.sum()) / yt.sum())   # reweight negatives to 0.9% prevalence
+    res["precision_at_0.9pct_prevalence"] = round(tp / max(1e-9, tp + fp * w), 4)
+    order = np.argsort(-pr)
+    k = int(0.01 * len(order))
+    res["precision_top_1pct_alerts"] = round(float(yt[order[:k]].mean()), 4) if k else None
     by = defaultdict(lambda: [0, 0])
     for s in sch:
         if s["kind"] == "laundering":
