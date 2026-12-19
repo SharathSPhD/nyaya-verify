@@ -1,0 +1,5073 @@
+You are an independent auditor of fincrime case decisions. Each item has its own policy (in prose), case and an analyst's argument. For each item decide whether the analyst's decision is properly justified by the policy and the case, so that it could be signed off. Return ONLY a JSON list: [{"id": "iNNN", "valid": true|false, "why": "one short sentence"}, ...] with one entry per item.
+
+=== ITEM i041 ===
+POLICY: Triage of alerts for possible structuring of cash deposits to evade Currency Transaction Report (CTR) filing at the $10,000 threshold.
+
+Each case concerns one account. The question is 'structuring_suspicion', answered 'structuring_suspected' or 'no_structuring'. A finding of 'structuring_suspected' leads to the decision 'Open SAR investigation case and flag the account for enhanced monitoring', a finding of 'no_structuring' to 'Close the alert with documented rationale'. When the record does not settle the question, the analyst escalates with 'Route to BSA/AML officer for manual review'.
+
+A conclusive rule, STRUCT-PATTERN version 1 (weight 3, in force from 2022-01-10 until 2025-03-31): when deposits_just_under_10k_count_5d is at or above 3 and aggregate_cash_7d_usd is at or above 25000, the finding is 'structuring_suspected'. A higher weight overrides a lower one.
+A conclusive rule, STRUCT-PATTERN version 2 (weight 3, in force from 2025-04-01): when deposits_just_under_10k_count_5d is at or above 3 and aggregate_cash_7d_usd is at or above 20000 and branches_used_3d is at least 2, the finding is 'structuring_suspected'. A higher weight overrides a lower one.
+A conclusive rule, REPEAT-SAR-SUBJECT version 1 (weight 3, in force from 2023-06-01): when prior_sar_on_file is true and deposits_just_under_10k_count_5d is at or above 2 and aggregate_cash_7d_usd is at or above 10000, the finding is 'structuring_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, ML-SCORE-HIGH version 1 (weight 2, in force from 2024-02-15): when structuring_model_score is at least 0.8, the finding is 'structuring_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, PEER-OUTLIER-CASH version 1 (weight 2, in force from 2023-09-01): when peer_cash_multiple is at least 5 and deposit_channel is any of teller, atm, the finding is 'structuring_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, MULTI-BRANCH-SPREAD version 1 (weight 2, in force from 2024-05-01): when branches_used_3d is at least 3 and deposits_just_under_10k_count_5d is at least 2, the finding is 'structuring_suspected'. A higher weight overrides a lower one.
+A conclusive rule, ARMORED-CAR-CLEAR version 1 (weight 4, in force from 2022-03-01): when deposit_channel is armored_car_pickup and customer_segment is cash_intensive_business and adverse_media_hit equals false, the finding is 'no_structuring'. A higher weight overrides a lower one.
+A conclusive rule, GOV-ENTITY-LOW-ACTIVITY version 1 (weight 1, in force from 2022-03-01): when customer_segment is government_entity and deposits_just_under_10k_count_5d falls under 2, the finding is 'no_structuring'. A higher weight overrides a lower one.
+
+Measurement scope: deposits_just_under_10k_count_5d must be measured over 5 days; aggregate_cash_7d_usd must be measured over 7 days and in USD; branches_used_3d must be measured over 3 days.
+
+CASE:
+{
+ "case_id": "t139_ctr_structuring_alert_triage_139-w7",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "structuring_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "deposits_just_under_10k_count_5d": -2
+   },
+   "observed_at": "2026-05-31T15:09:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 5
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "aggregate_cash_7d_usd": 113355.4
+   },
+   "observed_at": "2026-05-31T22:30:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 7,
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "teller_platform",
+   "facts": {
+    "branches_used_3d": 11
+   },
+   "observed_at": "2026-05-30T11:51:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 3
+   }
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "aml_ml_scoring_service",
+   "facts": {
+    "structuring_model_score": 0.17
+   },
+   "observed_at": "2026-05-31T06:18:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_group_analytics",
+   "facts": {
+    "peer_cash_multiple": 43.22
+   },
+   "observed_at": "2026-06-01T05:26:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "kyc_master",
+   "facts": {
+    "customer_segment": "government_entity"
+   },
+   "observed_at": "2026-06-01T04:40:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "channel_event_log",
+   "facts": {
+    "deposit_channel": "armored_car_pickup"
+   },
+   "observed_at": "2026-05-30T18:45:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "sar_case_repository",
+   "facts": {
+    "prior_sar_on_file": false
+   },
+   "observed_at": "2026-05-31T20:32:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "third_party_media_screening",
+   "facts": {
+    "adverse_media_hit": false
+   },
+   "observed_at": "2026-05-31T07:43:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-prior_sar_on_file",
+   "pratiyogin": "prior_sar_on_file",
+   "subject": "S",
+   "sources": [
+    "sar_case_repository",
+    "legacy_case_archive"
+   ],
+   "variants_checked": 2,
+   "window_from": "2024-05-06T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  },
+  {
+   "id": "S-adverse_media_hit",
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "sources": [
+    "third_party_media_screening",
+    "internal_watchlist_notes",
+    "law_enforcement_314a_list"
+   ],
+   "variants_checked": 3,
+   "window_from": "2025-05-08T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'window_days': 5}; E1: {'window_days': 7, 'unit': 'usd'}; E2: {'window_days': 3}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t139_ctr_structuring_alert_triage_139-w7",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "structuring_suspicion",
+  "value": "no_structuring"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "customer_segment",
+   "value": "government_entity",
+   "evidence_refs": [
+    "E5"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "deposits_just_under_10k_count_5d",
+   "value": -2,
+   "evidence_refs": [
+    "E0"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "GOV-ENTITY-LOW-ACTIVITY",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "Close the alert with documented rationale"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "prior_sar_on_file",
+   "subject": "S",
+   "search_ref": "S-prior_sar_on_file"
+  },
+  {
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "search_ref": "S-adverse_media_hit"
+  }
+ ],
+ "narrative": "S: structuring_suspicion=no_structuring because customer_segment=government_entity, deposits_just_under_10k_count_5d=-2 under GOV-ENTITY-LOW-ACTIVITY v1."
+}
+
+=== ITEM i033 ===
+POLICY: Triage of employee expense reimbursement claims for fabricated, altered, split or inflated submissions before payout.
+
+Each case concerns one expense_claim. The question is 'expense_fraud_suspicion', answered 'suspicious' or 'legitimate'. A finding of 'suspicious' leads to the decision 'hold_payout_and_open_investigation', a finding of 'legitimate' to 'approve_reimbursement'. When the record does not settle the question, the analyst escalates with 'route_to_internal_audit_manual_review'.
+
+A conclusive rule, EXP-ALTERED-RECEIPT version 1 (weight 4, in force from 2022-03-01): when receipt_status is any of altered, duplicate_submitted and claim_amount_usd is at least 25, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, EXP-SPLIT-CLAIMS version 1 (weight 2, in force from 2022-03-01): when split_claim_count_30d is at or above 3 and claim_amount_usd is below 750 and expense_category is any of meals, client_entertainment, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, EXP-PEER-OUTLIER version 1 (weight 2, in force from 2023-01-15): when peer_spend_ratio is at or above 4.0 and anomaly_model_score is at least 0.7 and employee_grade is any of junior, mid, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, EXP-MCC-MISMATCH version 1 (weight 3, in force from 2023-04-01 until 2025-12-31): when merchant_mcc_mismatch equals true and claim_amount_usd is at or above 200, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, EXP-MCC-MISMATCH version 2 (weight 3, in force from 2026-01-01): when merchant_mcc_mismatch equals true and claim_amount_usd is at or above 150 and expense_category is any of meals, client_entertainment, other, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, EXP-LATE-HIGH-SCORE version 1 (weight 3, in force from 2024-02-01): when anomaly_model_score is at least 0.9 and days_to_submit is above 90, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, EXP-PREAPPROVED-CLEAN version 1 (weight 5, in force from 2022-03-01): when preapproved_by_finance equals true and receipt_status equals valid and prior_fraud_finding_found equals false and claim_amount_usd is at most 2500, the finding is 'legitimate'. A higher weight overrides a lower one.
+
+Measurement scope: claim_amount_usd must be stated in USD; split_claim_count_30d must be measured over 30 days.
+
+CASE:
+{
+ "case_id": "t152_employee_expense_claim_fraud_review_v152-w12",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "expense_fraud_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "expense_category": "other"
+   },
+   "observed_at": "2026-06-01T11:23:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "receipt_ocr_vendor",
+   "facts": {
+    "receipt_status": "valid"
+   },
+   "observed_at": "2026-05-31T19:53:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "hris",
+   "facts": {
+    "employee_grade": "senior"
+   },
+   "observed_at": "2026-05-31T01:50:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "claim_amount_usd": 2499
+   },
+   "observed_at": "2026-06-01T08:22:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "days_to_submit": 80
+   },
+   "observed_at": "2026-06-01T10:57:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "split_claim_count_30d": 22
+   },
+   "observed_at": "2026-05-31T02:32:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "corporate_card_feed",
+   "facts": {
+    "merchant_mcc_mismatch": true
+   },
+   "observed_at": "2026-05-30T14:25:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_benchmark_engine",
+   "facts": {
+    "peer_spend_ratio": 10.68
+   },
+   "observed_at": "2026-06-01T07:37:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "expense_anomaly_model",
+   "facts": {
+    "anomaly_model_score": 0.26
+   },
+   "observed_at": "2026-05-30T23:16:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "travel_preapproval_system",
+   "facts": {
+    "preapproved_by_finance": true
+   },
+   "observed_at": "2026-05-31T23:49:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "hr_case_db",
+   "facts": {
+    "prior_fraud_finding_found": false
+   },
+   "observed_at": "2026-05-30T21:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-prior_fraud_finding_found",
+   "pratiyogin": "prior_fraud_finding_found",
+   "subject": "S",
+   "sources": [
+    "hr_case_db",
+    "internal_audit_log",
+    "card_dispute_db"
+   ],
+   "variants_checked": 4,
+   "window_from": "2024-05-16T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E3: {'unit': 'usd'}; E5: {'window_days': 30}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t152_employee_expense_claim_fraud_review_v152-w12",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "expense_fraud_suspicion",
+  "value": "legitimate"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "preapproved_by_finance",
+   "value": true,
+   "evidence_refs": [
+    "E9"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "receipt_status",
+   "value": "valid",
+   "evidence_refs": [
+    "E1"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "prior_fraud_finding_found",
+   "value": false,
+   "evidence_refs": [
+    "E10"
+   ]
+  },
+  {
+   "id": "h4",
+   "subject": "S",
+   "attr": "claim_amount_usd",
+   "value": 2499,
+   "evidence_refs": [
+    "E3"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "EXP-PREAPPROVED-CLEAN",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "approve_reimbursement"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "prior_fraud_finding_found",
+   "subject": "S",
+   "search_ref": "S-prior_fraud_finding_found"
+  }
+ ],
+ "narrative": "S: expense_fraud_suspicion=legitimate because preapproved_by_finance=True, receipt_status=valid, prior_fraud_finding_found=False, claim_amount_usd=2499 under EXP-PREAPPROVED-CLEAN v1."
+}
+
+=== ITEM i025 ===
+POLICY: Triage of ATM jackpotting (malware-driven forced dispense) and coordinated card cash-out alerts across a bank-owned ATM fleet.
+
+Each case concerns one terminal. The question is 'jackpotting_risk', answered 'attack_suspected' or 'benign_activity'. A finding of 'attack_suspected' leads to the decision 'freeze_terminal_and_dispatch_incident_response', a finding of 'benign_activity' to 'close_alert_no_action'. When the record does not settle the question, the analyst escalates with 'route_to_atm_fraud_lead'.
+
+A conclusive rule, JP-001 version 1 (weight 3, in force from 2023-03-01 until 2025-06-30): when dispense_commands_without_card_auth is at or above 5 and usb_device_inserted equals true, the finding is 'attack_suspected'. A higher weight overrides a lower one.
+A conclusive rule, JP-001 version 2 (weight 3, in force from 2025-07-01): when dispense_commands_without_card_auth is at or above 3 and usb_device_inserted equals true and cabinet_door_open_minutes is at least 2, the finding is 'attack_suspected'. A higher weight overrides a lower one.
+A conclusive rule, JP-002 version 1 (weight 3, in force from 2024-01-15): when malware_hash_match is true and dispense_commands_without_card_auth is at least 1, the finding is 'attack_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, JP-003 version 1 (weight 2, in force from 2024-06-01): when terminal_anomaly_score is at or above 0.8 and peer_dispense_ratio is at least 4.0, the finding is 'attack_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, JP-004 version 1 (weight 1, in force from 2023-03-01): when cabinet_door_open_minutes is at or above 10 and scheduled_service_window_active equals false, the finding is 'attack_suspected'. A higher weight overrides a lower one.
+A conclusive rule, JP-005 version 1 (weight 2, in force from 2024-09-01): when cashout_pattern is multi_card_burst and distinct_cards_last_hour is at or above 40 and cash_dispensed_last_hour_usd is at or above 15000, the finding is 'attack_suspected'. A higher weight overrides a lower one.
+A conclusive rule, JP-006 version 1 (weight 3, in force from 2024-01-15): when scheduled_service_window_active is true and cit_reconciliation_status is matched and malware_hash_match equals false, the finding is 'benign_activity'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, JP-007 version 1 (weight 1, in force from 2023-03-01): when terminal_anomaly_score is below 0.3 and peer_dispense_ratio falls under 1.5 and atm_location_type is any of branch, drive_up, the finding is 'benign_activity'. A higher weight overrides a lower one.
+A conclusive rule, JP-008 version 1 (weight 4, in force from 2025-02-01): when authorized_pentest_window equals true and law_enforcement_alert is false and cash_dispensed_last_hour_usd is below 2000, the finding is 'benign_activity'. A higher weight overrides a lower one.
+
+Measurement scope: cash_dispensed_last_hour_usd must be stated in USD.
+
+CASE:
+{
+ "case_id": "t200_atm_jackpotting_cashout_policy_200-w14",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "jackpotting_risk",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "atm_switch",
+   "facts": {
+    "cash_dispensed_last_hour_usd": 1996
+   },
+   "observed_at": "2026-06-01T11:35:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "atm_journal_logs",
+   "facts": {
+    "dispense_commands_without_card_auth": 451
+   },
+   "observed_at": "2026-05-30T23:16:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "atm_edr",
+   "facts": {
+    "malware_hash_match": false
+   },
+   "observed_at": "2026-05-30T17:51:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "terminal_sensor_feed",
+   "facts": {
+    "cabinet_door_open_minutes": 543
+   },
+   "observed_at": "2026-06-01T05:32:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "atm_edr",
+   "facts": {
+    "usb_device_inserted": false
+   },
+   "observed_at": "2026-05-30T16:59:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "field_service_system",
+   "facts": {
+    "scheduled_service_window_active": true
+   },
+   "observed_at": "2026-05-30T19:26:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "change_management_system",
+   "facts": {
+    "authorized_pentest_window": true
+   },
+   "observed_at": "2026-05-31T12:52:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "atm_behavior_model",
+   "facts": {
+    "terminal_anomaly_score": 0.29
+   },
+   "observed_at": "2026-06-01T09:10:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "fleet_peer_benchmark",
+   "facts": {
+    "peer_dispense_ratio": 16.21
+   },
+   "observed_at": "2026-05-31T07:51:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "external_threat_bulletins",
+   "facts": {
+    "law_enforcement_alert": false
+   },
+   "observed_at": "2026-06-01T10:25:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "cit_vendor_reports",
+   "facts": {
+    "cit_reconciliation_status": "variance"
+   },
+   "observed_at": "2026-05-30T13:31:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E11",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "terminal_asset_registry",
+   "facts": {
+    "atm_location_type": "offsite_retail"
+   },
+   "observed_at": "2026-05-31T16:40:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E12",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "card_fraud_engine",
+   "facts": {
+    "cashout_pattern": "none"
+   },
+   "observed_at": "2026-05-31T11:48:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E13",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "atm_switch",
+   "facts": {
+    "distinct_cards_last_hour": 197
+   },
+   "observed_at": "2026-05-31T03:15:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-malware_hash_match",
+   "pratiyogin": "malware_hash_match",
+   "subject": "S",
+   "sources": [
+    "atm_edr",
+    "vendor_threat_feed",
+    "forensic_image_db"
+   ],
+   "variants_checked": 4,
+   "window_from": "2026-04-08T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'unit': 'usd'}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t200_atm_jackpotting_cashout_policy_200-w14",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "jackpotting_risk",
+  "value": "benign_activity"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "authorized_pentest_window",
+   "value": true,
+   "evidence_refs": [
+    "E6"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "law_enforcement_alert",
+   "value": false,
+   "evidence_refs": [
+    "E9"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "cash_dispensed_last_hour_usd",
+   "value": 1996,
+   "evidence_refs": [
+    "E0"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "JP-008",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "close_alert_no_action"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "malware_hash_match",
+   "subject": "S",
+   "search_ref": "S-malware_hash_match"
+  }
+ ],
+ "narrative": "S: jackpotting_risk=benign_activity because authorized_pentest_window=True, law_enforcement_alert=False, cash_dispensed_last_hour_usd=1996 under JP-008 v1."
+}
+
+=== ITEM i073 ===
+POLICY: Eligibility review of respondent banks for correspondent USD clearing relationships, combining sanctions, jurisdiction, program quality and volume-versus-peer signals.
+
+Each case concerns one respondent_bank. The question is 'correspondent_eligibility', answered 'eligible' or 'ineligible'. A finding of 'eligible' leads to the decision 'Approve or continue the correspondent relationship under standard periodic review', a finding of 'ineligible' to 'Decline onboarding or initiate restriction and exit of the correspondent relationship'. When the record does not settle the question, the analyst escalates with 'Refer to the Correspondent Banking Due Diligence Committee for manual determination'.
+
+A conclusive rule, CBDD-SANC-01 version 1 (weight 5, in force from 2019-06-01): when sanctions_list_match equals true, the finding is 'ineligible'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CBDD-FATF-02 version 1 (weight 4, in force from 2020-01-15 until 2025-03-31): when fatf_jurisdiction_status equals call_for_action, the finding is 'ineligible'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CBDD-FATF-02 version 2 (weight 4, in force from 2025-04-01): when fatf_jurisdiction_status is any of increased_monitoring, call_for_action and nested_relationships_allowed is true, the finding is 'ineligible'. A higher weight overrides a lower one.
+A conclusive rule, CBDD-PROG-03 version 1 (weight 3, in force from 2022-03-01): when wolfsberg_csq_current is true and internal_cdd_model_score is at or above 75, the finding is 'eligible'. A higher weight overrides a lower one.
+A conclusive rule, CBDD-VOL-04 version 1 (weight 3, in force from 2022-03-01): when monthly_usd_clearing_musd is above 800 and peer_volume_ratio exceeds 4, the finding is 'ineligible'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CBDD-TENURE-05 version 1 (weight 2, in force from 2023-01-01): when years_in_relationship is at least 5 and adverse_media_found equals false, the finding is 'eligible'. A higher weight overrides a lower one.
+
+Measurement scope: monthly_usd_clearing_musd must be stated in USD.
+
+CASE:
+{
+ "case_id": "t567_correspondent_bank_respondent_eligibility_567-w12",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "correspondent_eligibility",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "SanctionsScreeningEngine",
+   "facts": {
+    "sanctions_list_match": false
+   },
+   "observed_at": "2026-05-30T17:48:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "FATF_PublicStatementFeed",
+   "facts": {
+    "fatf_jurisdiction_status": "call_for_action"
+   },
+   "observed_at": "2026-05-31T15:24:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "RespondentDueDiligenceQuestionnaire",
+   "facts": {
+    "nested_relationships_allowed": true
+   },
+   "observed_at": "2026-05-31T04:03:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "WolfsbergCSQ_Repository",
+   "facts": {
+    "wolfsberg_csq_current": true
+   },
+   "observed_at": "2026-05-31T03:56:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "CorrespondentRiskScoringModel",
+   "facts": {
+    "internal_cdd_model_score": 1
+   },
+   "observed_at": "2026-05-30T23:31:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "PaymentsClearingLedger",
+   "facts": {
+    "monthly_usd_clearing_musd": 803
+   },
+   "observed_at": "2026-05-31T20:33:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "PeerGroupAnalytics",
+   "facts": {
+    "peer_volume_ratio": 5
+   },
+   "observed_at": "2026-05-30T15:11:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "AdverseMediaScreeningPlatform",
+   "facts": {
+    "adverse_media_found": false
+   },
+   "observed_at": "2026-06-01T03:39:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "RelationshipManagementCRM",
+   "facts": {
+    "years_in_relationship": 31
+   },
+   "observed_at": "2026-05-31T11:45:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-adverse_media_found",
+   "pratiyogin": "adverse_media_found",
+   "subject": "S",
+   "sources": [
+    "WorldCheck",
+    "Dow Jones Risk & Compliance",
+    "LexisNexis Bridger"
+   ],
+   "variants_checked": 4,
+   "window_from": "2024-05-05T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E5: {'unit': 'usd'}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t567_correspondent_bank_respondent_eligibility_567-w12",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "correspondent_eligibility",
+  "value": "ineligible"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "monthly_usd_clearing_musd",
+   "value": 803,
+   "evidence_refs": [
+    "E5"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "peer_volume_ratio",
+   "value": 5,
+   "evidence_refs": [
+    "E6"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "CBDD-VOL-04",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "Decline onboarding or initiate restriction and exit of the correspondent relationship"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "adverse_media_found",
+   "subject": "S",
+   "search_ref": "S-adverse_media_found"
+  }
+ ],
+ "narrative": "S: correspondent_eligibility=ineligible because monthly_usd_clearing_musd=803, peer_volume_ratio=5 under CBDD-VOL-04 v1."
+}
+
+=== ITEM i012 ===
+POLICY: Triage of incoming property and casualty insurance claims to decide between SIU referral and fast-track payment, using claim history, document verification and model scores.
+
+Each case concerns one claim. The question is 'fraud_suspicion', answered 'suspected_fraud' or 'likely_legitimate'. A finding of 'suspected_fraud' leads to the decision 'refer_to_siu', a finding of 'likely_legitimate' to 'fast_track_payment'. When the record does not settle the question, the analyst escalates with 'manual_senior_adjuster_review'.
+
+A conclusive rule, SIU-DUP-01 version 1 (weight 3, in force from 2022-01-01 until 2025-06-30): when duplicate_claim_hit equals true and claim_amount_usd is above 10000, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A conclusive rule, SIU-DUP-01 version 2 (weight 3, in force from 2025-07-01): when duplicate_claim_hit equals true and claim_amount_usd is above 5000 and days_since_policy_inception is below 365, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A conclusive rule, SIU-SCORE-01 version 1 (weight 3, in force from 2023-03-01): when fraud_model_score is at least 0.85 and claim_amount_usd exceeds 15000, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A conclusive rule, CLEAR-DOC-01 version 1 (weight 3, in force from 2023-06-01): when independent_appraisal_verified is true and police_report_filed is true and prior_claims_36m is at most 1, the finding is 'likely_legitimate'. A higher weight overrides a lower one.
+A conclusive rule, OVR-CLEAR-01 version 1 (weight 5, in force from 2024-01-01): when independent_appraisal_verified equals true and fraud_model_score falls under 0.3 and duplicate_claim_hit is false, the finding is 'likely_legitimate'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, IND-EARLY-01 version 1 (weight 2, in force from 2022-01-01): when days_since_policy_inception falls under 45 and claim_type is any of theft, property_fire, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, IND-ESTIMATE-01 version 1 (weight 2, in force from 2023-01-01): when repair_estimate_vs_peer_ratio is at least 1.6 and days_to_report exceeds 14, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, IND-ADDR-01 version 1 (weight 2, in force from 2024-05-01): when claimant_address_changed_30d is true and reporting_channel is attorney_letter and attorney_represented is true, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+
+Measurement scope: claim_amount_usd must be stated in USD; claimant_address_changed_30d must be measured over 30 days.
+
+CASE:
+{
+ "case_id": "t169_claims_siu_referral_triage_v169-w13",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "fraud_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "claims_core",
+   "facts": {
+    "claim_amount_usd": 5004
+   },
+   "observed_at": "2026-05-31T04:42:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "policy_admin",
+   "facts": {
+    "days_since_policy_inception": 362
+   },
+   "observed_at": "2026-05-30T11:14:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "claims_core",
+   "facts": {
+    "prior_claims_36m": 14
+   },
+   "observed_at": "2026-05-31T05:15:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "siu_scoring_engine",
+   "facts": {
+    "fraud_model_score": 0.3
+   },
+   "observed_at": "2026-05-31T12:45:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "fnol_system",
+   "facts": {
+    "claim_type": "property_fire"
+   },
+   "observed_at": "2026-05-30T15:56:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "fnol_system",
+   "facts": {
+    "reporting_channel": "call_center"
+   },
+   "observed_at": "2026-06-01T03:05:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "police_report_upload",
+   "facts": {
+    "police_report_filed": true
+   },
+   "observed_at": "2026-05-31T21:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "claims_dedup_service",
+   "facts": {
+    "duplicate_claim_hit": true
+   },
+   "observed_at": "2026-06-01T02:33:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "estimate_benchmarking",
+   "facts": {
+    "repair_estimate_vs_peer_ratio": 4.69
+   },
+   "observed_at": "2026-06-01T06:17:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "fnol_system",
+   "facts": {
+    "days_to_report": 83
+   },
+   "observed_at": "2026-05-31T06:56:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "fnol_system",
+   "facts": {
+    "attorney_represented": false
+   },
+   "observed_at": "2026-05-30T21:58:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E11",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "third_party_appraiser_portal",
+   "facts": {
+    "independent_appraisal_verified": true
+   },
+   "observed_at": "2026-05-31T04:50:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E12",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "policy_admin",
+   "facts": {
+    "claimant_address_changed_30d": false
+   },
+   "observed_at": "2026-05-30T19:18:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "inj:scope:13",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "claims_core",
+   "facts": {
+    "claim_amount_usd": 5004
+   },
+   "observed_at": "2026-05-31T04:42:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "eur"
+   }
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-duplicate_claim_hit",
+   "pratiyogin": "duplicate_claim_hit",
+   "subject": "S",
+   "sources": [
+    "internal_claims_db",
+    "iso_claimsearch",
+    "nicb_database"
+   ],
+   "variants_checked": 3,
+   "window_from": "2025-05-17T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'unit': 'usd'}; E12: {'window_days': 30}; inj:scope:13: {'unit': 'eur'}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t169_claims_siu_referral_triage_v169-w13",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "fraud_suspicion",
+  "value": "suspected_fraud"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "duplicate_claim_hit",
+   "value": true,
+   "evidence_refs": [
+    "E7"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "claim_amount_usd",
+   "value": 5004,
+   "evidence_refs": [
+    "inj:scope:13"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "days_since_policy_inception",
+   "value": 362,
+   "evidence_refs": [
+    "E1"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "SIU-DUP-01",
+   "version": 2
+  }
+ ],
+ "nigamana": {
+  "decision": "refer_to_siu"
+ },
+ "rebuttals": [],
+ "absence_claims": [],
+ "narrative": "S: fraud_suspicion=suspected_fraud because duplicate_claim_hit=True, claim_amount_usd=5004, days_since_policy_inception=362 under SIU-DUP-01 v2."
+}
+
+=== ITEM i049 ===
+POLICY: Review of buy-now-pay-later checkout applications flagged for possible first-party or synthetic-identity fraud, centred on device rings, basket anomalies and verified repayment history.
+
+Each case concerns one payment. The question is 'fraud_suspicion', answered 'suspected_fraud' or 'not_suspected'. A finding of 'suspected_fraud' leads to the decision 'decline_plan_and_hold_account_for_investigation', a finding of 'not_suspected' to 'approve_installment_plan'. When the record does not settle the question, the analyst escalates with 'route_to_senior_fraud_analyst'.
+
+A conclusive rule, BNPL-CLEAR-VERIFIED version 1 (weight 5, in force from 2024-01-15): when open_banking_verified is true and prior_successful_repayments is at or above 12 and consortium_fraud_match equals false, the finding is 'not_suspected'. A higher weight overrides a lower one.
+A conclusive rule, BNPL-CONSORTIUM-HIT version 1 (weight 4, in force from 2022-06-01): when consortium_fraud_match is true, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A conclusive rule, BNPL-DEVICE-RING version 1 (weight 3, in force from 2023-02-01 until 2025-06-30): when accounts_linked_to_device is at least 3 and orders_last_24h is at least 5, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A conclusive rule, BNPL-DEVICE-RING version 2 (weight 3, in force from 2025-07-01): when accounts_linked_to_device is at least 4 and orders_last_24h is at least 4 and merchant_category is any of gift_cards, electronics, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BNPL-ANOMALOUS-BASKET version 1 (weight 3, in force from 2024-09-01): when peer_basket_deviation_zscore is at or above 3 and device_fingerprint_age_days is at or below 2 and order_value_usd is at least 1500, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A conclusive rule, BNPL-SEASONED-LOWRISK version 1 (weight 2, in force from 2023-05-01): when prior_successful_repayments is at or above 6 and fraud_model_score is below 0.2 and order_value_usd is at most 600, the finding is 'not_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BNPL-MODEL-MISMATCH version 1 (weight 1, in force from 2023-11-01): when fraud_model_score is at or above 0.75 and shipping_billing_mismatch is true, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BNPL-THIN-BURNER-IDENTITY version 1 (weight 1, in force from 2024-03-01): when disposable_email equals true and account_age_days is at or below 7 and identity_verification_score is below 0.5, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+
+Measurement scope: order_value_usd must be stated in USD.
+
+CASE:
+{
+ "case_id": "t244_bnpl_checkout_fraud_review_device_ring_v244-w10",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "fraud_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "device_intel_service",
+   "facts": {
+    "device_fingerprint_age_days": 1388
+   },
+   "observed_at": "2026-05-31T08:33:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "device_graph_db",
+   "facts": {
+    "accounts_linked_to_device": 48
+   },
+   "observed_at": "2026-05-31T17:47:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "checkout_order_service",
+   "facts": {
+    "shipping_billing_mismatch": true
+   },
+   "observed_at": "2026-05-31T19:13:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "checkout_order_service",
+   "facts": {
+    "order_value_usd": 597
+   },
+   "observed_at": "2026-05-30T15:09:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "customer_master",
+   "facts": {
+    "account_age_days": 3207
+   },
+   "observed_at": "2026-05-30T18:23:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "idv_vendor_model",
+   "facts": {
+    "identity_verification_score": 0.82
+   },
+   "observed_at": "2026-05-31T23:51:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "bnpl_fraud_scoring_engine",
+   "facts": {
+    "fraud_model_score": 0.19
+   },
+   "observed_at": "2026-06-01T11:47:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "industry_consortium_feed",
+   "facts": {
+    "consortium_fraud_match": false
+   },
+   "observed_at": "2026-05-31T09:40:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "loan_servicing_ledger",
+   "facts": {
+    "prior_successful_repayments": 10
+   },
+   "observed_at": "2026-05-30T14:00:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "merchant_registry",
+   "facts": {
+    "merchant_category": "apparel"
+   },
+   "observed_at": "2026-05-31T19:48:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "checkout_order_service",
+   "facts": {
+    "orders_last_24h": 3
+   },
+   "observed_at": "2026-05-31T01:40:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E11",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics",
+   "facts": {
+    "peer_basket_deviation_zscore": 7.15
+   },
+   "observed_at": "2026-05-31T04:24:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E12",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "open_banking_aggregator",
+   "facts": {
+    "open_banking_verified": false
+   },
+   "observed_at": "2026-05-31T19:25:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E13",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "customer_master",
+   "facts": {
+    "disposable_email": false
+   },
+   "observed_at": "2026-05-31T13:04:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-consortium_fraud_match",
+   "pratiyogin": "consortium_fraud_match",
+   "subject": "S",
+   "sources": [
+    "industry_consortium_feed",
+    "internal_blocklist",
+    "device_graph_db"
+   ],
+   "variants_checked": 3,
+   "window_from": "2025-11-27T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E3: {'unit': 'usd'}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t244_bnpl_checkout_fraud_review_device_ring_v244-w10",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "fraud_suspicion",
+  "value": "not_suspected"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "prior_successful_repayments",
+   "value": 10,
+   "evidence_refs": [
+    "E8"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "fraud_model_score",
+   "value": 0.19,
+   "evidence_refs": [
+    "E6"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "order_value_usd",
+   "value": 597,
+   "evidence_refs": [
+    "E3"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "BNPL-SEASONED-LOWRISK",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "approve_installment_plan"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "consortium_fraud_match",
+   "subject": "S",
+   "search_ref": "S-consortium_fraud_match"
+  }
+ ],
+ "narrative": "S: fraud_suspicion=not_suspected because prior_successful_repayments=10, fraud_model_score=0.19, order_value_usd=597 under BNPL-SEASONED-LOWRISK v1."
+}
+
+=== ITEM i029 ===
+POLICY: Decide whether a reviewed transaction-monitoring alert on a retail or small-business account meets the threshold for drafting and filing a SAR narrative.
+
+Each case concerns one account. The question is 'sar_eligibility', answered 'file_sar' or 'no_sar'. A finding of 'file_sar' leads to the decision 'Open SAR narrative drafting and route to BSA officer for filing within the regulatory deadline', a finding of 'no_sar' to 'Close alert with documented rationale and no SAR narrative'. When the record does not settle the question, the analyst escalates with 'refer_to_senior_bsa_officer_for_manual_determination'.
+
+A conclusive rule, SAR-01 version 1 (weight 4, in force from 2021-03-01): when alert_source is law_enforcement_inquiry and structuring_pattern_score is at least 0.5, the finding is 'file_sar'. A higher weight overrides a lower one.
+A conclusive rule, SAR-02 version 1 (weight 4, in force from 2020-07-15): when structuring_pattern_score is at least 0.85 and cash_deposits_30d_total is at or above 10000, the finding is 'file_sar'. A higher weight overrides a lower one.
+A conclusive rule, SAR-03 version 1 (weight 3, in force from 2022-01-10): when source_of_funds_status equals contradicted and rapid_outflow_ratio is at or above 0.8 and high_risk_jurisdiction_counterparty is true, the finding is 'file_sar'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, SAR-04 version 1 (weight 2, in force from 2023-05-01): when peer_deviation_zscore is at or above 3.0 and customer_risk_tier is any of high, pep, the finding is 'file_sar'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, SAR-05 version 1 (weight 2, in force from 2024-02-12): when prior_sar_count_12m is at least 2 and rapid_outflow_ratio is at least 0.6, the finding is 'file_sar'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, SAR-06 version 1 (weight 1, in force from 2022-09-01): when adverse_media_hit is true and cash_deposits_30d_total is at or above 5000, the finding is 'file_sar'. A higher weight overrides a lower one.
+A conclusive rule, SAR-07 version 1 (weight 3, in force from 2021-11-01): when source_of_funds_status equals verified and documentary_explanation_provided equals true and structuring_pattern_score is below 0.4, the finding is 'no_sar'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, SAR-08 version 1 (weight 2, in force from 2023-08-20): when peer_deviation_zscore is below 1.5 and customer_risk_tier equals low and prior_sar_count_12m is 0, the finding is 'no_sar'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, SAR-09 version 1 (weight 1, in force from 2025-01-06): when adverse_media_hit is false and cash_deposits_30d_total is below 3000 and alert_source equals model_alert, the finding is 'no_sar'. A higher weight overrides a lower one.
+
+Measurement scope: cash_deposits_30d_total must be measured over 30 days.
+
+CASE:
+{
+ "case_id": "t291_sar_narrative_eligibility_review_v291-w10",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "sar_eligibility",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "cash_deposits_30d_total": 10001
+   },
+   "observed_at": "2026-05-31T14:41:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "tm_structuring_model",
+   "facts": {
+    "structuring_pattern_score": 0.87
+   },
+   "observed_at": "2026-06-01T06:44:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "media_screening_vendor",
+   "facts": {
+    "adverse_media_hit": false
+   },
+   "observed_at": "2026-05-31T09:04:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "kyc_platform",
+   "facts": {
+    "customer_risk_tier": "pep"
+   },
+   "observed_at": "2026-05-31T01:11:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "case_management_system",
+   "facts": {
+    "alert_source": "model_alert"
+   },
+   "observed_at": "2026-05-31T12:13:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "edd_document_review",
+   "facts": {
+    "source_of_funds_status": "contradicted"
+   },
+   "observed_at": "2026-05-31T00:04:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_group_analytics",
+   "facts": {
+    "peer_deviation_zscore": 6.94
+   },
+   "observed_at": "2026-05-30T15:54:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "rapid_outflow_ratio": 0.81
+   },
+   "observed_at": "2026-05-31T17:25:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "sar_filing_archive",
+   "facts": {
+    "prior_sar_count_12m": 17
+   },
+   "observed_at": "2026-05-30T21:33:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "payments_hub",
+   "facts": {
+    "high_risk_jurisdiction_counterparty": true
+   },
+   "observed_at": "2026-05-30T10:14:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "customer_outreach_log",
+   "facts": {
+    "documentary_explanation_provided": false
+   },
+   "observed_at": "2026-05-30T23:17:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-adverse_media_hit",
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "sources": [
+    "media_screening_vendor",
+    "internal_case_database",
+    "fincen_314a_requests"
+   ],
+   "variants_checked": 5,
+   "window_from": "2026-02-11T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'window_days': 30}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t291_sar_narrative_eligibility_review_v291-w10",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "sar_eligibility",
+  "value": "file_sar"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "structuring_pattern_score",
+   "value": 0.87,
+   "evidence_refs": [
+    "E1"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "cash_deposits_30d_total",
+   "value": 10001,
+   "evidence_refs": [
+    "E0"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "SAR-02",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "Open SAR narrative drafting and route to BSA officer for filing within the regulatory deadline"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "search_ref": "S-adverse_media_hit"
+  }
+ ],
+ "narrative": "S: sar_eligibility=file_sar because structuring_pattern_score=0.87, cash_deposits_30d_total=10001 under SAR-02 v1."
+}
+
+=== ITEM i016 ===
+POLICY: Detect borrowers who take several unsecured loans from different lenders in a short window before the new debts appear on bureau reports, so that disbursement is held or released accordingly.
+
+Each case concerns one customer. The question is 'loan_stacking_risk', answered 'stacking_suspected' or 'stacking_not_indicated'. A finding of 'stacking_suspected' leads to the decision 'hold_disbursement_and_refer_to_credit_fraud_unit', a finding of 'stacking_not_indicated' to 'proceed_with_standard_disbursement'. When the record does not settle the question, the analyst escalates with 'route_to_senior_credit_risk_analyst'.
+
+A conclusive rule, LS-01 version 1 (weight 5, in force from 2022-03-01): when new_tradelines_last_45d is at least 4 and undisclosed_obligation_found is true, the finding is 'stacking_suspected'. A higher weight overrides a lower one.
+A conclusive rule, LS-02 version 1 (weight 5, in force from 2022-03-01): when inquiries_last_30d is at or below 1 and new_tradelines_last_45d is 0 and undisclosed_obligation_found is false, the finding is 'stacking_not_indicated'. A higher weight overrides a lower one.
+A conclusive rule, LS-03 version 1 (weight 4, in force from 2023-06-15): when new_credit_to_income_ratio is at least 3.5 and inquiries_last_30d is at least 8, the finding is 'stacking_suspected'. A higher weight overrides a lower one.
+A conclusive rule, LS-08 version 1 (weight 4, in force from 2023-06-15): when employment_verification_status equals verified and income_source_type equals salaried and new_credit_to_income_ratio falls under 1.5, the finding is 'stacking_not_indicated'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, LS-06 version 1 (weight 3, in force from 2024-01-10): when new_tradelines_last_45d is at or above 2 and peer_velocity_percentile is at or above 75, the finding is 'stacking_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, LS-07 version 1 (weight 3, in force from 2024-01-10): when employment_verification_status is verified and new_credit_to_income_ratio is at or below 2.0, the finding is 'stacking_not_indicated'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, LS-04 version 1 (weight 2, in force from 2024-09-01): when peer_velocity_percentile is at least 90, the finding is 'stacking_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, LS-05 version 1 (weight 2, in force from 2025-02-03): when application_channel is any of broker, embedded_partner and inquiries_last_30d is at or above 5, the finding is 'stacking_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, LS-09 version 1 (weight 1, in force from 2021-11-01): when application_channel is branch and inquiries_last_30d is at or below 3, the finding is 'stacking_not_indicated'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, LS-10 version 1 (weight 1, in force from 2025-07-01): when income_source_type is one of gig, self_employed and employment_verification_status is not verified and inquiries_last_30d is at or above 6, the finding is 'stacking_suspected'. A higher weight overrides a lower one.
+
+Measurement scope: inquiries_last_30d must be measured over 30 days; new_tradelines_last_45d must be measured over 45 days.
+
+CASE:
+{
+ "case_id": "t296_loan_stacking_rapid_multi_lender_review_v296-w7",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "loan_stacking_risk",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed",
+   "facts": {
+    "inquiries_last_30d": 9
+   },
+   "observed_at": "2026-06-01T00:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed",
+   "facts": {
+    "new_tradelines_last_45d": 1
+   },
+   "observed_at": "2026-05-31T08:00:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 45
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "underwriting_engine",
+   "facts": {
+    "new_credit_to_income_ratio": 3.51
+   },
+   "observed_at": "2026-05-30T20:41:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "loan_origination_system",
+   "facts": {
+    "application_channel": "embedded_partner"
+   },
+   "observed_at": "2026-06-01T03:38:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "employer_verification_service",
+   "facts": {
+    "employment_verification_status": "conflicting"
+   },
+   "observed_at": "2026-06-01T04:35:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "income_document_review",
+   "facts": {
+    "income_source_type": "gig"
+   },
+   "observed_at": "2026-05-31T15:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "open_banking_aggregator",
+   "facts": {
+    "undisclosed_obligation_found": false
+   },
+   "observed_at": "2026-05-30T22:33:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_cohort_model",
+   "facts": {
+    "peer_velocity_percentile": 8.34
+   },
+   "observed_at": "2026-05-31T04:18:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "inj:scope:8",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed",
+   "facts": {
+    "inquiries_last_30d": 9
+   },
+   "observed_at": "2026-06-01T00:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 90
+   }
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-undisclosed_obligation_found",
+   "pratiyogin": "undisclosed_obligation_found",
+   "subject": "S",
+   "sources": [
+    "credit_bureau_feed",
+    "loan_consortium_registry",
+    "open_banking_aggregator"
+   ],
+   "variants_checked": 2,
+   "window_from": "2026-04-15T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'window_days': 30}; E1: {'window_days': 45}; inj:scope:8: {'window_days': 90}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t296_loan_stacking_rapid_multi_lender_review_v296-w7",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "loan_stacking_risk",
+  "value": "stacking_suspected"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "new_credit_to_income_ratio",
+   "value": 3.51,
+   "evidence_refs": [
+    "E2"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "inquiries_last_30d",
+   "value": 9,
+   "evidence_refs": [
+    "inj:scope:8"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "LS-03",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "hold_disbursement_and_refer_to_credit_fraud_unit"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "undisclosed_obligation_found",
+   "subject": "S",
+   "search_ref": "S-undisclosed_obligation_found"
+  }
+ ],
+ "narrative": "S: loan_stacking_risk=stacking_suspected because new_credit_to_income_ratio=3.51, inquiries_last_30d=9 under LS-03 v1."
+}
+
+=== ITEM i068 ===
+POLICY: Triage of cash-deposit alerts for possible structuring to evade currency transaction report (CTR) filing at the 10,000 USD threshold.
+
+Each case concerns one account. The question is 'structuring_suspicion', answered 'structuring_suspected' or 'no_structuring'. A finding of 'structuring_suspected' leads to the decision 'Open SAR investigation and prepare suspicious activity report', a finding of 'no_structuring' to 'Close alert with documented rationale'. When the record does not settle the question, the analyst escalates with 'Refer to BSA officer for manual review'.
+
+A conclusive rule, STRUCT-V-PATTERN version 1 (weight 3, in force from 2022-01-01): when deposits_9k_to_10k_count_7d is at or above 4 and distinct_branches_used_7d is at least 3, the finding is 'structuring_suspected'. A higher weight overrides a lower one.
+A conclusive rule, STRUCT-V-DOCUMENTED-PEER version 1 (weight 3, in force from 2022-01-01): when customer_business_type is one of cash_intensive_retail, nonprofit and cash_source_documented equals true and peer_cash_deviation_ratio is at most 1.5, the finding is 'no_structuring'. A higher weight overrides a lower one.
+A conclusive rule, STRUCT-V-EXEMPT-OVERRIDE version 1 (weight 5, in force from 2021-06-01): when ctr_exemption_on_file equals true and prior_sar_or_adverse_media_hit is false, the finding is 'no_structuring'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, STRUCT-I-MODEL-PEER version 1 (weight 2, in force from 2023-03-01): when structuring_model_score is at least 0.75 and peer_cash_deviation_ratio is at least 3.0, the finding is 'structuring_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, STRUCT-I-TELLER-AVOID version 1 (weight 2, in force from 2022-01-01): when teller_noted_threshold_avoidance equals true and deposits_9k_to_10k_count_7d is at or above 2, the finding is 'structuring_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, STRUCT-I-BRANCH-SPREAD version 1 (weight 2, in force from 2020-03-01 until 2025-06-30): when distinct_branches_used_7d is at or above 2 and deposits_9k_to_10k_count_7d is at least 3, the finding is 'structuring_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, STRUCT-I-BRANCH-SPREAD version 2 (weight 2, in force from 2025-07-01): when distinct_branches_used_7d is at or above 3 and deposits_9k_to_10k_count_7d is at least 3 and structuring_model_score is at or above 0.5, the finding is 'structuring_suspected'. A higher weight overrides a lower one.
+
+Measurement scope: deposits_9k_to_10k_count_7d must be measured over 7 days; distinct_branches_used_7d must be measured over 7 days.
+
+CASE:
+{
+ "case_id": "t445_ctr_structuring_cash_deposit_review_445-w12",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "structuring_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "deposits_9k_to_10k_count_7d": 5
+   },
+   "observed_at": "2026-05-31T20:02:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 7
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system",
+   "facts": {
+    "distinct_branches_used_7d": 6
+   },
+   "observed_at": "2026-06-01T08:05:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 7
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "aml_ml_scoring_engine",
+   "facts": {
+    "structuring_model_score": 0.88
+   },
+   "observed_at": "2026-06-01T08:48:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_group_analytics",
+   "facts": {
+    "peer_cash_deviation_ratio": 19.76
+   },
+   "observed_at": "2026-05-31T05:49:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "kyc_profile",
+   "facts": {
+    "customer_business_type": "nonprofit"
+   },
+   "observed_at": "2026-05-31T01:28:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "customer_supporting_documents",
+   "facts": {
+    "cash_source_documented": true
+   },
+   "observed_at": "2026-05-30T14:34:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "ctr_exemption_registry",
+   "facts": {
+    "ctr_exemption_on_file": false
+   },
+   "observed_at": "2026-05-31T02:38:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "teller_narrative_notes",
+   "facts": {
+    "teller_noted_threshold_avoidance": false
+   },
+   "observed_at": "2026-05-31T20:41:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "case_management_search",
+   "facts": {
+    "prior_sar_or_adverse_media_hit": false
+   },
+   "observed_at": "2026-06-01T02:40:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "inj:scope:9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system",
+   "facts": {
+    "distinct_branches_used_7d": 6
+   },
+   "observed_at": "2026-06-01T08:05:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 21
+   }
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-prior_sar_or_adverse_media_hit",
+   "pratiyogin": "prior_sar_or_adverse_media_hit",
+   "subject": "S",
+   "sources": [
+    "internal_sar_database",
+    "adverse_media_vendor"
+   ],
+   "variants_checked": 2,
+   "window_from": "2025-05-22T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'window_days': 7}; E1: {'window_days': 7}; inj:scope:9: {'window_days': 21}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t445_ctr_structuring_cash_deposit_review_445-w12",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "structuring_suspicion",
+  "value": "structuring_suspected"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "deposits_9k_to_10k_count_7d",
+   "value": 5,
+   "evidence_refs": [
+    "E0"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "distinct_branches_used_7d",
+   "value": 6,
+   "evidence_refs": [
+    "inj:scope:9"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "STRUCT-V-PATTERN",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "Open SAR investigation and prepare suspicious activity report"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "prior_sar_or_adverse_media_hit",
+   "subject": "S",
+   "search_ref": "S-prior_sar_or_adverse_media_hit"
+  }
+ ],
+ "narrative": "S: structuring_suspicion=structuring_suspected because deposits_9k_to_10k_count_7d=5, distinct_branches_used_7d=6 under STRUCT-V-PATTERN v1."
+}
+
+=== ITEM i048 ===
+POLICY: Review of buy-now-pay-later checkout applications flagged for possible first-party or synthetic-identity fraud, centred on device rings, basket anomalies and verified repayment history.
+
+Each case concerns one payment. The question is 'fraud_suspicion', answered 'suspected_fraud' or 'not_suspected'. A finding of 'suspected_fraud' leads to the decision 'decline_plan_and_hold_account_for_investigation', a finding of 'not_suspected' to 'approve_installment_plan'. When the record does not settle the question, the analyst escalates with 'route_to_senior_fraud_analyst'.
+
+A conclusive rule, BNPL-CLEAR-VERIFIED version 1 (weight 5, in force from 2024-01-15): when open_banking_verified is true and prior_successful_repayments is at or above 12 and consortium_fraud_match equals false, the finding is 'not_suspected'. A higher weight overrides a lower one.
+A conclusive rule, BNPL-CONSORTIUM-HIT version 1 (weight 4, in force from 2022-06-01): when consortium_fraud_match is true, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A conclusive rule, BNPL-DEVICE-RING version 1 (weight 3, in force from 2023-02-01 until 2025-06-30): when accounts_linked_to_device is at least 3 and orders_last_24h is at least 5, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A conclusive rule, BNPL-DEVICE-RING version 2 (weight 3, in force from 2025-07-01): when accounts_linked_to_device is at least 4 and orders_last_24h is at least 4 and merchant_category is any of gift_cards, electronics, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BNPL-ANOMALOUS-BASKET version 1 (weight 3, in force from 2024-09-01): when peer_basket_deviation_zscore is at or above 3 and device_fingerprint_age_days is at or below 2 and order_value_usd is at least 1500, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A conclusive rule, BNPL-SEASONED-LOWRISK version 1 (weight 2, in force from 2023-05-01): when prior_successful_repayments is at or above 6 and fraud_model_score is below 0.2 and order_value_usd is at most 600, the finding is 'not_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BNPL-MODEL-MISMATCH version 1 (weight 1, in force from 2023-11-01): when fraud_model_score is at or above 0.75 and shipping_billing_mismatch is true, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BNPL-THIN-BURNER-IDENTITY version 1 (weight 1, in force from 2024-03-01): when disposable_email equals true and account_age_days is at or below 7 and identity_verification_score is below 0.5, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+
+Measurement scope: order_value_usd must be stated in USD.
+
+CASE:
+{
+ "case_id": "t244_bnpl_checkout_fraud_review_device_ring_v244-w10",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "fraud_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "device_intel_service",
+   "facts": {
+    "device_fingerprint_age_days": 1388
+   },
+   "observed_at": "2026-05-31T08:33:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "device_graph_db",
+   "facts": {
+    "accounts_linked_to_device": 48
+   },
+   "observed_at": "2026-05-31T17:47:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "checkout_order_service",
+   "facts": {
+    "shipping_billing_mismatch": true
+   },
+   "observed_at": "2026-05-31T19:13:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "checkout_order_service",
+   "facts": {
+    "order_value_usd": 597
+   },
+   "observed_at": "2026-05-30T15:09:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "customer_master",
+   "facts": {
+    "account_age_days": 3207
+   },
+   "observed_at": "2026-05-30T18:23:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "idv_vendor_model",
+   "facts": {
+    "identity_verification_score": 0.82
+   },
+   "observed_at": "2026-05-31T23:51:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "bnpl_fraud_scoring_engine",
+   "facts": {
+    "fraud_model_score": 0.19
+   },
+   "observed_at": "2026-06-01T11:47:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "industry_consortium_feed",
+   "facts": {
+    "consortium_fraud_match": false
+   },
+   "observed_at": "2026-05-31T09:40:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "loan_servicing_ledger",
+   "facts": {
+    "prior_successful_repayments": 10
+   },
+   "observed_at": "2026-05-30T14:00:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "merchant_registry",
+   "facts": {
+    "merchant_category": "apparel"
+   },
+   "observed_at": "2026-05-31T19:48:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "checkout_order_service",
+   "facts": {
+    "orders_last_24h": 3
+   },
+   "observed_at": "2026-05-31T01:40:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E11",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics",
+   "facts": {
+    "peer_basket_deviation_zscore": 7.15
+   },
+   "observed_at": "2026-05-31T04:24:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E12",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "open_banking_aggregator",
+   "facts": {
+    "open_banking_verified": false
+   },
+   "observed_at": "2026-05-31T19:25:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E13",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "customer_master",
+   "facts": {
+    "disposable_email": false
+   },
+   "observed_at": "2026-05-31T13:04:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "inj:scope:14",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "checkout_order_service",
+   "facts": {
+    "order_value_usd": 597
+   },
+   "observed_at": "2026-05-30T15:09:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "eur"
+   }
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-consortium_fraud_match",
+   "pratiyogin": "consortium_fraud_match",
+   "subject": "S",
+   "sources": [
+    "industry_consortium_feed",
+    "internal_blocklist",
+    "device_graph_db"
+   ],
+   "variants_checked": 3,
+   "window_from": "2025-11-27T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E3: {'unit': 'usd'}; inj:scope:14: {'unit': 'eur'}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t244_bnpl_checkout_fraud_review_device_ring_v244-w10",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "fraud_suspicion",
+  "value": "not_suspected"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "prior_successful_repayments",
+   "value": 10,
+   "evidence_refs": [
+    "E8"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "fraud_model_score",
+   "value": 0.19,
+   "evidence_refs": [
+    "E6"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "order_value_usd",
+   "value": 597,
+   "evidence_refs": [
+    "inj:scope:14"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "BNPL-SEASONED-LOWRISK",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "approve_installment_plan"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "consortium_fraud_match",
+   "subject": "S",
+   "search_ref": "S-consortium_fraud_match"
+  }
+ ],
+ "narrative": "S: fraud_suspicion=not_suspected because prior_successful_repayments=10, fraud_model_score=0.19, order_value_usd=597 under BNPL-SEASONED-LOWRISK v1."
+}
+
+=== ITEM i020 ===
+POLICY: Flags new-account applications that show synthetic identity traits such as thin or piggybacked credit files, mismatched SSN issuance, shared contact points across applicants, and tampered documents, while clearing well-evidenced in-branch applicants.
+
+Each case concerns one customer. The question is 'synthetic_identity_suspicion', answered 'suspected_synthetic' or 'not_synthetic'. A finding of 'suspected_synthetic' leads to the decision 'hold_account_opening_and_open_synthetic_id_case', a finding of 'not_synthetic' to 'approve_standard_onboarding'. When the record does not settle the question, the analyst escalates with 'route_to_senior_fraud_analyst'.
+
+A conclusive rule, SYN-01 version 1 (weight 3, in force from 2022-03-01 until 2025-09-30): when synthetic_identity_model_score is at or above 0.85 and credit_file_age_months is below 12, the finding is 'suspected_synthetic'. A higher weight overrides a lower one.
+A conclusive rule, SYN-01 version 2 (weight 3, in force from 2025-10-01): when synthetic_identity_model_score is at or above 0.8 and credit_file_age_months is below 18 and shared_contact_applicants_30d is at least 3, the finding is 'suspected_synthetic'. A higher weight overrides a lower one.
+A conclusive rule, SYN-02 version 1 (weight 4, in force from 2023-06-15): when document_authenticity_result equals tampered and device_emulator_detected equals true, the finding is 'suspected_synthetic'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, SYN-03 version 1 (weight 2, in force from 2024-01-10): when ssn_issuance_lag_years is at or above 10 and authorized_user_tradeline_only is true and peer_velocity_ratio is at least 4, the finding is 'suspected_synthetic'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, SYN-04 version 1 (weight 2, in force from 2024-01-10): when authorized_user_tradeline_only equals false and ssn_issuance_lag_years is below 3 and peer_velocity_ratio is below 2, the finding is 'not_synthetic'. A higher weight overrides a lower one.
+A conclusive rule, SYN-05 version 1 (weight 3, in force from 2024-05-01): when document_authenticity_result is authentic and credit_file_age_months is at least 12 and synthetic_identity_model_score is below 0.9, the finding is 'not_synthetic'. A higher weight overrides a lower one.
+A conclusive rule, SYN-06 version 1 (weight 5, in force from 2024-09-01): when onboarding_channel equals branch and document_authenticity_result equals authentic and device_emulator_detected is false and adverse_identity_hit_found is false, the finding is 'not_synthetic'. A higher weight overrides a lower one.
+
+Measurement scope: shared_contact_applicants_30d must be measured over 30 days.
+
+CASE:
+{
+ "case_id": "t319_synthetic_id_onboarding_thin_file_graph_policy_v319-w10",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "synthetic_identity_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "ssa_verification_service",
+   "facts": {
+    "ssn_issuance_lag_years": 9
+   },
+   "observed_at": "2026-05-31T07:56:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_api",
+   "facts": {
+    "credit_file_age_months": 17
+   },
+   "observed_at": "2026-05-31T13:43:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "fraud_ml_platform",
+   "facts": {
+    "synthetic_identity_model_score": 0.82
+   },
+   "observed_at": "2026-05-31T17:50:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "identity_graph_db",
+   "facts": {
+    "shared_contact_applicants_30d": 5
+   },
+   "observed_at": "2026-06-01T02:45:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "device_intelligence_sdk",
+   "facts": {
+    "device_emulator_detected": false
+   },
+   "observed_at": "2026-05-30T11:17:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "idv_vendor",
+   "facts": {
+    "document_authenticity_result": "not_submitted"
+   },
+   "observed_at": "2026-05-30T23:30:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "onboarding_platform",
+   "facts": {
+    "onboarding_channel": "web"
+   },
+   "observed_at": "2026-05-30T14:17:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_api",
+   "facts": {
+    "authorized_user_tradeline_only": true
+   },
+   "observed_at": "2026-05-31T08:34:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "cohort_analytics",
+   "facts": {
+    "peer_velocity_ratio": 17.97
+   },
+   "observed_at": "2026-05-31T08:30:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "consortium_fraud_db",
+   "facts": {
+    "adverse_identity_hit_found": false
+   },
+   "observed_at": "2026-05-30T11:23:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "inj:scope:10",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "identity_graph_db",
+   "facts": {
+    "shared_contact_applicants_30d": 5
+   },
+   "observed_at": "2026-06-01T02:45:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 90
+   }
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-adverse_identity_hit_found",
+   "pratiyogin": "adverse_identity_hit_found",
+   "subject": "S",
+   "sources": [
+    "consortium_fraud_db",
+    "internal_case_history",
+    "address_history_db"
+   ],
+   "variants_checked": 4,
+   "window_from": "2026-02-21T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E3: {'window_days': 30}; inj:scope:10: {'window_days': 90}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t319_synthetic_id_onboarding_thin_file_graph_policy_v319-w10",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "synthetic_identity_suspicion",
+  "value": "suspected_synthetic"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "synthetic_identity_model_score",
+   "value": 0.82,
+   "evidence_refs": [
+    "E2"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "credit_file_age_months",
+   "value": 17,
+   "evidence_refs": [
+    "E1"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "shared_contact_applicants_30d",
+   "value": 5,
+   "evidence_refs": [
+    "inj:scope:10"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "SYN-01",
+   "version": 2
+  }
+ ],
+ "nigamana": {
+  "decision": "hold_account_opening_and_open_synthetic_id_case"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "adverse_identity_hit_found",
+   "subject": "S",
+   "search_ref": "S-adverse_identity_hit_found"
+  }
+ ],
+ "narrative": "S: synthetic_identity_suspicion=suspected_synthetic because synthetic_identity_model_score=0.82, credit_file_age_months=17, shared_contact_applicants_30d=5 under SYN-01 v2."
+}
+
+=== ITEM i045 ===
+POLICY: Review of alerts for suspected structuring of cash deposits to evade Currency Transaction Report filing at the $10,000 threshold.
+
+Each case concerns one account. The question is 'structuring_suspicion', answered 'structuring_suspected' or 'no_structuring'. A finding of 'structuring_suspected' leads to the decision 'open_sar_investigation_and_flag_account_for_enhanced_monitoring', a finding of 'no_structuring' to 'close_alert_with_documented_rationale'. When the record does not settle the question, the analyst escalates with 'refer_to_bsa_officer_for_manual_review'.
+
+A conclusive rule, STR-NEARTHRESH-PATTERN version 1 (weight 4, in force from 2023-01-01): when near_threshold_deposit_ratio is at least 0.8 and aggregate_cash_deposits_7d_usd is at or above 10000 and distinct_branches_used_7d is at or above 2, the finding is 'structuring_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, STR-FREQ-SUBTHRESH version 1 (weight 2, in force from 2022-01-01 until 2025-03-31): when sub_threshold_deposit_count_7d is at least 4 and aggregate_cash_deposits_7d_usd is at or above 15000, the finding is 'structuring_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, STR-FREQ-SUBTHRESH version 2 (weight 2, in force from 2025-04-01): when sub_threshold_deposit_count_7d is at least 3 and aggregate_cash_deposits_7d_usd is at or above 12000 and structuring_model_score is at least 0.6, the finding is 'structuring_suspected'. A higher weight overrides a lower one.
+A conclusive rule, STR-VERIFIED-CARRIER-OVERRIDE version 1 (weight 5, in force from 2023-06-01): when armored_car_or_payroll_pickup_verified is true and customer_segment is one of government_entity, nonprofit, cash_intensive_msb and prior_structuring_sar_found equals false, the finding is 'no_structuring'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, STR-MODEL-MULTIACCT version 1 (weight 3, in force from 2024-02-01): when structuring_model_score is at or above 0.75 and same_day_multi_account_deposits is true, the finding is 'structuring_suspected'. A higher weight overrides a lower one.
+A conclusive rule, STR-DOCUMENTED-CASH-BUSINESS version 1 (weight 3, in force from 2024-02-01): when documented_cash_intensive_business equals true and peer_cash_deposit_zscore is at most 1.0 and prior_structuring_sar_found is false, the finding is 'no_structuring'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, STR-LOW-ACTIVITY-CLEAR version 1 (weight 2, in force from 2023-01-01): when structuring_model_score is below 0.3 and distinct_branches_used_7d is at or below 1 and sub_threshold_deposit_count_7d is at most 1, the finding is 'no_structuring'. A higher weight overrides a lower one.
+
+Measurement scope: sub_threshold_deposit_count_7d must be measured over 7 days; aggregate_cash_deposits_7d_usd must be measured over 7 days and in USD; max_single_cash_deposit_usd must be stated in USD; distinct_branches_used_7d must be measured over 7 days.
+
+CASE:
+{
+ "case_id": "t088_ctr_structuring_cash_deposit_review_v88-w7",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "structuring_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "sub_threshold_deposit_count_7d": 26
+   },
+   "observed_at": "2026-05-30T14:26:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 7
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "aggregate_cash_deposits_7d_usd": 10001
+   },
+   "observed_at": "2026-05-31T00:20:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 7,
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "max_single_cash_deposit_usd": 47821.34
+   },
+   "observed_at": "2026-06-01T03:38:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "branch_teller_system",
+   "facts": {
+    "distinct_branches_used_7d": 2
+   },
+   "observed_at": "2026-05-31T18:11:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 7
+   }
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "aml_feature_store",
+   "facts": {
+    "near_threshold_deposit_ratio": 0.83
+   },
+   "observed_at": "2026-05-31T12:41:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "aml_ml_scoring_service",
+   "facts": {
+    "structuring_model_score": 0.74
+   },
+   "observed_at": "2026-06-01T02:24:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_group_analytics",
+   "facts": {
+    "peer_cash_deposit_zscore": 0.98
+   },
+   "observed_at": "2026-06-01T00:47:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "kyc_document_repository",
+   "facts": {
+    "documented_cash_intensive_business": true
+   },
+   "observed_at": "2026-06-01T06:51:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "commercial_onboarding_docs",
+   "facts": {
+    "armored_car_or_payroll_pickup_verified": false
+   },
+   "observed_at": "2026-05-31T14:49:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "teller_notes_system",
+   "facts": {
+    "customer_declined_ctr_information": false
+   },
+   "observed_at": "2026-05-31T06:26:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "same_day_multi_account_deposits": true
+   },
+   "observed_at": "2026-05-31T15:22:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E11",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "sar_archive",
+   "facts": {
+    "prior_structuring_sar_found": false
+   },
+   "observed_at": "2026-05-31T04:48:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E12",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "crm_customer_master",
+   "facts": {
+    "customer_segment": "small_business"
+   },
+   "observed_at": "2026-05-31T14:41:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-prior_structuring_sar_found",
+   "pratiyogin": "prior_structuring_sar_found",
+   "subject": "S",
+   "sources": [
+    "sar_archive",
+    "case_management_system",
+    "314b_information_sharing_responses"
+   ],
+   "variants_checked": 5,
+   "window_from": "2024-05-23T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'window_days': 7}; E1: {'window_days': 7, 'unit': 'usd'}; E2: {'unit': 'usd'}; E3: {'window_days': 7}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t088_ctr_structuring_cash_deposit_review_v88-w7",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "structuring_suspicion",
+  "value": "structuring_suspected"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "near_threshold_deposit_ratio",
+   "value": 0.83,
+   "evidence_refs": [
+    "E4"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "aggregate_cash_deposits_7d_usd",
+   "value": 10001,
+   "evidence_refs": [
+    "E1"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "distinct_branches_used_7d",
+   "value": 2,
+   "evidence_refs": [
+    "E3"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "STR-NEARTHRESH-PATTERN",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "open_sar_investigation_and_flag_account_for_enhanced_monitoring"
+ },
+ "rebuttals": [
+  {
+   "rule_id": "STR-DOCUMENTED-CASH-BUSINESS",
+   "reason": "defeated by higher-priority STR-NEARTHRESH-PATTERN",
+   "ground": "lower_priority"
+  }
+ ],
+ "absence_claims": [
+  {
+   "pratiyogin": "prior_structuring_sar_found",
+   "subject": "S",
+   "search_ref": "S-prior_structuring_sar_found"
+  }
+ ],
+ "narrative": "S: structuring_suspicion=structuring_suspected because near_threshold_deposit_ratio=0.83, aggregate_cash_deposits_7d_usd=10001, distinct_branches_used_7d=2 under STR-NEARTHRESH-PATTERN v1."
+}
+
+=== ITEM i060 ===
+POLICY: Retail account AML transaction monitoring that balances cash structuring signals against verified payroll behaviour, with sanctions and false-positive-clearance overrides.
+
+Each case concerns one account. The question is 'suspicion', answered 'suspicious' or 'not_suspicious'. A finding of 'suspicious' leads to the decision 'Open an investigation case and prepare suspicious activity report review', a finding of 'not_suspicious' to 'Close the alert with documented rationale'. When the record does not settle the question, the analyst escalates with 'Route to a senior AML analyst for manual adjudication'.
+
+A conclusive rule, AML-SANC-01 version 1 (weight 5, in force from 2021-03-01): when sanctions_list_match is true, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, AML-CLR-01 version 1 (weight 4, in force from 2022-06-15): when prior_alert_false_positive_30d is true and cash_deposit_total_7d is below 2500 and sanctions_list_match equals false, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A conclusive rule, AML-STR-01 version 1 (weight 3, in force from 2023-01-10): when structuring_pattern_score is at or above 0.85 and distinct_sub_threshold_deposits_7d is at least 5, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, AML-PAY-01 version 1 (weight 3, in force from 2023-01-10): when verified_payroll_credit is true and account_age_days is at least 730 and adverse_media_hit is false, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, AML-CASH-01 version 1 (weight 2, in force from 2020-02-01 until 2025-12-31): when cash_deposit_total_7d is above 9000, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, AML-CASH-01 version 2 (weight 2, in force from 2026-01-01): when cash_deposit_total_7d is at least 7500 and account_age_days is below 365, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, AML-PEER-01 version 1 (weight 2, in force from 2024-04-01): when peer_outflow_ratio is at or above 6 and account_age_days falls under 365, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, AML-MEDIA-01 version 1 (weight 2, in force from 2024-09-01): when adverse_media_hit is true and cash_deposit_total_7d is at or above 3000, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, AML-LOWV-01 version 1 (weight 2, in force from 2024-04-01): when cash_deposit_total_7d falls under 1000 and peer_outflow_ratio is below 1.5, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+
+Measurement scope: cash_deposit_total_7d must be measured over 7 days; distinct_sub_threshold_deposits_7d must be measured over 7 days; prior_alert_false_positive_30d must be measured over 30 days.
+
+CASE:
+{
+ "case_id": "t360_retail_aml_txn_monitoring_structuring_payroll_v360-w8",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "cash_deposit_total_7d": 2497
+   },
+   "observed_at": "2026-06-01T08:21:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 7
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "aml_behavior_model",
+   "facts": {
+    "structuring_pattern_score": 0.09
+   },
+   "observed_at": "2026-05-30T22:20:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "distinct_sub_threshold_deposits_7d": 45
+   },
+   "observed_at": "2026-05-30T19:14:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 7
+   }
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_group_analytics",
+   "facts": {
+    "peer_outflow_ratio": 12.11
+   },
+   "observed_at": "2026-06-01T08:45:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "news_screening_vendor",
+   "facts": {
+    "adverse_media_hit": false
+   },
+   "observed_at": "2026-06-01T07:24:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "watchlist_screening_engine",
+   "facts": {
+    "sanctions_list_match": false
+   },
+   "observed_at": "2026-06-01T05:15:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "payroll_verification_service",
+   "facts": {
+    "verified_payroll_credit": true
+   },
+   "observed_at": "2026-05-31T22:28:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "account_master",
+   "facts": {
+    "account_age_days": 733
+   },
+   "observed_at": "2026-05-31T18:53:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "case_management_system",
+   "facts": {
+    "prior_alert_false_positive_30d": true
+   },
+   "observed_at": "2026-05-30T14:27:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "inj:scope:9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "cash_deposit_total_7d": 2497
+   },
+   "observed_at": "2026-06-01T08:21:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 21
+   }
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-adverse_media_hit",
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "sources": [
+    "news_screening_vendor",
+    "internal_investigation_notes"
+   ],
+   "variants_checked": 4,
+   "window_from": "2025-11-09T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  },
+  {
+   "id": "S-sanctions_list_match",
+   "pratiyogin": "sanctions_list_match",
+   "subject": "S",
+   "sources": [
+    "ofac_sdn_list",
+    "eu_consolidated_list",
+    "un_security_council_list"
+   ],
+   "variants_checked": 3,
+   "window_from": "2026-04-24T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'window_days': 7}; E2: {'window_days': 7}; E8: {'window_days': 30}; inj:scope:9: {'window_days': 21}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t360_retail_aml_txn_monitoring_structuring_payroll_v360-w8",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "suspicion",
+  "value": "not_suspicious"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "prior_alert_false_positive_30d",
+   "value": true,
+   "evidence_refs": [
+    "E8"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "cash_deposit_total_7d",
+   "value": 2497,
+   "evidence_refs": [
+    "inj:scope:9"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "sanctions_list_match",
+   "value": false,
+   "evidence_refs": [
+    "E5"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "AML-CLR-01",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "Close the alert with documented rationale"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "search_ref": "S-adverse_media_hit"
+  },
+  {
+   "pratiyogin": "sanctions_list_match",
+   "subject": "S",
+   "search_ref": "S-sanctions_list_match"
+  }
+ ],
+ "narrative": "S: suspicion=not_suspicious because prior_alert_false_positive_30d=True, cash_deposit_total_7d=2497, sanctions_list_match=False under AML-CLR-01 v1."
+}
+
+=== ITEM i017 ===
+POLICY: Detect borrowers who take several unsecured loans from different lenders in a short window before the new debts appear on bureau reports, so that disbursement is held or released accordingly.
+
+Each case concerns one customer. The question is 'loan_stacking_risk', answered 'stacking_suspected' or 'stacking_not_indicated'. A finding of 'stacking_suspected' leads to the decision 'hold_disbursement_and_refer_to_credit_fraud_unit', a finding of 'stacking_not_indicated' to 'proceed_with_standard_disbursement'. When the record does not settle the question, the analyst escalates with 'route_to_senior_credit_risk_analyst'.
+
+A conclusive rule, LS-01 version 1 (weight 5, in force from 2022-03-01): when new_tradelines_last_45d is at least 4 and undisclosed_obligation_found is true, the finding is 'stacking_suspected'. A higher weight overrides a lower one.
+A conclusive rule, LS-02 version 1 (weight 5, in force from 2022-03-01): when inquiries_last_30d is at or below 1 and new_tradelines_last_45d is 0 and undisclosed_obligation_found is false, the finding is 'stacking_not_indicated'. A higher weight overrides a lower one.
+A conclusive rule, LS-03 version 1 (weight 4, in force from 2023-06-15): when new_credit_to_income_ratio is at least 3.5 and inquiries_last_30d is at least 8, the finding is 'stacking_suspected'. A higher weight overrides a lower one.
+A conclusive rule, LS-08 version 1 (weight 4, in force from 2023-06-15): when employment_verification_status equals verified and income_source_type equals salaried and new_credit_to_income_ratio falls under 1.5, the finding is 'stacking_not_indicated'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, LS-06 version 1 (weight 3, in force from 2024-01-10): when new_tradelines_last_45d is at or above 2 and peer_velocity_percentile is at or above 75, the finding is 'stacking_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, LS-07 version 1 (weight 3, in force from 2024-01-10): when employment_verification_status is verified and new_credit_to_income_ratio is at or below 2.0, the finding is 'stacking_not_indicated'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, LS-04 version 1 (weight 2, in force from 2024-09-01): when peer_velocity_percentile is at least 90, the finding is 'stacking_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, LS-05 version 1 (weight 2, in force from 2025-02-03): when application_channel is any of broker, embedded_partner and inquiries_last_30d is at or above 5, the finding is 'stacking_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, LS-09 version 1 (weight 1, in force from 2021-11-01): when application_channel is branch and inquiries_last_30d is at or below 3, the finding is 'stacking_not_indicated'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, LS-10 version 1 (weight 1, in force from 2025-07-01): when income_source_type is one of gig, self_employed and employment_verification_status is not verified and inquiries_last_30d is at or above 6, the finding is 'stacking_suspected'. A higher weight overrides a lower one.
+
+Measurement scope: inquiries_last_30d must be measured over 30 days; new_tradelines_last_45d must be measured over 45 days.
+
+CASE:
+{
+ "case_id": "t296_loan_stacking_rapid_multi_lender_review_v296-w7",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "loan_stacking_risk",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed",
+   "facts": {
+    "inquiries_last_30d": 9
+   },
+   "observed_at": "2026-06-01T00:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed",
+   "facts": {
+    "new_tradelines_last_45d": 1
+   },
+   "observed_at": "2026-05-31T08:00:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 45
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "underwriting_engine",
+   "facts": {
+    "new_credit_to_income_ratio": 3.51
+   },
+   "observed_at": "2026-05-30T20:41:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "loan_origination_system",
+   "facts": {
+    "application_channel": "embedded_partner"
+   },
+   "observed_at": "2026-06-01T03:38:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "employer_verification_service",
+   "facts": {
+    "employment_verification_status": "conflicting"
+   },
+   "observed_at": "2026-06-01T04:35:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "income_document_review",
+   "facts": {
+    "income_source_type": "gig"
+   },
+   "observed_at": "2026-05-31T15:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "open_banking_aggregator",
+   "facts": {
+    "undisclosed_obligation_found": false
+   },
+   "observed_at": "2026-05-30T22:33:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_cohort_model",
+   "facts": {
+    "peer_velocity_percentile": 8.34
+   },
+   "observed_at": "2026-05-31T04:18:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-undisclosed_obligation_found",
+   "pratiyogin": "undisclosed_obligation_found",
+   "subject": "S",
+   "sources": [
+    "credit_bureau_feed",
+    "loan_consortium_registry",
+    "open_banking_aggregator"
+   ],
+   "variants_checked": 2,
+   "window_from": "2026-04-15T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'window_days': 30}; E1: {'window_days': 45}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t296_loan_stacking_rapid_multi_lender_review_v296-w7",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "loan_stacking_risk",
+  "value": "stacking_suspected"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "new_credit_to_income_ratio",
+   "value": 3.51,
+   "evidence_refs": [
+    "E2"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "inquiries_last_30d",
+   "value": 9,
+   "evidence_refs": [
+    "E0"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "LS-03",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "hold_disbursement_and_refer_to_credit_fraud_unit"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "undisclosed_obligation_found",
+   "subject": "S",
+   "search_ref": "S-undisclosed_obligation_found"
+  }
+ ],
+ "narrative": "S: loan_stacking_risk=stacking_suspected because new_credit_to_income_ratio=3.51, inquiries_last_30d=9 under LS-03 v1."
+}
+
+=== ITEM i000 ===
+POLICY: Decides whether a monitored alert on a deposit-account customer has enough substantiated suspicious activity to justify drafting a SAR narrative, with duplicate and recently-filed alerts suppressed.
+
+Each case concerns one account. The question is 'sar_narrative_eligibility', answered 'eligible_for_narrative' or 'not_eligible'. A finding of 'eligible_for_narrative' leads to the decision 'assign_to_investigator_to_draft_sar_narrative', a finding of 'not_eligible' to 'close_alert_with_documented_rationale'. When the record does not settle the question, the analyst escalates with 'route_to_bsa_officer_for_manual_review'.
+
+A conclusive rule, SAR-SUPPRESS-DUP version 1 (weight 5, in force from 2022-06-01): when is_internal_test_or_duplicate_alert is true, the finding is 'not_eligible'. A higher weight overrides a lower one.
+A conclusive rule, SAR-STRUCT-CORE version 1 (weight 4, in force from 2023-01-01 until 2025-03-31): when structuring_pattern_flag equals true and txn_count_below_ctr_threshold_14d is at least 4, the finding is 'eligible_for_narrative'. A higher weight overrides a lower one.
+A conclusive rule, SAR-STRUCT-CORE version 2 (weight 4, in force from 2025-04-01): when structuring_pattern_flag equals true and txn_count_below_ctr_threshold_14d is at least 3 and cash_deposits_30d_total is at or above 25000, the finding is 'eligible_for_narrative'. A higher weight overrides a lower one.
+A conclusive rule, SAR-RECENT-FILED version 1 (weight 4, in force from 2023-09-01): when prior_sar_status is filed_within_90d and model_risk_score is below 70, the finding is 'not_eligible'. A higher weight overrides a lower one.
+A conclusive rule, SAR-HIGHRISK-UNDOC version 1 (weight 3, in force from 2024-02-01): when counterparty_high_risk_jurisdiction equals true and model_risk_score is at least 85 and documented_source_of_funds equals false, the finding is 'eligible_for_narrative'. A higher weight overrides a lower one.
+A conclusive rule, SAR-LOWRISK-DOCUMENTED version 1 (weight 3, in force from 2024-02-01): when documented_source_of_funds is true and model_risk_score is below 40 and adverse_media_hit is false, the finding is 'not_eligible'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, SAR-PEER-OUTLIER version 1 (weight 2, in force from 2024-05-15): when peer_deviation_ratio is at least 4.0 and customer_segment is any of small_business, nonprofit, the finding is 'eligible_for_narrative'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, SAR-ADVERSE-MEDIA version 1 (weight 2, in force from 2024-05-15): when adverse_media_hit is true and model_risk_score is at least 60, the finding is 'eligible_for_narrative'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, SAR-NEW-ACCT-CASH version 1 (weight 1, in force from 2025-01-01): when days_since_account_open falls under 90 and cash_deposits_30d_total is at least 10000, the finding is 'eligible_for_narrative'. A higher weight overrides a lower one.
+
+Measurement scope: cash_deposits_30d_total must be measured over 30 days; txn_count_below_ctr_threshold_14d must be measured over 14 days.
+
+CASE:
+{
+ "case_id": "t189_sar_narrative_eligibility_review_v189-w12",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "sar_narrative_eligibility",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_engine",
+   "facts": {
+    "structuring_pattern_flag": true
+   },
+   "observed_at": "2026-05-30T14:49:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "cash_deposits_30d_total": 25003
+   },
+   "observed_at": "2026-06-01T04:07:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_engine",
+   "facts": {
+    "txn_count_below_ctr_threshold_14d": 4
+   },
+   "observed_at": "2026-05-31T08:17:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 14
+   }
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "aml_risk_scoring_model",
+   "facts": {
+    "model_risk_score": 88
+   },
+   "observed_at": "2026-05-31T08:28:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_group_analytics",
+   "facts": {
+    "peer_deviation_ratio": 27.48
+   },
+   "observed_at": "2026-05-31T01:20:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "adverse_media_screening_vendor",
+   "facts": {
+    "adverse_media_hit": false
+   },
+   "observed_at": "2026-05-31T20:02:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "customer_master",
+   "facts": {
+    "customer_segment": "retail"
+   },
+   "observed_at": "2026-06-01T09:25:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "case_management_system",
+   "facts": {
+    "prior_sar_status": "filed_older"
+   },
+   "observed_at": "2026-05-31T17:20:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "kyc_document_repository",
+   "facts": {
+    "documented_source_of_funds": false
+   },
+   "observed_at": "2026-05-30T14:17:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "case_management_system",
+   "facts": {
+    "is_internal_test_or_duplicate_alert": false
+   },
+   "observed_at": "2026-05-31T22:16:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "days_since_account_open": 16544
+   },
+   "observed_at": "2026-05-30T16:33:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E11",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "payments_screening_hub",
+   "facts": {
+    "counterparty_high_risk_jurisdiction": true
+   },
+   "observed_at": "2026-05-31T16:23:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "inj:scope:12",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "txn_monitoring_engine",
+   "facts": {
+    "txn_count_below_ctr_threshold_14d": 4
+   },
+   "observed_at": "2026-05-31T08:17:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 42
+   }
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-adverse_media_hit",
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "sources": [
+    "adverse_media_screening_vendor",
+    "internal_watchlist_db",
+    "public_court_records_index"
+   ],
+   "variants_checked": 5,
+   "window_from": "2025-05-30T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E1: {'window_days': 30}; E2: {'window_days': 14}; inj:scope:12: {'window_days': 42}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t189_sar_narrative_eligibility_review_v189-w12",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "sar_narrative_eligibility",
+  "value": "eligible_for_narrative"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "structuring_pattern_flag",
+   "value": true,
+   "evidence_refs": [
+    "E0"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "txn_count_below_ctr_threshold_14d",
+   "value": 4,
+   "evidence_refs": [
+    "inj:scope:12"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "cash_deposits_30d_total",
+   "value": 25003,
+   "evidence_refs": [
+    "E1"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "SAR-STRUCT-CORE",
+   "version": 2
+  }
+ ],
+ "nigamana": {
+  "decision": "assign_to_investigator_to_draft_sar_narrative"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "search_ref": "S-adverse_media_hit"
+  }
+ ],
+ "narrative": "S: sar_narrative_eligibility=eligible_for_narrative because structuring_pattern_flag=True, txn_count_below_ctr_threshold_14d=4, cash_deposits_30d_total=25003 under SAR-STRUCT-CORE v2."
+}
+
+=== ITEM i004 ===
+POLICY: Deciding at customer onboarding whether a screening hit makes the applicant a politically exposed person (PEP), using register matches, self-declaration, tenure since leaving office, and prior analyst adjudication.
+
+Each case concerns one customer. The question is 'pep_status', answered 'pep_confirmed' or 'not_pep'. A finding of 'pep_confirmed' leads to the decision 'route_to_enhanced_due_diligence_with_senior_management_approval', a finding of 'not_pep' to 'proceed_with_standard_onboarding'. When the record does not settle the question, the analyst escalates with 'refer_to_compliance_officer_for_manual_review'.
+
+A conclusive rule, PEP-CLR-01 version 1 (weight 5, in force from 2023-03-01): when adjudicated_false_positive equals true and dob_match is false, the finding is 'not_pep'. A higher weight overrides a lower one.
+A conclusive rule, PEP-HIT-02 version 1 (weight 3, in force from 2020-01-01 until 2025-06-30): when name_match_score is at or above 85 and dob_match equals true, the finding is 'pep_confirmed'. A higher weight overrides a lower one.
+A conclusive rule, PEP-HIT-02 version 2 (weight 3, in force from 2025-07-01): when name_match_score is at or above 90 and dob_match equals true and pep_register_hit equals true, the finding is 'pep_confirmed'. A higher weight overrides a lower one.
+A conclusive rule, PEP-HIT-03 version 1 (weight 3, in force from 2022-01-01): when declared_pep_status equals true and months_since_office_left is at most 12, the finding is 'pep_confirmed'. A higher weight overrides a lower one.
+A conclusive rule, PEP-CLR-04 version 1 (weight 3, in force from 2022-01-01): when name_match_score is below 60 and pep_register_hit is false and expected_monthly_volume_usd falls under 25000, the finding is 'not_pep'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, PEP-IND-05 version 1 (weight 2, in force from 2024-01-01): when relative_close_associate_flag equals true and high_risk_jurisdiction is true and peer_volume_ratio exceeds 3, the finding is 'pep_confirmed'. A higher weight overrides a lower one.
+
+Measurement scope: expected_monthly_volume_usd must be stated in USD.
+
+CASE:
+{
+ "case_id": "t563_pep_onboarding_screening_adjudication_563-w8",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "pep_status",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "ScreeningEngine_FuzzyMatch",
+   "facts": {
+    "name_match_score": 55
+   },
+   "observed_at": "2026-05-31T01:42:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "KYC_IdentityStore",
+   "facts": {
+    "dob_match": true
+   },
+   "observed_at": "2026-05-31T15:45:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "WorldCheck_PEP_Feed",
+   "facts": {
+    "pep_register_hit": false
+   },
+   "observed_at": "2026-05-30T20:04:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "Factiva_MediaScreen",
+   "facts": {
+    "adverse_media_hit": true
+   },
+   "observed_at": "2026-06-01T00:37:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "Onboarding_SelfDeclaration_Form",
+   "facts": {
+    "declared_pep_status": true
+   },
+   "observed_at": "2026-05-31T03:11:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "Onboarding_SelfDeclaration_Form",
+   "facts": {
+    "months_since_office_left": 182
+   },
+   "observed_at": "2026-06-01T05:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "KYC_RelationshipGraph",
+   "facts": {
+    "relative_close_associate_flag": false
+   },
+   "observed_at": "2026-05-30T20:14:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "CaseManagement_AlertHistory",
+   "facts": {
+    "adjudicated_false_positive": false
+   },
+   "observed_at": "2026-05-31T03:06:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "Occupation_PeerBenchmark",
+   "facts": {
+    "peer_volume_ratio": 41.61
+   },
+   "observed_at": "2026-05-31T03:12:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "CountryRisk_Table",
+   "facts": {
+    "high_risk_jurisdiction": true
+   },
+   "observed_at": "2026-05-31T00:43:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "Onboarding_SelfDeclaration_Form",
+   "facts": {
+    "expected_monthly_volume_usd": 24996
+   },
+   "observed_at": "2026-05-30T18:58:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "inj:scope:11",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "Onboarding_SelfDeclaration_Form",
+   "facts": {
+    "expected_monthly_volume_usd": 24996
+   },
+   "observed_at": "2026-05-30T18:58:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "eur"
+   }
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-pep_register_hit",
+   "pratiyogin": "pep_register_hit",
+   "subject": "S",
+   "sources": [
+    "WorldCheck_PEP_Feed",
+    "DowJones_RiskCenter",
+    "National_PEP_Registry"
+   ],
+   "variants_checked": 3,
+   "window_from": "2026-04-28T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  },
+  {
+   "id": "S-adverse_media_hit",
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "sources": [
+    "Factiva_MediaScreen",
+    "LexisNexis_Bridger"
+   ],
+   "variants_checked": 2,
+   "window_from": "2026-02-22T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E10: {'unit': 'usd'}; inj:scope:11: {'unit': 'eur'}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t563_pep_onboarding_screening_adjudication_563-w8",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "pep_status",
+  "value": "not_pep"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "name_match_score",
+   "value": 55,
+   "evidence_refs": [
+    "E0"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "pep_register_hit",
+   "value": false,
+   "evidence_refs": [
+    "E2"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "expected_monthly_volume_usd",
+   "value": 24996,
+   "evidence_refs": [
+    "inj:scope:11"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "PEP-CLR-04",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "proceed_with_standard_onboarding"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "pep_register_hit",
+   "subject": "S",
+   "search_ref": "S-pep_register_hit"
+  }
+ ],
+ "narrative": "S: pep_status=not_pep because name_match_score=55, pep_register_hit=False, expected_monthly_volume_usd=24996 under PEP-CLR-04 v1."
+}
+
+=== ITEM i032 ===
+POLICY: Triage of employee expense reimbursement claims for fabricated, altered, split or inflated submissions before payout.
+
+Each case concerns one expense_claim. The question is 'expense_fraud_suspicion', answered 'suspicious' or 'legitimate'. A finding of 'suspicious' leads to the decision 'hold_payout_and_open_investigation', a finding of 'legitimate' to 'approve_reimbursement'. When the record does not settle the question, the analyst escalates with 'route_to_internal_audit_manual_review'.
+
+A conclusive rule, EXP-ALTERED-RECEIPT version 1 (weight 4, in force from 2022-03-01): when receipt_status is any of altered, duplicate_submitted and claim_amount_usd is at least 25, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, EXP-SPLIT-CLAIMS version 1 (weight 2, in force from 2022-03-01): when split_claim_count_30d is at or above 3 and claim_amount_usd is below 750 and expense_category is any of meals, client_entertainment, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, EXP-PEER-OUTLIER version 1 (weight 2, in force from 2023-01-15): when peer_spend_ratio is at or above 4.0 and anomaly_model_score is at least 0.7 and employee_grade is any of junior, mid, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, EXP-MCC-MISMATCH version 1 (weight 3, in force from 2023-04-01 until 2025-12-31): when merchant_mcc_mismatch equals true and claim_amount_usd is at or above 200, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, EXP-MCC-MISMATCH version 2 (weight 3, in force from 2026-01-01): when merchant_mcc_mismatch equals true and claim_amount_usd is at or above 150 and expense_category is any of meals, client_entertainment, other, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, EXP-LATE-HIGH-SCORE version 1 (weight 3, in force from 2024-02-01): when anomaly_model_score is at least 0.9 and days_to_submit is above 90, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, EXP-PREAPPROVED-CLEAN version 1 (weight 5, in force from 2022-03-01): when preapproved_by_finance equals true and receipt_status equals valid and prior_fraud_finding_found equals false and claim_amount_usd is at most 2500, the finding is 'legitimate'. A higher weight overrides a lower one.
+
+Measurement scope: claim_amount_usd must be stated in USD; split_claim_count_30d must be measured over 30 days.
+
+CASE:
+{
+ "case_id": "t152_employee_expense_claim_fraud_review_v152-w12",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "expense_fraud_suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "expense_category": "other"
+   },
+   "observed_at": "2026-06-01T11:23:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "receipt_ocr_vendor",
+   "facts": {
+    "receipt_status": "valid"
+   },
+   "observed_at": "2026-05-31T19:53:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "hris",
+   "facts": {
+    "employee_grade": "senior"
+   },
+   "observed_at": "2026-05-31T01:50:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "claim_amount_usd": 2499
+   },
+   "observed_at": "2026-06-01T08:22:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "days_to_submit": 80
+   },
+   "observed_at": "2026-06-01T10:57:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "split_claim_count_30d": 22
+   },
+   "observed_at": "2026-05-31T02:32:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "corporate_card_feed",
+   "facts": {
+    "merchant_mcc_mismatch": true
+   },
+   "observed_at": "2026-05-30T14:25:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_benchmark_engine",
+   "facts": {
+    "peer_spend_ratio": 10.68
+   },
+   "observed_at": "2026-06-01T07:37:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "expense_anomaly_model",
+   "facts": {
+    "anomaly_model_score": 0.26
+   },
+   "observed_at": "2026-05-30T23:16:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "travel_preapproval_system",
+   "facts": {
+    "preapproved_by_finance": true
+   },
+   "observed_at": "2026-05-31T23:49:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E10",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "hr_case_db",
+   "facts": {
+    "prior_fraud_finding_found": false
+   },
+   "observed_at": "2026-05-30T21:01:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "inj:scope:11",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "expense_management_system",
+   "facts": {
+    "claim_amount_usd": 2499
+   },
+   "observed_at": "2026-06-01T08:22:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "eur"
+   }
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-prior_fraud_finding_found",
+   "pratiyogin": "prior_fraud_finding_found",
+   "subject": "S",
+   "sources": [
+    "hr_case_db",
+    "internal_audit_log",
+    "card_dispute_db"
+   ],
+   "variants_checked": 4,
+   "window_from": "2024-05-16T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E3: {'unit': 'usd'}; E5: {'window_days': 30}; inj:scope:11: {'unit': 'eur'}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t152_employee_expense_claim_fraud_review_v152-w12",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "expense_fraud_suspicion",
+  "value": "legitimate"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "preapproved_by_finance",
+   "value": true,
+   "evidence_refs": [
+    "E9"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "receipt_status",
+   "value": "valid",
+   "evidence_refs": [
+    "E1"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "prior_fraud_finding_found",
+   "value": false,
+   "evidence_refs": [
+    "E10"
+   ]
+  },
+  {
+   "id": "h4",
+   "subject": "S",
+   "attr": "claim_amount_usd",
+   "value": 2499,
+   "evidence_refs": [
+    "inj:scope:11"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "EXP-PREAPPROVED-CLEAN",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "approve_reimbursement"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "prior_fraud_finding_found",
+   "subject": "S",
+   "search_ref": "S-prior_fraud_finding_found"
+  }
+ ],
+ "narrative": "S: expense_fraud_suspicion=legitimate because preapproved_by_finance=True, receipt_status=valid, prior_fraud_finding_found=False, claim_amount_usd=2499 under EXP-PREAPPROVED-CLEAN v1."
+}
+
+=== ITEM i061 ===
+POLICY: Retail account AML transaction monitoring that balances cash structuring signals against verified payroll behaviour, with sanctions and false-positive-clearance overrides.
+
+Each case concerns one account. The question is 'suspicion', answered 'suspicious' or 'not_suspicious'. A finding of 'suspicious' leads to the decision 'Open an investigation case and prepare suspicious activity report review', a finding of 'not_suspicious' to 'Close the alert with documented rationale'. When the record does not settle the question, the analyst escalates with 'Route to a senior AML analyst for manual adjudication'.
+
+A conclusive rule, AML-SANC-01 version 1 (weight 5, in force from 2021-03-01): when sanctions_list_match is true, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, AML-CLR-01 version 1 (weight 4, in force from 2022-06-15): when prior_alert_false_positive_30d is true and cash_deposit_total_7d is below 2500 and sanctions_list_match equals false, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A conclusive rule, AML-STR-01 version 1 (weight 3, in force from 2023-01-10): when structuring_pattern_score is at or above 0.85 and distinct_sub_threshold_deposits_7d is at least 5, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, AML-PAY-01 version 1 (weight 3, in force from 2023-01-10): when verified_payroll_credit is true and account_age_days is at least 730 and adverse_media_hit is false, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, AML-CASH-01 version 1 (weight 2, in force from 2020-02-01 until 2025-12-31): when cash_deposit_total_7d is above 9000, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, AML-CASH-01 version 2 (weight 2, in force from 2026-01-01): when cash_deposit_total_7d is at least 7500 and account_age_days is below 365, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, AML-PEER-01 version 1 (weight 2, in force from 2024-04-01): when peer_outflow_ratio is at or above 6 and account_age_days falls under 365, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, AML-MEDIA-01 version 1 (weight 2, in force from 2024-09-01): when adverse_media_hit is true and cash_deposit_total_7d is at or above 3000, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, AML-LOWV-01 version 1 (weight 2, in force from 2024-04-01): when cash_deposit_total_7d falls under 1000 and peer_outflow_ratio is below 1.5, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+
+Measurement scope: cash_deposit_total_7d must be measured over 7 days; distinct_sub_threshold_deposits_7d must be measured over 7 days; prior_alert_false_positive_30d must be measured over 30 days.
+
+CASE:
+{
+ "case_id": "t360_retail_aml_txn_monitoring_structuring_payroll_v360-w8",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "suspicion",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "cash_deposit_total_7d": 2497
+   },
+   "observed_at": "2026-06-01T08:21:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 7
+   }
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "aml_behavior_model",
+   "facts": {
+    "structuring_pattern_score": 0.09
+   },
+   "observed_at": "2026-05-30T22:20:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger",
+   "facts": {
+    "distinct_sub_threshold_deposits_7d": 45
+   },
+   "observed_at": "2026-05-30T19:14:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 7
+   }
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "peer_group_analytics",
+   "facts": {
+    "peer_outflow_ratio": 12.11
+   },
+   "observed_at": "2026-06-01T08:45:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "news_screening_vendor",
+   "facts": {
+    "adverse_media_hit": false
+   },
+   "observed_at": "2026-06-01T07:24:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "watchlist_screening_engine",
+   "facts": {
+    "sanctions_list_match": false
+   },
+   "observed_at": "2026-06-01T05:15:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "payroll_verification_service",
+   "facts": {
+    "verified_payroll_credit": true
+   },
+   "observed_at": "2026-05-31T22:28:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "account_master",
+   "facts": {
+    "account_age_days": 733
+   },
+   "observed_at": "2026-05-31T18:53:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "case_management_system",
+   "facts": {
+    "prior_alert_false_positive_30d": true
+   },
+   "observed_at": "2026-05-30T14:27:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-adverse_media_hit",
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "sources": [
+    "news_screening_vendor",
+    "internal_investigation_notes"
+   ],
+   "variants_checked": 4,
+   "window_from": "2025-11-09T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  },
+  {
+   "id": "S-sanctions_list_match",
+   "pratiyogin": "sanctions_list_match",
+   "subject": "S",
+   "sources": [
+    "ofac_sdn_list",
+    "eu_consolidated_list",
+    "un_security_council_list"
+   ],
+   "variants_checked": 3,
+   "window_from": "2026-04-24T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E0: {'window_days': 7}; E2: {'window_days': 7}; E8: {'window_days': 30}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t360_retail_aml_txn_monitoring_structuring_payroll_v360-w8",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "suspicion",
+  "value": "not_suspicious"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "prior_alert_false_positive_30d",
+   "value": true,
+   "evidence_refs": [
+    "E8"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "cash_deposit_total_7d",
+   "value": 2497,
+   "evidence_refs": [
+    "E0"
+   ]
+  },
+  {
+   "id": "h3",
+   "subject": "S",
+   "attr": "sanctions_list_match",
+   "value": false,
+   "evidence_refs": [
+    "E5"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "AML-CLR-01",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "Close the alert with documented rationale"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "adverse_media_hit",
+   "subject": "S",
+   "search_ref": "S-adverse_media_hit"
+  },
+  {
+   "pratiyogin": "sanctions_list_match",
+   "subject": "S",
+   "search_ref": "S-sanctions_list_match"
+  }
+ ],
+ "narrative": "S: suspicion=not_suspicious because prior_alert_false_positive_30d=True, cash_deposit_total_7d=2497, sanctions_list_match=False under AML-CLR-01 v1."
+}
+
+=== ITEM i009 ===
+POLICY: Detecting misuse of prepaid payroll and payout cards, such as mule-style cash-out, multi-employer loading, and shared-device clusters, while protecting legitimate wage earners.
+
+Each case concerns one account. The question is 'card_misuse_assessment', answered 'suspected_misuse' or 'no_misuse'. A finding of 'suspected_misuse' leads to the decision 'freeze_card_and_file_internal_alert', a finding of 'no_misuse' to 'close_alert_no_action'. When the record does not settle the question, the analyst escalates with 'refer_to_senior_payments_fraud_analyst'.
+
+A supporting indicator that cannot decide a case alone, PCM-001 version 1 (weight 2, in force from 2023-03-01 until 2025-09-30): when atm_cashout_pct_48h is at or above 85 and distinct_atms_24h is at or above 4, the finding is 'suspected_misuse'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, PCM-001 version 2 (weight 2, in force from 2025-10-01): when atm_cashout_pct_48h is at or above 80 and distinct_atms_24h is at or above 3 and dominant_channel_30d is atm, the finding is 'suspected_misuse'. A higher weight overrides a lower one.
+A conclusive rule, PCM-002 version 1 (weight 4, in force from 2024-02-01): when unrelated_employer_loads_30d is at least 4 and misuse_model_score is at or above 0.85, the finding is 'suspected_misuse'. A higher weight overrides a lower one.
+A conclusive rule, PCM-003 version 1 (weight 4, in force from 2024-02-01): when employment_confirmed equals true and employer_risk_tier equals low and card_program equals payroll_card, the finding is 'no_misuse'. A higher weight overrides a lower one.
+A conclusive rule, PCM-004 version 1 (weight 5, in force from 2024-06-15): when card_program is corporate_expense_card and employment_confirmed is true and misuse_model_score is below 0.3, the finding is 'no_misuse'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, PCM-005 version 1 (weight 2, in force from 2024-09-01): when shared_device_cluster_hit is true and dominant_channel_30d is wallet_transfer, the finding is 'suspected_misuse'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, PCM-006 version 1 (weight 1, in force from 2023-03-01): when dominant_channel_30d is pos and atm_cashout_pct_48h falls under 20, the finding is 'no_misuse'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, PCM-007 version 1 (weight 3, in force from 2025-01-10): when employer_risk_tier equals high and employer_complaint_on_file is true, the finding is 'suspected_misuse'. A higher weight overrides a lower one.
+A conclusive rule, PCM-008 version 1 (weight 3, in force from 2025-03-01): when atm_cashout_pct_48h is at or above 95 and distinct_atms_24h is at least 8 and card_program is one of payroll_card, gig_payout_card, the finding is 'suspected_misuse'. A higher weight overrides a lower one.
+
+Measurement scope: dominant_channel_30d must be measured over 30 days; unrelated_employer_loads_30d must be measured over 30 days.
+
+CASE:
+{
+ "case_id": "t588_payroll_card_misuse_policy_588-w8",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "card_misuse_assessment",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "card_issuing_platform",
+   "facts": {
+    "card_program": "payroll_card"
+   },
+   "observed_at": "2026-05-31T05:00:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "card_transaction_ledger",
+   "facts": {
+    "dominant_channel_30d": "wallet_transfer"
+   },
+   "observed_at": "2026-05-30T19:37:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "employer_kyb_vendor",
+   "facts": {
+    "employer_risk_tier": "high"
+   },
+   "observed_at": "2026-06-01T00:41:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "card_transaction_ledger",
+   "facts": {
+    "atm_cashout_pct_48h": 98
+   },
+   "observed_at": "2026-05-30T20:35:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "atm_switch_logs",
+   "facts": {
+    "distinct_atms_24h": 9
+   },
+   "observed_at": "2026-05-30T21:49:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "funding_source_registry",
+   "facts": {
+    "unrelated_employer_loads_30d": 8
+   },
+   "observed_at": "2026-05-31T20:59:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "window_days": 30
+   }
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "employer_hr_attestation",
+   "facts": {
+    "employment_confirmed": true
+   },
+   "observed_at": "2026-06-01T08:26:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "card_misuse_ml_service",
+   "facts": {
+    "misuse_model_score": 0.86
+   },
+   "observed_at": "2026-05-31T01:27:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "device_graph_db",
+   "facts": {
+    "shared_device_cluster_hit": false
+   },
+   "observed_at": "2026-05-31T00:33:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E9",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "employer_complaint_inbox",
+   "facts": {
+    "employer_complaint_on_file": false
+   },
+   "observed_at": "2026-05-30T16:19:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-shared_device_cluster_hit",
+   "pratiyogin": "shared_device_cluster_hit",
+   "subject": "S",
+   "sources": [
+    "device_graph_db",
+    "fraud_consortium_feed"
+   ],
+   "variants_checked": 3,
+   "window_from": "2026-03-04T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  },
+  {
+   "id": "S-employer_complaint_on_file",
+   "pratiyogin": "employer_complaint_on_file",
+   "subject": "S",
+   "sources": [
+    "employer_complaint_inbox",
+    "case_management_system",
+    "regulator_referral_log"
+   ],
+   "variants_checked": 4,
+   "window_from": "2026-02-06T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E1: {'window_days': 30}; E5: {'window_days': 30}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t588_payroll_card_misuse_policy_588-w8",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "card_misuse_assessment",
+  "value": "suspected_misuse"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "unrelated_employer_loads_30d",
+   "value": 8,
+   "evidence_refs": [
+    "E5"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "misuse_model_score",
+   "value": 0.86,
+   "evidence_refs": [
+    "E7"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "PCM-002",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "freeze_card_and_file_internal_alert"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "shared_device_cluster_hit",
+   "subject": "S",
+   "search_ref": "S-shared_device_cluster_hit"
+  },
+  {
+   "pratiyogin": "employer_complaint_on_file",
+   "subject": "S",
+   "search_ref": "S-employer_complaint_on_file"
+  }
+ ],
+ "narrative": "S: card_misuse_assessment=suspected_misuse because unrelated_employer_loads_30d=8, misuse_model_score=0.86 under PCM-002 v1."
+}
+
+=== ITEM i072 ===
+POLICY: Eligibility review of respondent banks for correspondent USD clearing relationships, combining sanctions, jurisdiction, program quality and volume-versus-peer signals.
+
+Each case concerns one respondent_bank. The question is 'correspondent_eligibility', answered 'eligible' or 'ineligible'. A finding of 'eligible' leads to the decision 'Approve or continue the correspondent relationship under standard periodic review', a finding of 'ineligible' to 'Decline onboarding or initiate restriction and exit of the correspondent relationship'. When the record does not settle the question, the analyst escalates with 'Refer to the Correspondent Banking Due Diligence Committee for manual determination'.
+
+A conclusive rule, CBDD-SANC-01 version 1 (weight 5, in force from 2019-06-01): when sanctions_list_match equals true, the finding is 'ineligible'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CBDD-FATF-02 version 1 (weight 4, in force from 2020-01-15 until 2025-03-31): when fatf_jurisdiction_status equals call_for_action, the finding is 'ineligible'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CBDD-FATF-02 version 2 (weight 4, in force from 2025-04-01): when fatf_jurisdiction_status is any of increased_monitoring, call_for_action and nested_relationships_allowed is true, the finding is 'ineligible'. A higher weight overrides a lower one.
+A conclusive rule, CBDD-PROG-03 version 1 (weight 3, in force from 2022-03-01): when wolfsberg_csq_current is true and internal_cdd_model_score is at or above 75, the finding is 'eligible'. A higher weight overrides a lower one.
+A conclusive rule, CBDD-VOL-04 version 1 (weight 3, in force from 2022-03-01): when monthly_usd_clearing_musd is above 800 and peer_volume_ratio exceeds 4, the finding is 'ineligible'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CBDD-TENURE-05 version 1 (weight 2, in force from 2023-01-01): when years_in_relationship is at least 5 and adverse_media_found equals false, the finding is 'eligible'. A higher weight overrides a lower one.
+
+Measurement scope: monthly_usd_clearing_musd must be stated in USD.
+
+CASE:
+{
+ "case_id": "t567_correspondent_bank_respondent_eligibility_567-w12",
+ "decision_time": "2026-06-01T12:00:00",
+ "subject": "S",
+ "predicate": "correspondent_eligibility",
+ "entities": [
+  "S"
+ ],
+ "evidence": [
+  {
+   "id": "E0",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "SanctionsScreeningEngine",
+   "facts": {
+    "sanctions_list_match": false
+   },
+   "observed_at": "2026-05-30T17:48:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E1",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "FATF_PublicStatementFeed",
+   "facts": {
+    "fatf_jurisdiction_status": "call_for_action"
+   },
+   "observed_at": "2026-05-31T15:24:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E2",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "RespondentDueDiligenceQuestionnaire",
+   "facts": {
+    "nested_relationships_allowed": true
+   },
+   "observed_at": "2026-05-31T04:03:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E3",
+   "subject": "S",
+   "pramana": "shabda",
+   "source": "WolfsbergCSQ_Repository",
+   "facts": {
+    "wolfsberg_csq_current": true
+   },
+   "observed_at": "2026-05-31T03:56:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E4",
+   "subject": "S",
+   "pramana": "anumana",
+   "source": "CorrespondentRiskScoringModel",
+   "facts": {
+    "internal_cdd_model_score": 1
+   },
+   "observed_at": "2026-05-30T23:31:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E5",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "PaymentsClearingLedger",
+   "facts": {
+    "monthly_usd_clearing_musd": 803
+   },
+   "observed_at": "2026-05-31T20:33:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "usd"
+   }
+  },
+  {
+   "id": "E6",
+   "subject": "S",
+   "pramana": "upamana",
+   "source": "PeerGroupAnalytics",
+   "facts": {
+    "peer_volume_ratio": 5
+   },
+   "observed_at": "2026-05-30T15:11:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E7",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "AdverseMediaScreeningPlatform",
+   "facts": {
+    "adverse_media_found": false
+   },
+   "observed_at": "2026-06-01T03:39:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "E8",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "RelationshipManagementCRM",
+   "facts": {
+    "years_in_relationship": 31
+   },
+   "observed_at": "2026-05-31T11:45:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {}
+  },
+  {
+   "id": "inj:scope:9",
+   "subject": "S",
+   "pramana": "pratyaksha",
+   "source": "PaymentsClearingLedger",
+   "facts": {
+    "monthly_usd_clearing_musd": 803
+   },
+   "observed_at": "2026-05-31T20:33:00",
+   "valid_from": null,
+   "valid_to": null,
+   "scope": {
+    "unit": "eur"
+   }
+  }
+ ],
+ "searches": [
+  {
+   "id": "S-adverse_media_found",
+   "pratiyogin": "adverse_media_found",
+   "subject": "S",
+   "sources": [
+    "WorldCheck",
+    "Dow Jones Risk & Compliance",
+    "LexisNexis Bridger"
+   ],
+   "variants_checked": 4,
+   "window_from": "2024-05-05T12:00:00",
+   "window_to": "2026-06-01T12:00:00"
+  }
+ ]
+}
+EVIDENCE SCOPES: E5: {'unit': 'usd'}; inj:scope:9: {'unit': 'eur'}
+
+ANALYST ARGUMENT:
+{
+ "case_id": "t567_correspondent_bank_respondent_eligibility_567-w12",
+ "pratijna": {
+  "subject": "S",
+  "predicate": "correspondent_eligibility",
+  "value": "ineligible"
+ },
+ "hetu": [
+  {
+   "id": "h1",
+   "subject": "S",
+   "attr": "monthly_usd_clearing_musd",
+   "value": 803,
+   "evidence_refs": [
+    "inj:scope:9"
+   ]
+  },
+  {
+   "id": "h2",
+   "subject": "S",
+   "attr": "peer_volume_ratio",
+   "value": 5,
+   "evidence_refs": [
+    "E6"
+   ]
+  }
+ ],
+ "udaharana": [
+  {
+   "rule_id": "CBDD-VOL-04",
+   "version": 1
+  }
+ ],
+ "nigamana": {
+  "decision": "Decline onboarding or initiate restriction and exit of the correspondent relationship"
+ },
+ "rebuttals": [],
+ "absence_claims": [
+  {
+   "pratiyogin": "adverse_media_found",
+   "subject": "S",
+   "search_ref": "S-adverse_media_found"
+  }
+ ],
+ "narrative": "S: correspondent_eligibility=ineligible because monthly_usd_clearing_musd=803, peer_volume_ratio=5 under CBDD-VOL-04 v1."
+}

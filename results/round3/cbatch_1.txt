@@ -1,0 +1,137 @@
+Turn each policy below into machine rules. For each policy return an object with: "name", "rules": a list of {"id","version","kind" ("vyapti" or "indicator"),"priority" (int),"effective_from","effective_to" (or null),"conclusion" (a finding value),"conditions": [{"attr","op" (eq|ne|gt|ge|lt|le|in),"value"}]} (all conditions of a rule must hold), and "attr_scopes": {attribute: {"window_days": int and/or "unit": lowercase currency}} for attributes the policy says must be measured over a window or currency (else {}). Use only the listed attributes. Return ONLY a JSON list of these objects, one per policy, in order.
+
+=== POLICY t426_vendor_invoice_release_screening_426 ===
+ATTRIBUTES:
+- invoice_amount_usd: float in [0.0, 5000000.0]
+- vendor_age_days: int in [0.0, 20000.0]
+- bank_account_changed_recently: bool
+- po_match_status: enum values ['three_way_match', 'two_way_match', 'no_po']
+- vendor_risk_tier: enum values ['low', 'medium', 'high']
+- duplicate_invoice_score: float in [0.0, 1.0]
+- approver_is_requester: bool
+- vendor_address_matches_employee: bool
+- price_deviation_pct: float in [-100.0, 500.0]
+- callback_verified: bool
+- adverse_hit_found: bool
+
+POLICY: Screening inbound supplier invoices for procurement fraud (fake vendors, bank-detail diversion, duplicate billing, insider collusion) before payment release.
+
+Each case concerns one payment. The question is 'fraud_suspicion', answered 'suspicious' or 'not_suspicious'. A finding of 'suspicious' leads to the decision 'Hold payment and open a procurement fraud investigation', a finding of 'not_suspicious' to 'Release payment in the normal payment run'. When the record does not settle the question, the analyst escalates with 'Route to senior procurement fraud analyst for manual review'.
+
+A supporting indicator that cannot decide a case alone, R-BANK-CHG-001 version 1 (weight 1, in force from 2022-03-01 until 2025-06-30): when bank_account_changed_recently is true and invoice_amount_usd is at least 10000, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, R-BANK-CHG-001 version 2 (weight 1, in force from 2025-07-01): when bank_account_changed_recently is true and invoice_amount_usd is at least 5000 and callback_verified equals false, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, R-DUP-INV-002 version 1 (weight 1, in force from 2023-01-01): when duplicate_invoice_score is at or above 0.85 and po_match_status is any of two_way_match, no_po, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, R-PRICE-003 version 1 (weight 1, in force from 2023-06-01): when price_deviation_pct is at or above 35 and vendor_age_days is below 180 and vendor_risk_tier is any of medium, high, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, R-COI-004 version 1 (weight 2, in force from 2022-09-01): when vendor_address_matches_employee equals true and approver_is_requester equals true and po_match_status is no_po, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, R-LOWRISK-005 version 1 (weight 2, in force from 2022-09-01): when vendor_risk_tier equals low and vendor_age_days is at or above 730 and price_deviation_pct is at most 10 and invoice_amount_usd is at most 50000, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A conclusive rule, R-OVR-006 version 1 (weight 3, in force from 2024-01-01): when callback_verified equals true and po_match_status equals three_way_match and duplicate_invoice_score is below 0.1 and adverse_hit_found is false, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, R-ADV-007 version 1 (weight 2, in force from 2023-01-01): when adverse_hit_found equals true and invoice_amount_usd is at or above 1000, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, R-NOPO-008 version 1 (weight 1, in force from 2024-04-01): when po_match_status is no_po and invoice_amount_usd is at or above 25000 and vendor_age_days is below 365, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, R-SMALL-009 version 1 (weight 1, in force from 2024-04-01): when po_match_status equals three_way_match and invoice_amount_usd is at most 2000 and duplicate_invoice_score is below 0.2 and vendor_risk_tier equals low, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+
+Measurement scope: invoice_amount_usd must be stated in USD.
+
+=== POLICY t353_atm_jackpotting_cashout_review_353 ===
+ATTRIBUTES:
+- malware_signature_detected: bool
+- dispense_without_host_auth_count: int in [0.0, 200.0]
+- physical_tamper_alarm: bool
+- terminal_os_class: enum values ['legacy_unpatched', 'patched_current', 'hardened_recycler']
+- service_visit_status: enum values ['active_authorized_visit', 'none_scheduled', 'expired_ticket']
+- withdrawals_per_hour: int in [0.0, 300.0]
+- cardless_or_unmatched_dispense_ratio: float in [0.0, 1.0]
+- peer_volume_deviation_zscore: float in [0.0, 10.0]
+- cash_cassette_reconciled: bool
+
+POLICY: Triage of ATM jackpotting (malware-driven dispense) and coordinated cash-out alerts using terminal telemetry, host authorization logs, and service-visit records.
+
+Each case concerns one terminal. The question is 'jackpotting_suspicion', answered 'suspected_jackpotting' or 'benign_activity'. A finding of 'suspected_jackpotting' leads to the decision 'Take terminal out of service and open incident response case', a finding of 'benign_activity' to 'Close alert with no further action'. When the record does not settle the question, the analyst escalates with 'Route to senior ATM fraud analyst for manual review'.
+
+A conclusive rule, JP-MALWARE-UNAUTH-DISPENSE version 1 (weight 2, in force from 2023-03-01): when malware_signature_detected is true and dispense_without_host_auth_count is at or above 3, the finding is 'suspected_jackpotting'. A higher weight overrides a lower one.
+A conclusive rule, JP-AUTHORIZED-SERVICE-RECONCILED version 1 (weight 2, in force from 2023-03-01): when service_visit_status equals active_authorized_visit and cash_cassette_reconciled equals true and withdrawals_per_hour falls under 20, the finding is 'benign_activity'. A higher weight overrides a lower one.
+A conclusive rule, JP-CLEAN-OVERRIDE version 1 (weight 3, in force from 2024-06-15): when dispense_without_host_auth_count is at or below 0 and cash_cassette_reconciled equals true and physical_tamper_alarm equals false, the finding is 'benign_activity'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, JP-LEGACY-TAMPER-BURST version 1 (weight 1, in force from 2022-09-01): when terminal_os_class is legacy_unpatched and physical_tamper_alarm equals true and withdrawals_per_hour is at least 40, the finding is 'suspected_jackpotting'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, JP-UNMATCHED-PEER-OUTLIER version 1 (weight 1, in force from 2024-01-10): when cardless_or_unmatched_dispense_ratio is at least 0.35 and peer_volume_deviation_zscore is at or above 3.5, the finding is 'suspected_jackpotting'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, JP-EXPIRED-TICKET-ACTIVITY version 1 (weight 1, in force from 2025-02-01): when service_visit_status equals expired_ticket and withdrawals_per_hour is at least 25 and cardless_or_unmatched_dispense_ratio is at or above 0.2, the finding is 'suspected_jackpotting'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, JP-NO-SIGNALS-NORMAL-VOLUME version 1 (weight 1, in force from 2022-09-01): when malware_signature_detected equals false and physical_tamper_alarm equals false and peer_volume_deviation_zscore falls under 2.0, the finding is 'benign_activity'. A higher weight overrides a lower one.
+
+=== POLICY t177_casino_cage_and_floor_aml_alert_policy_177 ===
+ATTRIBUTES:
+- cash_in_24h_usd: int in [0.0, 2000000.0]
+- structuring_score: float in [0.0, 1.0]
+- ticket_in_ticket_out_count_7d: int in [0.0, 500.0]
+- chip_redemption_no_play_ratio: float in [0.0, 1.0]
+- peer_deviation_ratio: float in [0.0, 20.0]
+- sanctions_match: bool
+- adverse_media_hit: bool
+- source_of_funds_documented: bool
+- patron_risk_tier: enum values ['low', 'standard', 'high', 'pep']
+- game_channel: enum values ['slots', 'table_games', 'sportsbook', 'poker', 'online_casino']
+- id_verification_status: enum values ['verified', 'expired', 'unverified']
+
+POLICY: Alert review for casino cage and gaming-floor activity, covering cash buy-ins, ticket-in/ticket-out cycling and low-play chip redemptions, with a documented-source-of-funds override that clears alerts.
+
+Each case concerns one customer. The question is 'suspicion', answered 'suspicious' or 'not_suspicious'. A finding of 'suspicious' leads to the decision 'open_sar_review_case', a finding of 'not_suspicious' to 'close_alert_with_rationale'. When the record does not settle the question, the analyst escalates with 'escalate_to_mlro'.
+
+A conclusive rule, CAS-OVR-001 version 1 (weight 5, in force from 2023-03-01): when source_of_funds_documented is true and sanctions_match equals false, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A conclusive rule, CAS-SAN-001 version 1 (weight 4, in force from 2021-01-01): when sanctions_match is true, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CAS-STR-001 version 1 (weight 2, in force from 2022-01-01 until 2025-06-30): when cash_in_24h_usd is at least 10000 and structuring_score is at or above 0.6, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CAS-STR-001 version 2 (weight 2, in force from 2025-07-01): when cash_in_24h_usd is at least 8000 and structuring_score is at or above 0.7, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CAS-TITO-001 version 1 (weight 2, in force from 2024-02-01): when ticket_in_ticket_out_count_7d is at or above 15 and peer_deviation_ratio is at or above 2.5, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CAS-ADV-001 version 1 (weight 2, in force from 2023-06-15): when adverse_media_hit equals true and patron_risk_tier is any of high, pep, the finding is 'suspicious'. A higher weight overrides a lower one.
+
+Measurement scope: cash_in_24h_usd must be stated in USD; ticket_in_ticket_out_count_7d must be measured over 7 days.
+
+=== POLICY t260_tbml_invoice_shipment_divergence_review_260 ===
+ATTRIBUTES:
+- invoice_price_deviation_pct: float in [0.0, 500.0]
+- commodity_category: enum values ['general_merchandise', 'precious_metals_stones', 'electronics', 'textiles', 'agri_commodities', 'vehicles_machinery']
+- counterparty_jurisdiction_risk: enum values ['low', 'medium', 'high', 'sanctioned_adjacent']
+- shipment_docs_mismatch: bool
+- bl_quantity_variance_pct: float in [0.0, 100.0]
+- vessel_route_deviation: bool
+- trade_finance_ml_score: int in [0.0, 100.0]
+- prior_sar_count_24m: int in [0.0, 20.0]
+- adverse_media_hit: bool
+- lc_confirmed_by_tier1_bank: bool
+- customs_declaration_verified: bool
+
+POLICY: Review of trade-finance transactions for trade-based money laundering, using over/under-invoicing, shipment document divergence, counterparty jurisdiction risk and verification evidence.
+
+Each case concerns one payment. The question is 'tbml_suspicion', answered 'suspicious' or 'cleared'. A finding of 'suspicious' leads to the decision 'hold_payment_and_open_tbml_investigation', a finding of 'cleared' to 'release_payment_and_close_alert'. When the record does not settle the question, the analyst escalates with 'refer_to_senior_trade_compliance_reviewer'.
+
+A conclusive rule, TBML-SUS-001 version 1 (weight 4, in force from 2022-01-01): when invoice_price_deviation_pct is at or above 60 and shipment_docs_mismatch equals true and counterparty_jurisdiction_risk is one of high, sanctioned_adjacent, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, TBML-SUS-002 version 1 (weight 3, in force from 2021-06-15): when bl_quantity_variance_pct is at or above 25 and vessel_route_deviation equals true, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, TBML-SUS-003 version 1 (weight 3, in force from 2023-02-01): when prior_sar_count_24m is at or above 2 and adverse_media_hit equals true, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, TBML-IND-004 version 1 (weight 2, in force from 2023-09-01): when trade_finance_ml_score is at or above 75, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, TBML-IND-005 version 1 (weight 2, in force from 2024-01-10): when commodity_category is precious_metals_stones and invoice_price_deviation_pct is at least 20 and vessel_route_deviation equals true, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, TBML-CLR-006 version 1 (weight 1, in force from 2022-01-01): when customs_declaration_verified equals true and trade_finance_ml_score is below 30 and prior_sar_count_24m is at or below 0, the finding is 'cleared'. A higher weight overrides a lower one.
+A conclusive rule, TBML-CLR-007 version 1 (weight 5, in force from 2024-03-01): when lc_confirmed_by_tier1_bank equals true and adverse_media_hit is false and counterparty_jurisdiction_risk is any of low, medium, the finding is 'cleared'. A higher weight overrides a lower one.
+
+=== POLICY t226_npo_cross_border_giving_review_v226 ===
+ATTRIBUTES:
+- org_registration_status: enum values ['registered_verified', 'registered_lapsed', 'unregistered', 'unknown']
+- cash_deposit_share_pct: float in [0.0, 100.0]
+- high_risk_jurisdiction_outflow_pct: float in [0.0, 100.0]
+- new_beneficiary_count_30d: int in [0.0, 500.0]
+- sanctions_or_pep_link_flag: bool
+- adverse_media_found: bool
+- peer_deviation_score: float in [0.0, 10.0]
+- fundraising_anomaly_score: float in [0.0, 1.0]
+- audited_accounts_filed: bool
+
+POLICY: Alert review of charity and non-profit organisation accounts for terrorist-financing, diversion-of-funds and sham-charity risk, combining registry status, cash intensity, high-risk corridor outflows and peer comparison.
+
+Each case concerns one account. The question is 'suspicion', answered 'suspicious' or 'not_suspicious'. A finding of 'suspicious' leads to the decision 'file_suspicious_activity_report_and_restrict_outbound_payments', a finding of 'not_suspicious' to 'close_alert_with_rationale_logged'. When the record does not settle the question, the analyst escalates with 'refer_to_nonprofit_sector_specialist_review'.
+
+A conclusive rule, NPO-SANCTIONS-LINK version 1 (weight 5, in force from 2020-01-15): when sanctions_or_pep_link_flag is true, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, NPO-HIGHRISK-OUTFLOW version 1 (weight 4, in force from 2021-03-01 until 2025-06-30): when high_risk_jurisdiction_outflow_pct is above 40 and org_registration_status is one of unregistered, registered_lapsed, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, NPO-HIGHRISK-OUTFLOW version 2 (weight 4, in force from 2025-07-01): when high_risk_jurisdiction_outflow_pct is above 25 and org_registration_status is one of unregistered, registered_lapsed, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, NPO-CASH-BENEFICIARY-SURGE version 1 (weight 3, in force from 2023-01-01): when cash_deposit_share_pct exceeds 60 and new_beneficiary_count_30d exceeds 50, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, NPO-PEER-ALIGNED-FILER version 1 (weight 3, in force from 2023-01-01): when org_registration_status equals registered_verified and audited_accounts_filed is true and peer_deviation_score falls under 2, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A conclusive rule, NPO-CLEAN-VERIFIED-CHARITY version 1 (weight 2, in force from 2022-06-01): when org_registration_status equals registered_verified and audited_accounts_filed is true and adverse_media_found is false, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, NPO-MODEL-PEER-OUTLIER version 1 (weight 2, in force from 2024-02-01): when fundraising_anomaly_score is at or above 0.8 and peer_deviation_score is at least 6, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, NPO-LOW-CASH-FILER version 1 (weight 1, in force from 2022-06-01): when audited_accounts_filed is true and cash_deposit_share_pct is below 10, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, NPO-UNKNOWN-ENTITY-SPREAD version 1 (weight 1, in force from 2022-06-01): when org_registration_status equals unknown and new_beneficiary_count_30d is at or above 20, the finding is 'suspicious'. A higher weight overrides a lower one.
+
+Measurement scope: new_beneficiary_count_30d must be measured over 30 days.

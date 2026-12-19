@@ -1,0 +1,142 @@
+Turn each policy below into machine rules. For each policy return an object with: "name", "rules": a list of {"id","version","kind" ("vyapti" or "indicator"),"priority" (int),"effective_from","effective_to" (or null),"conclusion" (a finding value),"conditions": [{"attr","op" (eq|ne|gt|ge|lt|le|in),"value"}]} (all conditions of a rule must hold), and "attr_scopes": {attribute: {"window_days": int and/or "unit": lowercase currency}} for attributes the policy says must be measured over a window or currency (else {}). Use only the listed attributes. Return ONLY a JSON list of these objects, one per policy, in order.
+
+=== POLICY t322_claim_fraud_triage_siu_referral_v322 ===
+ATTRIBUTES:
+- claim_amount_usd: int in [0.0, 1000000.0]
+- days_policy_inception_to_loss: int in [0.0, 3650.0]
+- claim_type: enum values ['auto_collision', 'property_water', 'theft', 'bodily_injury', 'glass']
+- claimant_channel: enum values ['agent', 'online_portal', 'attorney_referred', 'call_center']
+- prior_claims_36m: int in [0.0, 20.0]
+- fraud_model_score: float in [0.0, 1.0]
+- prior_fraud_db_hit: bool
+- police_report_verified: bool
+- repair_estimate_vs_peer_ratio: float in [0.0, 5.0]
+- injury_provider_flagged: bool
+- late_reporting_days: int in [0.0, 365.0]
+- photo_metadata_mismatch: bool
+- adjuster_inspection_completed: bool
+
+POLICY: Triage of incoming property and casualty insurance claims to decide between SIU referral and standard fast-track handling, using claim-history, provider, and estimate-anomaly signals.
+
+Each case concerns one claim. The question is 'fraud_suspicion', answered 'suspicious' or 'not_suspicious'. A finding of 'suspicious' leads to the decision 'refer_to_siu_and_hold_payment', a finding of 'not_suspicious' to 'fast_track_standard_settlement'. When the record does not settle the question, the analyst escalates with 'route_to_senior_siu_adjuster_manual_review'.
+
+A conclusive rule, FR-HIT-01 version 1 (weight 5, in force from 2022-03-01): when prior_fraud_db_hit is true and fraud_model_score is at least 0.85, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, FR-PROV-02 version 1 (weight 5, in force from 2023-07-15): when claim_type is bodily_injury and injury_provider_flagged is true and claimant_channel equals attorney_referred, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, FR-EARLY-03 version 1 (weight 1, in force from 2021-01-01): when days_policy_inception_to_loss is at or below 30 and claim_amount_usd is at least 15000 and late_reporting_days is at least 10, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, FR-EST-04 version 1 (weight 1, in force from 2024-02-01): when repair_estimate_vs_peer_ratio is at or above 1.6 and photo_metadata_mismatch equals true, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, CL-LOW-05 version 1 (weight 3, in force from 2022-03-01): when prior_fraud_db_hit is false and fraud_model_score falls under 0.2 and claim_amount_usd is at or below 5000, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, CL-VERIF-06 version 1 (weight 3, in force from 2024-09-01): when police_report_verified is true and adjuster_inspection_completed equals true and prior_claims_36m is at or below 1, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+
+Measurement scope: claim_amount_usd must be stated in USD.
+
+=== POLICY t508_bec_payment_hold_policy_508 ===
+ATTRIBUTES:
+- beneficiary_account_age_days: int in [0.0, 3650.0]
+- bank_details_changed_recently: bool
+- email_domain_lookalike_score: float in [0.0, 1.0]
+- payment_amount_usd: float in [0.0, 50000000.0]
+- amount_vs_vendor_median_ratio: float in [0.0, 100.0]
+- callback_verification_completed: bool
+- reply_to_mismatch: bool
+- urgency_language_flag: bool
+- consortium_fraud_hit: bool
+- adverse_media_hit: bool
+- prior_successful_payments_count: int in [0.0, 500.0]
+- beneficiary_country_changed: bool
+- mailbox_login_anomaly: bool
+
+POLICY: Decide whether to hold or release an outbound vendor payment flagged for possible business email compromise (BEC) based on payment-instruction tampering, sender spoofing, and beneficiary history.
+
+Each case concerns one payment. The question is 'bec_risk', answered 'hold_payment' or 'release_payment'. A finding of 'hold_payment' leads to the decision 'Place payment on hold and route to fraud operations for out-of-band verification', a finding of 'release_payment' to 'Release payment for normal settlement'. When the record does not settle the question, the analyst escalates with 'Escalate to senior treasury fraud analyst for manual adjudication'.
+
+A conclusive rule, BEC-OVR-01 version 1 (weight 4, in force from 2024-03-01): when callback_verification_completed equals true and consortium_fraud_hit equals false, the finding is 'release_payment'. A higher weight overrides a lower one.
+A conclusive rule, BEC-HOLD-02 version 1 (weight 3, in force from 2023-06-15): when callback_verification_completed equals false and bank_details_changed_recently equals true, the finding is 'hold_payment'. A higher weight overrides a lower one.
+A conclusive rule, BEC-REL-03 version 1 (weight 3, in force from 2023-06-15): when prior_successful_payments_count is at least 24 and amount_vs_vendor_median_ratio is at or below 1.5, the finding is 'release_payment'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BEC-IND-04 version 1 (weight 2, in force from 2024-01-10): when email_domain_lookalike_score is at least 0.85 and reply_to_mismatch equals true, the finding is 'hold_payment'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BEC-IND-05 version 1 (weight 2, in force from 2024-01-10): when urgency_language_flag equals true and payment_amount_usd is at least 250000, the finding is 'hold_payment'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BEC-IND-06 version 1 (weight 1, in force from 2022-09-01): when beneficiary_country_changed is true and beneficiary_account_age_days falls under 30, the finding is 'hold_payment'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BEC-IND-07 version 1 (weight 1, in force from 2022-09-01): when adverse_media_hit is false and mailbox_login_anomaly is false, the finding is 'release_payment'. A higher weight overrides a lower one.
+
+Measurement scope: payment_amount_usd must be stated in USD.
+
+=== POLICY t165_mule_account_pass_through_triage_v165 ===
+ATTRIBUTES:
+- inbound_outbound_ratio_24h: float in [0.0, 5.0]
+- distinct_senders_7d: int in [0.0, 500.0]
+- account_age_days: int in [0.0, 10000.0]
+- mule_model_score: float in [0.0, 1.0]
+- peer_cash_out_deviation: float in [0.0, 30.0]
+- kyc_channel: enum values ['branch', 'digital_self_onboard', 'agent_assisted', 'third_party_referral']
+- consortium_mule_flag: bool
+- adverse_media_hit: bool
+
+POLICY: Triage of retail account alerts for money-mule behaviour, where rapid pass-through of funds from many unrelated senders is weighed against account maturity, model score and third-party intelligence.
+
+Each case concerns one account. The question is 'mule_likelihood', answered 'mule_suspected' or 'not_mule'. A finding of 'mule_suspected' leads to the decision 'restrict_outbound_payments_and_open_str_referral', a finding of 'not_mule' to 'close_alert_no_action'. When the record does not settle the question, the analyst escalates with 'route_to_senior_fincrime_analyst'.
+
+A conclusive rule, MULE-R1-CONSORTIUM-CONFIRMED version 1 (weight 4, in force from 2023-03-01): when consortium_mule_flag is true and mule_model_score is at or above 0.5, the finding is 'mule_suspected'. A higher weight overrides a lower one.
+A conclusive rule, MULE-R2-RAPID-PASSTHROUGH-NEW-ACCOUNT version 1 (weight 4, in force from 2022-09-15): when distinct_senders_7d is at least 15 and inbound_outbound_ratio_24h is at least 0.9 and account_age_days is at most 60 and mule_model_score is at least 0.8, the finding is 'mule_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, MULE-R3-FANIN-PEER-OUTLIER version 1 (weight 3, in force from 2022-09-15): when distinct_senders_7d is at or above 8 and inbound_outbound_ratio_24h is at or above 0.85 and peer_cash_out_deviation is at or above 3.0, the finding is 'mule_suspected'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, MULE-R4-LOW-SCORE-SEASONED-ACCOUNT version 1 (weight 3, in force from 2024-01-10): when mule_model_score falls under 0.3 and account_age_days is at or above 365 and adverse_media_hit is false, the finding is 'not_mule'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, MULE-R5-REMOTE-ONBOARD-BURST version 1 (weight 2, in force from 2021-06-01): when kyc_channel is one of digital_self_onboard, third_party_referral and account_age_days is at most 45 and distinct_senders_7d is at or above 10, the finding is 'mule_suspected'. A higher weight overrides a lower one.
+A conclusive rule, MULE-R6-CLEAN-OVERRIDE version 1 (weight 5, in force from 2024-06-01): when consortium_mule_flag is false and adverse_media_hit is false and mule_model_score falls under 0.15 and distinct_senders_7d is at or below 3, the finding is 'not_mule'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, MULE-R7-BRANCH-LONGSTANDING-NORMAL version 1 (weight 2, in force from 2021-06-01): when kyc_channel is branch and account_age_days is at or above 1095 and peer_cash_out_deviation is below 2.0, the finding is 'not_mule'. A higher weight overrides a lower one.
+
+Measurement scope: distinct_senders_7d must be measured over 7 days.
+
+=== POLICY t549_ewallet_topup_abuse_review_549 ===
+ATTRIBUTES:
+- topup_count_24h: int in [0.0, 300.0]
+- distinct_funding_cards_7d: int in [0.0, 60.0]
+- topup_total_24h_usd: float in [0.0, 100000.0]
+- wallet_age_days: int in [0.0, 3650.0]
+- kyc_tier: enum values ['unverified', 'basic', 'full']
+- funding_source_type: enum values ['debit_card', 'credit_card', 'bank_transfer', 'prepaid_voucher', 'cash_agent']
+- chargeback_ratio_90d: float in [0.0, 1.0]
+- device_risk_score: float in [0.0, 1.0]
+- peer_topup_deviation: float in [0.0, 20.0]
+- adverse_media_hit: bool
+- consortium_fraud_hit: bool
+
+POLICY: Triage of e-wallet top-up alerts for card-testing, funding-source cycling and mule-style loading, balancing velocity red flags against well-seasoned low-risk wallets.
+
+Each case concerns one account. The question is 'suspicion', answered 'suspicious' or 'not_suspicious'. A finding of 'suspicious' leads to the decision 'restrict_wallet_topups_and_open_investigation_case', a finding of 'not_suspicious' to 'close_alert_with_no_action'. When the record does not settle the question, the analyst escalates with 'route_to_senior_financial_crime_analyst'.
+
+A conclusive rule, TOPUP-CARD-CYCLING version 1 (weight 4, in force from 2023-03-01): when distinct_funding_cards_7d is at least 6 and topup_count_24h is at or above 15 and kyc_tier is one of unverified, basic, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, TOPUP-SEASONED-CLEAN version 1 (weight 4, in force from 2023-03-01): when wallet_age_days is at or above 730 and chargeback_ratio_90d is at or below 0.005 and funding_source_type is one of bank_transfer, credit_card and peer_topup_deviation is below 2, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A conclusive rule, TOPUP-LOWVALUE-VERIFIED-OVERRIDE version 1 (weight 5, in force from 2024-06-15): when kyc_tier is full and topup_total_24h_usd is at most 250 and consortium_fraud_hit equals false, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, TOPUP-DEVICE-PEER-OUTLIER version 1 (weight 3, in force from 2024-01-10): when device_risk_score is at or above 0.8 and peer_topup_deviation is at or above 4, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, TOPUP-NEW-WALLET-CASH-LOAD version 1 (weight 2, in force from 2022-09-01): when funding_source_type is any of prepaid_voucher, cash_agent and topup_total_24h_usd is at least 5000 and wallet_age_days is at most 30, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, TOPUP-MATURE-NO-MEDIA version 1 (weight 1, in force from 2022-09-01): when adverse_media_hit is false and wallet_age_days is at least 365 and device_risk_score falls under 0.3, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+
+Measurement scope: distinct_funding_cards_7d must be measured over 7 days; topup_total_24h_usd must be stated in USD; chargeback_ratio_90d must be measured over 90 days.
+
+=== POLICY t535_bullion_dealer_cash_and_provenance_review_535 ===
+ATTRIBUTES:
+- cash_purchase_amount_30d: float in [0.0, 5000000.0]
+- structuring_deposit_count_7d: int in [0.0, 50.0]
+- is_licensed_refiner_verified: bool
+- source_of_funds_doc_valid: bool
+- sanctions_list_match: bool
+- adverse_media_found: bool
+- third_party_payer: bool
+- resale_within_days: int in [0.0, 365.0]
+- peer_volume_ratio: float in [0.0, 50.0]
+- behavior_risk_score: float in [0.0, 100.0]
+- kyc_docs_verified: bool
+- high_risk_jurisdiction_shipments: int in [0.0, 100.0]
+- account_age_months: int in [0.0, 600.0]
+- assay_discrepancy_flag: bool
+
+POLICY: Alert review for a precious metals dealer, weighing cash-intensive bullion buying, structuring, and quick resale against verified refiner status and documented source of funds.
+
+Each case concerns one customer. The question is 'suspicion', answered 'suspicious' or 'not_suspicious'. A finding of 'suspicious' leads to the decision 'File suspicious activity report and place enhanced monitoring on the customer', a finding of 'not_suspicious' to 'Close alert with documented rationale'. When the record does not settle the question, the analyst escalates with 'Refer to senior AML compliance officer for manual adjudication'.
+
+A conclusive rule, PM-CASH-STRUCT version 1 (weight 3, in force from 2023-01-01): when cash_purchase_amount_30d is at least 50000 and structuring_deposit_count_7d is at or above 3, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, PM-REFINER-PROVEN version 1 (weight 3, in force from 2023-01-01): when is_licensed_refiner_verified is true and source_of_funds_doc_valid is true, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A conclusive rule, PM-SANCTIONS-HIT version 1 (weight 4, in force from 2022-01-01): when sanctions_list_match equals true, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, PM-LOW-RISK-OVERRIDE version 1 (weight 5, in force from 2024-01-01): when sanctions_list_match is false and behavior_risk_score is at or below 10, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, PM-QUICK-RESALE version 1 (weight 1, in force from 2022-03-01 until 2025-06-30): when resale_within_days is at most 3 and third_party_payer equals true, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, PM-QUICK-RESALE version 2 (weight 1, in force from 2025-07-01): when resale_within_days is at most 5 and high_risk_jurisdiction_shipments is at or above 1, the finding is 'suspicious'. A higher weight overrides a lower one.
+
+Measurement scope: cash_purchase_amount_30d must be measured over 30 days; structuring_deposit_count_7d must be measured over 7 days.

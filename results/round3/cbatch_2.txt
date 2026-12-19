@@ -1,0 +1,152 @@
+Turn each policy below into machine rules. For each policy return an object with: "name", "rules": a list of {"id","version","kind" ("vyapti" or "indicator"),"priority" (int),"effective_from","effective_to" (or null),"conclusion" (a finding value),"conditions": [{"attr","op" (eq|ne|gt|ge|lt|le|in),"value"}]} (all conditions of a rule must hold), and "attr_scopes": {attribute: {"window_days": int and/or "unit": lowercase currency}} for attributes the policy says must be measured over a window or currency (else {}). Use only the listed attributes. Return ONLY a JSON list of these objects, one per policy, in order.
+
+=== POLICY t091_bnpl_checkout_fraud_review_v91 ===
+ATTRIBUTES:
+- known_fraud_ring_hit: bool
+- fraud_model_score: float in [0.0, 1.0]
+- device_link_count_90d: int in [0.0, 50.0]
+- order_amount_usd: float in [0.0, 5000.0]
+- account_age_days: int in [0.0, 3650.0]
+- prior_bnpl_repaid_count: int in [0.0, 100.0]
+- peer_amount_ratio: float in [0.0, 20.0]
+- id_verification_status: enum values ['verified_document', 'verified_database', 'unverified', 'failed']
+- merchant_category: enum values ['electronics', 'gift_cards', 'apparel', 'travel', 'home_goods']
+- shipping_method: enum values ['standard', 'express', 'pickup_locker', 'digital_delivery']
+
+POLICY: Alert review of buy-now-pay-later checkout applications for first-party, synthetic-identity and account-takeover fraud before the first instalment is funded.
+
+Each case concerns one payment. The question is 'suspicion', answered 'suspected_fraud' or 'likely_legitimate'. A finding of 'suspected_fraud' leads to the decision 'decline_financing_and_open_fraud_case', a finding of 'likely_legitimate' to 'approve_financing'. When the record does not settle the question, the analyst escalates with 'route_to_manual_fraud_review_queue'.
+
+A conclusive rule, BNPL-001 version 1 (weight 4, in force from 2022-03-01): when known_fraud_ring_hit equals true, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A conclusive rule, BNPL-002 version 1 (weight 3, in force from 2022-03-01): when id_verification_status is verified_document and prior_bnpl_repaid_count is at least 3, the finding is 'likely_legitimate'. A higher weight overrides a lower one.
+A conclusive rule, BNPL-003 version 1 (weight 3, in force from 2023-06-15): when device_link_count_90d is at or above 8 and fraud_model_score is at or above 0.6, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A conclusive rule, BNPL-004 version 1 (weight 3, in force from 2023-01-01 until 2025-06-30): when fraud_model_score is at or above 0.85, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A conclusive rule, BNPL-004 version 2 (weight 3, in force from 2025-07-01): when fraud_model_score is at or above 0.9, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BNPL-005 version 1 (weight 2, in force from 2024-02-01): when merchant_category is any of gift_cards, electronics and shipping_method equals express, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BNPL-006 version 1 (weight 2, in force from 2024-02-01): when account_age_days is below 14 and order_amount_usd is at or above 400, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BNPL-007 version 1 (weight 2, in force from 2023-09-01): when account_age_days is at or above 365 and prior_bnpl_repaid_count is at or above 5, the finding is 'likely_legitimate'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BNPL-008 version 1 (weight 1, in force from 2024-05-01): when peer_amount_ratio is at least 4, the finding is 'suspected_fraud'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, BNPL-009 version 1 (weight 1, in force from 2024-05-01): when fraud_model_score is at most 0.15 and order_amount_usd falls under 150, the finding is 'likely_legitimate'. A higher weight overrides a lower one.
+
+Measurement scope: device_link_count_90d must be measured over 90 days; order_amount_usd must be stated in USD.
+
+=== POLICY t513_retail_aml_cash_velocity_review_513 ===
+ATTRIBUTES:
+- cash_deposits_7d_total: float in [0.0, 500000.0]
+- structuring_pattern_score: float in [0.0, 1.0]
+- distinct_depositing_branches_7d: int in [0.0, 30.0]
+- account_age_days: int in [0.0, 20000.0]
+- peer_deviation_ratio: float in [0.0, 50.0]
+- adverse_media_hit: bool
+- sanctions_list_match: bool
+- high_risk_jurisdiction_wire: bool
+- customer_segment: enum values ['salaried', 'student', 'self_employed', 'pensioner', 'gig_worker']
+- verified_payroll_credit_ratio: float in [0.0, 1.0]
+- rapid_outflow_within_48h_pct: float in [0.0, 100.0]
+- kyc_document_mismatch: bool
+- prior_sar_count_24m: int in [0.0, 10.0]
+- employer_letter_verified: bool
+
+POLICY: Alert disposition for retail-account AML transaction monitoring, focused on cash structuring, rapid fund movement and peer deviation, with a confirmed-legitimate-income override.
+
+Each case concerns one account. The question is 'suspicion', answered 'suspicious' or 'not_suspicious'. A finding of 'suspicious' leads to the decision 'open_investigation_case_and_prepare_sar_review', a finding of 'not_suspicious' to 'close_alert_with_documented_rationale'. When the record does not settle the question, the analyst escalates with 'refer_to_senior_aml_analyst_for_manual_decision'.
+
+A conclusive rule, SAN-HIT-01 version 1 (weight 4, in force from 2019-06-01): when sanctions_list_match is true, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, NEG-OVR-01 version 1 (weight 4, in force from 2021-01-15): when verified_payroll_credit_ratio is at least 0.9 and cash_deposits_7d_total falls under 2000 and sanctions_list_match equals false, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A conclusive rule, SUS-STRUCT-01 version 1 (weight 3, in force from 2022-03-01): when structuring_pattern_score is at or above 0.85 and distinct_depositing_branches_7d is at least 4, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, NOTSUS-PEER-01 version 1 (weight 3, in force from 2022-03-01): when employer_letter_verified is true and peer_deviation_ratio is at most 1.5 and account_age_days is at least 730, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, RAPID-OUT-01 version 1 (weight 2, in force from 2020-03-01 until 2025-06-30): when rapid_outflow_within_48h_pct is at least 80 and cash_deposits_7d_total is at least 5000, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, RAPID-OUT-01 version 2 (weight 2, in force from 2025-07-01): when rapid_outflow_within_48h_pct is at least 70 and cash_deposits_7d_total is at least 3000 and account_age_days falls under 365, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, HRJ-WIRE-01 version 1 (weight 2, in force from 2023-02-01): when high_risk_jurisdiction_wire equals true and peer_deviation_ratio is at least 5, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, ADV-MEDIA-01 version 1 (weight 2, in force from 2021-09-01): when adverse_media_hit is true and prior_sar_count_24m is at least 1, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, KYC-MISMATCH-01 version 1 (weight 1, in force from 2024-01-10): when kyc_document_mismatch equals true and account_age_days falls under 90, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, LOW-ACT-01 version 1 (weight 1, in force from 2024-01-10): when customer_segment is any of student, pensioner and cash_deposits_7d_total falls under 3000 and adverse_media_hit equals false, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+
+Measurement scope: cash_deposits_7d_total must be measured over 7 days; distinct_depositing_branches_7d must be measured over 7 days.
+
+=== POLICY t393_sar_narrative_eligibility_review_393 ===
+ATTRIBUTES:
+- structuring_pattern_score: float in [0.0, 1.0]
+- cash_deposits_30d_total: int in [0.0, 5000000.0]
+- distinct_branches_used_7d: int in [0.0, 30.0]
+- sanctions_list_hit: bool
+- adverse_media_hit: bool
+- customer_risk_tier: enum values ['low', 'medium', 'high', 'pep']
+- documented_source_of_funds: bool
+- prior_sar_count_24m: int in [0.0, 10.0]
+- alert_is_duplicate_of_filed_sar: bool
+- peer_deviation_ratio: float in [0.0, 50.0]
+- law_enforcement_inquiry_open: bool
+- rapid_fund_movement_out_48h: bool
+- account_age_days: int in [0.0, 20000.0]
+- kyc_refresh_overdue: bool
+
+POLICY: Determine whether a transaction-monitoring alert warrants drafting a SAR narrative, with firm closure and filing rules, red-flag indicators, and a versioned law-enforcement-inquiry rule.
+
+Each case concerns one account. The question is 'sar_narrative_eligibility', answered 'eligible' or 'not_eligible'. A finding of 'eligible' leads to the decision 'Draft SAR narrative and queue for filing review', a finding of 'not_eligible' to 'Close alert with documented no-SAR rationale'. When the record does not settle the question, the analyst escalates with 'Route to BSA officer for manual determination'.
+
+A conclusive rule, SAR-DUP-CLOSE version 1 (weight 5, in force from 2023-06-01): when alert_is_duplicate_of_filed_sar is true, the finding is 'not_eligible'. A higher weight overrides a lower one.
+A conclusive rule, SAR-STRUCT-ELIG version 1 (weight 4, in force from 2024-01-15): when structuring_pattern_score is at or above 0.85 and distinct_branches_used_7d is at or above 4 and cash_deposits_30d_total is at or above 25000, the finding is 'eligible'. A higher weight overrides a lower one.
+A conclusive rule, SAR-SOF-CLEAR version 1 (weight 4, in force from 2024-01-15): when documented_source_of_funds is true and peer_deviation_ratio is at most 2.0 and customer_risk_tier is any of low, medium, the finding is 'not_eligible'. A higher weight overrides a lower one.
+A conclusive rule, SAR-LE-REQ version 1 (weight 3, in force from 2022-01-01 until 2025-03-31): when law_enforcement_inquiry_open is true, the finding is 'eligible'. A higher weight overrides a lower one.
+A conclusive rule, SAR-LE-REQ version 2 (weight 3, in force from 2025-04-01): when law_enforcement_inquiry_open is true and structuring_pattern_score is at or above 0.5, the finding is 'eligible'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, SAR-PASSTHRU-MEDIA version 1 (weight 3, in force from 2024-09-01): when rapid_fund_movement_out_48h is true and adverse_media_hit is true, the finding is 'eligible'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, SAR-REPEAT-OUTLIER version 1 (weight 2, in force from 2024-09-01): when prior_sar_count_24m is at or above 2 and peer_deviation_ratio is at least 5.0, the finding is 'eligible'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, SAR-SEASONED-QUIET version 1 (weight 1, in force from 2025-01-01): when account_age_days is at least 1825 and structuring_pattern_score is below 0.3 and kyc_refresh_overdue is false, the finding is 'not_eligible'. A higher weight overrides a lower one.
+
+Measurement scope: cash_deposits_30d_total must be measured over 30 days; distinct_branches_used_7d must be measured over 7 days.
+
+=== POLICY t203_employee_expense_reimbursement_fraud_screen_v203 ===
+ATTRIBUTES:
+- claim_amount_usd: float in [0.0, 50000.0]
+- receipt_status: enum values ['original_valid', 'missing', 'altered_suspected', 'duplicate_submission']
+- expense_category: enum values ['travel', 'meals', 'lodging', 'client_entertainment', 'office_supplies', 'other']
+- peer_spend_ratio: float in [0.0, 20.0]
+- duplicate_claim_found: bool
+- pre_approved_by_manager: bool
+- submission_delay_days: int in [0.0, 365.0]
+- fraud_model_score: float in [0.0, 1.0]
+
+POLICY: Screening of employee expense reimbursement claims for fabricated, altered, or duplicated expenses before payout, with a manager pre-approval override for verified claims.
+
+Each case concerns one expense_claim. The question is 'expense_fraud_suspicion', answered 'suspicious' or 'not_suspicious'. A finding of 'suspicious' leads to the decision 'Hold reimbursement and refer claim to Forensic Audit', a finding of 'not_suspicious' to 'Release reimbursement in the standard payment run'. When the record does not settle the question, the analyst escalates with 'Route to Finance Controller for manual review'.
+
+A conclusive rule, EXP-OVR-001 version 1 (weight 5, in force from 2022-03-01): when pre_approved_by_manager is true and receipt_status equals original_valid and duplicate_claim_found is false, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A conclusive rule, EXP-DUP-002 version 1 (weight 4, in force from 2021-01-01): when duplicate_claim_found is true and claim_amount_usd is above 100, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, EXP-ALT-003 version 1 (weight 4, in force from 2021-01-01): when receipt_status is altered_suspected and claim_amount_usd is at or above 250, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, EXP-MODEL-004 version 1 (weight 3, in force from 2023-06-01): when fraud_model_score is at or above 0.8, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, EXP-LOWRISK-005 version 1 (weight 3, in force from 2023-06-01): when fraud_model_score is at most 0.15 and claim_amount_usd is at or below 500 and receipt_status is original_valid, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, EXP-PEER-006 version 1 (weight 2, in force from 2022-09-01): when peer_spend_ratio is at least 3.0 and expense_category is one of meals, client_entertainment, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, EXP-LATE-007 version 1 (weight 2, in force from 2019-07-01 until 2024-12-31): when submission_delay_days is above 60, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, EXP-LATE-007 version 2 (weight 2, in force from 2025-01-01): when submission_delay_days is above 45 and receipt_status differs from original_valid, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, EXP-ROUTINE-008 version 1 (weight 2, in force from 2024-02-01): when expense_category is any of travel, lodging, office_supplies and peer_spend_ratio is at or below 1.2 and submission_delay_days is at or below 14, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+
+Measurement scope: claim_amount_usd must be stated in USD.
+
+=== POLICY t086_third_country_transshipment_sanctions_evasion_v86 ===
+ATTRIBUTES:
+- transshipment_hub_destination: bool
+- sanctioned_party_ownership_pct: float in [0.0, 100.0]
+- dual_use_hs_code_match: bool
+- consignee_age_days: int in [0.0, 3650.0]
+- invoice_customs_value_variance_pct: float in [0.0, 500.0]
+- route_deviation_score: float in [0.0, 1.0]
+- peer_hub_volume_ratio: float in [0.0, 50.0]
+- valid_export_licence_on_file: bool
+- adverse_media_hit: bool
+- third_party_payer_jurisdiction_mismatch: bool
+- prior_sar_count_12m: int in [0.0, 20.0]
+- consignee_trusted_trader_status: bool
+
+POLICY: Detecting sanctions evasion in trade-finance payments that are routed or transshipped through third-country hubs to reach sanctioned parties or end uses.
+
+Each case concerns one payment. The question is 'sanctions_evasion_suspicion', answered 'suspicious' or 'not_suspicious'. A finding of 'suspicious' leads to the decision 'Hold payment, file internal escalation and prepare SAR/sanctions-evasion report', a finding of 'not_suspicious' to 'Release payment and close alert with documented rationale'. When the record does not settle the question, the analyst escalates with 'Refer to Sanctions Compliance Officer for manual adjudication'.
+
+A conclusive rule, SEV-LIC-OVERRIDE version 1 (weight 5, in force from 2022-06-01): when valid_export_licence_on_file equals true and sanctioned_party_ownership_pct is below 10 and adverse_media_hit equals false, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A conclusive rule, SEV-OWN-HUB version 1 (weight 4, in force from 2023-01-01): when sanctioned_party_ownership_pct is at least 50 and transshipment_hub_destination equals true, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, SEV-DUALUSE-HUB version 1 (weight 3, in force from 2022-03-01 until 2025-09-30): when dual_use_hs_code_match equals true and transshipment_hub_destination is true and invoice_customs_value_variance_pct is at or above 30, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, SEV-DUALUSE-HUB version 2 (weight 3, in force from 2025-10-01): when dual_use_hs_code_match equals true and transshipment_hub_destination is true and invoice_customs_value_variance_pct is at or above 15, the finding is 'suspicious'. A higher weight overrides a lower one.
+A conclusive rule, SEV-TRUSTED-TRADER version 1 (weight 3, in force from 2024-02-01): when consignee_trusted_trader_status equals true and invoice_customs_value_variance_pct falls under 5 and prior_sar_count_12m is at or below 0, the finding is 'not_suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, SEV-ROUTE-PAYER version 1 (weight 2, in force from 2023-07-01): when route_deviation_score is at or above 0.7 and third_party_payer_jurisdiction_mismatch equals true, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, SEV-PEER-NEWCONSIGNEE version 1 (weight 2, in force from 2024-05-01): when peer_hub_volume_ratio is at or above 5 and consignee_age_days falls under 90, the finding is 'suspicious'. A higher weight overrides a lower one.
+A supporting indicator that cannot decide a case alone, SEV-REPEAT-SAR-HUB version 1 (weight 2, in force from 2025-01-01): when prior_sar_count_12m is at or above 2 and transshipment_hub_destination is true, the finding is 'suspicious'. A higher weight overrides a lower one.
