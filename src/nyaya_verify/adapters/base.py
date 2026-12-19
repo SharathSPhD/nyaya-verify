@@ -48,7 +48,7 @@ def _load_dotted(path: str):
 
 def get_adapter(name: str, **params) -> AgentAdapter:
     """By registered name, or by dotted path 'package.module:Class' for third-party adapters."""
-    from . import native, narrative  # noqa: F401  (register built-ins)
+    from . import frameworks, narrative, native  # noqa: F401  (register built-ins)
     try:
         from . import claude  # noqa: F401
     except Exception:  # optional dependency

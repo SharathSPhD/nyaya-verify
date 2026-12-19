@@ -1,0 +1,43 @@
+# Integrating agent frameworks
+
+All adapters turn the framework's native output into the same versioned `Argument`. The agent's side
+is a single tool, `submit_argument` (schema from `nyaya schema`, or `adapters.frameworks.openai_tool()` /
+`anthropic_tool()`).
+
+| Stack | Adapter | Native shape |
+|---|---|---|
+| Plain JSON / any HTTP agent | `json` | JSON string, dict, or a ```json fenced block |
+| OpenAI-style (Chat Completions, Responses, Azure, vLLM, LiteLLM) | `openai-tools` | `tool_calls[].function.arguments`, full response, or message list |
+| Claude Messages API, Claude Agent SDK | `anthropic-tools` | content blocks `{type: tool_use, name: submit_argument, input}` |
+| LangGraph | `langgraph` | state dict with `argument` (or last tool-call message) |
+| Prose-only agents | `narrative`, `claude-extractor` | tagged lines / free text via an LLM extractor |
+| Anything else | `pkg.module:Class` | implement `to_argument(output, case) -> Argument` |
+
+## LangGraph
+
+```python
+from nyaya_verify.integrations.langgraph import verification_node, route_after_verification
+g.add_node("verify", verification_node(nyaya, "aml"))        # no langgraph import needed in nyaya
+g.add_conditional_edges("verify", route_after_verification,
+    {"accept": "act", "repair": "agent", "escalate": "human", "reject": "human"})
+```
+The node writes `verdict`, `feedback` (feed it into the agent's next prompt), `verification`, and
+counts `repairs`; after `max_repairs` a repairable fault is escalated.
+
+## Claude Agent SDK / Messages API
+
+```python
+resp = client.messages.create(..., tools=[anthropic_tool()])
+v = nyaya.verify("screening", case, resp.model_dump(), adapter="anthropic-tools")
+```
+
+## Routing and repair hooks
+
+* `Nyaya(config={"routing": {"badhita": "reject"}})` changes what each fault class does.
+* `nyaya.on_verification(fn)` is called after every verification (push to Kafka, a case queue, SIEM).
+* `nyaya.run(domain, case, decide, revise)` / `@nyaya.guard` implement decide, verify, repair, escalate.
+
+## Versioning
+
+Documents carry `schema_version` (currently `1.0`). The platform accepts any `1.x`; a major bump is
+the only breaking change. The reader is tolerant: unknown optional fields are ignored.
