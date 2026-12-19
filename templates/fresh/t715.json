@@ -1,0 +1,405 @@
+{
+ "name": "t715_corporate_counterparty_sanctions_screening_715",
+ "theme": "Alert review for sanctions screening of corporate counterparties, covering direct list hits, ownership-based exposure, licensing and delisting evidence, and evasion red flags.",
+ "subject_kind": "counterparty",
+ "attributes": [
+  {
+   "name": "name_match_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "name_screening_engine"
+  },
+  {
+   "name": "direct_listing_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_list_aggregator"
+  },
+  {
+   "name": "ownership_pct_by_designated_party",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "beneficial_ownership_registry"
+  },
+  {
+   "name": "jurisdiction_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "tier_1_low",
+    "tier_2_medium",
+    "tier_3_high",
+    "embargoed"
+   ],
+   "pramana": "pratyaksha",
+   "source": "country_risk_matrix"
+  },
+  {
+   "name": "entity_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "operating_company",
+    "holding_company",
+    "shell_or_spv",
+    "trust_foundation"
+   ],
+   "pramana": "pratyaksha",
+   "source": "corporate_registry_feed"
+  },
+  {
+   "name": "specific_license_on_file",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "licence_management_system"
+  },
+  {
+   "name": "delisting_confirmed_by_authority",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_list_aggregator"
+  },
+  {
+   "name": "director_pep_or_designated_link",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "third_party_kyb_report"
+  },
+  {
+   "name": "trade_finance_dual_use_exposure_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "trade_finance_analytics"
+  },
+  {
+   "name": "counterparty_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 600.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "corporate_registry_feed"
+  },
+  {
+   "name": "shared_address_with_listed_entity",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "upamana",
+   "source": "address_clustering_engine"
+  },
+  {
+   "name": "adverse_media_sanctions_evasion_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  },
+  {
+   "name": "beneficial_owner_documents_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyb_document_vault"
+  },
+  {
+   "name": "intermediary_bank_in_high_risk_hub",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "anumana",
+   "source": "payment_routing_analytics"
+  }
+ ],
+ "predicate": {
+  "name": "sanctions_exposure",
+  "values": [
+   "potential_match",
+   "clear"
+  ],
+  "decisions": {
+   "potential_match": "freeze_onboarding_and_open_sanctions_case",
+   "clear": "release_to_standard_monitoring"
+  },
+  "escalate": "route_to_sanctions_compliance_officer"
+ },
+ "rules": [
+  {
+   "id": "SCR-NEG-DELISTED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "clear",
+   "conditions": [
+    {
+     "attr": "delisting_confirmed_by_authority",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "direct_listing_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 85
+    }
+   ]
+  },
+  {
+   "id": "SCR-POS-EXACT-LISTING",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2019-06-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "direct_listing_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "SCR-POS-OWNERSHIP-50",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2020-02-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "ownership_pct_by_designated_party",
+     "op": "ge",
+     "value": 50
+    },
+    {
+     "attr": "beneficial_owner_documents_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SCR-NEG-LICENSED-LOWRISK",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2021-05-15",
+   "effective_to": null,
+   "conclusion": "clear",
+   "conditions": [
+    {
+     "attr": "specific_license_on_file",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "jurisdiction_risk_tier",
+     "op": "in",
+     "value": [
+      "tier_1_low",
+      "tier_2_medium"
+     ]
+    },
+    {
+     "attr": "entity_type",
+     "op": "eq",
+     "value": "operating_company"
+    }
+   ]
+  },
+  {
+   "id": "SCR-IND-HIGHRISK-ROUTING",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-10",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "jurisdiction_risk_tier",
+     "op": "in",
+     "value": [
+      "tier_3_high",
+      "embargoed"
+     ]
+    },
+    {
+     "attr": "intermediary_bank_in_high_risk_hub",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SCR-IND-SHELL-COLOCATED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "shared_address_with_listed_entity",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "entity_type",
+     "op": "in",
+     "value": [
+      "shell_or_spv",
+      "trust_foundation"
+     ]
+    },
+    {
+     "attr": "counterparty_age_months",
+     "op": "lt",
+     "value": 18
+    }
+   ]
+  },
+  {
+   "id": "SCR-IND-EVASION-MEDIA",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-04-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "adverse_media_sanctions_evasion_count",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "director_pep_or_designated_link",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SCR-IND-DUALUSE-FUZZY",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-08-01",
+   "effective_to": null,
+   "conclusion": "potential_match",
+   "conditions": [
+    {
+     "attr": "trade_finance_dual_use_exposure_pct",
+     "op": "ge",
+     "value": 30
+    },
+    {
+     "attr": "name_match_score",
+     "op": "ge",
+     "value": 70
+    }
+   ]
+  },
+  {
+   "id": "SCR-IND-ESTABLISHED-LOWMATCH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-01-20",
+   "effective_to": null,
+   "conclusion": "clear",
+   "conditions": [
+    {
+     "attr": "counterparty_age_months",
+     "op": "ge",
+     "value": 120
+    },
+    {
+     "attr": "name_match_score",
+     "op": "lt",
+     "value": 60
+    },
+    {
+     "attr": "trade_finance_dual_use_exposure_pct",
+     "op": "lt",
+     "value": 5
+    },
+    {
+     "attr": "jurisdiction_risk_tier",
+     "op": "eq",
+     "value": "tier_1_low"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "direct_listing_hit",
+   "sources": [
+    "OFAC_SDN",
+    "EU_Consolidated_List",
+    "UN_Security_Council_List",
+    "UK_OFSI_List"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 14,
+  "n_rules": 9,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "sanctions screening of corporate counterparties"
+}

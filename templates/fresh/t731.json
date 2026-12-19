@@ -1,0 +1,282 @@
+{
+ "name": "t731_healthcare_claims_billing_fraud_policy_731",
+ "theme": "Triage of outpatient and professional healthcare claims for billing fraud, such as duplicate billing, upcoding, and services billed after a member's death, with a clean-provider fast-track override for low-risk claims.",
+ "subject_kind": "claim",
+ "attributes": [
+  {
+   "name": "service_after_member_death",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "eligibility_and_vital_records_system"
+  },
+  {
+   "name": "duplicate_claim_count_90d",
+   "type": "int",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_warehouse"
+  },
+  {
+   "name": "billed_amount_usd",
+   "type": "float",
+   "min": 0.0,
+   "max": 500000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_warehouse"
+  },
+  {
+   "name": "prior_auth_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "utilization_management_system"
+  },
+  {
+   "name": "member_confirms_service_received",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "member_outreach_survey_vendor"
+  },
+  {
+   "name": "ml_billing_anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "fwa_anomaly_model_v4"
+  },
+  {
+   "name": "peer_em_level_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmarking_engine"
+  },
+  {
+   "name": "billed_service_hours_single_day",
+   "type": "float",
+   "min": 0.0,
+   "max": 48.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_adjudication_warehouse"
+  },
+  {
+   "name": "provider_tenure_years",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "provider_credentialing_system"
+  },
+  {
+   "name": "prior_sanction_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "sanctions_screening_service"
+  }
+ ],
+ "predicate": {
+  "name": "billing_fraud_suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "hold_claim_payment_and_refer_to_SIU",
+   "not_suspicious": "release_claim_for_payment"
+  },
+  "escalate": "route_to_senior_fraud_investigator_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "HC-DECEASED-001",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2021-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "service_after_member_death",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "HC-DUPBILL-010",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_count_90d",
+     "op": "ge",
+     "value": 3
+    },
+    {
+     "attr": "billed_amount_usd",
+     "op": "ge",
+     "value": 10000
+    }
+   ]
+  },
+  {
+   "id": "HC-DUPBILL-010",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "duplicate_claim_count_90d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "billed_amount_usd",
+     "op": "ge",
+     "value": 25000
+    }
+   ]
+  },
+  {
+   "id": "HC-VERIFIED-020",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "prior_auth_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "member_confirms_service_received",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "HC-CLEANFAST-030",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-07-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "ml_billing_anomaly_score",
+     "op": "le",
+     "value": 0.1
+    },
+    {
+     "attr": "prior_sanction_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "service_after_member_death",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "HC-UPCODE-040",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_em_level_ratio",
+     "op": "ge",
+     "value": 2.0
+    },
+    {
+     "attr": "ml_billing_anomaly_score",
+     "op": "ge",
+     "value": 0.7
+    }
+   ]
+  },
+  {
+   "id": "HC-IMPOSSDAY-050",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "billed_service_hours_single_day",
+     "op": "ge",
+     "value": 18
+    },
+    {
+     "attr": "provider_tenure_years",
+     "op": "le",
+     "value": 3
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_sanction_found",
+   "sources": [
+    "oig_leie_exclusion_db",
+    "state_medicaid_sanction_registry",
+    "internal_siu_case_history"
+   ],
+   "min_variants": 3,
+   "window_days": 1825
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 7,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "healthcare billing fraud"
+}

@@ -1,0 +1,277 @@
+{
+ "name": "t701_pb_source_of_wealth_review_701",
+ "theme": "Private banking source-of-wealth review that weighs documentary support, wealth origin, PEP and jurisdiction exposure, adverse media and peer-benchmark outliers to decide whether a client's wealth is adequately explained.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "wealth_origin_type",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "inheritance",
+    "business_sale",
+    "employment_income",
+    "investment_gains",
+    "unexplained"
+   ],
+   "pramana": "shabda",
+   "source": "KYC Onboarding Questionnaire"
+  },
+  {
+   "name": "jurisdiction_risk_tier",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "low",
+    "medium",
+    "high"
+   ],
+   "pramana": "pratyaksha",
+   "source": "Country Risk Engine"
+  },
+  {
+   "name": "declared_net_worth_musd",
+   "type": "float",
+   "min": 0.0,
+   "max": 2000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "RM Client Profile"
+  },
+  {
+   "name": "documented_wealth_coverage_pct",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Document Management System"
+  },
+  {
+   "name": "is_pep",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "PEP Screening Service"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Adverse Media Aggregator"
+  },
+  {
+   "name": "peer_wealth_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer Benchmark Analytics"
+  },
+  {
+   "name": "sow_anomaly_score",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "SoW Behavioral Model"
+  }
+ ],
+ "predicate": {
+  "name": "source_of_wealth_concern",
+  "values": [
+   "concern",
+   "no_concern"
+  ],
+  "decisions": {
+   "concern": "Place enhanced due diligence hold and request additional wealth evidence before further funding",
+   "no_concern": "Clear source-of-wealth review and continue the relationship under standard monitoring"
+  },
+  "escalate": "Escalate to Private Banking Compliance Committee for manual determination"
+ },
+ "rules": [
+  {
+   "id": "SOW-DOC-COVERAGE-CLEAR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-01-01",
+   "effective_to": "2025-03-31",
+   "conclusion": "no_concern",
+   "conditions": [
+    {
+     "attr": "documented_wealth_coverage_pct",
+     "op": "ge",
+     "value": 80
+    },
+    {
+     "attr": "wealth_origin_type",
+     "op": "in",
+     "value": [
+      "inheritance",
+      "business_sale",
+      "employment_income"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SOW-DOC-COVERAGE-CLEAR",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-04-01",
+   "effective_to": null,
+   "conclusion": "no_concern",
+   "conditions": [
+    {
+     "attr": "documented_wealth_coverage_pct",
+     "op": "ge",
+     "value": 90
+    },
+    {
+     "attr": "wealth_origin_type",
+     "op": "in",
+     "value": [
+      "inheritance",
+      "business_sale",
+      "employment_income"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SOW-PEP-HIGHRISK-HOLD",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "concern",
+   "conditions": [
+    {
+     "attr": "is_pep",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "jurisdiction_risk_tier",
+     "op": "eq",
+     "value": "high"
+    }
+   ]
+  },
+  {
+   "id": "SOW-UNEXPLAINED-ORIGIN",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2022-01-01",
+   "effective_to": null,
+   "conclusion": "concern",
+   "conditions": [
+    {
+     "attr": "wealth_origin_type",
+     "op": "eq",
+     "value": "unexplained"
+    },
+    {
+     "attr": "documented_wealth_coverage_pct",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "SOW-ADVERSE-MEDIA-FLAG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "concern",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SOW-PEER-OUTLIER-FLAG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "concern",
+   "conditions": [
+    {
+     "attr": "peer_wealth_ratio",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "declared_net_worth_musd",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "SOW-LOW-ANOMALY-SIGNAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "no_concern",
+   "conditions": [
+    {
+     "attr": "sow_anomaly_score",
+     "op": "le",
+     "value": 20
+    },
+    {
+     "attr": "jurisdiction_risk_tier",
+     "op": "eq",
+     "value": "low"
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "worldcheck",
+    "dowjones_factiva",
+    "internal_case_db"
+   ],
+   "min_variants": 3,
+   "window_days": 180
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 8,
+  "n_rules": 7,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": false,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "private banking source-of-wealth review"
+}

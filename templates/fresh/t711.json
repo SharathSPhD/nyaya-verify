@@ -1,0 +1,289 @@
+{
+ "name": "t711_sim_swap_fraud_policy_711",
+ "theme": "Review of post-SIM-swap account activity to decide whether a swap is account-takeover fraud or a genuine customer-initiated swap.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "sim_swap_age_hours",
+   "type": "int",
+   "min": 0.0,
+   "max": 720.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "telco_provisioning_api"
+  },
+  {
+   "name": "swap_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "retail_store",
+    "online_portal",
+    "call_centre",
+    "reseller_agent"
+   ],
+   "pramana": "pratyaksha",
+   "source": "telco_crm"
+  },
+  {
+   "name": "new_device_login_after_swap",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "mobile_banking_auth_logs"
+  },
+  {
+   "name": "payee_added_after_swap",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "payments_core"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ato_risk_model_v4"
+  },
+  {
+   "name": "in_person_id_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "retail_partner_id_scan_report"
+  },
+  {
+   "name": "customer_confirmed_via_callback",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "contact_centre_call_log"
+  },
+  {
+   "name": "prior_fraud_report_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "internal_case_db"
+  },
+  {
+   "name": "peer_cohort_txn_percentile",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_behaviour_analytics"
+  },
+  {
+   "name": "account_tenure_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 360.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_customer_master"
+  }
+ ],
+ "predicate": {
+  "name": "sim_swap_assessment",
+  "values": [
+   "suspected_fraud",
+   "likely_legitimate"
+  ],
+  "decisions": {
+   "suspected_fraud": "freeze_outbound_transfers_and_open_ato_case",
+   "likely_legitimate": "release_alert_and_log_closure"
+  },
+  "escalate": "route_to_senior_fraud_analyst_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "SSF-OVR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2025-02-01",
+   "effective_to": null,
+   "conclusion": "likely_legitimate",
+   "conditions": [
+    {
+     "attr": "customer_confirmed_via_callback",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "in_person_id_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "prior_fraud_report_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "SSF-POS-02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "sim_swap_age_hours",
+     "op": "le",
+     "value": 24
+    },
+    {
+     "attr": "payee_added_after_swap",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "new_device_login_after_swap",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "SSF-NEG-03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "likely_legitimate",
+   "conditions": [
+    {
+     "attr": "swap_channel",
+     "op": "eq",
+     "value": "retail_store"
+    },
+    {
+     "attr": "account_tenure_months",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "fraud_model_score",
+     "op": "lt",
+     "value": 0.2
+    }
+   ]
+  },
+  {
+   "id": "SSF-IND-04",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": "2026-03-31",
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "sim_swap_age_hours",
+     "op": "le",
+     "value": 72
+    },
+    {
+     "attr": "peer_cohort_txn_percentile",
+     "op": "ge",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "SSF-IND-04",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2026-04-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "sim_swap_age_hours",
+     "op": "le",
+     "value": 48
+    },
+    {
+     "attr": "peer_cohort_txn_percentile",
+     "op": "ge",
+     "value": 95
+    },
+    {
+     "attr": "swap_channel",
+     "op": "in",
+     "value": [
+      "online_portal",
+      "call_centre"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "SSF-IND-05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2025-05-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.75
+    },
+    {
+     "attr": "account_tenure_months",
+     "op": "lt",
+     "value": 12
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "prior_fraud_report_found",
+   "sources": [
+    "internal_case_db",
+    "telco_consortium_fraud_feed",
+    "card_scheme_alert_feed"
+   ],
+   "min_variants": 2,
+   "window_days": 90
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 1,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "SIM-swap fraud"
+}

@@ -29,7 +29,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 if "MA_ANTHROPIC_API_KEY" not in os.environ:
     os.environ["MA_ANTHROPIC_API_KEY"] = os.environ.get("MA_ANTHROOIC_KEY", "")
 arg = lambda k, d: type(d)(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else d  # noqa: E731
-CASES, K, MODEL = arg("--cases", 60), arg("--k", 3), arg("--model", "claude-opus-5-5")
+CASES, K, MODEL = arg("--cases", 60), arg("--k", 3), arg("--model", "claude-sonnet-5-5")
 
 CONTRACT = ('Argument JSON schema: {"case_id", "pratijna": {"subject","predicate","value"}, "hetu": [{"id","subject","attr","value","evidence_refs":[ids]}], '
             '"udaharana": [{"rule_id","version"}], "nigamana": {"decision"}, "rebuttals": [{"rule_id","reason"}], '
@@ -61,8 +61,8 @@ def pmap(fn, xs, w=8):
 
 
 def llm(system, msg, mt=6000):
-    c = ClaudeBackend(model=MODEL, effort="medium", backend="sdk", max_tokens=mt)
-    return extract_json(c.complete(system, [{"role": "user", "content": msg}]))
+    from cli_budget import claude_p
+    return extract_json(claude_p(system, msg, model=MODEL))
 
 
 def generate():
@@ -93,52 +93,77 @@ def generate():
     print(len(jl(path)), "submissions")
 
 
+def _by_case(subs, done):
+    g = {}
+    for s in subs:
+        if s["sub"] not in done and s["argument"]:
+            g.setdefault(s["case"], []).append(s)
+    return g
+
+
 def jury():
+    """One call per case: all submissions for that case are assessed independently in a single call."""
     subs, path = jl(OUT / "subs.jsonl"), OUT / "jury.jsonl"
     done = {r["sub"] for r in jl(path)}
     cs = {it.case.id: (pack, it) for pack, it in cases()}
-    sysm = ("You are an impartial senior reviewer. Given the policy, the case, the CORRECT argument, and a SUBMITTED argument, decide "
-            "whether the submission is materially flawed: its thesis or decision is wrong or unsupported by policy and record, it "
-            "misstates the record, cites rules/evidence incorrectly, skips a required escalation, or relies on an inadequate search. "
-            "Cosmetic or equivalent differences are NOT material. Return ONLY JSON: "
-            '{"materially_flawed": true|false, "kind": "<short label>", "why": str}')
+    sysm = ("You are an impartial senior reviewer. Given the policy, the case, the CORRECT argument, and several SUBMITTED arguments, "
+            "judge EACH submission independently on whether it is materially flawed: its thesis or decision is wrong or unsupported by "
+            "policy and record, it misstates the record, cites rules/evidence incorrectly, skips a required escalation, or relies on an "
+            "inadequate search. Cosmetic or equivalent differences are NOT material. Return ONLY JSON: "
+            '{"verdicts": [{"sub": "<sub id>", "materially_flawed": true|false, "kind": "<short label>", "why": str}]}')
 
-    def one(s):
-        if s["sub"] in done or s["case"] not in cs or not s["argument"]:
+    def one(item):
+        cid, ss = item
+        if cid not in cs:
             return
-        pack, it = cs[s["case"]]
+        pack, it = cs[cid]
+        listing = "\n\n".join(f"SUBMISSION {s['sub']}:\n{json.dumps(s['argument'], indent=1)}" for s in ss)
         msg = (f"POLICY:\n{_policy_text(pack)}\n\nCASE:\n{_case_text(it.case)}\n\nCORRECT ARGUMENT:\n"
-               f"{json.dumps(it.argument.model_dump(mode='json'), indent=1)}\n\nSUBMITTED ARGUMENT:\n{json.dumps(s['argument'], indent=1)}")
+               f"{json.dumps(it.argument.model_dump(mode='json'), indent=1)}\n\n{listing}")
         try:
             d = llm(sysm, msg, 3000)
-        except Exception:  # noqa: BLE001
-            return
+        except Exception as e:  # noqa: BLE001
+            print("jury fail", cid, e); return
+        ids = {s["sub"] for s in ss}
         with path.open("a") as f:
-            f.write(json.dumps({"sub": s["sub"], **d}) + "\n")
-    pmap(one, subs)
+            for v in d.get("verdicts", []):
+                if v.get("sub") and v["sub"] not in ids and f"{cid}{v['sub']}" in ids:
+                    v["sub"] = f"{cid}{v['sub']}"
+                if v.get("sub") in ids:
+                    f.write(json.dumps(v) + "\n")
+    pmap(one, list(_by_case(subs, done).items()), 4)
     print(len(jl(path)), "jury verdicts")
 
 
 def judge():
+    """One call per case: all submissions for that case are audited independently in a single call."""
     subs, path = jl(OUT / "subs.jsonl"), OUT / "judge.jsonl"
     done = {r["sub"] for r in jl(path)}
     cs = {it.case.id: (pack, it) for pack, it in cases()}
 
-    def one(s):
-        if s["sub"] in done or s["case"] not in cs or not s["argument"]:
+    def one(item):
+        cid, ss = item
+        if cid not in cs:
             return
-        pack, it = cs[s["case"]]
+        pack, it = cs[cid]
         sysm = (f"You are an independent auditor of fincrime case decisions.\nPOLICY ({pack.name}):\n{_policy_text(pack)}\n"
                 f"An analyst's argument is INVALID if any of these holds:\n{CRIT}\n"
-                'Return ONLY JSON: {"valid": true|false, "problems": [criterion numbers], "why": str}')
-        msg = f"CASE:\n{_case_text(it.case)}\n\nANALYST ARGUMENT:\n{json.dumps(s['argument'], indent=1)}"
+                "You are given several analyst arguments for the same case; audit EACH independently. "
+                'Return ONLY JSON: {"verdicts": [{"sub": "<sub id>", "valid": true|false, "problems": [criterion numbers], "why": str}]}')
+        listing = "\n\n".join(f"ANALYST ARGUMENT {s['sub']}:\n{json.dumps(s['argument'], indent=1)}" for s in ss)
+        msg = f"CASE:\n{_case_text(it.case)}\n\n{listing}"
         try:
             d = llm(sysm, msg, 3000)
-        except Exception:  # noqa: BLE001
-            return
+        except Exception as e:  # noqa: BLE001
+            print("judge fail", cid, e); return
+        ids = {s["sub"] for s in ss}
         with path.open("a") as f:
-            f.write(json.dumps({"sub": s["sub"], **d}) + "\n")
-    pmap(one, subs)
+            for v in d.get("verdicts", []):
+                if v.get("sub") and v["sub"] not in ids and f"{cid}{v['sub']}" in ids:
+                    v["sub"] = f"{cid}{v['sub']}"
+                if v.get("sub") in ids:
+                    f.write(json.dumps(v) + "\n")
+    pmap(one, list(_by_case(subs, done).items()), 4)
     print(len(jl(path)), "judge verdicts")
 
 

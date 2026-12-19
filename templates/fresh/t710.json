@@ -1,0 +1,329 @@
+{
+ "name": "t710_atm_jackpotting_cashout_policy_710",
+ "theme": "Triage of ATM jackpotting (malware-driven forced dispense) and coordinated card cash-out alerts using terminal telemetry, switch reconciliation, vendor service records and peer comparison.",
+ "subject_kind": "payment",
+ "attributes": [
+  {
+   "name": "dispense_count_30min",
+   "type": "int",
+   "min": 0.0,
+   "max": 300.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Switch_Journal"
+  },
+  {
+   "name": "cassette_depletion_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Cash_Management"
+  },
+  {
+   "name": "xfs_malware_ioc_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_EDR_Agent"
+  },
+  {
+   "name": "cabinet_door_open_event",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ATM_Sensor_Telemetry"
+  },
+  {
+   "name": "dispense_without_host_auth",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Switch_Host_Reconciliation"
+  },
+  {
+   "name": "unique_card_bins_24h",
+   "type": "int",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Card_Authorization_Log"
+  },
+  {
+   "name": "hours_since_last_service",
+   "type": "float",
+   "min": 0.0,
+   "max": 2000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Field_Service_System"
+  },
+  {
+   "name": "peer_atm_cash_out_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Group_Analytics"
+  },
+  {
+   "name": "anomaly_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ATM_Fraud_Model"
+  },
+  {
+   "name": "field_tech_ticket_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Vendor_Ticketing_Portal"
+  }
+ ],
+ "predicate": {
+  "name": "jackpotting_suspicion",
+  "values": [
+   "suspected_jackpotting",
+   "benign_activity"
+  ],
+  "decisions": {
+   "suspected_jackpotting": "Take ATM out of service, dispatch security and file SAR",
+   "benign_activity": "Close alert with no further action"
+  },
+  "escalate": "Route to senior ATM fraud analyst for manual review"
+ },
+ "rules": [
+  {
+   "id": "ATM-R01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "suspected_jackpotting",
+   "conditions": [
+    {
+     "attr": "cabinet_door_open_event",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "dispense_without_host_auth",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "ATM-R02",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-03-01",
+   "effective_to": null,
+   "conclusion": "benign_activity",
+   "conditions": [
+    {
+     "attr": "field_tech_ticket_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "hours_since_last_service",
+     "op": "le",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "ATM-R03",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-01-15",
+   "effective_to": null,
+   "conclusion": "suspected_jackpotting",
+   "conditions": [
+    {
+     "attr": "xfs_malware_ioc_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "anomaly_score",
+     "op": "ge",
+     "value": 0.85
+    }
+   ]
+  },
+  {
+   "id": "ATM-R04",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "benign_activity",
+   "conditions": [
+    {
+     "attr": "xfs_malware_ioc_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "dispense_count_30min",
+     "op": "lt",
+     "value": 10
+    },
+    {
+     "attr": "anomaly_score",
+     "op": "lt",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "ATM-R05",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_jackpotting",
+   "conditions": [
+    {
+     "attr": "dispense_count_30min",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "cassette_depletion_pct",
+     "op": "ge",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "ATM-R06",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2022-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_jackpotting",
+   "conditions": [
+    {
+     "attr": "unique_card_bins_24h",
+     "op": "ge",
+     "value": 12
+    },
+    {
+     "attr": "peer_atm_cash_out_ratio",
+     "op": "ge",
+     "value": 5
+    }
+   ]
+  },
+  {
+   "id": "ATM-R07",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2025-02-10",
+   "effective_to": null,
+   "conclusion": "suspected_jackpotting",
+   "conditions": [
+    {
+     "attr": "anomaly_score",
+     "op": "ge",
+     "value": 0.7
+    },
+    {
+     "attr": "dispense_count_30min",
+     "op": "ge",
+     "value": 25
+    }
+   ]
+  },
+  {
+   "id": "ATM-R08",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2021-11-01",
+   "effective_to": null,
+   "conclusion": "benign_activity",
+   "conditions": [
+    {
+     "attr": "cassette_depletion_pct",
+     "op": "lt",
+     "value": 15
+    },
+    {
+     "attr": "dispense_count_30min",
+     "op": "lt",
+     "value": 20
+    }
+   ]
+  },
+  {
+   "id": "ATM-R09",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2021-11-01",
+   "effective_to": null,
+   "conclusion": "benign_activity",
+   "conditions": [
+    {
+     "attr": "peer_atm_cash_out_ratio",
+     "op": "le",
+     "value": 1.5
+    },
+    {
+     "attr": "cassette_depletion_pct",
+     "op": "lt",
+     "value": 30
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "xfs_malware_ioc_found",
+   "sources": [
+    "ATM_EDR_Agent",
+    "Threat_Intel_IOC_Feed",
+    "Switch_Journal_Scan"
+   ],
+   "min_variants": 2,
+   "window_days": 14
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": false
+ },
+ "_theme": "ATM jackpotting and cash-out alerts"
+}

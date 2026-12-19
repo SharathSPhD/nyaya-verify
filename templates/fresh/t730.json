@@ -1,0 +1,347 @@
+{
+ "name": "t730_claim_fraud_triage_siu_telematics_730",
+ "theme": "Triage of auto and property insurance claims for fraud referral to the Special Investigations Unit (SIU), balancing telematics and inspection evidence against watchlist, ring-linkage and model signals.",
+ "subject_kind": "claim",
+ "attributes": [
+  {
+   "name": "days_inception_to_loss",
+   "type": "int",
+   "min": 0.0,
+   "max": 3650.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "policy_admin_system"
+  },
+  {
+   "name": "claim_to_sum_insured_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 2.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_core"
+  },
+  {
+   "name": "prior_claims_36m",
+   "type": "int",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "claims_history_db"
+  },
+  {
+   "name": "fraud_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "ml_scoring_service"
+  },
+  {
+   "name": "police_report_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "police_records_portal"
+  },
+  {
+   "name": "repair_estimate_excess_pct_vs_peers",
+   "type": "float",
+   "min": 0.0,
+   "max": 300.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "estimate_benchmarking_engine"
+  },
+  {
+   "name": "linked_claimants_count",
+   "type": "int",
+   "min": 0.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "identity_graph_service"
+  },
+  {
+   "name": "late_reporting_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 90.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "fnol_intake_system"
+  },
+  {
+   "name": "independent_inspection_passed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "field_inspection_app"
+  },
+  {
+   "name": "witness_statement_inconsistent",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adjuster_notes_repository"
+  },
+  {
+   "name": "telematics_confirms_incident",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "telematics_platform"
+  },
+  {
+   "name": "siu_watchlist_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "siu_case_registry"
+  }
+ ],
+ "predicate": {
+  "name": "fraud_suspicion",
+  "values": [
+   "suspected_fraud",
+   "not_suspected"
+  ],
+  "decisions": {
+   "suspected_fraud": "refer_to_siu_investigation",
+   "not_suspected": "fast_track_claim_payment"
+  },
+  "escalate": "route_to_senior_claims_examiner_review"
+ },
+ "rules": [
+  {
+   "id": "CLR-VERIFIED-EVIDENCE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspected",
+   "conditions": [
+    {
+     "attr": "telematics_confirms_incident",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "independent_inspection_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "siu_watchlist_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "FRD-WATCHLIST-RING",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "siu_watchlist_hit",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "linked_claimants_count",
+     "op": "ge",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "FRD-EARLY-HIGH-SCORE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-06-15",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "fraud_model_score",
+     "op": "ge",
+     "value": 0.9
+    },
+    {
+     "attr": "days_inception_to_loss",
+     "op": "le",
+     "value": 30
+    }
+   ]
+  },
+  {
+   "id": "CLR-CLEAN-DOCUMENTED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2024-06-15",
+   "effective_to": null,
+   "conclusion": "not_suspected",
+   "conditions": [
+    {
+     "attr": "police_report_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "witness_statement_inconsistent",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "prior_claims_36m",
+     "op": "le",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "IND-HIGH-CLAIM-RATIO",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-03-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "claim_to_sum_insured_ratio",
+     "op": "ge",
+     "value": 0.9
+    }
+   ]
+  },
+  {
+   "id": "IND-HIGH-CLAIM-RATIO",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "claim_to_sum_insured_ratio",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "late_reporting_days",
+     "op": "ge",
+     "value": 10
+    }
+   ]
+  },
+  {
+   "id": "IND-INFLATED-ESTIMATE",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "repair_estimate_excess_pct_vs_peers",
+     "op": "ge",
+     "value": 40
+    },
+    {
+     "attr": "prior_claims_36m",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "IND-LOW-VALUE-INSPECTED",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspected",
+   "conditions": [
+    {
+     "attr": "independent_inspection_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "claim_to_sum_insured_ratio",
+     "op": "le",
+     "value": 0.3
+    }
+   ]
+  },
+  {
+   "id": "IND-WITNESS-LATE-REPORT",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2025-01-10",
+   "effective_to": null,
+   "conclusion": "suspected_fraud",
+   "conditions": [
+    {
+     "attr": "witness_statement_inconsistent",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "late_reporting_days",
+     "op": "ge",
+     "value": 21
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "siu_watchlist_hit",
+   "sources": [
+    "siu_case_registry",
+    "industry_claims_index",
+    "internal_blocklist"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 12,
+  "n_rules": 9,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "insurance claim fraud triage"
+}

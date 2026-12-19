@@ -1,0 +1,336 @@
+{
+ "name": "t709_fintech_sponsor_bank_program_risk_review_709",
+ "theme": "Partner-bank sponsor review of a fintech program's payment activity, KYC hygiene and screening results to decide whether the program needs enhanced monitoring.",
+ "subject_kind": "program",
+ "attributes": [
+  {
+   "name": "sanctions_screening_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "OFAC_Screening_Engine"
+  },
+  {
+   "name": "adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Adverse_Media_Vendor"
+  },
+  {
+   "name": "sar_filings_12m",
+   "type": "int",
+   "min": 0.0,
+   "max": 50.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Case_Management_System"
+  },
+  {
+   "name": "ach_return_rate_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "ACH_Processor_Ledger"
+  },
+  {
+   "name": "chargeback_ratio_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Card_Network_Dispute_Feed"
+  },
+  {
+   "name": "cross_border_volume_share_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Payments_Data_Warehouse"
+  },
+  {
+   "name": "kyc_refresh_overdue_days",
+   "type": "int",
+   "min": 0.0,
+   "max": 1000.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "KYC_Case_Platform"
+  },
+  {
+   "name": "sponsor_bank_audit_passed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Sponsor_Bank_Audit_Report"
+  },
+  {
+   "name": "risk_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "Program_Risk_Scoring_Model"
+  },
+  {
+   "name": "peer_volume_deviation_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "Peer_Program_Benchmarking"
+  },
+  {
+   "name": "ubo_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Beneficial_Ownership_Registry"
+  },
+  {
+   "name": "program_age_months",
+   "type": "int",
+   "min": 0.0,
+   "max": 240.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "Program_Onboarding_Records"
+  },
+  {
+   "name": "partner_exception_approved",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "Partner_Bank_Exception_Memo"
+  }
+ ],
+ "predicate": {
+  "name": "program_risk",
+  "values": [
+   "high_risk",
+   "acceptable_risk"
+  ],
+  "decisions": {
+   "high_risk": "Place program on enhanced monitoring and notify partner bank compliance",
+   "acceptable_risk": "Close review with no further action"
+  },
+  "escalate": "Route to partner bank BSA officer for manual review"
+ },
+ "rules": [
+  {
+   "id": "SANC-HIT-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "sanctions_screening_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "EXC-CLEAR-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-03-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "partner_exception_approved",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "sanctions_screening_hit",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "RET-CB-HIGH-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "ach_return_rate_pct",
+     "op": "ge",
+     "value": 15
+    },
+    {
+     "attr": "chargeback_ratio_pct",
+     "op": "ge",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "AUDIT-UBO-OK-01",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2023-06-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "sponsor_bank_audit_passed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ubo_verified",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "MODEL-SAR-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-01-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "risk_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "sar_filings_12m",
+     "op": "ge",
+     "value": 1
+    }
+   ]
+  },
+  {
+   "id": "KYC-STALE-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-01-01",
+   "effective_to": "2025-12-31",
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "kyc_refresh_overdue_days",
+     "op": "gt",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "KYC-STALE-01",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2026-01-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "kyc_refresh_overdue_days",
+     "op": "gt",
+     "value": 60
+    }
+   ]
+  },
+  {
+   "id": "XB-PEER-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-09-01",
+   "effective_to": null,
+   "conclusion": "high_risk",
+   "conditions": [
+    {
+     "attr": "cross_border_volume_share_pct",
+     "op": "gt",
+     "value": 40
+    },
+    {
+     "attr": "peer_volume_deviation_ratio",
+     "op": "gt",
+     "value": 3
+    }
+   ]
+  },
+  {
+   "id": "SEASONED-CLEAN-01",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-01-01",
+   "effective_to": null,
+   "conclusion": "acceptable_risk",
+   "conditions": [
+    {
+     "attr": "program_age_months",
+     "op": "ge",
+     "value": 36
+    },
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_found",
+   "sources": [
+    "Adverse_Media_Vendor",
+    "Regulatory_Enforcement_Database",
+    "Internal_Case_Notes"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 13,
+  "n_rules": 9,
+  "max_conditions_per_rule": 2,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "fintech partner-bank program review"
+}

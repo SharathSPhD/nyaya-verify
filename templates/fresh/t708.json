@@ -1,0 +1,337 @@
+{
+ "name": "t708_cash_intensive_business_deposit_review_708",
+ "theme": "Alert review for cash-intensive small businesses (restaurants, laundromats, scrap dealers, vending operators) that compares deposit behavior against declared revenue, peer benchmarks and structuring signals.",
+ "subject_kind": "account",
+ "attributes": [
+  {
+   "name": "cash_deposit_to_declared_revenue_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 20.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "structuring_pattern_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "txn_monitoring_ml"
+  },
+  {
+   "name": "cash_deposits_below_10k_count_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 200.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "core_banking_ledger"
+  },
+  {
+   "name": "peer_cash_ratio_deviation",
+   "type": "float",
+   "min": -5.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmark_engine"
+  },
+  {
+   "name": "business_category",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "restaurant_bar",
+    "laundromat_carwash",
+    "convenience_retail",
+    "vending_amusement",
+    "scrap_metal_dealer",
+    "other"
+   ],
+   "pramana": "shabda",
+   "source": "kyc_onboarding_system"
+  },
+  {
+   "name": "cash_logistics_method",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "armored_carrier",
+    "own_staff_deposit",
+    "third_party_courier"
+   ],
+   "pramana": "pratyaksha",
+   "source": "branch_cash_handling_log"
+  },
+  {
+   "name": "pos_reconciliation_attested",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "pos_vendor_attestation_portal"
+  },
+  {
+   "name": "adverse_media_hit",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_screening"
+  },
+  {
+   "name": "prior_sar_filed",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "internal_sar_archive"
+  }
+ ],
+ "predicate": {
+  "name": "suspicion",
+  "values": [
+   "suspicious",
+   "not_suspicious"
+  ],
+  "decisions": {
+   "suspicious": "refer_for_sar_investigation",
+   "not_suspicious": "close_alert_no_action"
+  },
+  "escalate": "escalate_to_senior_financial_crime_analyst"
+ },
+ "rules": [
+  {
+   "id": "CIB708-R1-STRUCTURING-CLUSTER",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "structuring_pattern_score",
+     "op": "ge",
+     "value": 0.85
+    },
+    {
+     "attr": "cash_deposits_below_10k_count_30d",
+     "op": "ge",
+     "value": 12
+    }
+   ]
+  },
+  {
+   "id": "CIB708-R2-ATTESTED-ARMORED-LOW-RISK-SECTOR",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 4,
+   "effective_from": "2024-02-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "pos_reconciliation_attested",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_logistics_method",
+     "op": "eq",
+     "value": "armored_carrier"
+    },
+    {
+     "attr": "business_category",
+     "op": "in",
+     "value": [
+      "restaurant_bar",
+      "convenience_retail",
+      "vending_amusement"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CIB708-R3-CLEAN-RECONCILED-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2025-01-15",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cash_deposit_to_declared_revenue_ratio",
+     "op": "le",
+     "value": 1.2
+    },
+    {
+     "attr": "pos_reconciliation_attested",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "prior_sar_filed",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "CIB708-R4-REPEAT-SAR-HIGH-RATIO",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "prior_sar_filed",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "cash_deposit_to_declared_revenue_ratio",
+     "op": "ge",
+     "value": 2.5
+    }
+   ]
+  },
+  {
+   "id": "CIB708-R5-PEER-OUTLIER-HIGH-RISK-SECTOR",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "peer_cash_ratio_deviation",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "business_category",
+     "op": "in",
+     "value": [
+      "laundromat_carwash",
+      "scrap_metal_dealer",
+      "vending_amusement"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "CIB708-R6-ADVERSE-MEDIA",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "adverse_media_hit",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "CIB708-R7-ARMORED-CARRIER-MODEST-RATIO",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "not_suspicious",
+   "conditions": [
+    {
+     "attr": "cash_logistics_method",
+     "op": "eq",
+     "value": "armored_carrier"
+    },
+    {
+     "attr": "cash_deposit_to_declared_revenue_ratio",
+     "op": "le",
+     "value": 1.5
+    }
+   ]
+  },
+  {
+   "id": "CIB708-R8-THIRD-PARTY-COURIER-SPLIT-DEPOSITS",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 3,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "suspicious",
+   "conditions": [
+    {
+     "attr": "cash_logistics_method",
+     "op": "eq",
+     "value": "third_party_courier"
+    },
+    {
+     "attr": "cash_deposits_below_10k_count_30d",
+     "op": "ge",
+     "value": 8
+    },
+    {
+     "attr": "cash_deposit_to_declared_revenue_ratio",
+     "op": "ge",
+     "value": 2.0
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_hit",
+   "sources": [
+    "worldcheck",
+    "dow_jones_factiva",
+    "internal_case_db"
+   ],
+   "min_variants": 2,
+   "window_days": 365
+  },
+  {
+   "attr": "prior_sar_filed",
+   "sources": [
+    "internal_sar_archive",
+    "fincen_314b_responses"
+   ],
+   "min_variants": 2,
+   "window_days": 1095
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 9,
+  "n_rules": 8,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 2,
+  "n_absence_requirements": 2,
+  "priority_levels": 5,
+  "has_retired_rule_with_successor_version": false,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "cash-intensive business monitoring"
+}

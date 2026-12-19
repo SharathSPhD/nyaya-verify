@@ -1,0 +1,298 @@
+{
+ "name": "t755_loan_stacking_tradeline_velocity_755",
+ "theme": "Detect applicants taking multiple unsecured loans in rapid succession before lenders' bureau records catch up, using tradeline velocity, inquiry bursts and verified-stability signals.",
+ "subject_kind": "customer",
+ "attributes": [
+  {
+   "name": "new_tradelines_30d",
+   "type": "int",
+   "min": 0.0,
+   "max": 15.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed"
+  },
+  {
+   "name": "credit_inquiries_14d",
+   "type": "int",
+   "min": 0.0,
+   "max": 40.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "credit_bureau_feed"
+  },
+  {
+   "name": "debt_to_income_ratio",
+   "type": "float",
+   "min": 0.0,
+   "max": 3.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "loan_origination_system"
+  },
+  {
+   "name": "days_since_last_disbursal",
+   "type": "int",
+   "min": 0.0,
+   "max": 365.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_registry"
+  },
+  {
+   "name": "stacking_model_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "stacking_risk_model_v4"
+  },
+  {
+   "name": "peer_inquiry_percentile",
+   "type": "float",
+   "min": 0.0,
+   "max": 100.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_cohort_analytics"
+  },
+  {
+   "name": "broker_attests_no_other_loans",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "broker_submission_portal"
+  },
+  {
+   "name": "consortium_match_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "consortium_registry"
+  },
+  {
+   "name": "application_channel",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "branch",
+    "broker",
+    "mobile_app",
+    "web_partner"
+   ],
+   "pramana": "pratyaksha",
+   "source": "loan_origination_system"
+  },
+  {
+   "name": "employer_verification_status",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "verified",
+    "unverified",
+    "mismatch"
+   ],
+   "pramana": "shabda",
+   "source": "employer_verification_vendor"
+  },
+  {
+   "name": "loan_purpose",
+   "type": "enum",
+   "min": null,
+   "max": null,
+   "values": [
+    "refinance",
+    "working_capital",
+    "consumption",
+    "asset_purchase"
+   ],
+   "pramana": "pratyaksha",
+   "source": "loan_origination_system"
+  }
+ ],
+ "predicate": {
+  "name": "loan_stacking_risk",
+  "values": [
+   "stacking_suspected",
+   "no_stacking"
+  ],
+  "decisions": {
+   "stacking_suspected": "hold_disbursal_and_refer_to_credit_fraud_ops",
+   "no_stacking": "proceed_with_standard_underwriting"
+  },
+  "escalate": "escalate_to_senior_credit_analyst_for_manual_review"
+ },
+ "rules": [
+  {
+   "id": "LS-VELOCITY-BURST",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "new_tradelines_30d",
+     "op": "ge",
+     "value": 4
+    },
+    {
+     "attr": "credit_inquiries_14d",
+     "op": "ge",
+     "value": 6
+    }
+   ]
+  },
+  {
+   "id": "LS-VERIFIED-STABLE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-04-01",
+   "effective_to": null,
+   "conclusion": "no_stacking",
+   "conditions": [
+    {
+     "attr": "employer_verification_status",
+     "op": "eq",
+     "value": "verified"
+    },
+    {
+     "attr": "debt_to_income_ratio",
+     "op": "le",
+     "value": 0.35
+    },
+    {
+     "attr": "consortium_match_found",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "LS-BRANCH-REFI-OVERRIDE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2024-06-01",
+   "effective_to": null,
+   "conclusion": "no_stacking",
+   "conditions": [
+    {
+     "attr": "loan_purpose",
+     "op": "eq",
+     "value": "refinance"
+    },
+    {
+     "attr": "application_channel",
+     "op": "eq",
+     "value": "branch"
+    },
+    {
+     "attr": "days_since_last_disbursal",
+     "op": "ge",
+     "value": 45
+    }
+   ]
+  },
+  {
+   "id": "LS-MODEL-PEER-FLAG",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2024-01-01",
+   "effective_to": "2026-02-28",
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "stacking_model_score",
+     "op": "ge",
+     "value": 0.75
+    }
+   ]
+  },
+  {
+   "id": "LS-MODEL-PEER-FLAG",
+   "version": 2,
+   "kind": "indicator",
+   "priority": 2,
+   "effective_from": "2026-03-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "stacking_model_score",
+     "op": "ge",
+     "value": 0.8
+    },
+    {
+     "attr": "peer_inquiry_percentile",
+     "op": "ge",
+     "value": 90
+    }
+   ]
+  },
+  {
+   "id": "LS-INTERMEDIARY-RAPID-DISBURSAL",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "stacking_suspected",
+   "conditions": [
+    {
+     "attr": "days_since_last_disbursal",
+     "op": "le",
+     "value": 7
+    },
+    {
+     "attr": "application_channel",
+     "op": "in",
+     "value": [
+      "broker",
+      "web_partner"
+     ]
+    },
+    {
+     "attr": "broker_attests_no_other_loans",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "consortium_match_found",
+   "sources": [
+    "credit_bureau_a",
+    "credit_bureau_b",
+    "internal_loan_book",
+    "consortium_registry"
+   ],
+   "min_variants": 3,
+   "window_days": 30
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 11,
+  "n_rules": 6,
+  "max_conditions_per_rule": 3,
+  "n_enum_attributes": 3,
+  "n_absence_requirements": 1,
+  "priority_levels": 4,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "loan stacking detection"
+}

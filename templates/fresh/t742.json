@@ -1,0 +1,323 @@
+{
+ "name": "t742_high_risk_merchant_onboarding_742",
+ "theme": "Onboarding decisions for card-acquiring merchants in high-risk categories, weighing KYB strength, chargeback exposure, sanctions screening and adverse media.",
+ "subject_kind": "merchant",
+ "attributes": [
+  {
+   "name": "sanctions_list_match",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "screening_engine"
+  },
+  {
+   "name": "adverse_media_found",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "shabda",
+   "source": "adverse_media_vendor"
+  },
+  {
+   "name": "chargeback_ratio_pct",
+   "type": "float",
+   "min": 0.0,
+   "max": 30.0,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "acquirer_ledger"
+  },
+  {
+   "name": "projected_monthly_volume_usd",
+   "type": "int",
+   "min": 0.0,
+   "max": 5000000.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "merchant_application_form"
+  },
+  {
+   "name": "years_in_business",
+   "type": "float",
+   "min": 0.0,
+   "max": 60.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "company_registry_extract"
+  },
+  {
+   "name": "ubo_verified",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "kyb_platform"
+  },
+  {
+   "name": "descriptor_mismatch_score",
+   "type": "float",
+   "min": 0.0,
+   "max": 1.0,
+   "values": null,
+   "pramana": "anumana",
+   "source": "website_crawler_model"
+  },
+  {
+   "name": "peer_refund_rate_zscore",
+   "type": "float",
+   "min": -3.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "upamana",
+   "source": "peer_benchmark_service"
+  },
+  {
+   "name": "mcc_high_risk",
+   "type": "bool",
+   "min": null,
+   "max": null,
+   "values": null,
+   "pramana": "pratyaksha",
+   "source": "mcc_risk_registry"
+  },
+  {
+   "name": "clean_processor_references",
+   "type": "int",
+   "min": 0.0,
+   "max": 10.0,
+   "values": null,
+   "pramana": "shabda",
+   "source": "prior_processor_reference_letters"
+  }
+ ],
+ "predicate": {
+  "name": "onboarding_risk",
+  "values": [
+   "approve",
+   "decline"
+  ],
+  "decisions": {
+   "approve": "approve onboarding with standard monitoring",
+   "decline": "decline onboarding and record rejection reason"
+  },
+  "escalate": "route to merchant risk committee for manual review"
+ },
+ "rules": [
+  {
+   "id": "RJ-SANCTIONS",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 5,
+   "effective_from": "2022-03-01",
+   "effective_to": null,
+   "conclusion": "decline",
+   "conditions": [
+    {
+     "attr": "sanctions_list_match",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RJ-CHARGEBACK-VOLUME",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2022-03-01",
+   "effective_to": "2025-09-30",
+   "conclusion": "decline",
+   "conditions": [
+    {
+     "attr": "chargeback_ratio_pct",
+     "op": "ge",
+     "value": 3.0
+    },
+    {
+     "attr": "mcc_high_risk",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "RJ-CHARGEBACK-VOLUME",
+   "version": 2,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2025-10-01",
+   "effective_to": null,
+   "conclusion": "decline",
+   "conditions": [
+    {
+     "attr": "chargeback_ratio_pct",
+     "op": "ge",
+     "value": 2.0
+    },
+    {
+     "attr": "mcc_high_risk",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "projected_monthly_volume_usd",
+     "op": "ge",
+     "value": 500000
+    }
+   ]
+  },
+  {
+   "id": "AP-ESTABLISHED-VERIFIED",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 3,
+   "effective_from": "2023-06-15",
+   "effective_to": null,
+   "conclusion": "approve",
+   "conditions": [
+    {
+     "attr": "ubo_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "years_in_business",
+     "op": "ge",
+     "value": 5
+    },
+    {
+     "attr": "clean_processor_references",
+     "op": "ge",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "AP-CLEAN-PROFILE",
+   "version": 1,
+   "kind": "vyapti",
+   "priority": 1,
+   "effective_from": "2024-01-10",
+   "effective_to": null,
+   "conclusion": "approve",
+   "conditions": [
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": false
+    },
+    {
+     "attr": "ubo_verified",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "descriptor_mismatch_score",
+     "op": "le",
+     "value": 0.2
+    },
+    {
+     "attr": "mcc_high_risk",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  },
+  {
+   "id": "IND-DESCRIPTOR-MISMATCH",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-09-01",
+   "effective_to": null,
+   "conclusion": "decline",
+   "conditions": [
+    {
+     "attr": "descriptor_mismatch_score",
+     "op": "ge",
+     "value": 0.6
+    },
+    {
+     "attr": "years_in_business",
+     "op": "lt",
+     "value": 2
+    }
+   ]
+  },
+  {
+   "id": "IND-PEER-REFUND-OUTLIER",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2024-05-20",
+   "effective_to": null,
+   "conclusion": "decline",
+   "conditions": [
+    {
+     "attr": "peer_refund_rate_zscore",
+     "op": "ge",
+     "value": 2.5
+    },
+    {
+     "attr": "chargeback_ratio_pct",
+     "op": "ge",
+     "value": 1.0
+    },
+    {
+     "attr": "mcc_high_risk",
+     "op": "eq",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": "IND-ADVERSE-MEDIA-NO-UBO",
+   "version": 1,
+   "kind": "indicator",
+   "priority": 1,
+   "effective_from": "2023-02-01",
+   "effective_to": null,
+   "conclusion": "decline",
+   "conditions": [
+    {
+     "attr": "adverse_media_found",
+     "op": "eq",
+     "value": true
+    },
+    {
+     "attr": "ubo_verified",
+     "op": "eq",
+     "value": false
+    }
+   ]
+  }
+ ],
+ "absence": [
+  {
+   "attr": "adverse_media_found",
+   "sources": [
+    "global_adverse_media_db",
+    "local_press_archive",
+    "court_records_index"
+   ],
+   "min_variants": 3,
+   "window_days": 730
+  }
+ ],
+ "_constraints": {
+  "n_attributes": 10,
+  "n_rules": 8,
+  "max_conditions_per_rule": 4,
+  "n_enum_attributes": 0,
+  "n_absence_requirements": 1,
+  "priority_levels": 3,
+  "has_retired_rule_with_successor_version": true,
+  "has_two_opposing_rules_of_same_priority": true,
+  "has_rule_that_overrides_others_for_negative_outcome": true
+ },
+ "_theme": "merchant onboarding risk (high-risk merchants)"
+}
