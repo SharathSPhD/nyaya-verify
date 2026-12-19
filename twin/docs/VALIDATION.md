@@ -39,3 +39,7 @@ References, downloaded locally and never committed: SAML-D (LordNR/AMLGraphX-SAM
 | Benford MAD | 0.027 | 0.015 | 0.002 |
 
 The twin is more Benford-conforming than either reference, a sign of an over-clean lognormal. Amount levels are not comparable (currencies, definitions).
+
+
+## Stage B addendum: direct debit and card purchases
+The baseline gained two flows (direct-debit bills with mandates, card purchases at local merchants). The Mesa model was extended in the same way and re-docked at 20 seeds and 8,000 persons: all seven count tests (ACH, DD, wire, card_purchase, cash deposit, cash withdrawal, total) are equivalent within the stated tolerance, and every amount and degree KS distance is indistinguishable from the replicate noise floor. Both flows use illustrative parameters (45% of bill relationships on direct debit, 4 card purchases per cardholder-month), so they are labelled assumptions, not calibrated facts.
