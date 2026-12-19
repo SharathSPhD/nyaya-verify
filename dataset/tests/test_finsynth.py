@@ -107,3 +107,19 @@ def test_abm_typologies_have_narrative_phrases_without_changing_fault_sampling()
     from finsynth import narrative
     assert set(narrative.EXTRA_TYP_PHRASE) == {"shell_layering", "mule_app_scam", "sanctions_evasion", "cash_commingling"}
     assert not set(narrative.EXTRA_TYP_PHRASE) & set(narrative.TYP_PHRASE)
+
+
+def test_variants_flag_adds_labels_and_default_unchanged():
+    base = aml.build(random.Random(1), "tiny"); var = aml.build(random.Random(1), "small", variants=True)
+    assert all("variant" not in s for s in base.schemes)
+    labelled = [s for s in var.schemes if s["typology"] in ("cycle", "rapid_pass_through")]
+    assert labelled and all(s["variant"] in ("base", "split_hops", "long_dwell") and s["evasion"] in ("low", "medium", "high") for s in labelled)
+    assert {s["variant"] for s in labelled} >= {"base", "split_hops", "long_dwell"}
+    assert quality.integrity(var)["label_inconsistencies"] == 0
+
+
+def test_variants_oracle_still_agrees():
+    led = aml.build(random.Random(2), "tiny", variants=True); ix = {t["txn_id"]: t for t in led.txns}; sch = {s["scheme_id"]: s for s in led.schemes}
+    for r in faults.produce(random.Random(2), led, 5):
+        v = oracle.verify(r, ix, sch)
+        assert (not v) if r["fault_class"] is None else (r["fault_class"] in v)

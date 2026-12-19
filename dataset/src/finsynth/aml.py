@@ -99,7 +99,7 @@ def _scheme(led, sid, typ, kind, tids, accts, flags, facts) -> dict:
     return s
 
 
-def inject(rng: random.Random, led: Ledger, days: int, counts: dict[str, int]) -> None:
+def inject(rng: random.Random, led: Ledger, days: int, counts: dict[str, int], variants: bool = False) -> None:
     retail = [a for a in led.accounts if a["segment"] == "retail"]
     comps = [a for a in led.accounts if a["segment"] == "business"]
     used: set[str] = set()
@@ -153,24 +153,35 @@ def inject(rng: random.Random, led: Ledger, days: int, counts: dict[str, int]) -
         ring = take(retail + comps, rng.randint(3, 6))
         d0 = rng.randint(0, days - 12)
         amt = rng.uniform(15000, 90000)
-        tids = []
+        var, ev, frac = ("base", "low", 0.0) if not variants else rng.choice([("base", "low", 0.0), ("split_hops", "medium", 0.5), ("split_hops", "high", 1.0)])
+        tids, extra = [], []
         for j in range(len(ring)):
             amt *= 0.985
-            tids.append(led.add(C.rand_time(rng, d0 + j * rng.uniform(0.5, 2)), ring[j]["account_id"], ring[(j + 1) % len(ring)]["account_id"], amt, "wire"))
+            a, b, when = ring[j]["account_id"], ring[(j + 1) % len(ring)]["account_id"], d0 + j * rng.uniform(0.5, 2)
+            if frac > 0 and rng.random() < frac:    # hop split in two halves via two fresh intermediaries
+                for m in take(retail, 2):
+                    extra.append(m["account_id"])
+                    tids.append(led.add(C.rand_time(rng, when), a, m["account_id"], amt / 2, "wire"))
+                    tids.append(led.add(C.rand_time(rng, when + 0.4), m["account_id"], b, amt / 2 * 0.995, "wire"))
+            else:
+                tids.append(led.add(C.rand_time(rng, when), a, b, amt, "wire"))
         i = sid(0); _mark(led, tids, i, "cycle")
-        _scheme(led, i, "cycle", "laundering", tids, [a["account_id"] for a in ring], ["circular_flow_back_to_origin", "no_economic_purpose"],
-                {"subject": ring[0]["account_id"], "ring_length": len(ring)})
+        sc = _scheme(led, i, "cycle", "laundering", tids, [a["account_id"] for a in ring] + extra, ["circular_flow_back_to_origin", "no_economic_purpose"],
+                     {"subject": ring[0]["account_id"], "ring_length": len(ring)})
+        if variants: sc.update(variant=var, evasion=ev)
     for _ in range(counts.get("rapid_pass_through", 0)):
         (mule,), (src,), (dst,) = take(retail, 1), take(comps, 1), take(retail, 1)
+        var, ev, dwell = ("base", "low", 0.3) if not variants else rng.choice([("base", "low", 0.3), ("long_dwell", "medium", 10.0), ("long_dwell", "high", 30.0)])
         d0 = rng.randint(0, days - 12)
         tids = []
         for r in range(rng.randint(3, 6)):
             x = rng.uniform(5000, 30000)
             tids.append(led.add(C.rand_time(rng, d0 + r * 2), src["account_id"], mule["account_id"], x, "wire"))
-            tids.append(led.add(C.rand_time(rng, d0 + r * 2 + 0.3), mule["account_id"], dst["account_id"], x * 0.97, "wire"))
+            tids.append(led.add(C.rand_time(rng, d0 + r * 2 + dwell), mule["account_id"], dst["account_id"], x * 0.97, "wire"))
         i = sid(0); _mark(led, tids, i, "rapid_pass_through")
-        _scheme(led, i, "rapid_pass_through", "laundering", tids, [mule["account_id"], src["account_id"], dst["account_id"]],
-                ["funds_forwarded_within_hours", "pass_through_ratio_over_0.9"], {"subject": mule["account_id"], "beneficiary": dst["account_id"]})
+        sc = _scheme(led, i, "rapid_pass_through", "laundering", tids, [mule["account_id"], src["account_id"], dst["account_id"]],
+                     ["funds_forwarded_within_hours" if dwell < 1 else "funds_forwarded_after_dwell", "pass_through_ratio_over_0.9"], {"subject": mule["account_id"], "beneficiary": dst["account_id"]})
+        if variants: sc.update(variant=var, evasion=ev)
     for _ in range(counts.get("trade_over_invoicing", 0)):
         (buyer,), (seller,) = take(comps, 1), take(comps, 1)
         d0 = rng.randint(0, days - 10)
@@ -214,12 +225,12 @@ SIZES = {  # customers, per-typology scheme counts
     "tiny": (300, 4), "small": (2000, 25), "medium": (20000, 250), "large": (200000, 2500)}
 
 
-def build(rng: random.Random, size: str, days: int = 90) -> Ledger:
+def build(rng: random.Random, size: str, days: int = 90, variants: bool = False) -> Ledger:
     ncust, k = SIZES[size]
     led = build_population(rng, ncust)
     baseline(rng, led, days)
     counts = {t: k for t in ["structuring", "smurfing_fan_in", "fan_out_layering", "cycle", "rapid_pass_through", "trade_over_invoicing"]}
     counts.update({d: max(2, k) for d in ["decoy_payroll_fan_out", "decoy_rent_fan_in", "decoy_cash_business", "decoy_reimbursement_round_trip"]})
-    inject(rng, led, days, counts)
+    inject(rng, led, days, counts, variants)
     led.txns.sort(key=lambda t: t["ts"])
     return led

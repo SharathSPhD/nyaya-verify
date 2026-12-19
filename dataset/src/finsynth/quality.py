@@ -82,6 +82,13 @@ def rule_baseline(led) -> dict:
         ss = [s for s in schemes if s["typology"] == typ]
         hit = sum(1 for s in ss if set(s["accounts"]) & flagged.get(typ, set()))
         res[typ] = {"schemes": len(ss), "recall": round(hit / len(ss), 3) if ss else None, "rule": "implemented" if typ != "trade_over_invoicing" else "none (needs goods-price data)"}
+    by_var: dict = {}
+    for typ, rule in (("cycle", "cycle"), ("rapid_pass_through", "rapid_pass_through")):
+        for s_ in (x for x in schemes if x["typology"] == typ and "variant" in x):
+            k = f"{typ}/{s_['variant']}/{s_['evasion']}"
+            d = by_var.setdefault(k, [0, 0]); d[0] += 1; d[1] += bool(set(s_["accounts"]) & flagged.get(rule, set()))
+    if by_var:
+        res["recall_by_variant"] = {k: {"schemes": v[0], "recall": round(v[1] / v[0], 3)} for k, v in sorted(by_var.items())}
     dec = [s for s in schemes if s["kind"] != "laundering"]
     anyflag = set().union(*flagged.values()) if flagged else set()
     res["decoy_false_alert_rate"] = round(sum(1 for s in dec if set(s["accounts"]) & anyflag) / max(1, len(dec)), 3)
