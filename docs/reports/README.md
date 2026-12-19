@@ -1,10 +1,11 @@
-# Pillar reports
+# Layer reports
 
-Detailed, source-linked status reports for the three pillars. Updated at each milestone together with the paper (`paper/main.tex`) and the explainer (`explainer/`). Each number names its result file; circular or generator-internal results are labelled as such.
+Detailed, source-linked status reports organised by the five layers of the process map (`docs/PROCESS_MAP.md`), in data-flow order. Each layer is judged on its own labels and measures; **layers are not set against each other** (for example graph rules versus LightGBM, or rules versus Nyaya). The competing verification arms (Nyaya, the antt proof arm, the LLM judge, the rule-trace baseline) appear only in layer 5 and are compared only with each other. Every number names its result file; circular or generator-internal results are labelled. Updated with the paper (`paper/main.tex`) and the explainer at each milestone.
 
-1. [Data](01-data-pillar.md): finsynth, fintwin, templates, external benchmarks, governance
-2. [Platform](02-platform-pillar.md): process map, SDK/REST/MCP/plugins, performance, integrations, regtech tiers
-3. [Verification](03-verification-pillar.md): Nyaya core, certification, head-to-head arms, graph rules, second review
-4. [Open issues and roadmap](04-open-issues-and-roadmap.md)
-
-Interactive versions are published as artifacts from the project thread.
+1. [Data](01-layer-data.md): finsynth, fintwin, templates, external reference datasets, governance
+2. [Software and rules](02-layer-software-rules.md): fuzzy matching, rule scenarios, graph-pattern rules
+3. [ML](03-layer-ml.md): GBT and LightGBM tiers, time-split protocol
+4. [LLM agents and harness](04-layer-llm-agents.md): framework integrations, live-model runs, agent decision quality
+5. [AI verification](05-layer-verification.md): Nyaya, antt, LLM judge, rule-trace; taxonomy-blind test
+- [Platform](06-platform.md): cross-cutting product (API, MCP, plugins, audit, performance)
+- [Open issues and roadmap by layer](07-open-issues-by-layer.md)

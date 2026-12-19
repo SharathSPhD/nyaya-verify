@@ -1,10 +1,10 @@
-# Pillar 1 report: Data
+# Layer 1 report: Data
 
-Status as of 2026-12-19, repository `SharathSPhD/nyaya-verify`, `main` at 7aa02cc. Every number below is copied from a result file in the repo (named beside it). Where a number is generator-internal or circular, the text says so. Companion reports: [Platform](02-platform-pillar.md), [Verification](03-verification-pillar.md); open problems across all three are in [04-open-issues-and-roadmap.md](04-open-issues-and-roadmap.md).
+Status as of 2026-12-19, repository `SharathSPhD/nyaya-verify`, `main` at 7aa02cc. Every number below is copied from a result file in the repo (named beside it). Where a number is generator-internal or circular, the text says so. Layers: [README](README.md).
 
 ## 1. Purpose and scope
 
-The data pillar supplies cases, evidence and gold labels for three fincrime domains (sanctions/PEP screening, AML transaction monitoring, card and account fraud) so that the platform and verifier can be scored with exact ground truth, including **seeded faults in agent outputs**. It has four sources, all feeding one schema:
+The data layer supplies cases, evidence and gold labels for three fincrime domains (sanctions/PEP screening, AML transaction monitoring, card and account fraud) so that the platform and verifier can be scored with exact ground truth, including **seeded faults in agent outputs**. It has four sources, all feeding one schema:
 
 | Source | Where | What it is | Licence |
 |---|---|---|---|
@@ -73,16 +73,10 @@ Done in response to issues 76 and 77:
 - **v0.2 policies and outcomes**: grammar-rendered policy documents with the rules they compile to, and adjudication histories with planted upadhi, so a rule-base audit has ground truth. Because the documents are rendered from rules, they do **not** reproduce the messy-text failures seen on real documents (compile-once on them is an upper bound, `results/h2h-gaps-report.md`).
 - Real regulation: verbatim 31 CFR 1010.311, .313, .314 and 1020.320 (eCFR, 1 Dec 2026) kept in `results/round3/regtext/` as a compile-once test input.
 
-## 5. External data used for the ML tier (not redistributed)
-| Dataset | Rows | Result with the regtech ML tier |
-|---|---|---|
-| PaySim (6.36M) | 8,213 fraud | rules (drain) P 0.36% R 99.6%; LightGBM P 99.84% R 99.51% AUC 0.9998 |
-| SAML-D (9.5M rows, time-split 50/20/30, PR 101) | test positive rate 0.53% | **Corrected protocol:** rules P 1.8% R 62.7% PR-AUC 0.015; GBT P 9.7% R 62.4% PR-AUC 0.070; LightGBM P 31.8% R 43.2% PR-AUC 0.287 (base rate 0.0053; alert-budget precision at 0.5% flagged 34.4%). **Supersedes** the whole-period figures (LightGBM R 99.98%, P 27.5%, AUC 0.955), which were not time-split and implied a very low threshold |
-| finsynth held-out (seed 11) | 2,000 AML | GBT AUC 0.961, P 0.874 R 0.899 |
+## 5. External reference datasets (not redistributed)
+Kept local, never committed: PaySim (6.36M rows, 8,213 fraud, MIT per its mirror card; simulation derived from one real mobile-money log) and SAML-D (9.5M rows, 855,460 accounts, CC BY-NC-SA, non-commercial; itself a simulation built with AML-expert input). Used as external references for the twin's stylised facts (section 3.5) and as test data for the software and ML layers (reports 02 and 03). Neither is real bank data.
 
-Issue 79 (leakage): PR 101 replaced the whole-period SAML-D numbers with a time-split protocol (features, labels and rules per window, threshold frozen on validation); the earlier 99.98% recall is superseded and should not be cited. A plus or minus 25% sensitivity run on the SAML-D rule layer moved recall only between 0.577 and 0.593 (precision about 1.3%): the rules are insensitive to their thresholds, which is a statement about stability, not quality. The separate caveat remains that the ML tier trained on finsynth and evaluated on the twin is same-author.
-
-## 6. Verdict on the data pillar
+## 6. Verdict on the data layer
 
 | Claim | Status |
 |---|---|
@@ -92,7 +86,7 @@ Issue 79 (leakage): PR 101 replaced the whole-period SAML-D numbers with a time-
 | Realistic behaviour | **Partly**: Mesa-docked (counts within 5%), sensitivity and stylised facts run; degree tail 3 to 5 times lighter and Benford too clean against SAML-D and PaySim; laundering still scripted |
 | Natural (non-synthetic-operator) faults | **Not built**: no LLM-written natural fault set at scale, no human-labelled subset |
 
-## 7. What is not built (all tracked in report 04)
+## 7. What is not built (all tracked in report 07)
 LLM-paraphrased narratives (opt-in, flagged `narrative_source=llm`); human-labelled subset with a second labeller; messy real-world policy text; evasion levels in finsynth; multi-currency and entity-resolution noise; balances and liquidity in the twin; heavier-tailed degree distribution; emergent (adaptive, interacting) criminal agents; bias slicing on synthetic demographics; scheduled open-data refresh job; SAML-D and PaySim leakage checks.
 
 ## 8. Reproduce
