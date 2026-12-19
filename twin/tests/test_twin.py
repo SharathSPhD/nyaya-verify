@@ -173,3 +173,30 @@ def test_runs_restore_after_restart(tmp_path):
     b = Runs(Path(tmp_path))
     assert b.restore(background=False) == [r["run_id"]]
     assert b.get(r["run_id"])["world"].cfg.seed == 7
+
+
+def test_api_responses_are_strict_json():
+    import json
+    from fintwin.api import _clean
+    out = json.dumps(_clean({"a": float("nan"), "b": [float("inf"), 1.5], "c": {"d": float("-inf")}}), allow_nan=False)
+    assert json.loads(out) == {"a": None, "b": [None, 1.5], "c": {"d": None}}
+
+
+def test_drill_down_endpoints_and_full_rail_message_coverage():
+    from fintwin import drill
+    from fintwin.release import build, config_for
+    w = build(config_for("tiny", seed=7))
+    assert len(w.eco_rails) == len(w.led.txns)
+    msg_tx = {m["txn_id"] for m in w.eco_messages}
+    xb = [t for t in w.led.txns if t["src_country"] != t["dst_country"]]
+    assert xb and all(t["txn_id"] in msg_tx for t in xb)
+    t = xb[0]
+    d = drill.transaction(w, t["txn_id"])
+    assert d["rail"] and d["messages"] and d["src_bank"] and d["dst_bank"]
+    mid = d["messages"][0]["message_id"]
+    assert drill.message(w, mid)["body"]
+    a = drill.account(w, t["src_account"])
+    assert a["kyc"] and a["address"] and a["recent_transactions"]
+    assert drill.bank(w, a["bank"]["bic"])["accounts"] >= 1
+    assert drill.country(w, t["src_country"])["banks"]
+    assert drill.account(w, "nope") is None

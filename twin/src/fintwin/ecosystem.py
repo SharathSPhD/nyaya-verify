@@ -218,9 +218,13 @@ def build_payments(w):
     idx = 0
     for t in w.led.txns:
         fmt = t["payment_format"]
-        if fmt.startswith("cash"):
-            continue
         s, d = t["src_account"], t["dst_account"]
+        if fmt.startswith("cash"):                      # over-the-counter or ATM: no payment message, but every transaction carries a rail
+            ccy = ccy_of(w.acct_country[s])
+            rail = "CASH_ATM" if fmt == "cash_withdrawal" and rng.random() < 0.7 else "CASH_BRANCH"
+            rails.append({"txn_id": t["txn_id"], "rail": rail, "scheme": rail, "currency": ccy, "instructed_amount": round(t["amount"] / FX_EUR[ccy], 0 if ccy in ZERO_DEC else 2),
+                          "fx_eur_per_unit": FX_EUR[ccy], "charge_bearer": "", "uetr": "", "correspondent_chain": ""})
+            continue
         cs, cd = w.acct_country[s], w.acct_country[d]
         eur = t["amount"]
         if fmt in ("DD", "card_purchase") and cs == cd:
@@ -258,13 +262,14 @@ def build_payments(w):
         fx = FX_EUR[ccy]
         inst = round(eur / fx, 0 if ccy in ZERO_DEC else 2)
         row = {"txn_id": t["txn_id"], "rail": rail, "scheme": scheme, "currency": ccy, "instructed_amount": inst, "fx_eur_per_unit": fx, "charge_bearer": cb, "uetr": "", "correspondent_chain": ""}
-        if rail.startswith("SWIFT"):
+        if rail.startswith("SWIFT") or cs != cd:         # every cross-border transaction carries a payment message (SEPA and T2 use pacs.008)
             idx += 1
             uetr = str(uuid.UUID(int=rng.getrandbits(128), version=4))
             row["uetr"] = uetr
             sb, rb = bank_of[s], bank_of[d]
             ca, cb_ = w._corr.get((sb["bic"], ccy)), w._corr.get((rb["bic"], ccy))
-            row["correspondent_chain"] = ">".join(x for x in (sb["bic"], ca, cb_ if cb_ != ca else None, rb["bic"]) if x)
+            if rail.startswith("SWIFT"):
+                row["correspondent_chain"] = ">".join(x for x in (sb["bic"], ca, cb_ if cb_ != ca else None, rb["bic"]) if x)
             deb = {"account": s, "name": pname[s], **{k: w._addr[cust_of[s]][k2] for k, k2 in (("street", "street"), ("town", "town"), ("country", "country"))}, "agent_bic": sb["bic"]}
             cre = {"account": d, "name": pname[d], **{k: w._addr[cust_of[d]][k2] for k, k2 in (("street", "street"), ("town", "town"), ("country", "country"))}, "agent_bic": rb["bic"]}
             deb["country"], cre["country"] = w.js[cs].iso2, w.js[cd].iso2
@@ -275,7 +280,7 @@ def build_payments(w):
             else:
                 hops = [(sb["bic"], rb["bic"])]
             for h, (a, b_) in enumerate(hops):
-                legacy = not (w._bank_by_id[next(x["bank_id"] for x in w.banks if x["bic"] == a)]["mx_native"])
+                legacy = rail.startswith("SWIFT") and not (w._bank_by_id[next(x["bank_id"] for x in w.banks if x["bic"] == a)]["mx_native"])
                 if legacy:
                     body, typ, fmt_ = M.build_mt103(canon, a, b_, legacy_k=True), "MT103", "MT"
                 else:
@@ -446,6 +451,12 @@ def checks(w) -> dict:
             v["ubo_threshold"] += 1
     tids = {t["txn_id"] for t in w.led.txns}
     rails_by_tx = {r["txn_id"]: r for r in w.eco_rails}
+    msg_tx = {m["txn_id"] for m in w.eco_messages}
+    for t in w.led.txns:
+        if t["txn_id"] not in rails_by_tx:
+            v["txn_without_rail"] += 1
+        if w.acct_country[t["src_account"]] != w.acct_country[t["dst_account"]] and t["txn_id"] not in msg_tx:
+            v["cross_border_without_message"] += 1
     for r in w.eco_rails:
         if r["txn_id"] not in tids or r["instructed_amount"] <= 0:
             v["rail_row"] += 1

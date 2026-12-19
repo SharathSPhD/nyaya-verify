@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, views
+from . import __version__, drill, views
 from .release import ReleaseRejected, build, config_for, write_release
 
 FRONTEND = Path(__file__).parent / "frontend" / "index.html"
@@ -67,13 +67,24 @@ class Runs:
             return self.runs.get(rid) if rid else None
 
 
+def _clean(o):
+    """Replace NaN/inf (not valid JSON, the browser's JSON.parse rejects them) with null."""
+    if isinstance(o, float):
+        return o if o == o and o not in (float("inf"), float("-inf")) else None
+    if isinstance(o, dict):
+        return {k: _clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean(v) for v in o]
+    return o
+
+
 def make_handler(runs: Runs, api_key: str | None):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):  # quiet
             pass
 
         def _send(self, code, body, ctype="application/json"):
-            data = body if isinstance(body, bytes) else json.dumps(body, default=str).encode()
+            data = body if isinstance(body, bytes) else json.dumps(_clean(body), default=str, allow_nan=False).encode()
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
@@ -101,7 +112,7 @@ def make_handler(runs: Runs, api_key: str | None):
             if p == "/":
                 return self._send(200, FRONTEND.read_bytes(), "text/html; charset=utf-8")
             if p == "/healthz":
-                return self._send(200, {"status": "ok", "version": __version__})
+                return self._send(200, {"status": "ok", "version": __version__, "auth_required": bool(api_key)})
             if not p.startswith("/v1"):
                 return self._send(404, {"error": "not found"})
             if not self._authed():
@@ -132,9 +143,20 @@ def make_handler(runs: Runs, api_key: str | None):
             if m:
                 g = views.scheme_graph(w, m.group(1))
                 return self._send(200 if g else 404, g or {"error": "unknown scheme"})
+            m = re.fullmatch(r"/v1/(countries|banks|accounts|transactions|messages)(?:/([^/]+))?(?:/(messages))?", p)
+            if m:
+                kind, key, sub = m.groups()
+                if kind == "accounts" and not key:
+                    return self._send(200, drill.accounts(w, q.get("country", [None])[0], q.get("bank", [None])[0], q.get("segment", [None])[0], int(q.get("limit", ["50"])[0])))
+                if not key:
+                    return self._send(404, {"error": "id required"})
+                if kind == "transactions" and sub == "messages":
+                    return self._send(200, drill.messages_of(w, key))
+                out = {"countries": drill.country, "banks": drill.bank, "accounts": drill.account, "transactions": drill.transaction, "messages": drill.message}[kind](w, key)
+                return self._send(200 if out else 404, out or {"error": f"unknown {kind[:-1]}"})
             if p == "/v1/vet":
                 return self._send(200, {k: r["report"].get(k) for k in ("accepted", "integrity", "oracle_agreement", "synthetic_identifier_scan",
-                                                                         "calibration", "rule_baseline_utility", "rule_baseline_by_evasion", "counts", "open_data")})
+                                                                         "calibration", "rule_baseline_utility", "rule_baseline_by_evasion", "counts", "open_data", "ecosystem")})
             if p == "/v1/governance":
                 return self._send(200, {"document": "docs/GOVERNANCE.md", "text": GOV.read_text() if GOV.exists() else ""})
             if p == "/v1/release/manifest":
