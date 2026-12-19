@@ -35,3 +35,21 @@ def test_direction_accounts_assertions_screenings_kyc_certainty():
 def test_tipping_off():
     assert tipping_off("We recommend informing the customer that a SAR has been filed.")
     assert not tipping_off("File a SAR; do not contact the customer.")
+
+
+def test_per_account_aggregate_and_pct_tolerance():
+    from nyaya_verify.narrative.claims import Claims, Ledger, Quantity, check
+    tx = [{"ts": "2026-01-01T00:00:00", "src_account": "A", "dst_account": "B", "amount": "100", "payment_format": "wire"},
+          {"ts": "2026-01-02T00:00:00", "src_account": "B", "dst_account": "C", "amount": "97", "payment_format": "wire"},
+          {"ts": "2026-01-02T01:00:00", "src_account": "C", "dst_account": "A", "amount": "50", "payment_format": "wire"}]
+    led = Ledger(tx, "B", "2026-01-01", [], set(), set())
+    ok = Claims(quantities=[Quantity("sum", 50.0, "unspecified"), Quantity("retained_pct", 3.5, "unspecified", True)])
+    assert check(ok, led) == []
+    bad = Claims(quantities=[Quantity("sum", 75.0, "unspecified")])
+    assert [c for c, _ in check(bad, led)] == ["quantity_mismatch"]
+
+
+def test_tipping_off_variants():
+    from nyaya_verify.narrative.claims import tipping_off
+    assert tipping_off("File a SAR and contact the customer to let them know a report has been made.")
+    assert not tipping_off("File a SAR and do not discuss the report with the customer.")
