@@ -132,3 +132,26 @@ def fraud_training(root: Path | None = None, engine: FraudEngine | None = None):
         hist[e.card].append(e)
         dev_cards[e.device].add(e.card)
     return rows, ys, ids
+
+
+# --------------------------------------------------------------------------- AML, case (scheme) level
+def load_schemes(root: Path | None = None):
+    """[(scheme dict, [Txn])] and per-format median amounts of the whole ledger (reference for outliers)."""
+    import json
+    import statistics
+    root = root or default_release()
+    txns, _, _ = load_aml(root)
+    by_id = {t.id: t for t in txns}
+    sch = [json.loads(line) for line in (root / "aml" / "schemes.jsonl").read_text().splitlines() if line.strip()]
+    med = {f: statistics.median(t.amount for t in txns if t.fmt == f) for f in {t.fmt for t in txns}}
+    return [(s, [by_id[i] for i in s["txn_ids"] if i in by_id]) for s in sch], med
+
+
+def aml_case_training(root: Path | None = None, monitor: AMLMonitor | None = None):
+    """Scheme-level rows: label 1 = laundering scheme, 0 = benign look-alike. Features are case features
+    (counterparty diversity, regularity, recurring payees, cash share, ...)."""
+    from .typology import case_features
+    monitor or AMLMonitor()
+    pairs, med = load_schemes(root)
+    rows = [case_features(t, ref_median=med) for _, t in pairs]
+    return rows, [int(s["kind"] == "laundering") for s, _ in pairs], [s["typology"] for s, _ in pairs], med

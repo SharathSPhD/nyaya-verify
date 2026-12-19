@@ -54,5 +54,26 @@ Heavy training (large releases, LightGBM/XGBoost) belongs on the Spark; export t
   AML is the informative module (ML AUC about 0.96 vs 0.72 for any-rule).
 * Screening alerts in finsynth are already name-near candidates, so the rule baseline there flags everything;
   the ML tier's gain is false-positive reduction, not discovery.
-* Double Metaphone is a subset; Arabic/CJK/Indic transliteration is not built; no real watch lists are bundled.
+* Transliteration is lossy: Arabic and Hebrew (no short vowels, matched through consonant skeletons), Indic abugidas, Kana, Hangul, and Han characters (built-in table of common characters; `pypinyin` is used when installed). No real watch lists are bundled.
 * No vendor internals were available; the design follows public method descriptions (docs/REGTECH_RESEARCH.md).
+
+## External benchmarks (run locally, data not bundled; `scripts/regtech_external.py`)
+Licences: SAML-D is CC BY-NC-SA 4.0 (non-commercial), PaySim is MIT per its mirror card; neither is redistributed here.
+Only aggregate numbers are committed (`results/regtech/external-*.json`).
+
+| Dataset | Module | Result |
+|---|---|---|
+| SAML-D, first 1.5M rows, temporal 70/30 split by account | AML account-level | any-rule flag: precision 2.2%, recall 72%, AUC 0.75; GBT on GFP-style features: precision 4.2%, recall 94%, AUC 0.90 (positive rate 0.7%). Per-typology rule recall 71-100% (weakest: Cash_Withdrawal 71%, Smurfing 77%, Bipartite 74%) |
+| PaySim, all 6.36M rows, chronological split | fraud (tabular) | GBT precision 99.8%, recall 99.5%, AUC 0.9998; leans on a balance-arithmetic artefact (`dest_delta_err`, `drain`), so PaySim says little about real fraud |
+
+Lesson: on a harder, imbalanced AML set the rule tier alone is almost all false positives; the ML tier roughly doubles
+precision at higher recall but is still far from deployable at 0.7% prevalence. finsynth is easy by comparison.
+
+## Case-level typologies (issues 50 and 51)
+`regtech/typology.py` scores ten candidate typologies per case (six laundering, four benign look-alikes) from
+regularity, equal-amount, counterparty diversity, closed-flow and cash features, exposed as `rt_aml_typologies`,
+`rt_aml_top_typology`, `rt_aml_case_disposition`. Over-invoicing: `AMLMonitor.over_invoicing` (needs a benchmark per
+payment) plus a per-format reference-median outlier signal (`RegTech.fit_reference`). On finsynth schemes: top-1
+typology 238/250 (seed 7) and 235/250 (seed 11, designed on seed 7); laundering schemes alerted 145-147/150; benign
+look-alikes cleared 95-97/100. A scheme-level ML model (`aml_case`) scores AUC 1.0 on seed 11, which mostly shows the
+generator's regularity artefacts are learnable.

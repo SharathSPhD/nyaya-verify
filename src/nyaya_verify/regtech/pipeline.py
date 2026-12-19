@@ -22,6 +22,7 @@ from .aml import AMLConfig, AMLMonitor, Txn
 from .fraud import Event, FraudConfig, FraudEngine
 from .ml import MLTier
 from .screening import Hit, Screener, ScreeningConfig, WatchEntry
+from .typology import CaseAssessment, TypologyConfig, assess_case
 
 
 def _combine(rule: float, ml: float | None, how: str) -> float:
@@ -67,9 +68,10 @@ class AMLOutcome:
     ml_score: float | None = None
     score: float = 0.0
     disposition: str = "clear"
+    case: CaseAssessment | None = None
 
     def to_dict(self) -> dict:
-        return {"account": self.account, "alerts": [a.to_dict() for a in self.alerts],
+        return {"account": self.account, "case": self.case.to_dict() if self.case else None, "alerts": [a.to_dict() for a in self.alerts],
                 "features": {k: round(v, 4) for k, v in self.features.items()},
                 "ml_score": self.ml_score, "score": round(self.score, 4), "disposition": self.disposition}
 
@@ -83,6 +85,14 @@ class AMLOutcome:
                                  "rt_near_threshold_cash": int(self.features.get("near_threshold_cash", 0))}
         if self.ml_score is not None:
             facts["rt_aml_ml"] = round(self.ml_score, 4)
+        if self.case is not None:
+            facts |= {"rt_aml_typologies": [{"typology": k, "score": v} for k, v in
+                                            list(self.case.typologies.items())[:4]],
+                      "rt_aml_top_typology": self.case.top, "rt_aml_case_disposition": self.case.disposition,
+                      "rt_aml_laundering_score": round(self.case.laundering_score, 4),
+                      "rt_aml_benign_score": round(self.case.benign_score, 4)}
+            if self.case.ml_score is not None:
+                facts["rt_aml_case_ml"] = round(self.case.ml_score, 4)
         return [_ev("RT-AML", subject, "regtech.aml", facts, t, "pratyaksha" if scen else "anumana")]
 
 
@@ -120,6 +130,8 @@ class RegTech:
     models: dict[str, MLTier] = field(default_factory=dict)
     combine: str = "max"
     review_at: float = 0.5
+    typology: TypologyConfig = field(default_factory=TypologyConfig)
+    ref_median: dict[str, float] = field(default_factory=dict)
 
     # ------------------------------------------------------------------ construction
     @classmethod
@@ -131,10 +143,12 @@ class RegTech:
         ml = cfg.get("ml", {})
         rt = cls(Screener(entries or [], ScreeningConfig.from_dict(cfg.get("screening"))),
                  AMLMonitor(AMLConfig.from_dict(cfg.get("aml"))), FraudEngine(FraudConfig.from_dict(cfg.get("fraud"))),
-                 combine=ml.get("combine", "max"), review_at=float(ml.get("review_at", 0.5)))
+                 combine=ml.get("combine", "max"), review_at=float(ml.get("review_at", 0.5)),
+                 typology=TypologyConfig.from_dict(cfg.get("typology")),
+                 ref_median={k: float(v) for k, v in (cfg.get("reference_median") or {}).items()})
         d = Path(models_dir or ml.get("models_dir", "")) if (models_dir or ml.get("models_dir")) else None
         if d and d.is_dir():
-            for name in ("screening", "aml", "fraud"):
+            for name in ("screening", "aml", "fraud", "aml_case"):
                 if (d / f"{name}.json").exists():
                     rt.models[name] = MLTier.load(d / f"{name}.json")
         return rt
@@ -167,7 +181,19 @@ class RegTech:
         ml = self.models["aml"].score(feats) if "aml" in self.models else None
         score = _combine(rule, ml, self.combine)
         disp = "alert" if score >= max(self.review_at, 0.8) else "review" if score >= self.review_at else "clear"
-        return AMLOutcome(account, alerts, feats, ml, score, disp)
+        case = self.assess_case(txns, alerts)
+        return AMLOutcome(account, alerts, feats, ml, score, disp, case)
+
+    def fit_reference(self, txns: list[Txn]) -> None:
+        """Per-format median amount of a reference ledger; enables the over-invoicing/outlier signal."""
+        import statistics
+        self.ref_median = {f: statistics.median(t.amount for t in txns if t.fmt == f) for f in {t.fmt for t in txns}}
+
+    def assess_case(self, txns: list[Txn], alerts: list | None = None) -> CaseAssessment:
+        """Case-level typology candidates (laundering and benign look-alikes) with scores."""
+        if alerts is None:
+            alerts = self.monitor.analyze(txns)
+        return assess_case(txns, alerts, self.typology, self.ref_median or None, self.models.get("aml_case"))
 
     def score_event(self, ev: Event, history: list[Event], avg_ticket: float | None = None,
                     device_cards: dict[str, set[str]] | None = None) -> FraudOutcome:

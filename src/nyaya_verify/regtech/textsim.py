@@ -1,8 +1,7 @@
 """Name-matching primitives (stdlib only): edit distances, Jaro-Winkler, phonetic codes, transliteration,
 token-set and n-gram similarity. Pure functions; no I/O. Used by `screening`.
 
-Double Metaphone here is a documented SUBSET of Philips' algorithm (the common English/European/Slavic
-rules and the main primary/secondary alternates); it is not a drop-in for the reference implementation.
+Double Metaphone is the full rule set (see `dmetaphone`). Non-Latin scripts: see `translit`.
 """
 from __future__ import annotations
 
@@ -31,6 +30,9 @@ _HONORIFICS = {"mr", "mrs", "ms", "dr", "sheikh", "sheik", "hajji", "haji", "sir
 
 def transliterate(s: str) -> str:
     """Latin-ASCII form: Cyrillic/Greek mapped by table, then accents folded, lower-cased."""
+    if any(ord(ch) >= 0x0590 for ch in s):
+        from .translit import transliterate_script
+        s = transliterate_script(s)
     out = []
     for ch in s.lower():
         out.append(_TABLE.get(ch, ch))
@@ -179,6 +181,40 @@ def best_token_alignment(a: str, b: str) -> float:
     return tot / max(len(ta), len(tb))
 
 
+def skeleton(word: str) -> str:
+    """Consonant skeleton: initial letter kept, later vowels dropped, repeats collapsed. Bridges abjad scripts
+    (Arabic/Hebrew write no short vowels): skeleton('muhammad') == skeleton('محمد') == 'mhmd'."""
+    w = re.sub(r"[^a-z]", "", transliterate(word))
+    w = w.replace("eo", "o").replace("eu", "u").translate(str.maketrans("gdb", "ktp"))
+    w = w.replace("ph", "f").replace("ck", "k").replace("q", "k").replace("gh", "g").replace("kh", "k")
+    out = ""
+    for i, c in enumerate(w):
+        if i and c in "aeiouwy" or (out and out[-1] == c):
+            continue
+        out += c
+    return out
+
+
+def skeleton_sim(a: str, b: str) -> float:
+    ta, tb = [skeleton(x) for x in tokens(a)], [skeleton(x) for x in tokens(b)]
+    if not ta or not tb:
+        return 0.0
+    pairs = sorted(((jaro_winkler(x, y), i, j) for i, x in enumerate(ta) for j, y in enumerate(tb)), reverse=True)
+    ua, ub, tot = set(), set(), 0.0
+    for s, i, j in pairs:
+        if i in ua or j in ub:
+            continue
+        ua.add(i)
+        ub.add(j)
+        tot += s
+    return tot / max(len(ta), len(tb))
+
+
+def is_abjad(s: str) -> bool:
+    """Scripts whose Latin rendering is vowel-poor or inconsistent (Arabic, Hebrew, Hangul)."""
+    return any(0x0590 <= ord(c) <= 0x06FF or 0x0750 <= ord(c) <= 0x077F or 0xAC00 <= ord(c) <= 0xD7A3 for c in s)
+
+
 # ---------------------------------------------------------------- phonetic
 def soundex(word: str) -> str:
     w = re.sub(r"[^a-z]", "", transliterate(word))
@@ -296,21 +332,9 @@ def metaphone(word: str) -> str:
 
 
 def double_metaphone(word: str) -> tuple[str, str]:
-    """(primary, secondary). Subset: primary is `metaphone`-style; the secondary covers the principal
-    alternates (Germanic CH/SCH -> K, Spanish J -> H, Slavic W -> V, TZ/Z -> TS, PH kept F)."""
-    w = re.sub(r"[^A-Z]", "", transliterate(word).upper())
-    if not w:
-        return "", ""
-    prim = metaphone(w)
-    s = w
-    s = re.sub(r"^SCH", "SK", s)
-    s = re.sub(r"CH(?=[RL])|^CH(?=[AOU])", "K", s)
-    s = re.sub(r"^J(?=[AOU])", "H", s)
-    s = re.sub(r"^W(?=[AEIOU])", "V", s)
-    s = re.sub(r"WSK[IY]$|OWSKI$", "FSKI", s)
-    s = s.replace("TZ", "TS").replace("Z", "TS") if "Z" in s else s
-    sec = metaphone(s)
-    return prim, sec or prim
+    """Full Double Metaphone (see `dmetaphone`); input is transliterated to ASCII first."""
+    from .dmetaphone import double_metaphone as _dm
+    return _dm(transliterate(word))
 
 
 def phonetic_match(a: str, b: str) -> float:

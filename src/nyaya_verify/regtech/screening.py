@@ -106,6 +106,7 @@ class Screener:
         for tok in self._norm(name).split():
             keys.update({"dm:" + c for c in T.double_metaphone(tok) if c})
             keys.add("sx:" + T.soundex(tok))
+            keys.add("sk:" + T.skeleton(tok))
             if len(tok) >= 3:
                 keys.add("p3:" + tok[:3])
         return keys
@@ -132,7 +133,11 @@ class Screener:
         c = self.components(a, b)
         w = self.cfg.weights
         tot = sum(w.values()) or 1.0
-        return sum(c[k] * w.get(k, 0.0) for k in c) / tot, c
+        score = sum(c[k] * w.get(k, 0.0) for k in c) / tot
+        if T.is_abjad(a) or T.is_abjad(b):          # vowel-less scripts: also compare consonant skeletons
+            c["skeleton"] = T.skeleton_sim(a, b)
+            score = max(score, 0.95 * c["skeleton"])
+        return score, c
 
     def score_pair(self, name: str, entry: WatchEntry, dob: str | None = None,
                    country: str | None = None) -> Hit | None:
