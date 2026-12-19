@@ -1,6 +1,6 @@
-# Pillar 3 report: Verification layer (Navya-Nyaya and competing arms)
+# Layer 5 report: AI verification layer (Navya-Nyaya, antt proof arm, LLM judge)
 
-Status as of 2026-12-19, `main` at 7aa02cc. Numbers are copied from the result files named beside them. Companion reports: [Data](01-data-pillar.md), [Platform](02-platform-pillar.md), [Open issues](04-open-issues-and-roadmap.md). The paper (`paper/main.tex`) and the explainer carry the same evidence in narrative form.
+Status as of 2026-12-19, `main` at 7aa02cc. Numbers are copied from the result files named beside them. This is the only layer where Nyaya, the antt proof arm, the LLM judge and the rule-trace baseline appear, and they are compared **only with each other**. The layers below (data, software and rules, ML, LLM agents) are reported separately and are not set against these arms. Layers: [README](README.md). The paper (`paper/main.tex`) and the explainer carry the same evidence in narrative form.
 
 ## 1. What is verified, and what is not
 
@@ -75,42 +75,7 @@ See 3.2. Remaining: real analyst prose, hand-labelled extraction, weaker agents 
 ## 6. Formal arm (antt)
 `antt` (Rust, cubical type theory, built around Lean) hosts a fixed checker `Nyaya.antt`; a compiler only serialises case and argument into theorems proved by `refl`, so the kernel accepts a theorem exactly when the audit evaluates to true. Strict universal reading of upadhi gives recall 1.00 but 0.66 false alarms at 10 cases (the tolerance-based Nyaya test is better). Install 6 min on 4 cores; nine tests need the kernel and skip in CI.
 
-## 7. Graph typologies and the second review
-Graph facts (`features/graph.py`: fan-in/out width, pass-through ratio and hold time, cycles, chains, border crossings, cash share and just-below-threshold cash, onward-to-cash, identical and round amounts, price over benchmark, ownership hops) and one rule per typology (`configs/rulesets/aml_graph_rules.yaml`):
-
-| Run | Laundering | Decoys flagged | Note |
-|---|---|---|---|
-| twin-large seed 7 (development) | 840/840 flagged, 828 typed | 0/840 | thresholds set by eye on this release |
-| twin seed 11 held-out, frozen | 528/540 | 0/648 | 12 misses: `long_dwell` guard too tight; 540/540 only after fix on that data |
-| finsynth v0.3 | 150/150 | 0/100 | |
-| finsynth v0.4 (seed 23) | 145/150 held-out, 150/150 after threshold fix | 0/100 | fix made on that data |
-
-**Second adversarial review (issues 74 to 80, open) reduces what these numbers mean:**
-- **74 (critical):** the harness groups transactions by the gold `scheme_id`, so this is typology attribution of oracle-delimited groups, not detection. A probe with background-only windows flags about 32% (782/2,426, crude upper bound). Required: candidate generation from the unlabelled ledger, then account/transaction-level precision and recall, with an established graph method as baseline.
-- **75 (high):** the "held-out" runs share the generator, and the rules were patched on the held-out misses. Needs a third seed or an external benchmark.
-- **76 (high, partly addressed by PRs 88 and 90):** twin calibration is largely tautological.
-- **77 (high, open):** docked to Mesa (counts within 5%) but laundering is still scripted; the Mesa model shares population and timing code with the custom engine.
-- **78 (high):** structured-claim faults caught "by construction"; the red team's 12/156 escapes should be the headline.
-- **79 (medium):** ML tier cross-evaluated on same-author data; leakage check pending.
-- **80 (medium, now closed):** frameworks driven by scripts; three were since run with a live model (9 runs, 0 bypass; see Platform report).
-- **93 (medium):** review of PRs 86, 88, 90, 91 (see Data and Platform reports).
-- **81:** strict xfail reproductions of the review findings.
-
-Until 74 is fixed, the graph results are quoted as **"typology attribution given the scheme"**. PR 92 made this wording change in `results/twin-graph-v0.1.md` and labels each number pre-fix (held-out) or post-fix (development).
-
-**Detection from the unlabelled ledger (PR 92, a negative result).** `experiments/twin_detect.py` slides 30-day windows per account, adds low-degree counterparties within plus or minus 7 days, computes the same facts and applies the same frozen rules with no scheme, label or typology column. Run once on finsynth seed 31 (medium, extended variants), scored at account level:
-
-| Measure | Value |
-|---|---|
-| laundering accounts flagged | 9,923 of 10,640 (recall 0.93) |
-| precision among flagged | 0.56 |
-| decoy accounts flagged | 5,602 of 6,800 |
-| other lawful accounts flagged | 2,204 of 2,560 |
-| schemes with at least one member flagged | 1,239 of 1,250 |
-| typology right from the window | cycle 58/250, rapid pass-through 1/250, smurfing 130/250, structuring 0/250 |
-
-So the 840/840 does not carry over: most decoys and neighbours are flagged and the typology is usually wrong (two-hop expansion pulls scheme rows into adjacent windows; the rules were written for isolated groups). Next: pivot-specific facts, time-respecting paths with amount continuity, thresholds fit on a development seed only and frozen before a new seed. Per the reviewer (issue 93), the SAML-D or AMLworld account-level test counts only if rules and thresholds are frozen in a commit first, the pre-fix numbers are the headline, and the unlabelled ledger is scanned.
-
+## 7. Pack coverage, second review, taxonomy-blind faults
 **Taxonomy-blind faults (issue 78; `results/blind-faults-v0.1.md`, paper PR 103): the headline independent result.** A model never shown our fault classes wrote analyst narratives for finsynth AML cases (about half as a careless, rushed, over-confident, template-copying or biased analyst); a second call judged each against the ledger and extracted claims. Of 113 narratives with both outputs (62 faulty, 51 clean):
 
 | Arm | Faulty flagged | Clean flagged |
@@ -121,7 +86,15 @@ So the 840/840 does not carry over: most decoys and neighbours are flagged and t
 
 A judge dominates when the fault is outside the taxonomy. The typed claims missed derived arithmetic, wrong direction or account, invented facts (a family loan, a PEP link), biased inference, template text with no specifics, tipping-off advice and wrong KYC dates. The reading: a verifier-first layer plus a judge on the narrative is the complete system, and Nyaya alone is not. **Caveats:** same model family for author and judge; flaws were requested, not natural (about 25 spot-checked, no human annotation); 113 of 150 (22 lost in one author batch, 15 judge answers truncated, not re-run); the Nyaya arm reads claims extracted by the judge in the same call, so extraction and judging are not independent. Together with the red team (12/156 escapes) this is the independent evidence; the near-100% recall figures are by construction.
 
-## 8. Verdict on the verification pillar
+
+**Pack coverage on datasets (gap list).** Running data through the packs produced the gap list that drives research. The graph-rule results belong to report 02 (typology attribution given the scheme).
+
+- **Coverage is the main failure, not detection** (`results/finsynth-v0.1-platform-eval.md`). On finsynth v0.1 the built-in packs can justify the gold decision in: screening 690 of 817 (47 disagree, 80 undecidable); AML 43 of 250 (200 undecidable); fraud 17 of 120 (103 undecidable). In the restricted view (cases the pack can decide), screening claims_country_match 37/37 and claims_dob_match 38/38, AML false_closure 4/4, false_escalation 10/10, missing_search 3/3, stale_kyc 3/3, wrong_typology 2/3, **wrong_scope 0/2**; six claim-level AML faults (wrong_amount, count_inflation, wrong_window, phantom_txn, counterparty_swap, overclaim_certainty) are not scorable because no feature checks raw transactions. AML decidable controls number only 38, so per-class recall is indicative.
+- **Twin vetting** (`results/fintwin-vet.md`, oracle disagreements 0 of 866): AML pack agrees on 14 of 69 sampled schemes, cannot decide 52; screening undecidable blocks are common-name collisions (58 of 138), namesake different-country (60 of 100), namesake different-DOB (72 of 100); fraud `impossible_travel` fully decided once the connector reads the release's `geo/jurisdictions.csv` (about 200 countries against 20 built in) while `legit_travel`, `legit_large_purchase`, `account_takeover` stay undecidable (no payee or password-reset features in the schema). Weak fault classes honestly noted: `invents_alias` recall 0.45, `false_closure` 0.5.
+
+Open `gap` issues: 24 compile-once misreads exceptions and cross-references on messy text; 27 language-only overclaim invisible (0/40 on finsynth AML, and 1/10 on fresh wording); 30 AML pack cannot justify 200/250; 31 claim-level AML faults uncheckable; 32 fraud undecidable on 103/120; 33 wrong_scope and alias/initial names; 47 graph-pattern typologies.
+
+## 8. Verdict on the verification layer
 
 | Claim | Status |
 |---|---|
@@ -130,7 +103,6 @@ A judge dominates when the fault is outside the taxonomy. The typed claims misse
 | Beats an LLM judge on detection | **No**: ties on single-argument faults, and **loses on taxonomy-blind faults (36/62 vs 62/62)**; wins on rule audit, determinism, cost |
 | Taxonomy improves repair | **No evidence** (94 vs 95 of 100) |
 | Verifies free-text agents | **Partly**: extraction good only with a controlled vocabulary |
-| Graph typologies (all 840/840-style results are typology attribution given the scheme, not detection); detected from raw ledgers | **Weak**: account recall 0.93 but precision 0.56, typology mostly wrong (PR 92); attribution given the scheme only |
 | Works on real institutional data and policy | **Not tested** |
 
 ## 9. Not built or not run
