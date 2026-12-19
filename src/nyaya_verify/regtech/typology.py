@@ -17,6 +17,9 @@ from .aml import CASH_IN, Alert, Txn
 LAUNDERING = ("structuring", "smurfing_fan_in", "fan_out_layering", "cycle", "rapid_pass_through",
               "trade_over_invoicing")
 BENIGN = ("payroll_fan_out", "rent_fan_in", "cash_intensive_business", "reimbursement_round_trip")
+# labels used by external releases (fintwin adds four laundering typologies and three more decoys)
+LAUNDERING_ALL = (*LAUNDERING, "shell_layering", "mule_app_scam", "sanctions_evasion", "cash_commingling")
+BENIGN_ALL = (*BENIGN, "charity_fan_in", "seasonal_cash_peak", "genuine_trade_payment")
 
 
 @dataclass
@@ -122,6 +125,21 @@ def typology_scores(f: dict[str, float], alerts: list[Alert] | None = None,
         "rent_fan_in": _c(0.3 * hub_in + 0.5 * equal + 0.2 * regular - 0.5 * (f["cash_share"] > 0.3)),
         "cash_intensive_business": _c(0.55 * f["cash_share"] + 0.3 * regular + 0.15 * (f["n_src"] <= 2)
                                       - 0.4 * (f["near_threshold"] >= 3)),
+        "charity_fan_in": _c(0.4 * hub_in + 0.3 * (0 < f["max_over_ref"] < 2) + 0.2 * (f["mean_amount"] < 1000)
+                             + 0.1 * (1 - f["cash_share"]) - 0.4 * (f["onward_share"] > 0.2)),
+        "mule_app_scam": _c(0.35 * hub_in + 0.3 * (f["onward_share"] > 0.2) + 0.15 * (f["mean_amount"] < 8000)
+                            + 0.2 * (1 - equal)),
+        "shell_layering": _c(0.3 * (f["n_middle"] >= 3) + 0.25 * equal + 0.3 * (f["max_over_ref"] >= 120)
+                             + 0.15 * (f["closed"] >= 0.5) - 0.3 * (f["n_src"] >= 8)),
+        "sanctions_evasion": _c(0.3 * (f["max_over_ref"] >= 120) + 0.25 * equal + 0.2 * (f["n_txn"] <= 4)
+                                + 0.15 * (f["n_middle"] == 2) + 0.1 * (f["closed"] < 0.99)),
+        "cash_commingling": _c(0.4 * f["cash_share"] + 0.2 * (f["n_dst"] >= 2) + 0.2 * (f["amount_cv"] > 0.6)
+                               + 0.2 * (f["n_src"] <= 2) - 0.3 * (f["near_threshold"] >= 3)
+                               - 0.2 * (f["near_threshold"] >= 1 and f["near_threshold"] / f["n_txn"] > 0.4)),
+        "seasonal_cash_peak": _c(0.4 * f["cash_share"] + 0.3 * equal + 0.2 * regular + 0.1 * (f["span_days"] > 14)
+                                 - 0.3 * (f["amount_cv"] > 0.2)),
+        "genuine_trade_payment": _c(0.3 * equal + 0.3 * (f["n_src"] == 1 and f["n_dst"] == 1) + 0.2 * (f["n_txn"] <= 4)
+                                    + 0.2 * (3 <= f["max_over_ref"] <= 40) - 0.5 * ("over_invoicing" in fired)),
         "reimbursement_round_trip": _c(0.5 * (f["n_txn"] <= 3 and f["back_edges"] >= 2) + 0.3 * equal
                                        + 0.2 * (f["n_src"] <= 2 and f["span_days"] < 30)),
     }
@@ -137,13 +155,16 @@ class CaseAssessment:
     top: str
     ml_score: float | None = None
     alerts: list = field(default_factory=list)
+    clear_margin: float = 0.2
 
     @property
     def disposition(self) -> str:
         ml_ok = self.ml_score is None or self.ml_score >= 0.5
-        if self.top in LAUNDERING and ml_ok and self.laundering_score >= 0.5:
+        if self.top in LAUNDERING_ALL and ml_ok and self.laundering_score >= 0.5:
             return "alert"
-        if self.top in BENIGN and (self.ml_score is None or self.ml_score < 0.5):
+        # clear only when a benign pattern clearly beats every laundering candidate (ambiguity -> human review)
+        if self.top in BENIGN_ALL and (self.ml_score is None or self.ml_score < 0.5) \
+                and self.benign_score - self.laundering_score >= self.clear_margin:
             return "clear"
         return "review"
 
@@ -158,8 +179,8 @@ def assess_case(txns: list[Txn], alerts: list[Alert] | None = None, cfg: Typolog
                 ref_median: dict[str, float] | None = None, ml=None) -> CaseAssessment:
     f = case_features(txns, cfg, ref_median)
     sc = typology_scores(f, alerts, cfg)
-    lau = max((v for k, v in sc.items() if k in LAUNDERING), default=0.0)
-    ben = max((v for k, v in sc.items() if k in BENIGN), default=0.0)
+    lau = max((v for k, v in sc.items() if k in LAUNDERING_ALL), default=0.0)
+    ben = max((v for k, v in sc.items() if k in BENIGN_ALL), default=0.0)
     top = next(iter(sc), "")
     mls = ml.score(f) if ml is not None and f else None
     return CaseAssessment(f, sc, lau, ben, top, mls, alerts or [])

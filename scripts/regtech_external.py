@@ -64,7 +64,7 @@ def samld(a):
     X_te, y_te = [rows[k] for k in te], [ys[k] for k in te]
     neg = [k for k, y in enumerate(y_tr) if not y]
     keep = [k for k, y in enumerate(y_tr) if y] + neg[:: max(1, len(neg) // 8000)]
-    tier = MLTier.train([X_tr[k] for k in keep], [y_tr[k] for k in keep], kind="gbt")
+    tier = MLTier.train([X_tr[k] for k in keep], [y_tr[k] for k in keep], kind=a.kind)
     rule_pred = [any(r[f"rule_{s}"] for s in scen) for r in X_te]
     ml_s = [tier.score(r) for r in X_te]
     # per laundering type: share of laundering transactions with an alert on an endpoint account
@@ -78,7 +78,7 @@ def samld(a):
            "test_pos_rate": round(sum(y_te) / len(y_te), 4), "rules": {**prf(rule_pred, y_te), "auc": round(auc([float(p) for p in rule_pred], y_te), 4)},
            "ml": {**prf([s >= 0.5 for s in ml_s], y_te), "auc": round(auc(ml_s, y_te), 4)},
            "rule_recall_by_laundering_type": {k: {"n": per[k], "alerted": round(hit[k] / per[k], 3)} for k in sorted(per)},
-           "top_features": list(tier.model.importances().items())[:6], "split": "temporal 70/30 by account last activity"}
+           "model_kind": a.kind, "top_features": list(tier.model.importances().items())[:6], "split": "temporal 70/30 by account last activity"}
     return rep
 
 
@@ -90,7 +90,7 @@ def paysim(a):
     cut_p, cut_n = int(0.7 * len(pos)), int(0.7 * len(neg))          # chronological split (file is time ordered)
     tr = pos[:cut_p] + neg[:cut_n][:: max(1, cut_n // 8000)]
     te = pos[cut_p:] + neg[cut_n:]
-    tier = MLTier.train([rows[k] for k in tr], [ys[k] for k in tr], kind="gbt")
+    tier = MLTier.train([rows[k] for k in tr], [ys[k] for k in tr], kind=a.kind)
     X_te, y_te = [rows[k] for k in te], [ys[k] for k in te]
     rule = [r["amount"] >= 200000 or r["drain"] or r["amount_vs_balance"] >= 0.98 and (r["t_transfer"] or r["t_cashout"]) for r in X_te]
     simple = [r["amount"] >= 200000 for r in X_te]
@@ -99,13 +99,13 @@ def paysim(a):
             "amount_rule": {**prf(simple, y_te), "auc": round(auc([float(p) for p in simple], y_te), 4)},
             "drain_rule": {**prf(rule, y_te), "auc": round(auc([float(p) for p in rule], y_te), 4)},
             "ml": {**prf([s >= 0.5 for s in ml_s], y_te), "auc": round(auc(ml_s, y_te), 4)},
-            "top_features": list(tier.model.importances().items())[:6], "split": "chronological 70/30 within class"}
+            "model_kind": a.kind, "top_features": list(tier.model.importances().items())[:6], "split": "chronological 70/30 within class"}
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("name", choices=["samld", "paysim"]); ap.add_argument("path")
-    ap.add_argument("--limit", type=int, default=300000); ap.add_argument("--skip", type=int, default=0)
+    ap.add_argument("--limit", type=int, default=300000); ap.add_argument("--skip", type=int, default=0); ap.add_argument("--kind", default="gbt", choices=["gbt", "lightgbm", "logistic"])
     a = ap.parse_args()
     rep = {"samld": samld, "paysim": paysim}[a.name](a)
-    out = Path(__file__).parents[1] / "results" / "regtech" / f"external-{a.name}.json"
+    out = Path(__file__).parents[1] / "results" / "regtech" / f"external-{a.name}{'' if a.kind == 'gbt' else '-' + a.kind}.json"
     out.write_text(json.dumps(rep, indent=1)); print(json.dumps(rep, indent=1))

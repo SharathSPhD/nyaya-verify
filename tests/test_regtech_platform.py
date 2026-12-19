@@ -188,3 +188,14 @@ def test_regtech_evidence_then_verifier_end_to_end():
         assert n.verify_argument("screening", case2, r.argument).verdict == base   # evidence is additive
         checked += 1
     assert checked >= 5
+
+
+def test_lightgbm_backend_roundtrip(tmp_path):
+    pytest.importorskip("lightgbm")
+    rows, ys = toy()
+    a, b, c, d = split(rows, ys)
+    t = MLTier.train(a, b, kind="lightgbm")
+    assert t.evaluate(c, d)["auc"] > 0.8
+    t.save(tmp_path / "l.json")
+    assert MLTier.load(tmp_path / "l.json").score(c[0]) == pytest.approx(t.score(c[0]))
+    assert t.explain(c[0])[0][0] in ("a", "b")
