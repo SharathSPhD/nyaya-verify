@@ -57,15 +57,18 @@ Prometheus `/metrics`); stdio MCP subprocess launched by the agent host.
 
 `nyaya mcp` is the universal door: a dependency-free stdio MCP server (tools `verify_decision`,
 `list_domains`, `list_rules`, `get_schema`, `audit_record`). Sample AML agents live in `examples/agents/`.
-The LLM in the samples is scripted so runs are offline and free; framework runtime, tool plumbing,
-transport and verifier are real. Each trajectory is: flawed argument, `repair` with typed feedback,
+**Scripted vs live.** Unless a row says *live*, the LLM in these samples is a scripted policy that hard-codes
+the tool-call sequence: it proves plumbing (runtime, tool transport, verifier), not that a model chooses to use
+the verifier. Scripted runs are the CI smoke tests. Live-model runs are in `examples/agents/live_run.py`
+(results in `results/live-llm-agents.md`); framework runtime, tool plumbing,
+transport and verifier are real in both. Each trajectory is: flawed argument, `repair` with typed feedback,
 corrected argument, `accept`, act.
 
 | Framework | Integration | Status (run 2026-12-19) |
 |---|---|---|
-| LangGraph | native node + conditional edges (`integrations/langgraph.py`), also over REST | **run end to end, tested** |
-| OpenAI Agents SDK | MCP stdio server on the agent | **run end to end, tested** |
-| AutoGen (AgentChat) | `McpWorkbench` over stdio (needs `mcp<2`, own CI env) | **run end to end, tested** |
+| LangGraph | native node + conditional edges (`integrations/langgraph.py`), also over REST | **run end to end, tested** (scripted LLM) |
+| OpenAI Agents SDK | MCP stdio server on the agent | **run end to end, tested** (scripted LLM) |
+| AutoGen (AgentChat) | `McpWorkbench` over stdio (needs `mcp<2`, own CI env) | **run end to end, tested** (scripted LLM) |
 | CrewAI 1.15 | `crewai-tools` `MCPServerAdapter` over stdio; Agent/Task/Crew with the verifier as the agent's tool (`examples/agents/crewai_aml.py`) | **run end to end, tested** (scripted LLM): repair, accept, final answer; own CI job |
 | Claude Agent SDK 0.2.200 | MCP server in `ClaudeAgentOptions` (`examples/agents/claude_agent_sdk_aml.py`) | **run live** with a real model on the signed-in Claude Code CLI 2.1.185: its first argument was flawed, got `repair`, fixed it, got `accept` (6 turns, no API key). Opt-in test `NYAYA_LIVE_CLAUDE=1` |
 | Claude Code | plugin: MCP server, skills, `/verify` command (`integrations/claude-code`, marketplace at repo root) | **installed and run**: `plugin marketplace add ./` + `plugin install nyaya-verify@nyaya-verify` succeed; inventory 2 skills + 1 MCP server; `claude mcp list` shows `Connected`; an authenticated session loaded all 5 tools and called `list_domains` |
