@@ -1,0 +1,90 @@
+import re
+
+import pytest
+
+from fintwin import ecosystem, messages as M
+from fintwin.release import build, config_for
+
+CANON = dict(msg_ref="REF12345", uetr="3fa85f64-5717-4562-b3fc-2c963f66afa6", value_date="2026-03-21", currency="EUR", amount=12345.6, charges="SHAR",
+             debtor=dict(account="XX00SYNT000000000001", name="Borvel Trading Holdings Ltd International", street="12 Kamar Street", town="Berlin", country="DE", agent_bic="SYNBDEM0"),
+             creditor=dict(account="XX00SYNT000000000002", name="Shenmai Imports", street="9 Hai Road", town="Hong Kong", country="HK", agent_bic="SYNCHKH0"), remittance="/INV/77")
+
+
+def test_mt103_and_pacs008_roundtrip():
+    p = M.parse_mt103(M.build_mt103(CANON, "SYNBDEM0", "SYNCHKH0"))
+    for k in ("msg_ref", "uetr", "value_date", "currency", "amount", "charges", "remittance"):
+        assert p[k] == CANON[k], k
+    assert p["debtor"]["name"] == CANON["debtor"]["name"] and p["creditor"]["town"] == "Hong Kong"
+    q = M.parse_pacs008(M.build_pacs008(CANON, "SYNBDEM0", "SYNCHKH0", "MSG1", "2026-03-21T10:00:00"))
+    assert q["amount"] == CANON["amount"] and q["debtor"]["agent_bic"] == "SYNBDEM0" and q["charges"] == "SHAR"
+    assert M.validate_canonical(CANON) == []
+
+
+def test_mt103_charge_codes_and_line_width():
+    t = M.build_mt103(CANON, "SYNBDEM0", "SYNCHKH0")
+    assert ":71A:SHA" in t
+    assert all(len(ln) <= 35 for ln in t.split("\n") if re.match(r"^[123]/", ln))
+
+
+@pytest.fixture(scope="module")
+def w():
+    w = build(config_for("tiny", seed=7))
+    return w
+
+
+def test_bics_are_test_bics_and_valid(w):
+    assert w.eco_banks and all(M.BIC_RE.match(b["bic"]) and b["bic"][7] == "0" for b in w.eco_banks)
+
+
+def test_correspondents_exist_for_usd_and_eur(w):
+    ccys = {r["currency"] for r in w.eco_corr}
+    assert {"USD", "EUR"} <= ccys
+
+
+def test_ubo_threshold_and_chain_multiplication(w):
+    assert all(r["effective_pct"] > 25 for r in w.eco_ubo if r["basis"] == "ownership_gt_25pct")
+    # worked example from the KB: 60% x 50% = 30% through a holding
+    from collections import defaultdict
+    edges = [{"owner": "P1", "owned": "H1", "share": 0.6, "kind": "person"}, {"owner": "H1", "owned": "C1", "share": 0.5, "kind": "company"}]
+    owned_by = defaultdict(list)
+    for e in edges:
+        owned_by[e["owned"]].append(e)
+    acc = defaultdict(float)
+
+    def eff(ent, m):
+        for e in owned_by.get(ent, []):
+            if e["kind"] == "person":
+                acc[e["owner"]] += m * e["share"]
+            else:
+                eff(e["owner"], m * e["share"])
+    eff("C1", 1.0)
+    assert abs(acc["P1"] - 0.30) < 1e-9
+
+
+def test_ecosystem_checks_clean_and_layers_nonempty(w):
+    c = ecosystem.checks(w)
+    assert c["total_violations"] == 0
+    for k in ("kyc", "addresses", "rail_rows", "messages", "invoices"):
+        assert c["counts"][k] > 0, k
+    assert {r["rail"] for r in w.eco_rails} >= {"SWIFT_SERIAL", "SWIFT_COVER"}
+
+
+def test_every_swift_rail_has_uetr_and_messages(w):
+    sw = {r["txn_id"]: r for r in w.eco_rails if r["rail"].startswith("SWIFT")}
+    have = {m["txn_id"] for m in w.eco_messages}
+    assert sw and set(sw) <= have and all(M.UETR_RE.match(r["uetr"]) for r in sw.values())
+
+
+def test_imo_check_digit_and_invoice_arithmetic(w):
+    for d in w.eco_trade_docs:
+        n = d["vessel_imo"][3:]
+        assert sum(int(x) * k for x, k in zip(n[:6], range(7, 1, -1))) % 10 == int(n[6])
+    for i in w.eco_invoices:
+        assert abs(i["quantity_kg"] * i["unit_price_usd_per_kg"] - i["invoice_value_usd"]) <= 0.01 * i["invoice_value_usd"] + 1
+
+
+def test_kyc_has_no_label_leakage_and_rating_rule(w):
+    ratings = {r["risk_rating"] for r in w.eco_kyc}
+    assert ratings <= {"low", "medium", "high"}
+    assert all(r["risk_rating"] == "high" for r in w.eco_kyc if r["pep"])
+    assert not any("label" in r or "scheme" in " ".join(r) for r in w.eco_kyc)

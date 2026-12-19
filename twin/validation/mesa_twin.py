@@ -11,8 +11,7 @@ import random
 
 import mesa
 
-from fintwin.model import lognormal
-from fintwin.timing import event_days
+import numpy as np
 
 DEFAULT_PARAMS = dict(
     employment_share=None,       # None: use the employer assigned by build_world
@@ -39,6 +38,32 @@ def poisson(rng: random.Random, lam: float) -> int:
         k += 1
         p *= rng.random()
     return k - 1
+
+
+WEEKDAY_W = np.array([1.0, 1.0, 1.0, 1.0, 1.0, 0.45, 0.30])     # Mon..Sun; ODD section 3 (values, not code, are shared with fintwin)
+
+
+def lognormal(rng, median, sigma):
+    """Own sampler (numpy Generator), not fintwin.model.lognormal."""
+    return float(rng.lognormal(math.log(max(median, 1e-6)), sigma))
+
+
+def event_days(rng, per_month, days, cluster_mean=2.5, scale=0.8, epoch_dow=3):
+    """Own implementation of the ODD's bursty, weekday-weighted event process with numpy (vectorised); independent code from fintwin.timing."""
+    if per_month <= 0:
+        return []
+    lam = per_month * days / 30 / WEEKDAY_W.mean()
+    n_c = rng.poisson(lam / cluster_mean)
+    if n_c == 0:
+        return []
+    centres = rng.uniform(0, days, n_c)
+    sizes = 1 + rng.poisson(cluster_mean - 1, n_c)
+    t = np.repeat(centres, sizes)
+    off = rng.exponential(scale, t.size) * rng.choice([-1.0, 1.0], t.size) * (np.repeat(sizes, sizes) > 1)
+    t = t + off
+    t = t[(t >= 0) & (t < days)]
+    keep = rng.random(t.size) < WEEKDAY_W[(t.astype(int) + epoch_dow) % 7]
+    return sorted(t[keep].tolist())
 
 
 class PersonAgent(mesa.Agent):
@@ -69,15 +94,15 @@ class PersonAgent(mesa.Agent):
             m.pay(p.account, self.tenant_of.account, p.income * rng.uniform(P["rent_lo"], P["rent_hi"]), "ACH", business=True)
         for b, bd in zip(self.payees, self.billdays):
             if dom == bd:
-                m.pay(p.account, b.account, lognormal(rng, p.income * P["bill_frac"], P["bill_sigma"]), "ACH", business=True)
+                m.pay(p.account, b.account, lognormal(m.rng, p.income * P["bill_frac"], P["bill_sigma"]), "ACH", business=True)
         for t in self.sched.get(d, {}).get("p2p", ()):
             q = m.pid[rng.choice(p.contacts)]
-            m.pay(p.account, q.account, lognormal(rng, p.income * P["p2p_frac"], P["p2p_sigma"]),
+            m.pay(p.account, q.account, lognormal(m.rng, p.income * P["p2p_frac"], P["p2p_sigma"]),
                   "wire" if q.country != p.country else "ACH", at=t)
         for t in self.sched.get(d, {}).get("cash", ()):
-            m.pay(p.account, p.account, lognormal(rng, p.income * P["cash_frac"], P["cash_sigma"]), "cash_withdrawal", at=t)
+            m.pay(p.account, p.account, lognormal(m.rng, p.income * P["cash_frac"], P["cash_sigma"]), "cash_withdrawal", at=t)
         for t in self.sched.get(d, {}).get("informal", ()):
-            m.pay(p.account, p.account, lognormal(rng, p.income * P["informal_frac"], 0.5), "cash_deposit", at=t)
+            m.pay(p.account, p.account, lognormal(m.rng, p.income * P["informal_frac"], 0.5), "cash_deposit", at=t)
         if self.migrant_to and dom == self.remitday:
             m.pay(p.account, self.migrant_to.account, p.income * rng.uniform(P["remit_lo"], P["remit_hi"]), "wire", business=True)
 
@@ -100,12 +125,12 @@ class BusinessAgent(mesa.Agent):
         for t in self.sched.get(d, {}).get("supplier", ()):
             q = rng.choice(peers)
             if q.bid != b.bid:
-                x = lognormal(rng, b.revenue * P["biz_supplier_frac"], P["biz_sigma"])
+                x = lognormal(m.rng, b.revenue * P["biz_supplier_frac"], P["biz_sigma"])
                 m.pay(b.account, q.account, x, "wire" if x > 5000 and rng.random() < 0.6 else "ACH", at=t)
         for t in self.sched.get(d, {}).get("trade", ()):
             pc = m.trade_countries[rng.choices(range(len(m.trade_w)), m.trade_w)[0]]
             q = rng.choice(m.world._biz_by_c[pc])
-            m.pay(b.account, q.account, lognormal(rng, b.revenue * P["biz_supplier_frac"], P["biz_sigma"]), "wire", at=t)
+            m.pay(b.account, q.account, lognormal(m.rng, b.revenue * P["biz_supplier_frac"], P["biz_sigma"]), "wire", at=t)
 
 
 class TwinModel(mesa.Model):
@@ -147,11 +172,11 @@ class TwinModel(mesa.Model):
             kinds = [("p2p", P["p2p_per_month"] if p.contacts else 0), ("cash", P["cash_base"] + P["cash_exclusion"] * (1 - fi)),
                      ("informal", P["informal_per_month"] if a.informal else 0)]
             for k, rate in kinds:
-                for t in event_days(rng, rate, horizon):
+                for t in event_days(self.rng, rate, horizon):
                     a.sched.setdefault(int(t), {}).setdefault(k, []).append(t)
         for a in self.firms:
             for k, rate in (("supplier", P["biz_supplier_per_month"]), ("trade", P["biz_trade_per_month"] if a.b.sector == "import_export" else 0)):
-                for t in event_days(rng, rate, horizon):
+                for t in event_days(self.rng, rate, horizon):
                     a.sched.setdefault(int(t), {}).setdefault(k, []).append(t)
         self.datacollector = mesa.DataCollector(model_reporters={"txns_today": lambda m: m._today})
 
