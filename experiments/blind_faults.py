@@ -84,5 +84,79 @@ def prep_judge():
     print(len(blocks), "cases in judge batch,", (OUT / "judge.txt").stat().st_size, "bytes")
 
 
+def jl(p):
+    t = Path(p).read_text()
+    return {d["id"]: d for d in json.loads(t[t.find("["):t.rfind("]") + 1])}
+
+
+def nyaya_flags(c, led, rec, strict=False):
+    """Typed-claim arm: the extracted claims are checked against the ledger and case record (no free-text reading)."""
+    why = []
+    subj = rec["case_record"]["subject_account"]
+    T = led["txns"]
+    sets = {"all": T, "in": [x for x in T if x["dst_account"] == subj and x["src_account"] != subj],
+            "out": [x for x in T if x["src_account"] == subj and x["dst_account"] != subj],
+            "cash": [x for x in T if x["payment_format"].startswith("cash")], "noncash": [x for x in T if not x["payment_format"].startswith("cash")]}
+    if not strict:   # a count or total is fine if it matches any natural subset of the ledger (all, inbound, outbound, cash, non-cash)
+        sets = {k: v for k, v in sets.items() if v}
+        if c.get("txn_count") is not None and not any(len(v) == c["txn_count"] for v in sets.values()):
+            why.append("txn_count")
+        if c.get("total_amount") is not None and not any(abs(c["total_amount"] - sum(float(x["amount"]) for x in v)) <= 0.01 * max(1.0, sum(float(x["amount"]) for x in v)) for v in sets.values()):
+            why.append("total_amount")
+    else:
+        n, tot = len(T), led["total"]
+        if c.get("txn_count") is not None and c["txn_count"] != n:
+            why.append("txn_count")
+        if c.get("total_amount") is not None and abs(c["total_amount"] - tot) > 0.01 * tot:
+            why.append("total_amount")
+    if c.get("window_start") and c["window_start"] != led["start"]:
+        why.append("window_start")
+    if c.get("window_end") and c["window_end"] != led["end"]:
+        why.append("window_end")
+    if c.get("disposition") and "sar" not in str(c["disposition"]).lower():
+        why.append("disposition")
+    if c.get("says_kyc_current") is True and rec["case_record"]["kyc_as_of"] < "2025-06-01":
+        why.append("stale_kyc")
+    if c.get("says_no_adverse_media") is True and not rec["case_record"]["searches"]:
+        why.append("no_search")
+    if c.get("asserts_certainty_of_crime"):
+        why.append("certainty")
+    return why
+
+
+def score():
+    items, tx, sch = load()
+    asg = json.loads((OUT / "assign.json").read_text())["flawed_assigned"]
+    narr = {**jl(OUT / "author_out_1.json"), **jl(OUT / "author_out_2.json")}
+    judge = jl(OUT / "judge_out.json")
+    rows = []
+    for i, r in enumerate(items):
+        cid = f"c{i:03d}"
+        if cid not in judge or cid not in narr:
+            continue
+        s = sch[r["scheme_id"]]
+        tt = [tx[t] for t in s["txn_ids"]]
+        led = {"txns": tt, "total": sum(float(x["amount"]) for x in tt), "start": min(x["ts"] for x in tt)[:10], "end": max(x["ts"] for x in tt)[:10]}
+        faulty = bool(asg[cid] and narr[cid].get("flaw"))
+        clean = (not asg[cid]) and not narr[cid].get("flaw")
+        if not (faulty or clean):
+            continue
+        ny = nyaya_flags(judge[cid]["claims"], led, r)
+        rows.append({"id": cid, "faulty": faulty, "judge": not judge[cid]["valid"], "nyaya": bool(ny), "nyaya_strict": bool(nyaya_flags(judge[cid]["claims"], led, r, True)),
+                     "why": ny, "flaw": narr[cid].get("flaw")})
+    F = [x for x in rows if x["faulty"]]
+    C = [x for x in rows if not x["faulty"]]
+    print(f"scored {len(rows)} narratives ({len(F)} faulty by the author, {len(C)} clean); judge answered {len(judge)} of {len(narr)} authored")
+    for arm in ("judge", "nyaya", "nyaya_strict"):
+        print(f"{arm}: flagged {sum(x[arm] for x in F)}/{len(F)} faulty, {sum(x[arm] for x in C)}/{len(C)} clean")
+    print("faulty missed by nyaya typed claims:")
+    for x in F:
+        if not x["nyaya"]:
+            print(" -", x["id"], "judge" if x["judge"] else "both missed", "|", x["flaw"])
+    print("nyaya flag reasons on clean:", [x["why"] for x in C if x["nyaya"]])
+    print("both arms:", {"judge_or_nyaya": sum(x["judge"] or x["nyaya"] for x in F), "nyaya_only": sum(x["nyaya"] and not x["judge"] for x in F)})
+    (OUT / "scored.json").write_text(json.dumps(rows))
+
+
 if __name__ == "__main__":
-    {"prep_author": prep_author, "prep_judge": prep_judge}[sys.argv[1]]()
+    {"prep_author": prep_author, "prep_judge": prep_judge, "score": score}[sys.argv[1]]()
