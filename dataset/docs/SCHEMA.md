@@ -27,3 +27,6 @@ Case-record-level: stale_kyc, wrong_scope, missing_search.
 
 ## Independent oracle
 `finsynth.oracle` (AML) and `finsynth.screening.oracle` recompute each checkable claim from the raw tables and share no code with `nyaya_verify`. `quality_report.json` records oracle-vs-label disagreements (must be 0).
+
+## Evasion variants (opt-in, `--variants`, release `v0.3-variants-small`)
+`aml/schemes.jsonl` rows for `cycle` and `rapid_pass_through` gain `variant` (`base` | `split_hops` | `long_dwell`) and `evasion` (`low` | `medium` | `high`); same labels as the ABM twin. `split_hops`: each ring hop is split into two halves through two fresh intermediaries (medium: half the hops, high: all). `long_dwell`: pass-through forwards after 10 days (medium) or 30 days (high) instead of hours. Default releases are byte-identical to before. The rule baseline in `quality_report.json` adds `recall_by_variant`: on the checked-in release, simple rules reach 0.8 on base cycles but 0.11 on high-evasion split hops, and 1.0 on base pass-through but 0.0 on long dwell.

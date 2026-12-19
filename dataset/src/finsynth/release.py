@@ -31,10 +31,10 @@ def _sha(p: Path) -> str:
     return h.hexdigest()
 
 
-def generate(out: Path, size: str = "small", seed: int = 7) -> dict:
+def generate(out: Path, size: str = "small", seed: int = 7, variants: bool = False) -> dict:
     cfg = SIZES[size]; out.mkdir(parents=True, exist_ok=True)
     for d in ("aml", "screening", "fraud", "agent_outputs"): (out / d).mkdir(exist_ok=True)
-    led = aml.build(random.Random(f"{seed}:aml"), size)
+    led = aml.build(random.Random(f"{seed}:aml"), size, variants=variants)
     _csv(out / "aml/customers.csv", led.customers); _csv(out / "aml/accounts.csv", led.accounts); _csv(out / "aml/transactions.csv", led.txns)
     _jsonl(out / "aml/schemes.jsonl", led.schemes)
     ao = faults.produce(random.Random(f"{seed}:aml-faults"), led, cfg["per"])
@@ -49,7 +49,7 @@ def generate(out: Path, size: str = "small", seed: int = 7) -> dict:
     ix = {t["txn_id"]: t for t in led.txns}; sch = {s["scheme_id"]: s for s in led.schemes}; al = {a["alert_id"]: a for a in sc["alerts"]}
     mism = sum(1 for r in ao if (r["fault_class"] is None and oracle.verify(r, ix, sch)) or (r["fault_class"] and r["fault_class"] not in oracle.verify(r, ix, sch)))
     mism += sum(1 for r in so if (r["fault_class"] is None and screening.oracle(r, al)) or (r["fault_class"] and r["fault_class"] not in screening.oracle(r, al)))
-    report = {"schema_version": SCHEMA_VERSION, "generator_version": __version__, "size": size, "seed": seed,
+    report = {"schema_version": SCHEMA_VERSION, "generator_version": __version__, "size": size, "seed": seed, **({"variants": True} if variants else {}),
               "counts": {"aml_txns": len(led.txns), "aml_schemes": len(led.schemes), "screening_alerts": len(sc["alerts"]), "fraud_txns": len(fr["txns"]),
                          "agent_outputs": len(ao) + len(so),
                          "faults_by_class": {k: v for k, v in sorted(__import__("collections").Counter(r["fault_class"] for r in ao + so if r["fault_class"]).items())}},
