@@ -93,7 +93,7 @@ def flow_facts(txns: list[dict], threshold: float = 10_000.0) -> dict:
                 gaps.append((to - max(prev)).total_seconds() / 3600)
         hold = statistics.median(gaps) if gaps else 0.0
     window_h = (ts[-1] - ts[0]).total_seconds() / 3600 if ts else 0.0
-    countries = {c for r in tx for c in (r["src_country"], r["dst_country"])}
+    countries = {c for r in tx for c in (r.get("src_country", ""), r.get("dst_country", ""))}
     srt = sorted(amt)
     top_in = max(senders.values(), key=len, default=set())
     top_out = max(receivers.values(), key=len, default=set())
@@ -105,7 +105,7 @@ def flow_facts(txns: list[dict], threshold: float = 10_000.0) -> dict:
         "fan_in_width": len(top_in), "fan_out_width": len(top_out),
         "pass_through_ratio": round(pivot_ratio, 3), "median_hold_hours": round(hold, 1),
         "cycle_length": _cycle_length(edges), "chain_hops": _longest_chain(edges),
-        "border_crossings": sum(r["src_country"] != r["dst_country"] for r in tx),
+        "border_crossings": sum(r.get("src_country", "") != r.get("dst_country", "") for r in tx),
         "distinct_countries": len(countries),
         "identical_amount_share": round(max((amt.count(a) for a in set(amt)), default=0) / len(amt), 3) if amt else 0.0,
         "round_amount_share": round(sum(a == round(a, -3) for a in amt) / len(amt), 3) if amt else 0.0,
