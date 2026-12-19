@@ -50,7 +50,7 @@ def test_mesa_model_is_deterministic():
 
 
 def test_adaptive_crime_shifts_strategy_and_beats_control():
-    from validation import adaptive
+    import adaptive
     res = adaptive.main(seeds=6, out="/tmp/adaptive-test.json")
     a, c = res["summary"]["adaptive"], res["summary"]["control"]
     assert a["overall_detect"] < c["overall_detect"]
