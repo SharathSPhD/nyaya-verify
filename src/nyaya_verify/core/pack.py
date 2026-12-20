@@ -63,7 +63,7 @@ class DomainPack(BaseModel):
     regtech_evidence: RegtechPolicy | None = None
     # Typed claims (Argument.claims). require: an argument without claims is `unproven` (escalate), so omitting
     # them cannot skip the check. severity: narrative-derived findings default to warning because the claim
-    # checker still false-alarms on clean fresh narratives (~52%, results/blind-faults-v0.2.md); set "fault" to enforce.
+    # checker still false-alarms on clean fresh narratives (~52% on synthetic fresh narratives); set "fault" to enforce.
     require_claims: bool = False
     claim_severity: Literal["warning", "fault"] = "warning"
 

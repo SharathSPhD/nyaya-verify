@@ -46,7 +46,7 @@ def test_ticket_is_bound_to_case_and_decision_and_signature():
     with pytest.raises(ActionRefused, match="covers"):
         g.authorize(t, "other-case", gold.nigamana.decision, consume=False)
     with pytest.raises(ActionRefused, match="invalid"):
-        g.authorize(t[:-2] + "00", case.id, gold.nigamana.decision)
+        g.authorize(t[:-1] + ("0" if t[-1] != "0" else "1"), case.id, gold.nigamana.decision)  # always differs from t
     with pytest.raises(ActionRefused, match="invalid"):
         ActionGate(secret="other").authorize(t, case.id, gold.nigamana.decision)
 

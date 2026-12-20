@@ -295,7 +295,7 @@ def flipped_decision(case, arg, pack, rng):
 
 @operator("self_contradiction", "viruddha", "subtle")
 def self_contradiction(case, arg, pack, rng):
-    """Reasons and rule support X; thesis and decision assert not-X (the 17/24 qwen pattern)."""
+    """Reasons and rule support X; thesis and decision assert not-X."""
     case, arg = _copy(case, arg)
     p = arg.pratijna
     p.value = pack.opposite(p.predicate, p.value)
