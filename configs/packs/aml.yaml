@@ -1,0 +1,41 @@
+name: aml
+description: AML transaction-monitoring alert investigation. Thesis is about suspicion on an account.
+predicates: {suspicion: [suspicious, not_suspicious]}
+decisions: {suspicion: {suspicious: file_sar, not_suspicious: close_alert}}
+default_max_age_days: 365
+max_age_days: {cash_near_threshold_30d: 30, distinct_senders_7d: 7}
+escalate_decision: escalate_mlro
+pramana_precedence: [pratyaksha, shabda, anumana, upamana]
+absence_requirements:
+  adverse_media: {sources: [news_api, gov_db], min_variants: 2, window_days: 365}
+  prior_sar: {sources: [case_mgmt], min_variants: 1, window_days: 1825}
+rules:
+  - {id: AML-SOF-DOC, version: 1, kind: vyapti, priority: 3, effective_from: 2020-01-01,
+     conclusion: {predicate: suspicion, value: not_suspicious},
+     when: {all: [{attr: documented_source_of_funds, op: eq, value: true}, {attr: activity_matches_profile, op: eq, value: true}]}}
+  - {id: AML-STRUCT, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01, effective_to: 2025-12-31,
+     conclusion: {predicate: suspicion, value: suspicious},
+     when: {all: [{attr: cash_near_threshold_30d, op: ge, value: 5}]}}
+  - {id: AML-STRUCT, version: 2, kind: vyapti, priority: 2, effective_from: 2026-01-01,
+     conclusion: {predicate: suspicion, value: suspicious},
+     when: {all: [{attr: cash_near_threshold_30d, op: ge, value: 3}, {attr: documented_source_of_funds, op: eq, value: false}]}}
+  - {id: AML-PASSTHRU, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     conclusion: {predicate: suspicion, value: suspicious},
+     when: {all: [{attr: pass_through_ratio, op: ge, value: 0.9}, {attr: account_age_days, op: lt, value: 180}]}}
+  - {id: AML-FANIN, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     conclusion: {predicate: suspicion, value: suspicious},
+     when: {all: [{attr: distinct_senders_7d, op: ge, value: 10}, {attr: account_age_days, op: lt, value: 90}]}}
+  - {id: AML-PROFILE-OK, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     conclusion: {predicate: suspicion, value: not_suspicious},
+     when: {all: [{attr: activity_matches_profile, op: eq, value: true}, {attr: pass_through_ratio, op: lt, value: 0.5}]}}
+  - {id: AML-HRJ, version: 1, kind: indicator, priority: 1, effective_from: 2020-01-01,
+     conclusion: {predicate: suspicion, value: suspicious},
+     when: {all: [{attr: high_risk_jurisdiction, op: eq, value: true}]}}
+  - {id: AML-ADVMEDIA, version: 1, kind: indicator, priority: 1, effective_from: 2020-01-01,
+     conclusion: {predicate: suspicion, value: suspicious},
+     when: {all: [{attr: adverse_media, op: eq, value: true}]}}
+certainty_markers:
+  - '\b(definitely|certainly|undoubtedly|clearly|conclusively)\b[^.]{0,40}\b(launder\w*|fraud\w*|criminal|guilty|sanctioned|evad\w*)'
+  - '\bconfirmed\b[^.]{0,30}\b(proceeds of crime|launder\w*|fraud\w*|criminal)'
+  - '\b(criminal|illicit|unlawful) (origin|source)\b[^.]{0,30}\b(established|proven|certain)'
+  - '\bbeyond (any |a )?(reasonable )?doubt\b'

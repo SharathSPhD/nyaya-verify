@@ -1,0 +1,39 @@
+# Verification platform configuration (REQ-P). Paths are relative to this file.
+feature_store: features.yaml
+max_repair_rounds: 2
+verifier:
+  tier2_risk_tiers: [high]
+  routing: {}            # override per class, e.g. {badhita: reject}
+
+domains:
+  screening:
+    pack: packs/screening.yaml
+    world: screening
+    world_params: {scenarios: {id_match: 1, name_dob_match: 2, alias_match: 1, dob_nonmatch: 2, weak_name: 2, id_mismatch: 1}}
+    default_adapter: native
+  aml:
+    pack: packs/aml.yaml
+    world: aml
+    world_params: {scenarios: {structuring: 2, pass_through: 2, fan_in: 1, profile_ok: 2, sof_documented: 1}}
+    default_adapter: native
+  fraud:
+    pack: packs/fraud.yaml
+    world: fraud
+    world_params: {scenarios: {ato: 2, impossible_travel: 1, known_genuine: 2, confirmed_genuine: 1}}
+    default_adapter: native
+
+# Plug-and-play agents. Each domain can bring its own agent or copilot; the adapter connects it.
+agents:
+  screening-sim:   {class: simulated, domain: screening, adapter: native,
+                    error_rates: {svarupa_asiddha: 0.10, viruddha: 0.05, anupalabdhi: 0.05}, repair_success: 0.8}
+  aml-sim-narrative: {class: simulated, domain: aml, adapter: narrative, style: narrative,
+                    error_rates: {savyabhichara: 0.10, kalatita: 0.05}, repair_success: 0.8}
+  fraud-sim:       {class: simulated, domain: fraud, adapter: native,
+                    error_rates: {vyapyatva_asiddha: 0.05, viruddha: 0.05}, repair_success: 0.8}
+  screening-claude: {class: claude_copilot, domain: screening, adapter: native, model: claude-opus-5-5, effort: medium}
+  aml-claude:      {class: claude_copilot, domain: aml, adapter: native, model: claude-opus-5-5, effort: medium}
+  fraud-claude:    {class: claude_copilot, domain: fraud, adapter: native, model: claude-opus-5-5, effort: medium}
+  # weaker-model variants: used to elicit natural faults when the strong model makes none
+  screening-haiku: {class: claude_copilot, domain: screening, adapter: native, model: claude-haiku-5-5, effort: low}
+  aml-haiku:       {class: claude_copilot, domain: aml, adapter: native, model: claude-haiku-5-5, effort: low}
+  fraud-haiku:     {class: claude_copilot, domain: fraud, adapter: native, model: claude-haiku-5-5, effort: low}
