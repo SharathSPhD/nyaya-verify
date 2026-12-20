@@ -174,6 +174,11 @@ def event_flag(s, c, p, t):
     return bool(s.get("event", {}).get(p["attr"], False))
 
 
+@transform("event_value")
+def event_value(s, c, p, t):
+    return float(s.get("event", {}).get(p["attr"], 0) or 0)
+
+
 @transform("new_device")
 def new_device(s, c, p, t):
     return s["event"]["device_id"] not in set(s.get("known_devices", []))

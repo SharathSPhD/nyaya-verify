@@ -9,7 +9,7 @@ rules (`vyapti` = decisive, `indicator` = red flag, never decisive). Start from 
 `nyaya pack compile policy.txt --name kyb --out packs/kyb.yaml` sends the policy to `claude -p`
 (your subscription; override with `--llm-cmd`; `--dry-run` prints the prompt), then lints the result.
 The LLM is used once, at authoring time. The frozen YAML is reviewed like code and the verifier never
-calls a model. Real-policy fidelity was measured in `results/pivot-round-report.md`.
+calls a model. Real-policy fidelity was measured in (private research report, not part of this repository).
 
 ## Lint (blocks CI)
 

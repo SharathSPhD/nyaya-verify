@@ -35,24 +35,10 @@ TOOLS = [
          "claims": {**_OBJ, "description": ("optional typed claims for your narrative (quantities, accounts, "
                                             "direction, screenings, KYC date), checked against case.meta.ledger; "
                                             "merged into argument.claims")},
+         "action_params": {**_OBJ, "description": ("when the server is gated: the exact parameters of the action you "
+                                                    "will take as {args: [...], kwargs: {...}} (payee, amount, content hash). The ticket binds them, "
+                                                    "and the guarded action refuses different ones")},
          "adapter": {"type": "string", "description": "optional; default 'json'"}}}},
-    {"name": "regtech_screen",
-     "description": ("Sanctions/PEP name screening (fuzzy, phonetic, transliteration-aware). Returns hits with "
-                     "component scores, a disposition and Evidence documents to attach to your case BEFORE "
-                     "calling verify_decision."),
-     "inputSchema": {"type": "object", "required": ["name"], "properties": {
-         "name": {"type": "string"}, "dob": {"type": "string"}, "country": {"type": "string"},
-         "watchlist": {"type": "array", "description": "optional inline entries; default is the server's list"}}}},
-    {"name": "regtech_aml",
-     "description": ("AML transaction monitoring for one account: structuring, pass-through, fan-in/out, "
-                     "velocity, round-trips, layering chains, plus ML score. Returns alerts with txn ids and Evidence."),
-     "inputSchema": {"type": "object", "required": ["account", "transactions"], "properties": {
-         "account": {"type": "string"}, "monthly_income": {"type": "number"},
-         "transactions": {"type": "array", "description": "{id,ts,src,dst,amount,fmt}"}}}},
-    {"name": "regtech_fraud",
-     "description": "Fraud rules (velocity, amount, device, geo) plus ML score for one event given history.",
-     "inputSchema": {"type": "object", "required": ["event"], "properties": {
-         "event": {**_OBJ}, "history": {"type": "array"}, "avg_ticket": {"type": "number"}}}},
     {"name": "list_domains", "description": "Domains this verifier can check.",
      "inputSchema": {**_OBJ, "properties": {}}},
     {"name": "list_rules",
@@ -70,10 +56,8 @@ TOOLS = [
 
 
 def _tools() -> list[dict]:
-    """Tool list for this install: the regtech_* tools exist only when the regtech package is installed."""
-    import importlib.util
-    has = importlib.util.find_spec("nyaya_verify.regtech") is not None
-    return [t for t in TOOLS if has or not t["name"].startswith("regtech_")]
+    """Tool list for this install."""
+    return list(TOOLS)
 
 
 class McpServer:
@@ -99,16 +83,15 @@ class McpServer:
             if self.gate is not None:
                 from .core.model import Case
                 c = case if isinstance(case, Case) else Case.model_validate(case)
-                d["ticket"] = self.gate.issue(v, c)
+                ap = a.get("action_params")
+                d["ticket"] = self.gate.issue(v, c, params=({"args": ap.get("args", []), "kwargs": ap.get("kwargs", {})}
+                                                           if isinstance(ap, dict) else None))
             d["next_step"] = {"accept": "proceed with the decision",
                               "repair": "fix the faults in `feedback` and call verify_decision again",
                               "escalate": "do not act; hand the case to a human reviewer",
                               "reject": "do not act; the argument is unsound, escalate to a human"
                               }[v.verdict]
             return d
-        if name.startswith("regtech_"):
-            from .regtech.api import run
-            return run(name[len("regtech_"):], a)
         if name == "list_domains":
             return {"domains": self.n.domains()}
         if name == "list_rules":

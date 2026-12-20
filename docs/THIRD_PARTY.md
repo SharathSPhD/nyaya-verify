@@ -7,6 +7,8 @@ Not legal advice. Licences were read from package metadata on 2026-12-20, not fr
 | pydantic, pyyaml | required | MIT |
 | anthropic | extra `llm` | Apache-2.0 |
 | langgraph, openai-agents, claude-agent-sdk | extra `agents` | MIT |
+| numpy, scikit-learn, mapie | extra `fusion` | BSD-3-Clause |
+| z3-solver | extra `fusion` | MIT |
 | mcp, autogen-agentchat / autogen-ext, hermes-agent | CI integration environments | MIT |
 | crewai, crewai-tools | CI integration environment | MIT per its repository (PyPI metadata is empty; verify before bundling) |
 | pytest, ruff, build, hatchling | development | MIT |

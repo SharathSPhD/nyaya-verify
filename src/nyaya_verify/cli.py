@@ -271,27 +271,10 @@ def cmd_features(a):
     print(json.dumps(Platform.from_config(a.platform).feature_reuse(), indent=2))
 
 
-def cmd_regtech(a):
-    import json as _j
-
-    from .regtech.train import train_all
-    release = a.release
-    if a.twin_url:                      # pull a release from a running ABM twin (fintwin serve)
-        from .connectors.fintwin import fetch_release
-        release = str(fetch_release(a.twin_url, a.twin_run))
-    kinds = {k: a.kind for k in ("screening", "aml", "fraud", "aml_case")} if a.kind else None
-    rep = train_all(release, a.out, kinds=kinds, seed=a.seed, heldout=a.heldout)
-    print(_j.dumps(rep, indent=1))
-
-
-def cmd_live(a):
-    """Live compliance arena (needs mesa and fintwin: pip install -e twin mesa)."""
-    from .live.run import main as live_main
-    live_main(a.rest)
 
 
 def _has(module: str) -> bool:
-    """True when an optional module (private/extra packages such as regtech or live) is installed."""
+    """True when an optional module is installed."""
     import importlib.util
     return importlib.util.find_spec(f"nyaya_verify.{module}") is not None
 
@@ -299,9 +282,6 @@ def _has(module: str) -> bool:
 def main(argv=None):
     p = argparse.ArgumentParser(prog="nyaya", description=__doc__)
     sub = p.add_subparsers(required=True)
-    if _has("live"):
-        lv = sub.add_parser("live", help="live compliance arena: banks in the ABM twin run rules, ML, AI agents and the verifier"); lv.set_defaults(fn=cmd_live)
-        lv.add_argument("rest", nargs=argparse.REMAINDER)
     g = sub.add_parser("generate"); g.set_defaults(fn=cmd_generate)
     g.add_argument("--config", default="configs/experiment.yaml"); g.add_argument("--out", required=True)
     g.add_argument("--n", type=int); g.add_argument("--decoys", type=int)
@@ -350,11 +330,6 @@ def main(argv=None):
     r.add_argument("--config", default="configs/experiment.yaml"); r.add_argument("--agent", required=True)
     r.add_argument("--n", type=int, default=20); r.add_argument("--seed", type=int, default=1)
     r.add_argument("--out", default="runs/agents")
-    if _has("regtech"):
-        rg = sub.add_parser("regtech", help="train/evaluate the RegTech ML tiers on a finsynth release")
-        rg.set_defaults(fn=cmd_regtech); rg.add_argument("--release"); rg.add_argument("--out"); rg.add_argument("--seed", type=int, default=0)
-        rg.add_argument("--twin-url"); rg.add_argument("--twin-run"); rg.add_argument("--heldout")
-        rg.add_argument("--kind", choices=["gbt", "lightgbm", "logistic"], help="model kind for every module")
     f = sub.add_parser("features"); f.set_defaults(fn=cmd_features)
     f.add_argument("--platform", default="configs/platform.yaml")
     a = p.parse_args(argv)

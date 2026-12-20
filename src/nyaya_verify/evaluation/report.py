@@ -14,7 +14,7 @@ def render(m: dict, objs: list[dict], piv: list[dict], comp: dict, abl: dict | N
          "against the same specification. Pass rates here are *regression* evidence (the verifier "
          "still detects what it was built to detect, with no false alarms on gold arguments by "
          "construction). They are not an estimate of detection on unseen faults. See the adversarial "
-         "suite (`tests/test_adversarial.py`) and the live arms (`results/llm/`) for validation "
+         "suite (`tests/test_adversarial.py`) and the live arms ((private research report, not part of this repository)) for validation "
          "evidence, and the cluster table below for the effective sample size.", ""]
     L += [f"Dataset sha256 `{manifest.get('sha256', '')[:16]}`, seed {manifest.get('seed')}, "
           f"{m['n_faults']} faulty items, {m['n_clean']} clean items (controls + decoys).", ""]

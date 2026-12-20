@@ -34,7 +34,7 @@ SECRETS = [re.compile(p) for p in (
 )]
 # Licences that must not enter the dependency tree unless listed with a reason in docs/THIRD_PARTY.md.
 BAD_LICENCE = re.compile(r"\b(AGPL|GPL|SSPL|CC[- ]BY[- ]NC|Non-?Commercial|BUSL|Commons Clause)", re.I)
-LICENCE_EXCEPTIONS = {"pygambit": "GPL-2.0+, optional `gt` extra, imported lazily, never vendored or linked into the wheel"}
+LICENCE_EXCEPTIONS: dict[str, str] = {}  # package -> reason; keep empty unless docs/THIRD_PARTY.md records one
 
 
 def tracked() -> list[Path]:

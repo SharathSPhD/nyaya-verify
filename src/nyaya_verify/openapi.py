@@ -54,14 +54,6 @@ def openapi_spec(nyaya) -> dict:
         "/v1/openapi.json": {"get": {"summary": "This document", "security": [],
                                      "responses": ok({"type": "object"})}},
         "/v1/domains": {"get": {"summary": "Registered domains", "responses": ok({"type": "object"})}},
-        "/v1/regtech/{op}": {"post": {"summary": "RegTech software+ML tiers (screen|aml|fraud) returning "
-                                                 "outputs and Evidence documents",
-                                      "parameters": [{"name": "op", "in": "path", "required": True,
-                                                      "schema": {"type": "string",
-                                                                 "enum": ["screen", "aml", "fraud"]}}],
-                                      "requestBody": {"required": True, "content": {"application/json": {
-                                          "schema": {"type": "object"}}}},
-                                      "responses": ok({"type": "object"})}},
         "/v1/plugins": {"get": {"summary": "Loaded plugins and plugin API version",
                                 "responses": ok({"type": "object"})}},
         "/v1/schema/{name}": {"get": {"summary": "JSON Schema for case|argument|pack|trace",

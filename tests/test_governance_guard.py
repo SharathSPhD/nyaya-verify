@@ -1,8 +1,9 @@
 import importlib.util
 import os
+import tempfile
 from pathlib import Path
 
-PAT = Path(__file__).parent / "_pat.txt"
+PAT = Path(tempfile.mkdtemp()) / "pat.txt"
 PAT.write_text("header:^Restricted,Header\nrow:(^|,)restricted-src(,|$)\n")
 os.environ["GOVERNANCE_RESTRICTED"] = str(PAT)
 
@@ -33,4 +34,4 @@ def test_header_pattern_is_caught(tmp_path):
 
 
 def test_clean_synthetic_ledger_passes(tmp_path):
-    assert not _scan(tmp_path, "ok.csv", HEADER + "T1,2022-01-01,ACC-1,ACC-2,10,GBP,ach,finsynth\n")
+    assert not _scan(tmp_path, "ok.csv", HEADER + "T1,2022-01-01,ACC-1,ACC-2,10,GBP,ach,generated\n")
