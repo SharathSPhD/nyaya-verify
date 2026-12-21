@@ -48,7 +48,8 @@ def test_smt_agrees_with_plain_python_on_random_ledgers():
         tx = [{"txn_id": f"T{i}", "ts": (t0 + timedelta(hours=rng.randint(0, 400))).isoformat(), "src_account": rng.choice("ABS"),
                "dst_account": rng.choice("ABS"), "amount": f"{rng.uniform(5, 500):.2f}"} for i in range(rng.randint(2, 9))]
         claim = smt.TemporalClaims(each_between=[(rng.uniform(5, 100), rng.uniform(300, 500))], within_hours=[rng.uniform(50, 400)],
-                                   gap_days=[(0.5, rng.uniform(1, 8))], forward_after_receive=True)
+                                   gap_days=[(0.5, rng.uniform(1, 8))], forward_after_receive=True,
+                                   forward_lag_hours=[rng.uniform(5, 60)])
         assert smt.discharge(claim, tx, "S") == smt.discharge_python(claim, tx, "S")
 
 
@@ -118,3 +119,34 @@ def test_fusion_verifier_accepts_gold_rejects_wrong_decision_and_grounds_narrati
 def test_cells_ignore_abstaining_arms(source):
     assert C.cells({"typed": C.Vote(None, source), "judge": C.Vote(True)})["judge"] == 1
     assert sum(C.cells({"typed": C.Vote(None, source)}).values()) == 0
+
+
+def test_hop_percentages_and_further_accounts():
+    """Per-hop quantities ("each hop retaining ~99%", "shedding 1-2% per hop") and "N further accounts" are checked against
+    hop ratios and chain depth beyond the subject's direct beneficiary, not only the subject's totals."""
+    from nyaya_verify.narrative.claims import Ledger
+    amts = [1000.0, 990.0, 980.1, 970.3]
+    accts = ["A", "S", "B", "C", "D"]
+    tx = [{"ts": f"2026-01-0{i + 1}", "src_account": accts[i], "dst_account": accts[i + 1], "amount": a, "payment_format": "wire"}
+          for i, a in enumerate(amts)]
+    led = Ledger(txns=tx, subject="S", kyc_as_of="2026-01-01", searches=[])
+    assert any(abs(v - 99.0) < 0.1 for v in led.values("retained_pct", "per_hop"))
+    assert any(abs(v - 1.0) < 0.1 for v in led.values("loss", "per_hop"))
+    assert 2.0 in led.values("n_intermediaries", "further")
+    # the strict check is untouched without the explicit scope
+    assert not any(abs(v - 99.0) < 0.1 for v in led.values("retained_pct", "unspecified"))
+    assert 2.0 not in led.values("n_intermediaries", "unspecified")
+    assert not any(abs(v - 50.0) < 1 for v in led.values("retained_pct", "per_hop"))
+
+
+def test_forward_lag_is_per_hop_not_whole_span():
+    """"Forwarded within a day" is a per-forward lag: six pairs spread over three weeks satisfy it, while the whole-span claim is refuted."""
+    t0 = datetime(2026, 1, 1, tzinfo=UTC)
+    tx = []
+    for k in range(6):
+        d = t0 + timedelta(days=4 * k)
+        tx.append({"txn_id": f"I{k}", "ts": d.isoformat(), "src_account": "A", "dst_account": "S", "amount": "100"})
+        tx.append({"txn_id": f"O{k}", "ts": (d + timedelta(hours=20)).isoformat(), "src_account": "S", "dst_account": "Z", "amount": "93"})
+    assert smt.discharge(smt.TemporalClaims(forward_lag_hours=[24]), tx, "S") == []
+    assert smt.discharge(smt.TemporalClaims(within_hours=[24]), tx, "S")
+    assert smt.discharge(smt.TemporalClaims(forward_lag_hours=[12]), tx, "S")

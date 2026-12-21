@@ -21,7 +21,7 @@ ATTRS = {"pep", "sanctioned", "shell", "offshore", "new_account", "associate", "
 class Quantity:
     quantity: str            # count | sum | net | loss | forwarded_pct | retained_pct | n_accounts | n_intermediaries | max | avg
     value: float
-    scope: str = "unspecified"   # in | out | all | cash | noncash | unspecified
+    scope: str = "unspecified"   # in | out | all | cash | noncash | per_hop ("each hop retaining 99%") | further ("through 4 further accounts") | unspecified
     approx: bool = False
     bound: str | None = None      # "upper" ("under 10,000", "each below"), "lower" ("over 5,000") or None for an exact quote
     unit: str = "currency"        # "currency" | "percent" | "count"
@@ -58,6 +58,32 @@ class Ledger:
     def _per_account(self, quantity: str) -> list[float]:
         return _per_account_values(self.txns, quantity)
 
+    def _hop_pcts(self, quantity: str) -> list[float]:
+        """Per-hop percentages for a chain or pass-through: each hop's onward amount over what that account received (consecutive chain wires). A narrative says "each hop retaining ~99%" meaning passed on, or "shedding 1-2% per hop" meaning kept,
+        so both readings of retained/shed are offered: passed-on p, kept 100-p (the wording, not the arithmetic, decides)."""
+        t = sorted(self.txns, key=lambda x: str(x["ts"]))
+        ratios: list[float] = []
+        for a, b in zip(t, t[1:], strict=False):
+            if a["dst_account"] == b["src_account"] and float(a["amount"]) > 0:
+                ratios.append(100 * float(b["amount"]) / float(a["amount"]))
+        if quantity == "forwarded_pct":
+            return ratios
+        return ratios + [100 - r for r in ratios]
+
+    def _beyond_first_hop(self) -> set[str]:
+        """Accounts further down the chain than the subject's direct beneficiary ("through 4 further intermediary accounts")."""
+        nxt: dict[str, set[str]] = {}
+        for x in self.txns:
+            nxt.setdefault(x["src_account"], set()).add(x["dst_account"])
+        direct = nxt.get(self.subject, set())
+        seen, stack = set(), list(direct)
+        while stack:
+            for d in nxt.get(stack.pop(), ()):
+                if d not in seen and d != self.subject and d not in direct:
+                    seen.add(d)
+                    stack.append(d)
+        return seen
+
     def values(self, quantity: str, scope: str) -> list[float]:
         sets = self._sets()
         scopes = [scope] if scope in sets else list(sets)
@@ -83,7 +109,11 @@ class Ledger:
                 out += [abs(i - o)]
             if i:
                 out += [100 * o / i] if quantity == "forwarded_pct" else [100 * (i - o) / i]
+            if scope == "per_hop":   # widened only when the narrative itself says the figure is per hop
+                out += self._hop_pcts(quantity)
         if quantity in ("n_accounts", "n_intermediaries"):
+            if scope == "further":
+                out.append(float(len(self._beyond_first_hop())))
             accts = {x["src_account"] for x in self.txns} | {x["dst_account"] for x in self.txns}
             mids = {x["dst_account"] for x in sets["out"]}
             out += [float(len(accts)), float(len(accts - {self.subject})), float(len(mids))]
@@ -133,10 +163,10 @@ def check(c: Claims, led: Ledger) -> list[tuple[str, str]]:
                 f.append(("bound_violated", f"{q.quantity} {q.bound} {q.value}"))
             continue
         if q.unit == "percent" and q.quantity in ("net", "loss"):
-            vals = led.values("retained_pct", "unspecified")
+            vals = led.values("retained_pct", q.scope)
             pct = True
         elif q.quantity in ("net", "loss") and q.value <= 100:
-            vals = vals + led.values("retained_pct", "unspecified")   # a loss quoted as a percentage of what came in
+            vals = vals + led.values("retained_pct", q.scope)   # a loss quoted as a percentage of what came in
             pct = True
         else:
             pct = q.quantity.endswith("_pct")
@@ -168,3 +198,46 @@ def check(c: Claims, led: Ledger) -> list[tuple[str, str]]:
 
 def tipping_off(text: str) -> bool:
     return any(re.search(p, text, re.IGNORECASE) for p in TIPPING)
+
+
+# --- precision triage of quantity findings (FUSION.md 4u): type validity and scope slips are routed away from "flag" ---
+INTEGER_QUANTITIES = {"count", "n_accounts", "n_intermediaries"}
+
+
+def ill_typed(q: Quantity) -> str | None:
+    """Why a claimed quantity cannot be a statement about the case at all (an extraction error), or None.
+
+    Counts are non-negative integers; percentages lie in [0, 100]; money amounts are non-negative; a "max" or "average" currency
+    amount of at most 1 is a model score or probability, not an amount. These are domain rules for ledger quantities (currency,
+    count, percent), not physical units, so a units library such as pint has nothing to add here.
+    """
+    if q.quantity in INTEGER_QUANTITIES and (q.value < 0 or abs(q.value - round(q.value)) > 1e-9):
+        return "non-integer count"
+    if q.quantity.endswith("_pct") or q.unit == "percent":
+        return None if 0 <= q.value <= 100 else "percentage outside 0-100"
+    if q.quantity in ("sum", "max", "avg") and q.unit == "currency" and 0 < q.value <= 1:
+        return "amount at most 1 (a score or probability)"
+    return None
+
+
+def triage(c: Claims, led: Ledger) -> dict[str, list]:
+    """Split findings into ``flag`` (contradicted by the record), ``review`` (low-confidence quantity flags) and ``dropped`` (ill-typed extractions).
+
+    A quantity quoted under a stated direction or cash scope that matches the ledger under another scope is a scope slip in the wording
+    ("received 9 transactions" when 9 is the case total): review, not flag. Everything else keeps the original check's verdict.
+    """
+    out: dict[str, list] = {"flag": [], "review": [], "dropped": []}
+    rest = Claims(accounts_cited=c.accounts_cited, direction=c.direction, entity_assertions=c.entity_assertions, screenings_clear=c.screenings_clear,
+                  kyc_refreshed=c.kyc_refreshed, says_certain=c.says_certain)
+    out["flag"] += check(rest, led)
+    for q in c.quantities:
+        why = ill_typed(q)
+        if why:
+            out["dropped"].append((q.quantity, why))
+            continue
+        found = [f for f in check(Claims(quantities=[q]), led) if f[0] == "quantity_mismatch"] + [f for f in check(Claims(quantities=[q]), led) if f[0] == "bound_violated"]
+        if not found:
+            continue
+        slip = q.scope in ("in", "out", "cash", "noncash") and not q.bound and check(Claims(quantities=[Quantity(**{**q.__dict__, "scope": "unspecified"})]), led) == []
+        out["review" if slip else "flag"] += found
+    return out

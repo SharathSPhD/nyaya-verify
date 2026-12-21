@@ -60,3 +60,4 @@ def test_errors_and_limits(srv):
     assert call(u + "/v1/verify/aml", {"case": {}, "output": {}})[0] == 400
     assert call(u + "/v1/verify/nope", {})[0] == 404
     assert call(u + "/v1/verify/aml", {"pad": "x" * 60_000})[0] == 413
+

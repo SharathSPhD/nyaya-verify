@@ -171,7 +171,26 @@ def normalize_draft(d: dict) -> tuple[dict, list[Issue]]:
         for k in ("version", "priority"):
             if isinstance(r.get(k), str) and r[k].strip().isdigit():
                 r[k] = int(r[k])
+    notes += _renumber_versions(d)
     return d, notes
+
+
+def _renumber_versions(d: dict) -> list[Issue]:
+    """Policy revision labels ('1.1', 'B', 'v2') are not integers. Renumber such rule ids' versions 1..n by effective_from
+    (order of appearance on ties) and warn, so the pack validates and history order follows the text's dates, not the label."""
+    notes: list[Issue] = []
+    groups: dict[str, list[dict]] = {}
+    for r in d.get("rules", []) if isinstance(d, dict) else []:
+        groups.setdefault(str(r.get("id")), []).append(r)
+    for rid, rs in groups.items():
+        if all(isinstance(x.get("version"), int) for x in rs):
+            continue
+        order = sorted(range(len(rs)), key=lambda i: (str(rs[i].get("effective_from") or ""), i))
+        labels = [rs[i].get("version") for i in order]
+        for n, i in enumerate(order, 1):
+            rs[i]["version"] = n
+        notes.append(Issue("warning", "renumbered-versions", f"{rid}: non-integer version labels {labels} renumbered 1..{len(rs)} by effective_from, confirm"))
+    return notes
 
 
 def similar_attrs(pack: DomainPack, cutoff: float = 0.8) -> list[Issue]:

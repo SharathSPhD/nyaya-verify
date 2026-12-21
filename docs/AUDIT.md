@@ -8,7 +8,8 @@ ids cited; digests of the exact case, argument, pack and verifier config; engine
 
 * **Tamper evidence**: each record hashes its content and the previous record's hash; with
   `NYAYA_AUDIT_KEY` it is also HMAC-signed. `nyaya audit verify audit.jsonl` (or `GET /v1/audit/verify`)
-  detects an edited, removed or reordered record and reports where.
+  detects an edited or reordered record, or one removed from the middle, and reports where. It does not detect removal of
+  the newest records: note the head hash elsewhere and check it with `nyaya audit verify audit.jsonl --expect-head <hash>`.
 * **Privacy**: by default only digests are stored (TRIZ: separate the proof from the data). Keep
   payloads in your own store keyed by `case_digest`, or opt in with `store_payload=True`.
 * **Replay**: record + case + argument + pack reproduce the verdict exactly (deterministic verifier);

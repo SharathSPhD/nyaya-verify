@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.0 (2026-12-22)
+
+**Rules changed, so some verdicts change.**
+
+- Fraud pack: new rule `FRD-BURST` (six or more transactions on the account within an hour).
+- Screening pack: new rule `SCR-NAME-DOB-EXACT` (partial name similarity with an exact date of birth).
+- Both new rules were set on synthetic data only and are not validated. The screening rule can turn a clear into
+  block-and-report, and its measured gain is circular: the generator gives true matches the same date of birth.
+- Claim checks understand two more scopes, `per_hop` and `further`, for amounts along a chain of transfers.
+
+Server and audit log:
+
+- The audit log is safe for concurrent requests, syncs each record to disk by default, and sets a half-written last line
+  aside instead of failing on it.
+- The server limits requests in flight, cuts off slow request bodies, and no longer echoes submitted field values in validation errors (errors can still name the
+  `case_id` and adapter).
+
+Documentation: a new [limitations](docs/LIMITATIONS.md) page and a quickstart that runs from a clean clone.
+
 ## 0.3.1 (2026-12-22)
 
 **Security fix. Please upgrade.**

@@ -25,6 +25,7 @@ class TemporalClaims:
     within_hours: list[float] = field(default_factory=list)                       # the whole activity spans at most X hours
     gap_days: list[tuple[float, float]] = field(default_factory=list)            # every gap between consecutive txns lies in [a, b] days
     forward_after_receive: bool = False                                           # every outbound is later than the inbound it forwards
+    forward_lag_hours: list[float] = field(default_factory=list)                  # each outbound follows the latest earlier inbound within X hours (a per-hop lag, not the whole span)
 
 
 @dataclass
@@ -87,7 +88,22 @@ def discharge(claims: TemporalClaims, txns: list[dict], subject: str | None = No
                 bad.append(o["txn_id"])
         if bad:
             out.append(Violation("order", "each forward after its receipt", tuple(bad)))
+    for h in claims.forward_lag_hours:
+        if subject:
+            bad = _lag_violations(tx, subject, h, slack, lambda lag, lim: _holds(s, z3.IntVal(lag) <= z3.IntVal(lim)))
+            if bad:
+                out.append(Violation("lag", f"each forward within {h} hours of its receipt", tuple(bad)))
     return out
+
+
+def _lag_violations(tx: list[dict], subject: str, h: float, slack: float, ok) -> list[str]:
+    """Outbound wires of the subject whose latest earlier inbound is more than h hours before them (outbounds with no earlier inbound are left to forward_after_receive)."""
+    bad = []
+    for o in (t for t in tx if t["src_account"] == subject):
+        prior = [i for i in tx if i["dst_account"] == subject and _sec(i["ts"]) <= _sec(o["ts"])]
+        if prior and not ok(_sec(o["ts"]) - _sec(prior[-1]["ts"]), int(h * HOURS * (1 + slack))):
+            bad.append(o["txn_id"])
+    return bad
 
 
 def discharge_python(claims: TemporalClaims, txns: list[dict], subject: str | None = None, slack: float = 0.005) -> list[Violation]:
@@ -113,4 +129,9 @@ def discharge_python(claims: TemporalClaims, txns: list[dict], subject: str | No
         bad = [o["txn_id"] for i, o in zip(ins, outs) if _sec(o["ts"]) < _sec(i["ts"])]
         if bad:
             out.append(Violation("order", "each forward after its receipt", tuple(bad)))
+    for h in claims.forward_lag_hours:
+        if subject:
+            bad = _lag_violations(tx, subject, h, slack, lambda lag, lim: lag <= lim)
+            if bad:
+                out.append(Violation("lag", f"each forward within {h} hours of its receipt", tuple(bad)))
     return out

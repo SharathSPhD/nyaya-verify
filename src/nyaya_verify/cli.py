@@ -215,13 +215,17 @@ def cmd_pack(a):
 
 
 def cmd_audit(a):
-    from .audit import render_markdown, verify_chain
-    recs = [json.loads(x) for x in Path(a.log).read_text().splitlines() if x.strip()]
+    from .audit import AuditLog, render_markdown
+    log = AuditLog(a.log, os.environ.get("NYAYA_AUDIT_KEY"))
     if a.audit_cmd == "verify":
-        r = verify_chain(recs, os.environ.get("NYAYA_AUDIT_KEY"))
+        if not log.path.exists():
+            print(json.dumps({"ok": False, "error": f"no such log: {a.log}"}))
+            sys.exit(1)
+        r = log.verify_chain(a.expect_head)
         print(json.dumps({"ok": r.ok, "records": r.records, "error": r.error,
-                          "broken_at": r.broken_at}))
+                          "broken_at": r.broken_at, "head": r.head}))
         sys.exit(0 if r.ok else 1)
+    recs = log.read()
     sel = [r for r in recs if not a.case or r["case_id"] == a.case]
     if a.format == "md":
         print("\n---\n".join(render_markdown(r) for r in sel))
@@ -330,6 +334,7 @@ def main(argv=None):
     x.add_argument("--dry-run", action="store_true")
     au = sub.add_parser("audit"); au.set_defaults(fn=cmd_audit)
     au.add_argument("audit_cmd", choices=["verify", "show"]); au.add_argument("log")
+    au.add_argument("--expect-head", help="a record hash noted earlier; fail if it is gone (truncation)")
     au.add_argument("--case"); au.add_argument("--format", choices=["json", "md"], default="md")
     r = sub.add_parser("run-agent"); r.set_defaults(fn=cmd_run_agent)
     r.add_argument("--config", default="configs/experiment.yaml"); r.add_argument("--agent", required=True)

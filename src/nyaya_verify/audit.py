@@ -12,6 +12,10 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
+import os
+import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -22,7 +26,21 @@ from .core.model import SCHEMA_VERSION, Argument, Case
 from .core.pack import DomainPack
 from .core.verifier import Trace
 
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows: single-process locking only
+    fcntl = None
+
 GENESIS = "0" * 64
+_log = logging.getLogger("nyaya.audit")
+
+
+class AuditCorrupt(ValueError):
+    """A line of the log is not a JSON record. `index` is the 0-based record position."""
+
+    def __init__(self, index: int, why: str):
+        super().__init__(f"audit log record {index} is not readable: {why}")
+        self.index = index
 
 
 def digest(obj) -> str:
@@ -85,62 +103,143 @@ class ChainReport:
     records: int
     error: str | None = None
     broken_at: int | None = None
+    head: str = GENESIS    # hash of the last good record; anchor it outside the log to detect truncation
 
 
 class AuditLog:
-    """Append-only hash-chained JSONL. `path=None` keeps the chain in memory."""
+    """Append-only hash-chained JSONL. `path=None` keeps the chain in memory.
 
-    def __init__(self, path: str | Path | None = None, key: bytes | str | None = None):
+    Safe for concurrent threads and, on POSIX, for several processes sharing one file (advisory
+    `flock`; a network filesystem must support it). Each record is flushed and, unless `fsync=False`
+    (or NYAYA_AUDIT_FSYNC=0), fsynced before `append` returns. A half-written last line (crash mid
+    write, never acknowledged) is moved to `<log>.torn-<time>` on the next append, not deleted.
+
+    The chain detects edits, deletions, insertions and reordering. It cannot detect removal of the
+    newest records by someone who can write the file: compare `head` with a value kept elsewhere.
+    """
+
+    def __init__(self, path: str | Path | None = None, key: bytes | str | None = None,
+                 fsync: bool | None = None):
         self.path = Path(path) if path else None
         self.key = key.encode() if isinstance(key, str) else key
+        self.fsync = os.environ.get("NYAYA_AUDIT_FSYNC", "1") != "0" if fsync is None else fsync
         self._mem: list[dict] = []
         self._last = GENESIS
-        if self.path and self.path.exists():
-            recs = self.read()
-            if recs:
-                self._last = recs[-1]["hash"]
+        self._lock = threading.Lock()
 
     def append(self, body: dict) -> dict:
-        rec = _link(body, self._last, self.key)
-        self._last = rec["hash"]
-        if self.path:
+        with self._lock:
+            if not self.path:
+                rec = _link(body, self._last, self.key)
+                self._last = rec["hash"]
+                self._mem.append(rec)
+                return rec
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            with self.path.open("a") as f:
-                f.write(json.dumps(rec, default=str) + "\n")
-        else:
-            self._mem.append(rec)
-        return rec
+            with self.path.open("a+b") as f:
+                if fcntl:
+                    fcntl.flock(f, fcntl.LOCK_EX)    # released on close
+                prev = self._tail(f)
+                rec = _link(body, prev, self.key)
+                f.write((json.dumps(rec, default=str) + "\n").encode())
+                f.flush()
+                if self.fsync:
+                    os.fsync(f.fileno())
+            self._last = rec["hash"]
+            return rec
+
+    def _tail(self, f) -> str:
+        """Hash of the last record on disk (other processes may have written). Repairs a torn line."""
+        f.seek(0, os.SEEK_END)
+        size = f.tell()
+        buf, pos = b"", size
+        # read backwards until the buffer holds one complete line before the last newline
+        while pos > 0 and buf.rstrip(b"\n").count(b"\n") < 1:
+            step = min(65536, pos)
+            pos -= step
+            f.seek(pos)
+            buf = f.read(step) + buf
+        if not buf:
+            return GENESIS
+        if not buf.endswith(b"\n"):
+            cut = buf.rfind(b"\n") + 1            # 0 when the whole file is one partial line
+            torn = buf[cut:]
+            try:
+                json.loads(torn)                   # complete record that only lacks its newline
+            except ValueError:
+                side = self.path.with_name(f"{self.path.name}.torn-{time.time_ns()}")
+                side.write_bytes(torn)
+                os.ftruncate(f.fileno(), pos + cut)
+                _log.warning("audit log had a half-written last line; moved to %s", side)
+                return self._tail(f)
+            f.seek(0, os.SEEK_END)
+            f.write(b"\n")
+        line = buf.rstrip(b"\n").rsplit(b"\n", 1)[-1]
+        try:
+            return json.loads(line)["hash"]
+        except (ValueError, KeyError, TypeError) as e:
+            raise AuditCorrupt(-1, f"last record unreadable, refusing to extend the chain ({e})") from None
 
     def read(self) -> list[dict]:
         if not self.path:
-            return list(self._mem)
+            with self._lock:
+                return list(self._mem)
         if not self.path.exists():
             return []
-        return [json.loads(x) for x in self.path.read_text().splitlines() if x.strip()]
+        lines = self.path.read_bytes().split(b"\n")
+        out = []
+        for i, x in enumerate(lines):
+            if not x.strip():
+                continue
+            try:
+                rec = json.loads(x)
+                if not isinstance(rec, dict):
+                    raise ValueError("not an object")
+            except ValueError as e:
+                if i == len(lines) - 1:            # no newline yet: a write in progress or torn
+                    break
+                raise AuditCorrupt(len(out), str(e)) from None
+            out.append(rec)
+        return out
 
-    def verify_chain(self) -> ChainReport:
-        return verify_chain(self.read(), self.key)
+    def verify_chain(self, expected_head: str | None = None) -> ChainReport:
+        try:
+            recs = self.read()
+        except AuditCorrupt as e:
+            return ChainReport(False, e.index, str(e), e.index)
+        return verify_chain(recs, self.key, expected_head)
 
 
-def verify_chain(records: list[dict], key: bytes | str | None = None) -> ChainReport:
+def verify_chain(records: list[dict], key: bytes | str | None = None,
+                 expected_head: str | None = None) -> ChainReport:
+    """`expected_head`: a record hash seen earlier; it must still be in the chain (else truncated)."""
     key = key.encode() if isinstance(key, str) else key
     prev = GENESIS
+    seen = expected_head in (None, GENESIS)
     for i, rec in enumerate(records):
         body = {k: v for k, v in rec.items() if k not in ("hash", "sig")}
         if rec.get("prev_hash") != prev:
-            return ChainReport(False, len(records), "chain link broken (record removed or reordered)", i)
+            return ChainReport(False, len(records), "chain link broken (record removed or reordered)",
+                               i, prev)
         if digest(body) != rec.get("hash"):
-            return ChainReport(False, len(records), "record content altered", i)
+            return ChainReport(False, len(records), "record content altered", i, prev)
         if key:
             want = hmac.new(key, rec["hash"].encode(), hashlib.sha256).hexdigest()
-            if not hmac.compare_digest(want, rec.get("sig", "")):
-                return ChainReport(False, len(records), "signature invalid", i)
+            if not hmac.compare_digest(want.encode(), str(rec.get("sig", "")).encode()):
+                return ChainReport(False, len(records), "signature invalid", i, prev)
         prev = rec["hash"]
-    return ChainReport(True, len(records))
+        seen = seen or prev == expected_head
+    if not seen:
+        return ChainReport(False, len(records), "expected head not found (newest records removed)",
+                           len(records), prev)
+    return ChainReport(True, len(records), head=prev)
 
 
 def render_markdown(rec: dict) -> str:
     """One-page, human-readable decision record for model-risk / compliance review."""
+    if rec.get("kind") == "claims_check":
+        return _render_claims(rec)
+    if str(rec.get("type") or rec.get("kind") or "").startswith("pack_activation"):
+        return _render_activation(rec)
     L = [f"# Verification record: case {rec['case_id']}", "",
          f"- Domain / risk tier: {rec['domain']} / {rec['risk_tier']}",
          f"- Decision time: {rec['decision_time']}   Recorded: {rec['recorded_at']}",
@@ -168,4 +267,32 @@ def render_markdown(rec: dict) -> str:
     if rec.get("hash"):
         L.append(f"Chain: hash `{rec['hash'][:16]}` prev `{rec['prev_hash'][:16]}`"
                  + (" signed" if rec.get("sig") else ""))
+    return "\n".join(L) + "\n"
+
+
+def _render_claims(rec: dict) -> str:
+    L = [f"# Claims check (experimental): case {rec['case_id'] or '(none given)'}", "",
+         f"- Recorded: {rec['recorded_at']}   contract {rec['contract_version']}, engine {rec['engine_version']}",
+         f"- Request digest {rec['contract_digest'][:16]}, ledger digest {rec['ledger_digest'][:16]}",
+         f"- Gate: {(rec.get('gate') or {}).get('decision', 'off')}. A check never accepts a decision.",
+         "", "## Findings", ""]
+    rows = [f"- [{tier}] {code}: {detail}" for tier in ("flag", "review", "dropped")
+            for code, detail in rec["findings"][tier]]
+    L += rows or ["- none"]
+    if rec.get("hash"):
+        L += ["", f"Chain: hash `{rec['hash'][:16]}` prev `{rec['prev_hash'][:16]}`"
+              + (" signed" if rec.get("sig") else "")]
+    return "\n".join(L) + "\n"
+
+
+def _render_activation(rec: dict) -> str:
+    gate = rec.get("gate") or {}
+    waiver = gate.get("waiver")
+    L = [f"# Rule pack {'activation' if rec.get('kind') != 'pack_activation_refused' else 'activation REFUSED'}: "
+         f"{rec.get('domain')}", "",
+         f"- Recorded: {rec.get('recorded_at', 'unknown')}   by: {rec.get('actor', 'unknown')}",
+         f"- Compared with: {rec.get('reference_source', 'unknown')} {str(rec.get('reference_hash'))[:12]}",
+         f"- Pack {str(rec.get('pack_hash'))[:12]}, previous {str(rec.get('previous_hash'))[:12]}",
+         f"- Gate: {gate.get('status')}",
+         f"- Waiver: {waiver['reviewer']}: {waiver['reason']}" if waiver else "- Waiver: none"]
     return "\n".join(L) + "\n"

@@ -1,0 +1,46 @@
+# Limitations
+
+What this software does not do. Read it before putting a verdict in front of a decision.
+
+## What a verdict means
+
+- The verifier checks that an agent's argument agrees with the case record and the rule pack. It does not check that the
+  record is true. A wrong or incomplete record can give an accepted argument for a wrong decision.
+- It checks the rules in the pack and nothing else. A typology, exemption or obligation that no rule expresses is not
+  looked for.
+- With the `json` and tool-call adapters only the structured claims are checked. Free text sent alongside them is only
+  checked for certainty wording the pack lists: an argument can be accepted while its narrative says the subject was convicted or took money from a sanctioned
+  person.
+- It does not require the agent to look. The bundled AML pack accepts a clearance when adverse media, a prior SAR and a
+  high-risk jurisdiction are all true on the record, or when no search was ever run, if the argument mentions none of
+  them. If a check must happen before a case is cleared, write a rule that requires it or enforce it outside.
+- It verifies arguments. It does not detect fraud or laundering: which cases reach the agent is decided upstream.
+- Accept is not approval. Whether a person reviews accepted decisions is your control to design.
+
+## Rule packs
+
+- The bundled screening, AML and fraud packs are small illustrations. They are not regulatory rules or legal advice, and
+  their thresholds are not calibrated to any institution.
+- A pack compiled from policy prose with a language model can change meaning. Review it line by line and test it with
+  your own examples before use.
+
+## Free text
+
+- Structured arguments (`json` or tool-call adapters) are the reliable path.
+- The `narrative` adapter reads tagged lines only. Extracting claims from untagged prose needs a model, which can miss
+  or invent claims, and the verifier can only check what was extracted.
+
+## Evidence behind it
+
+- Tests use fixtures generated from code. There is no validation on a financial institution's data, no outcome study and
+  no independent model validation.
+- There is no published accuracy figure for this package, and you should not assume one.
+
+## Server and audit log
+
+- There is no TLS and no rate limiting. Run it behind a reverse proxy.
+- Authentication is one shared API key. There are no user accounts or roles.
+- The audit log is a hash chain in a file. It shows edits and reordering. It cannot show that the newest records were
+  removed unless you keep the head hash somewhere else, and without `NYAYA_AUDIT_KEY` someone who can write the file
+  can rebuild the chain.
+- Retention and deletion of records are yours to handle.

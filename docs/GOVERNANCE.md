@@ -1,6 +1,6 @@
 # Governance: licensing, AI governance and model risk (public core)
 
-Not legal advice. The EU AI Act, NIST AI RMF, ISO/IEC 42001 and SR 11-7 mappings below are a starting point written from background knowledge; check them against primary texts before a customer or regulator relies on them. Dependency licences: `docs/THIRD_PARTY.md`.
+Not legal advice. The EU AI Act, NIST AI RMF, ISO/IEC 42001 and model-risk (SR 26-2, formerly SR 11-7) mappings below are a starting point written from background knowledge; check them against primary texts before a customer or regulator relies on them. Dependency licences: `docs/THIRD_PARTY.md`.
 
 ## 1. Licensing
 Code is MIT (`LICENSE`, `NOTICE`). Required dependencies are MIT. CI blocks copyleft and non-commercial licences in the installed tree, committed weights, wheels, keys, tool state, files over 20 MB and secret patterns (`scripts/governance_check.py`). Report vulnerabilities as described in `SECURITY.md`.
@@ -32,7 +32,7 @@ The repository holds no real personal or transaction data and ships no datasets.
 | Art. 11, Annex IV documentation | specs and this file | `docs/SPEC.md` | no Annex IV pack |
 | NIST AI RMF | Govern, Map, Measure, Manage | this file, tests, versioned releases | no named owner or review cadence |
 | ISO/IEC 42001 | AI policy, lifecycle, supplier controls | this file, THIRD_PARTY | no management system or certification |
-| SR 11-7 / PRA SS1/23 | development documentation, validation, monitoring | `docs/SPEC.md` | independent validation and a deployer monitoring plan are needed |
+| SR 26-2 (replaced SR 11-7) / PRA SS1/23 | development documentation, validation, monitoring | `docs/SPEC.md` | independent validation and a deployer monitoring plan are needed |
 
 ## 6. Before commercial use
 Validate on data you are licensed to use commercially; do not present synthetic-data results as real-world performance; name a model owner and change log; set up drift and override monitoring; obtain independent validation; have counsel review patents and regulator-facing claims; keep a software bill of materials with each release.

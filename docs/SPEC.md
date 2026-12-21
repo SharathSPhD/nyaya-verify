@@ -184,6 +184,9 @@ False-alarm ceiling (assumed 5%). Live-run evidence: (private research report, n
 
 ## 12. Pivot log
 
+The percentages below are development figures, measured on faults made by the same generator the checks were built
+against. They are not accuracy figures for real cases.
+
 | Date | Signal | Diagnosis | Change |
 | --- | --- | --- | --- |
 | 2026-12-18 | Smoke run: badhita 87.5%, anupalabdhi 97.5% | Operators seeded non-faults: `contradicted_absence` injected a hit that correctly lost sublation; `narrow_search` re-drew its dropped source per element | Fixed operators; added verifier-independent validity tests (`tests/test_operators.py`) |

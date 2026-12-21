@@ -139,7 +139,7 @@ class TypedQuantity(BaseModel):
     quantity: Literal["count", "sum", "net", "loss", "forwarded_pct", "retained_pct", "n_accounts",
                       "n_intermediaries", "max", "avg"]
     value: float
-    scope: Literal["in", "out", "all", "cash", "noncash", "unspecified"] = "unspecified"
+    scope: Literal["in", "out", "all", "cash", "noncash", "per_hop", "further", "unspecified"] = "unspecified"
     approx: bool = False
     bound: Literal["upper", "lower"] | None = None
     unit: Literal["currency", "percent", "count"] = "currency"

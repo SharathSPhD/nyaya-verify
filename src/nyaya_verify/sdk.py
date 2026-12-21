@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ from typing import Any
 
 from .adapters.base import AgentOutput, get_adapter
 from .adapters.narrative import UnextractableClaim
+from . import __version__
 from .audit import AuditLog, build_record
 from .builtin import builtin_names, load_builtin
 from .core.findings import Finding
@@ -81,6 +83,7 @@ class Nyaya:
             packs = {n: load_builtin(n) for n in builtin_names()}
         self.default_adapter = default_adapter
         self.audit_log = audit
+        self._activation_lock = threading.Lock()
         self.store_payload = store_payload
         self.metrics = metrics or Metrics()
         self._cfg = (config if isinstance(config, VerifierConfig)
@@ -133,6 +136,7 @@ class Nyaya:
         self._packs[domain] = pack
         self._verifiers[domain] = Verifier(pack, cfg)
 
+
     def on_verification(self, hook: Callable[[Verification], None]) -> None:
         """Observability / routing hook called after every verification (e.g. push to a queue)."""
         self._hooks.append(hook)
@@ -154,7 +158,7 @@ class Nyaya:
         pack = self.pack(domain)
         if argument.case_id != case.id:
             raise ValueError(f"argument is for case {argument.case_id!r}, not {case.id!r}")
-        if case.domain != domain:
+        if case.domain not in (domain, pack.name):      # a variant pack (screening_live) serves cases of its base domain
             raise ValueError(f"case.domain {case.domain!r} does not match domain {domain!r}")
         t0 = time.perf_counter()
         try:

@@ -1,7 +1,7 @@
 # Quickstart: drop the verifier into an agent in 10 minutes
 
 ```bash
-pip install nyaya-verify          # or: pip install -e . from a checkout
+pip install .          # from a checkout of this repository (not published on PyPI)
 ```
 
 ## 1. Verify an agent's decision (Python SDK)
@@ -43,7 +43,7 @@ def investigate(case): return llm_agent(case)      # returns (final_output, Veri
 
 ```bash
 NYAYA_API_KEY=... NYAYA_AUDIT_KEY=... nyaya serve --audit-log audit.jsonl --pack kyb=packs/kyb.yaml
-# or: docker compose up   (Dockerfile + compose included)
+# or: docker build -t nyaya-verify . && docker run -p 127.0.0.1:8787:8787 -e NYAYA_API_KEY=... nyaya-verify
 # A non-loopback address (--host 0.0.0.0, and so the Docker image) needs NYAYA_API_KEY or the server will not start.
 curl -H "X-API-Key: $K" -d @request.json localhost:8787/v1/verify/aml
 ```

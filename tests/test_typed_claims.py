@@ -119,3 +119,17 @@ def test_claims_round_trip():
     c = Claims(quantities=[Quantity("sum", 1234.5, "in", True, "upper", "currency")], accounts_cited=["A1"], direction=[("A1", "sent")],
                entity_assertions=[("A1", "pep")], screenings_clear=["sanctions"], kyc_refreshed="2026-01-01", says_certain=True)
     assert to_claims(from_claims(c)) == c
+
+
+def test_triage_routes_scope_slips_to_review_and_drops_ill_typed():
+    from nyaya_verify.narrative.claims import Claims, Ledger, Quantity, triage
+
+    tx = [{"ts": "2026-01-01T00:00:00", "src_account": "A", "dst_account": "S", "amount": 100.0, "payment_format": "wire"},
+          {"ts": "2026-01-02T00:00:00", "src_account": "S", "dst_account": "B", "amount": 90.0, "payment_format": "wire"}]
+    led = Ledger(txns=tx, subject="S", kyc_as_of="2026-01-01", searches=[])
+    slip = triage(Claims(quantities=[Quantity("count", 2, scope="in")]), led)   # 2 is the case total, not the inbound count
+    assert slip["review"] and not slip["flag"]
+    wrong = triage(Claims(quantities=[Quantity("count", 7, scope="in")]), led)
+    assert wrong["flag"] and not wrong["review"]
+    bad = triage(Claims(quantities=[Quantity("max", 0.998), Quantity("count", 27014.98)]), led)
+    assert len(bad["dropped"]) == 2 and not bad["flag"]
