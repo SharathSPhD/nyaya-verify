@@ -14,6 +14,7 @@ import json
 import sys
 from typing import Any
 
+from .adapters.base import caller_adapter_name
 from . import __version__
 from .schema import schemas
 from .sdk import Nyaya
@@ -77,7 +78,7 @@ class McpServer:
             arg = a["argument"]
             if a.get("claims") is not None and isinstance(arg, dict):
                 arg = {**arg, "claims": a["claims"]}
-            v = self.n.verify(a["domain"], case, arg, a.get("adapter") or "json")
+            v = self.n.verify(a["domain"], case, arg, caller_adapter_name(a.get("adapter")) or "json")
             d = v.to_dict()
             d["feedback"] = v.feedback() if v.repairable else ""
             if self.gate is not None:

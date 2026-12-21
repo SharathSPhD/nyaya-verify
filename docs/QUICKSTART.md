@@ -44,6 +44,7 @@ def investigate(case): return llm_agent(case)      # returns (final_output, Veri
 ```bash
 NYAYA_API_KEY=... NYAYA_AUDIT_KEY=... nyaya serve --audit-log audit.jsonl --pack kyb=packs/kyb.yaml
 # or: docker compose up   (Dockerfile + compose included)
+# A non-loopback address (--host 0.0.0.0, and so the Docker image) needs NYAYA_API_KEY or the server will not start.
 curl -H "X-API-Key: $K" -d @request.json localhost:8787/v1/verify/aml
 ```
 

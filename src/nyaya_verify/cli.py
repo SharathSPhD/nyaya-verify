@@ -101,9 +101,12 @@ def _nyaya(a):
 
 
 def cmd_serve(a):
-    from .server import make_app
+    from .server import InsecureBind, make_app
     n = _nyaya(a)
-    srv = make_app(n, a.host, a.port)
+    try:
+        srv = make_app(n, a.host, a.port, insecure_no_auth=a.insecure_no_auth or None)
+    except InsecureBind as e:
+        raise SystemExit(f"nyaya serve: {e}") from None
     print(f"nyaya-verify on http://{a.host}:{a.port} domains={n.domains()} "
           f"auth={'on' if os.environ.get('NYAYA_API_KEY') else 'off'} "
           f"audit={'on' if n.audit_log else 'off'}", flush=True)
@@ -297,6 +300,8 @@ def main(argv=None):
     s.add_argument("--pack", action="append", help="extra domain as name=path/to/pack.yaml")
     s.add_argument("--audit-log"); s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8787)
+    s.add_argument("--insecure-no-auth", action="store_true",
+                   help="allow a non-loopback address without NYAYA_API_KEY (anyone who reaches the port can use it)")
     m = sub.add_parser("mcp", help="MCP server over stdio"); m.set_defaults(fn=cmd_mcp)
     m.add_argument("--audit-log"); m.add_argument("--pack", action="append")
     m.add_argument("--no-plugins", action="store_true")

@@ -10,7 +10,7 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, Field
 
-from ..adapters.base import AgentOutput, DomainAgent, get_adapter
+from ..adapters.base import AgentOutput, DomainAgent, caller_adapter_name, get_adapter
 from ..core.model import Case
 from ..core.pack import DomainPack
 from ..core.verifier import Trace, Verifier, VerifierConfig
@@ -128,8 +128,11 @@ class Platform:
         return domain, _load_dotted(kind)(self.pack(domain), **spec), adapter
 
 
-def make_server(platform: Platform, host: str = "127.0.0.1", port: int = 8787) -> ThreadingHTTPServer:
+def make_server(platform: Platform, host: str = "127.0.0.1", port: int = 8787,
+                insecure_no_auth: bool | None = None) -> ThreadingHTTPServer:
     """POST /verify/{domain} with {"case":…, "output":{kind,payload}, "adapter":…} -> trace JSON."""
+    from ..server import check_bind
+    check_bind(host, None, insecure_no_auth)        # this server has no authentication at all
 
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):  # quiet
@@ -157,7 +160,7 @@ def make_server(platform: Platform, host: str = "127.0.0.1", port: int = 8787) -
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 case = Case.model_validate(body["case"])
                 out = AgentOutput.model_validate(body["output"])
-                tr = platform.verify(parts[1], case, out, body.get("adapter"))
+                tr = platform.verify(parts[1], case, out, caller_adapter_name(body.get("adapter")))
                 self._send(200, tr.to_dict())
             except Exception as e:  # noqa: BLE001 - report to client
                 self._send(400, {"error": f"{type(e).__name__}: {e}"})

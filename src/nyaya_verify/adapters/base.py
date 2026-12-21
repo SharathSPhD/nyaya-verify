@@ -46,6 +46,14 @@ def _load_dotted(path: str):
     return getattr(importlib.import_module(mod), attr)
 
 
+def caller_adapter_name(name):
+    """Check an adapter name that arrived from a caller (HTTP, MCP): a `module:attr` path would import and call
+    anything on the server, so only registered names pass. Operators (SDK, CLI, config) may still use paths."""
+    if name is not None and (not isinstance(name, str) or ":" in name):
+        raise ValueError("adapter must be the name of a registered adapter, not a module path")
+    return name
+
+
 def get_adapter(name: str, **params) -> AgentAdapter:
     """By registered name, or by dotted path 'package.module:Class' for third-party adapters."""
     from . import frameworks, narrative, native  # noqa: F401  (register built-ins)

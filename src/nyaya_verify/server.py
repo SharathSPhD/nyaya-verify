@@ -12,23 +12,46 @@ Limits: request body capped (default 2 MB). Errors are JSON {error, request_id}.
 from __future__ import annotations
 
 import hmac
+import ipaddress
 import json
 import os
+import re
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+from .adapters.base import caller_adapter_name
 from .audit import render_markdown
 from .schema import schemas
 from .sdk import Nyaya
 
 
+class InsecureBind(ValueError):
+    """Refusal to serve an unauthenticated API to the network."""
+
+
+def check_bind(host: str, api_key: str | None, insecure_no_auth: bool | None = None) -> None:
+    """Without an API key only a loopback address may be served, unless the operator says otherwise
+    (`--insecure-no-auth` or NYAYA_INSECURE_NO_AUTH=1). Hostnames other than localhost count as network."""
+    if insecure_no_auth is None:
+        insecure_no_auth = os.environ.get("NYAYA_INSECURE_NO_AUTH") == "1"
+    try:
+        loopback = host == "localhost" or ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        loopback = False
+    if not (api_key or loopback or insecure_no_auth):
+        raise InsecureBind(f"refusing to listen on {host!r} without authentication: set NYAYA_API_KEY, bind 127.0.0.1, "
+                           "or pass --insecure-no-auth (NYAYA_INSECURE_NO_AUTH=1) if something else protects the port")
+
+
 def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: str | None = None,
-             max_body: int = 2_000_000) -> ThreadingHTTPServer:
+             max_body: int = 2_000_000, insecure_no_auth: bool | None = None) -> ThreadingHTTPServer:
     api_key = api_key if api_key is not None else os.environ.get("NYAYA_API_KEY")
+    check_bind(host, api_key, insecure_no_auth)
 
     class H(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+        timeout = 30
 
         def log_message(self, *a):
             pass
@@ -40,6 +63,9 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
             self.send_header("Content-Length", str(len(data)))
             if rid:
                 self.send_header("X-Request-Id", rid)
+            if code in (401, 404, 413):
+                self.close_connection = True
+                self.send_header("Connection", "close")
             self.end_headers()
             self.wfile.write(data)
 
@@ -100,6 +126,14 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
                     return self._send(200, recs, rid=rid)
             self._send(404, {"error": "not found", "request_id": rid}, rid=rid)
 
+        def _length(self) -> int:
+            """A negative Content-Length made read(n) read to EOF, past the size cap."""
+            v = self.headers.get("Content-Length") or "0"
+            if not re.fullmatch(r"[0-9]{1,12}", v):
+                self.close_connection = True
+                raise ValueError("invalid Content-Length")
+            return int(v)
+
         def do_POST(self):
             rid = self._guard()
             if rid is None:
@@ -109,7 +143,7 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
                 return self._send(404, {"error": "use POST /v1/verify/{domain}", "request_id": rid},
                                   rid=rid)
             try:
-                n = int(self.headers.get("Content-Length") or 0)
+                n = self._length()
                 if n > max_body:
                     nyaya.metrics.error("too_large")
                     return self._send(413, {"error": "body too large", "request_id": rid}, rid=rid)
@@ -120,12 +154,12 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
                     for it in body["items"]:
                         try:
                             res.append(nyaya.verify(dom, it["case"], it["output"],
-                                                    it.get("adapter") or body.get("adapter")).to_dict())
+                                                    caller_adapter_name(it.get("adapter") or body.get("adapter"))).to_dict())
                         except Exception as e:  # noqa: BLE001 - per-item isolation
                             nyaya.metrics.error("item")
                             res.append({"error": f"{type(e).__name__}: {e}"})
                     return self._send(200, {"results": res, "request_id": rid}, rid=rid)
-                v = nyaya.verify(dom, body["case"], body["output"], body.get("adapter"))
+                v = nyaya.verify(dom, body["case"], body["output"], caller_adapter_name(body.get("adapter")))
                 d = v.to_dict()
                 d["feedback"] = v.feedback() if v.repairable else ""
                 d["request_id"] = rid
