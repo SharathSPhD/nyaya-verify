@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from typing import Any
 
 from .adapters.base import caller_adapter_name
+from .gate import ApprovalPolicy
 from . import __version__
 from .schema import schemas
 from .sdk import Nyaya
@@ -43,7 +45,7 @@ TOOLS = [
     {"name": "list_domains", "description": "Domains this verifier can check.",
      "inputSchema": {**_OBJ, "properties": {}}},
     {"name": "list_rules",
-     "description": "Policy rules (id, version, predicate, validity window) an argument may cite.",
+     "description": "Policy rules (id, version, predicate, conditions, validity window) an argument may cite.",
      "inputSchema": {"type": "object", "required": ["domain"],
                      "properties": {"domain": {"type": "string"}}}},
     {"name": "get_schema", "description": "JSON Schema of case | argument | pack | trace.",
@@ -61,9 +63,13 @@ def _tools() -> list[dict]:
     return list(TOOLS)
 
 
+
+
 class McpServer:
-    def __init__(self, nyaya: Nyaya, trust_case_ledger: bool = False, gate=None):
+    def __init__(self, nyaya: Nyaya, trust_case_ledger: bool = False, gate=None, agent_id: str | None = None):
         self.gate = gate
+        # who is asking for the actions, set by the operator (never a tool argument): that login cannot approve them
+        self.agent_id = agent_id or os.environ.get("NYAYA_AGENT_ID") or "mcp-agent"
         self.n = nyaya
         # The case comes from the calling agent. A ledger it supplies would let it vouch for its own claims,
         # so meta.ledger is dropped unless the operator vouches that the host fetched the case from the record.
@@ -86,12 +92,19 @@ class McpServer:
                 c = case if isinstance(case, Case) else Case.model_validate(case)
                 ap = a.get("action_params")
                 d["ticket"] = self.gate.issue(v, c, params=({"args": ap.get("args", []), "kwargs": ap.get("kwargs", {})}
-                                                           if isinstance(ap, dict) else None))
+                                                           if isinstance(ap, dict) else None),
+                                             requested_by=self.agent_id)
             d["next_step"] = {"accept": "proceed with the decision",
                               "repair": "fix the faults in `feedback` and call verify_decision again",
                               "escalate": "do not act; hand the case to a human reviewer",
                               "reject": "do not act; the argument is unsound, escalate to a human"
                               }[v.verdict]
+            if v.accepted:
+                policy = self.gate.policy if self.gate is not None else ApprovalPolicy.load()
+                region = self.gate.region if self.gate is not None else os.environ.get("NYAYA_REGION")
+                d["human_approval_required"] = policy.requires(a["domain"], v.argument.nigamana.decision, region)
+                if d["human_approval_required"]:
+                    d["next_step"] = "verified and ready for human approval: hand it to a reviewer, do not act yourself"
             return d
         if name == "list_domains":
             return {"domains": self.n.domains()}
@@ -100,6 +113,7 @@ class McpServer:
             return {"domain": a["domain"], "rules": [
                 {"id": r.id, "version": r.version, "kind": r.kind, "priority": r.priority,
                  "predicate": r.conclusion.predicate, "value": r.conclusion.value,
+                 "when": [c.model_dump(mode="json") for c in r.when.all],
                  "effective_from": str(r.effective_from),
                  "effective_to": str(r.effective_to) if r.effective_to else None} for r in p.rules]}
         if name == "get_schema":
@@ -109,7 +123,7 @@ class McpServer:
             if log is None:
                 raise ValueError("audit log not configured (start the server with --audit PATH)")
             return {"chain_ok": log.verify_chain().ok,
-                    "records": [r for r in log.read() if r["case_id"] == a["case_id"]]}
+                    "records": log.find(a["case_id"])}
         raise KeyError(name)
 
     # ----- protocol ---------------------------------------------------------------------
@@ -172,7 +186,7 @@ def build(audit: str | None = None, packs: list[str] | None = None, plugins: boo
         name, _, path = spec.partition("=")
         n.register(name, path)
     from .gate import ActionGate
-    return McpServer(n, trust_case_ledger, ActionGate() if gate else None)
+    return McpServer(n, trust_case_ledger, ActionGate(audit_log=n.audit_log) if gate else None)
 
 
 def main(argv=None) -> None:

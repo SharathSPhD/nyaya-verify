@@ -4,6 +4,15 @@
 pip install .          # from a checkout of this repository (not published on PyPI)
 ```
 
+Check the install in one command: it verifies a right and a wrong decision in screening, AML and fraud, writes the
+audit log and the request files used below. Synthetic data, no model calls, no API key.
+
+```bash
+nyaya demo --out nyaya-demo
+```
+
+Connecting your own data and model end to end is [INTEGRATE.md](INTEGRATE.md). The pieces:
+
 ## 1. Verify an agent's decision (Python SDK)
 
 ```python
@@ -17,8 +26,8 @@ elif v.repairable:  agent.retry(v.feedback())     # typed, answer-free feedback
 else:               queue_for_human(v.to_dict())  # escalate / reject
 ```
 
-`case` is the evidence record (`schemas/case.schema.json`); `agent_output` is whatever your agent
-produced. Adapters: `json`, `openai-tools`, `anthropic-tools` (Claude Messages / Claude Agent SDK),
+`case` is the evidence record (`schemas/case.schema.json`; `nyaya case` builds one from your data); `agent_output`
+is whatever your agent produced. Adapters: `json`, `openai-tools`, `anthropic-tools` (Claude Messages / Claude Agent SDK),
 `langgraph`, `narrative`, `native`, or your own `pkg.module:Class` ([INTEGRATION.md](INTEGRATION.md)).
 
 ## 2. Give the agent the contract
@@ -43,15 +52,42 @@ def investigate(case): return llm_agent(case)      # returns (final_output, Veri
 
 ```bash
 NYAYA_API_KEY=... NYAYA_AUDIT_KEY=... nyaya serve --audit-log audit.jsonl --pack kyb=packs/kyb.yaml
-# or: docker build -t nyaya-verify . && docker run -p 127.0.0.1:8787:8787 -e NYAYA_API_KEY=... nyaya-verify
-# A non-loopback address (--host 0.0.0.0, and so the Docker image) needs NYAYA_API_KEY or the server will not start.
-curl -H "X-API-Key: $K" -d @request.json localhost:8787/v1/verify/aml
+# the Docker image listens on the network, so it needs role tokens and TLS: docker compose up (docs/SERVER_ACCESS.md)
+# One process verifies one request at a time; --workers 4 forks four (POSIX; metrics are per process).
+# A non-loopback address (--host 0.0.0.0) needs role-based access and a TLS proxy, or the server will not start.
+curl -H "X-API-Key: $K" -d @nyaya-demo/aml.request.json localhost:8787/v1/verify/aml
 ```
 
 Endpoints: `/healthz`, `/readyz`, `/metrics` (Prometheus), `/v1/domains`, `/v1/schema/{name}`,
 `POST /v1/verify/{domain}` and `/batch`, `/v1/audit/verify`, `/v1/audit/{case_id}?format=md`.
 
-## 5. Add your own domain
+## 5. Approve a high-impact action
+
+An accepted `file_sar`, `block_and_report` or `clear` is ready for a person, not permission to act
+([HUMAN_APPROVAL.md](HUMAN_APPROVAL.md)). A typed name is not enough: the reviewer signs a token. To try it locally:
+
+```bash
+pip install '.[approvals]'
+nyaya approver keygen reviewer.key                      # the reviewer keeps this file
+echo '{"local": {"public_keys": [{"key": "reviewer.key.pub", "subject": "r.haddad", "roles": ["approver"]}]}}' > approvers.json
+export NYAYA_APPROVERS=approvers.json NYAYA_GATE_SECRET=$(python -c 'import secrets;print(secrets.token_hex(32))')
+```
+
+```python
+from nyaya_verify.audit import AuditLog
+from nyaya_verify.gate import ActionGate
+
+gate = ActionGate(audit_log=AuditLog("approvals.jsonl"))
+ticket = gate.issue(v, case)                            # v: the accepted verification from step 1
+open("ticket.txt", "w").write(ticket)
+token = input("run: nyaya approver token reviewer.key --subject r.haddad --ticket ticket.txt\ntoken: ")
+approval = gate.approve(ticket, reason="checked the ledger", token=token)
+gate.authorize(ticket, case.id, "file_sar", approval=approval)
+```
+
+In production, point `NYAYA_APPROVERS` at the bank's identity provider instead.
+
+## 6. Add your own domain
 
 ```bash
 nyaya pack new kyb --out packs/kyb.yaml                 # scaffold

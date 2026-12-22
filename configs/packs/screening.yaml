@@ -1,3 +1,6 @@
+# Only an exactly equal full date of birth confirms a name match (a matching ID number confirms without one). On unused synthetic data this rule FAILED two of the four conditions set in advance: 1 false match instead of none, and 85% of correct automatic
+# matches kept against a floor of 88% More alerts go to a person. Cases need the
+# facts dob_exact and dob_unconfirmed_same_year. Not validated on real data.
 name: screening
 description: Sanctions / name-screening alert disposition. Thesis is about identity of customer vs list entry.
 predicates: {identity: [match, non_match]}
@@ -12,18 +15,27 @@ rules:
   - {id: SCR-ID-MATCH, version: 1, kind: vyapti, priority: 3, effective_from: 2020-01-01,
      conclusion: {predicate: identity, value: match},
      when: {all: [{attr: id_number_match, op: eq, value: true}]}}
-  - {id: SCR-ID-MISMATCH, version: 1, kind: vyapti, priority: 3, effective_from: 2020-01-01,
+  # A clearing rule also asks that the date is not "same year, unconfirmed": those cases the old match rules held, so a
+  # person decides them. A caller that does not send that fact clears nothing on an ID number or a weak name.
+  - {id: SCR-ID-MISMATCH, version: 2, kind: vyapti, priority: 3, effective_from: 2020-01-01,
      conclusion: {predicate: identity, value: non_match},
-     when: {all: [{attr: id_number_match, op: eq, value: false}, {attr: alias_evidence, op: eq, value: false}]}}
-  - {id: SCR-NAME-DOB-EXACT, version: 1, kind: vyapti, priority: 3, effective_from: 2020-01-01,
+     when: {all: [{attr: id_number_match, op: eq, value: false}, {attr: alias_evidence, op: eq, value: false},
+                  {attr: dob_unconfirmed_same_year, op: eq, value: false}]}}
+  - {id: SCR-ID-MISMATCH-EXACT, version: 1, kind: vyapti, priority: 3, effective_from: 2020-01-01,
+     conclusion: {predicate: identity, value: non_match},
+     when: {all: [{attr: id_number_match, op: eq, value: false}, {attr: alias_evidence, op: eq, value: false},
+                  {attr: dob_exact, op: eq, value: true}]}}
+  # Only an exactly equal full date of birth confirms a match (v2 of these three). The new versions apply to every case date,
+  # so a caller cannot reach the old rule by backdating.
+  - {id: SCR-NAME-DOB-EXACT, version: 2, kind: vyapti, priority: 3, effective_from: 2020-01-01,
      conclusion: {predicate: identity, value: match},
-     when: {all: [{attr: name_similarity, op: ge, value: 0.65}, {attr: dob_gap_years, op: le, value: 0.01}]}}
-  - {id: SCR-NAME-DOB-MATCH, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     when: {all: [{attr: name_similarity, op: ge, value: 0.65}, {attr: dob_exact, op: eq, value: true}]}}
+  - {id: SCR-NAME-DOB-MATCH, version: 2, kind: vyapti, priority: 2, effective_from: 2020-01-01,
      conclusion: {predicate: identity, value: match},
-     when: {all: [{attr: name_similarity, op: ge, value: 0.92}, {attr: dob_gap_years, op: le, value: 1}]}}
-  - {id: SCR-ALIAS-MATCH, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     when: {all: [{attr: name_similarity, op: ge, value: 0.92}, {attr: dob_exact, op: eq, value: true}]}}
+  - {id: SCR-ALIAS-MATCH, version: 2, kind: vyapti, priority: 2, effective_from: 2020-01-01,
      conclusion: {predicate: identity, value: match},
-     when: {all: [{attr: alias_evidence, op: eq, value: true}, {attr: dob_gap_years, op: le, value: 1}]}}
+     when: {all: [{attr: alias_evidence, op: eq, value: true}, {attr: dob_exact, op: eq, value: true}]}}
   - {id: SCR-DOB-NONMATCH, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
      effective_to: 2025-06-30, conclusion: {predicate: identity, value: non_match},
      when: {all: [{attr: dob_gap_years, op: gt, value: 1}]}}

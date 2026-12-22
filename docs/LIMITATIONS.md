@@ -27,7 +27,9 @@ What this software does not do. Read it before putting a verdict in front of a d
 ## Name screening
 
 - Names in non-Latin scripts, names with letters the score cannot map to a-z, and names with nothing left after titles are
-  removed are not compared: they get no name fact and need a person.
+  removed are not compared: they get no name fact and need a person. In a test on synthetic data, about 9 in 10
+  Arabic-script and Cyrillic queries went to a person, against about half of all Latin-script queries. If you use this,
+  measure the rate by script on your own data and plan for the delay to those customers.
 - In the bundled `screening` pack a clearance is refused unless both records are on the case and the comparison facts follow from them. Your own packs with
   another name get this check only if they set `recompute_to_clear`. The check trusts those records; it cannot tell whether they are correct.
 - The name score is crude. No shipped pack clears on it alone, so many alerts need a person.
@@ -46,9 +48,10 @@ What this software does not do. Read it before putting a verdict in front of a d
 
 ## Server and audit log
 
-- There is no TLS and no rate limiting. Run it behind a reverse proxy.
-- Authentication is one shared API key. There are no user accounts or roles.
+- The server speaks plain HTTP and has no rate limiting. Beyond `127.0.0.1` it needs role tokens and a TLS proxy in front
+  ([SERVER_ACCESS.md](SERVER_ACCESS.md)); it cannot check that the proxy is really there.
 - The audit log is a hash chain in a file. It shows edits and reordering. It cannot show that the newest records were
-  removed unless you keep the head hash somewhere else, and without `NYAYA_AUDIT_KEY` someone who can write the file
-  can rebuild the chain.
-- Retention and deletion of records are yours to handle.
+  removed unless you keep signed checkpoints or the head hash somewhere else, and without `NYAYA_AUDIT_KEY` someone who
+  can write the file can rebuild the chain. See [AUDIT.md](AUDIT.md).
+- Retention and erasure are off unless you configure them, and nothing is erased on its own
+  ([RETENTION.md](RETENTION.md)).

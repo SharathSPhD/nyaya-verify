@@ -137,9 +137,9 @@ class AbsenceClaim(BaseModel):
 class TypedQuantity(BaseModel):
     """A number the narrative asserts, typed so it can be recomputed from the case ledger."""
     quantity: Literal["count", "sum", "net", "loss", "forwarded_pct", "retained_pct", "n_accounts",
-                      "n_intermediaries", "max", "avg"]
+                      "n_intermediaries", "n_senders", "max", "avg"]
     value: float
-    scope: Literal["in", "out", "all", "cash", "noncash", "per_hop", "further", "unspecified"] = "unspecified"
+    scope: Literal["in", "out", "all", "cash", "noncash", "per_hop", "further", "cash_near_limit", "unspecified"] = "unspecified"
     approx: bool = False
     bound: Literal["upper", "lower"] | None = None
     unit: Literal["currency", "percent", "count"] = "currency"

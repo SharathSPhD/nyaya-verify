@@ -1,16 +1,30 @@
 # Shared feature catalogue (REQ-P1). Every domain pack may only use features listed here.
 # Reference lists below are SYNTHETIC placeholders, not real regulatory lists.
+# How close under a reporting limit counts as "just under": amounts in [limit*(1-band), limit). One value for the policy
+# feature below and the monitoring software (AMLConfig.structuring_band). A labelled ASSUMPTION, not guidance: FinCEN and
+# FFIEC define structuring by intent and give no percentage. Set it from your own risk assessment.
+near_limit_band: 0.10
 features:
   - {name: name_similarity, entity_kind: party, dtype: float, pramana: upamana, transform: name_similarity,
      pairwise: true, domains: [screening, aml], description: "Jaro-Winkler on normalised, order-free names"}
   - {name: dob_gap_years, entity_kind: party, dtype: int, pramana: pratyaksha, transform: dob_gap_years,
      pairwise: true, domains: [screening], description: "Absolute year gap between dates of birth"}
+  - {name: dob_exact, entity_kind: party, dtype: bool, pramana: pratyaksha, transform: dob_exact,
+     pairwise: true, domains: [screening], description: "Full dates of birth are equal; absent if either is partial"}
+  - {name: dob_unconfirmed_same_year, entity_kind: party, dtype: bool, pramana: pratyaksha, transform: dob_unconfirmed_same_year,
+     pairwise: true, domains: [screening], description: "Same birth year, but no exactly equal full date"}
   - {name: id_number_match, entity_kind: party, dtype: bool, pramana: pratyaksha, transform: attr_equal,
      params: {attr: id_number, none_if_missing: true}, pairwise: true, domains: [screening]}
   - {name: nationality_match, entity_kind: party, dtype: bool, pramana: shabda, transform: attr_equal,
      params: {attr: nationality}, pairwise: true, domains: [screening]}
   - {name: alias_evidence, entity_kind: party, dtype: bool, pramana: shabda, transform: alias_evidence,
      params: {threshold: 0.95}, pairwise: true, domains: [screening]}
+  - {name: name_chain_conflict, entity_kind: party, dtype: bool, pramana: pratyaksha, transform: name_chain_conflict,
+     pairwise: true, domains: [screening], description: "Arabic-script given or father's name differs"}
+  - {name: name_chain_match, entity_kind: party, dtype: bool, pramana: pratyaksha, transform: name_chain_match,
+     pairwise: true, domains: [screening], description: "Arabic-script given, father and family names agree"}
+  - {name: org_brand_conflict, entity_kind: party, dtype: bool, pramana: pratyaksha, transform: org_brand_conflict,
+     pairwise: true, domains: [screening], description: "Two organisations' distinguishing words differ"}
   - {name: adverse_media, entity_kind: party, dtype: bool, pramana: shabda, transform: count_positive,
      params: {attr: media_hits}, domains: [screening, aml, fraud]}
   - {name: other_list_hits, entity_kind: party, dtype: bool, pramana: shabda, transform: count_positive,
@@ -22,7 +36,7 @@ features:
   - {name: account_age_days, entity_kind: account, dtype: int, pramana: pratyaksha, transform: days_since,
      params: {attr: opened}, domains: [aml, fraud]}
   - {name: cash_near_threshold_30d, entity_kind: account, dtype: int, pramana: pratyaksha,
-     transform: near_threshold_count, params: {threshold: 10000, band: 0.1, days: 30, types: [cash_in]},
+     transform: near_threshold_count, params: {threshold: 10000, days: 30, types: [cash_in]},
      domains: [aml]}
   - {name: pass_through_ratio, entity_kind: account, dtype: float, pramana: anumana, transform: pass_through_ratio,
      params: {days: 30, in_types: [cash_in, wire_in], out_types: [wire_out, cash_out]}, domains: [aml]}

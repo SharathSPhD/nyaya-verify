@@ -25,6 +25,7 @@ from . import __version__
 from .core.model import SCHEMA_VERSION, Argument, Case
 from .core.pack import DomainPack
 from .core.verifier import Trace
+from .retention import Vault
 
 try:
     import fcntl
@@ -83,6 +84,8 @@ def build_record(case: Case, argument: Argument, trace: Trace, pack: DomainPack,
         "proofs": [{k: v for k, v in p.items() if k != "certificate"} for p in trace.proofs],
         "sublations": trace.sublations, "mistimed": trace.mistimed, "contested": trace.contested,
     }
+    if case.meta.get("subject_ref"):            # pseudonymous; groups records for retention (retention.py)
+        body["subject_ref"] = str(case.meta["subject_ref"])
     if store_payload:
         body["payload"] = {"case": case.model_dump(mode="json"),
                            "argument": argument.model_dump(mode="json")}
@@ -119,7 +122,8 @@ class AuditLog:
     """
 
     def __init__(self, path: str | Path | None = None, key: bytes | str | None = None,
-                 fsync: bool | None = None):
+                 fsync: bool | None = None, vault: Vault | None = None):
+        self.vault = vault or Vault.from_env()     # seals personal fields so that they can be erased later
         self.path = Path(path) if path else None
         self.key = key.encode() if isinstance(key, str) else key
         self.fsync = os.environ.get("NYAYA_AUDIT_FSYNC", "1") != "0" if fsync is None else fsync
@@ -128,12 +132,14 @@ class AuditLog:
         self._lock = threading.Lock()
 
     def append(self, body: dict) -> dict:
+        if self.vault:
+            body = self.vault.seal(body)
         with self._lock:
             if not self.path:
                 rec = _link(body, self._last, self.key)
                 self._last = rec["hash"]
                 self._mem.append(rec)
-                return rec
+                return self.vault.open(rec) if self.vault else rec
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with self.path.open("a+b") as f:
                 if fcntl:
@@ -145,7 +151,7 @@ class AuditLog:
                 if self.fsync:
                     os.fsync(f.fileno())
             self._last = rec["hash"]
-            return rec
+            return self.vault.open(rec) if self.vault else rec
 
     def _tail(self, f) -> str:
         """Hash of the last record on disk (other processes may have written). Repairs a torn line."""
@@ -180,6 +186,15 @@ class AuditLog:
             raise AuditCorrupt(-1, f"last record unreadable, refusing to extend the chain ({e})") from None
 
     def read(self) -> list[dict]:
+        """Records for reading: sealed fields restored, or marked erased. Not the bytes the chain hashes."""
+        recs = self.read_raw()
+        return [self.vault.open(r) for r in recs] if self.vault else recs
+
+    def find(self, case_id: str) -> list[dict]:
+        ids = {case_id, self.vault.case_ref(case_id)} if self.vault else {case_id}
+        return [r for r in self.read() if r.get("case_id") in ids]
+
+    def read_raw(self) -> list[dict]:
         if not self.path:
             with self._lock:
                 return list(self._mem)
@@ -203,7 +218,7 @@ class AuditLog:
 
     def verify_chain(self, expected_head: str | None = None) -> ChainReport:
         try:
-            recs = self.read()
+            recs = self.read_raw()
         except AuditCorrupt as e:
             return ChainReport(False, e.index, str(e), e.index)
         return verify_chain(recs, self.key, expected_head)
@@ -236,6 +251,25 @@ def verify_chain(records: list[dict], key: bytes | str | None = None,
 
 def render_markdown(rec: dict) -> str:
     """One-page, human-readable decision record for model-risk / compliance review."""
+    heads = {"human_approval": "APPROVED by a reviewer", "human_rejection": "REJECTED by a reviewer",
+             "human_approval_refused": "an approval attempt was REFUSED"}
+    if rec.get("kind") in heads:
+        who = (f"subject {rec.get('reviewer_subject')} at {rec.get('reviewer_issuer')}, roles "
+               f"{', '.join(rec.get('reviewer_roles') or []) or 'none'}" if rec.get("authenticated")
+               else "NOT authenticated")
+        refusal = [f"- Refused because: {rec['refusal']}"] if rec.get("refusal") else []
+        return "\n".join([f"# Case {rec['case_id']}: {heads[rec['kind']]}", "",
+                          f"- Decision: {rec['decision']} ({rec['domain']})",
+                          f"- Reviewer: {rec['reviewer']}   at {rec['recorded_at']}",
+                          f"- Identity: {who}",
+                          f"- Reason: {rec['reason']}", *refusal,
+                          f"- Argument {str(rec['argument_digest'])[:12]}, record {str(rec.get('hash'))[:16]}"]) + "\n"
+    if str(rec.get("kind")).startswith("retention_"):
+        return "\n".join([f"# Retention: {rec['kind'][10:]}", "", f"- Recorded: {rec['recorded_at']}   by: {rec['actor']}"]
+                         + [f"- {k}: {v}" for k, v in rec.items()
+                            if k not in ("kind", "recorded_at", "actor", "hash", "prev_hash", "sig")]) + "\n"
+    if str(rec.get("kind")).startswith("model_"):
+        return _render_model(rec)
     if rec.get("kind") == "claims_check":
         return _render_claims(rec)
     if str(rec.get("type") or rec.get("kind") or "").startswith("pack_activation"):
@@ -267,6 +301,23 @@ def render_markdown(rec: dict) -> str:
     if rec.get("hash"):
         L.append(f"Chain: hash `{rec['hash'][:16]}` prev `{rec['prev_hash'][:16]}`"
                  + (" signed" if rec.get("sig") else ""))
+    return "\n".join(L) + "\n"
+
+
+def _render_model(rec: dict) -> str:
+    """Model-change runs and their approvals (experimental)."""
+    L = [f"# Model change (experimental): {rec['kind'].replace('_', ' ')}", "",
+         f"- Recorded: {rec['recorded_at']}   model {rec['model_digest'][:12]}, recommendation: {rec['recommendation']}"]
+    if rec["kind"] == "model_adaptation_run":
+        c = rec["counts"]
+        L += [f"- Verdict: {rec['verdict']}", f"- Run by: {rec['requested_by']}",
+              f"- Confirmed cases: {c['fit']['confirmed']} to fit on, {c['compare']['confirmed']} to compare on"]
+        L += [f"- {w}" for w in rec["reasons"]]
+    else:
+        L += [f"- Run: {rec['run_hash'][:16]}", f"- Reviewer: {rec['reviewer'] or 'not identified'}", f"- Reason: {rec['reason']}"]
+        L += [f"- Refused because: {rec['refusal']}"] if rec.get("refusal") else []
+    if rec.get("hash"):
+        L += ["", f"Chain: hash `{rec['hash'][:16]}` prev `{rec['prev_hash'][:16]}`" + (" signed" if rec.get("sig") else "")]
     return "\n".join(L) + "\n"
 
 

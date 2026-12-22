@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.6.0 (2026-12-22)
+
+**Three breaking changes: the default screening rules, server start-up and approvals. Read them before upgrading.**
+
+**Breaking: only an exactly equal date of birth confirms a match.** In the default `screening` pack, a name, alias or
+year-only agreement no longer confirms; a matching ID number still does. A date in the same birth year that is not an
+exactly equal full date goes to a person. Cases need two new facts, `dob_exact` and `dob_unconfirmed_same_year`
+(`nyaya case` computes them); a caller that does not send the second clears nothing on an ID number or a weak name. On
+synthetic data this default failed two of four conditions set in advance, and it is not validated on real data.
+
+**Connecting your own data.** `nyaya case` builds a case from your record and says which facts it left out. `nyaya
+contract` prints the decisions and rules to give your agent. [docs/INTEGRATE.md](docs/INTEGRATE.md) and
+`examples/connect_agent.py` walk through it, and error messages now name the wrong type or rebuttal ground. `nyaya demo`
+checks an install in one command.
+
+**Breaking: the server and approvals.**
+
+- Role-based access for the REST server, with a TLS proxy in the compose file. A server that listens beyond
+  `127.0.0.1` now **refuses to start** without both ([docs/SERVER_ACCESS.md](docs/SERVER_ACCESS.md)). A shared API key
+  alone is no longer enough. The override is `--insecure-public` (`NYAYA_INSECURE_PUBLIC=1`); the older
+  `--insecure-no-auth` does the same.
+- Approval of high-impact actions now needs an authenticated approver (a signed token), not a typed name
+  ([docs/HUMAN_APPROVAL.md](docs/HUMAN_APPROVAL.md)). `NYAYA_UNVERIFIED_APPROVERS=1` still accepts a name, and records
+  it as unauthenticated.
+
+**Also new.**
+
+- Signed audit checkpoints, so removal of the newest records can be detected, and `serve --workers`.
+- Retention with legal hold and erasure, off unless configured ([docs/RETENTION.md](docs/RETENTION.md)).
+- `nyaya explain`: an account of one decision for staff, and a released-wording notice for a customer
+  ([docs/EXPLANATION.md](docs/EXPLANATION.md)).
+- Checks on claimed counts (experimental).
+
+**Known limits.** A case first recorded without a subject reference that later names one is never erased. A custom pack
+that gives a report an unusual name is not recognised by the customer notice.
+
 ## 0.5.0 (2026-12-22)
 
 **Screening fix with breaking changes. Please upgrade.**

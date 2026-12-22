@@ -76,12 +76,16 @@ def screening_world(rng: random.Random, cid: str, fs: FeatureStore, t: datetime,
         cust["id_number"] = f"P{rng.randint(10**6, 10**7)}"
         gap = rng.randint(0, 20)
     cust["dob"] = f"{ly + gap * rng.choice([-1, 1])}-0{rng.randint(1, 9)}-0{rng.randint(1, 9)}"
+    # A genuine match records the listed date of birth, as the default pack requires; `exact_dates: false` gives one merely
+    # within a year (the worlds used before 2026-12-22). Applied after every draw, so both kinds share everything else.
+    if scen in ("name_dob_match", "alias_match") and cfg.get("exact_dates", True):
+        cust["dob"] = listed["dob"]
     if rng.random() < cfg.get("p_same_nationality", 0.4):
         cust["nationality"] = listed["nationality"]
     C, L = Entity(id="C", kind="customer", attributes=cust), Entity(id="L", kind="list_entry",
                                                                      attributes=listed)
     obs = t - timedelta(days=rng.randint(1, 20))
-    ev = fs.materialise(["name_similarity", "dob_gap_years", "id_number_match", "nationality_match",
+    ev = fs.materialise(["name_similarity", "dob_gap_years", "dob_exact", "dob_unconfirmed_same_year", "id_number_match", "nationality_match",
                          "alias_evidence"], subject=C, counterpart=L, t=t, observed_at=obs)
     ev += fs.materialise(["adverse_media", "other_list_hits"], subject=C, t=t, observed_at=obs)
     searches = [

@@ -17,6 +17,12 @@ Hardening (review of the public repo, issue 24):
 * Without `NYAYA_GATE_SECRET` (or `secret=`) a random per-process key is used and a warning is raised: tickets
   then fail on every other host and after a restart.
 * Used-ticket records are dropped once the ticket has expired.
+
+Human approval (docs/HUMAN_APPROVAL.md): for the decisions an `ApprovalPolicy` names, an accepted verification means
+"ready for a person to approve", not "go ahead". The action is refused (`ApprovalRequired`, the ticket stays
+unused) until `approve` has recorded who approved it, why and when in the audit log and returned a signed approval.
+The approver proves who they are with a token (`approvers.ApproverAuthenticator`): a bare name is only accepted when
+the operator explicitly allows unverified approvers. A policy can ask for two different people (four eyes).
 """
 from __future__ import annotations
 
@@ -31,12 +37,90 @@ import sqlite3
 import threading
 import time
 import warnings
+from dataclasses import dataclass
 
-from .audit import digest
+from .approvers import Approver, ApproverAuthenticator, AuthenticationFailed
+from .audit import _utcnow, digest
 
 
 class ActionRefused(PermissionError):
     """The action was blocked: no valid accepted verification covers it."""
+
+
+class ApprovalRequired(ActionRefused):
+    """The verification was accepted, but a person has to approve this decision first."""
+
+
+# Decision values that need a person whatever the verifier says. These are this project's reading of which actions
+# are high impact, not legal advice: a deployer sets its own.
+HIGH_IMPACT = frozenset({"clear",                 # dismisses a sanctions or watchlist hit
+                         "block_and_report",      # refuses the customer and reports
+                         "file_sar", "close_alert",   # reports on, or dismisses suspicion about, a customer
+                         "refuse_customer", "exit_customer", "decline_onboarding", "offboard_customer"})
+REGIONAL = {"EU": frozenset({"block"}),           # refusing a transaction
+            "UK": frozenset({"block"})}
+_EU_MEMBERS = "AT BE BG HR CY CZ DE DK EE FI FR GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split()
+REGION_ALIASES = {**dict.fromkeys(_EU_MEMBERS, "EU"), "EL": "EU", "GB": "UK"}
+# Recognised regions with no additions. Anything else (blank, a typo, an unlisted code) gets every addition.
+PLAIN_REGIONS = frozenset("US CA AE SA QA BH KW OM JO".split())
+
+
+@dataclass(frozen=True)
+class ApprovalPolicy:
+    """Which (domain, decision) pairs need a human. `decisions` apply to every domain; `per_domain` adds pairs;
+    `regional` adds decisions for a region (EU member codes mean EU, GB means UK). A region that is missing or
+    not recognised gets all regional additions."""
+    decisions: frozenset = HIGH_IMPACT
+    per_domain: frozenset = frozenset()
+    regional: tuple = tuple(sorted(REGIONAL.items()))
+    roles: tuple = (("*", frozenset({"approver"})),)     # decision (or "*") -> roles that may approve it
+    four_eyes: frozenset = frozenset()                   # decisions that need two different people
+
+    def approver_roles(self, decision: str) -> frozenset:
+        roles = dict(self.roles)
+        return roles.get(decision, roles.get("*", frozenset()))
+
+    def approvals_needed(self, decision: str) -> int:
+        return 2 if decision in self.four_eyes else 1
+
+    @classmethod
+    def none(cls) -> "ApprovalPolicy":
+        """No human step. An explicit choice for a deployer that has its own."""
+        return cls(frozenset(), frozenset(), ())
+
+    @classmethod
+    def load(cls, path: str | None = None) -> "ApprovalPolicy":
+        """From a JSON file (`path`, else NYAYA_APPROVAL_POLICY): {"decisions": [..], "per_domain": [[domain,
+        decision]], "regional": {region: [..]}, "roles": {decision or "*": [role]}, "four_eyes": [decision]}. A key that is left out keeps its default; the default policy
+        applies when no file is named. A file that cannot be read is an error, never a weaker policy."""
+        path = path or os.environ.get("NYAYA_APPROVAL_POLICY")
+        if not path:
+            return cls()
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        unknown = set(d) - {"decisions", "per_domain", "regional", "roles", "four_eyes"}
+        if unknown:
+            raise ValueError(f"unknown keys in approval policy: {sorted(unknown)}")
+        base = cls()
+        return cls(frozenset(d["decisions"]) if "decisions" in d else base.decisions,
+                   frozenset((str(a), str(b)) for a, b in d.get("per_domain", [])),
+                   tuple(sorted((k.upper(), frozenset(v)) for k, v in d["regional"].items()))
+                   if "regional" in d else base.regional,
+                   tuple(sorted(({"*": base.approver_roles("*")} |
+                                 {k: frozenset(v) for k, v in d.get("roles", {}).items()}).items())),
+                   frozenset(d.get("four_eyes", [])))
+
+    def requires(self, domain: str, decision: str, region: str | None = None) -> bool:
+        if decision in self.decisions or (domain, decision) in self.per_domain or decision in self.four_eyes:
+            return True
+        code = (region or "").strip().upper()
+        code = REGION_ALIASES.get(code, code)
+        regional = dict(self.regional)
+        if code in regional:
+            return decision in regional[code]
+        if code in PLAIN_REGIONS:
+            return False
+        return any(decision in extra for extra in regional.values())
 
 
 class MemoryUsedStore:
@@ -97,7 +181,9 @@ class SqliteUsedStore:
 
 class ActionGate:
     def __init__(self, secret: bytes | str | None = None, ttl_s: float = 900.0, clock=time.time,
-                 store=None, audience: str | None = None):
+                 store=None, audience: str | None = None, approval_policy: ApprovalPolicy | None = None,
+                 region: str | None = None, audit_log=None, approval_ttl_s: float = 86400.0,
+                 authenticator: ApproverAuthenticator | None = None, unverified_approvers: bool | None = None):
         s = secret if secret is not None else os.environ.get("NYAYA_GATE_SECRET")
         if not s:
             warnings.warn("ActionGate has no secret (set NYAYA_GATE_SECRET or pass secret=): a random per-process "
@@ -108,14 +194,25 @@ class ActionGate:
         self._clock = clock
         self.audience = audience
         self._store = store if store is not None else MemoryUsedStore()
+        self.policy = approval_policy if approval_policy is not None else ApprovalPolicy.load()
+        # set by the operator, never read from the case: the agent supplies the case
+        self.region = region if region is not None else os.environ.get("NYAYA_REGION")
+        self.audit_log = audit_log
+        self.approval_ttl_s = approval_ttl_s
+        self.authenticator = authenticator if authenticator is not None else ApproverAuthenticator.load()
+        allowed = (os.environ.get("NYAYA_UNVERIFIED_APPROVERS") == "1" if unverified_approvers is None
+                   else unverified_approvers)
+        self.unverified_approvers = bool(allowed) and self.authenticator is None   # never alongside real ones
 
     # ----- issuing (verifier host) -----------------------------------------------------------
     def _sign(self, body: str) -> str:
         return hmac.new(self._key, body.encode(), hashlib.sha256).hexdigest()
 
-    def issue(self, verification, case, params: dict | None = None, audience: str | None = None) -> str | None:
+    def issue(self, verification, case, params: dict | None = None, audience: str | None = None,
+              requested_by: str | None = None) -> str | None:
         """A ticket for an accepted verification, else None. `params` binds the action's parameters;
-        `audience` binds the ticket to one action host (defaults to this gate's audience)."""
+        `audience` binds the ticket to one action host (defaults to this gate's audience). `requested_by` is the
+        identity of the agent or person asking for the action, set by the host: they cannot approve it."""
         if not verification.accepted:
             return None
         a = verification.argument
@@ -123,17 +220,152 @@ class ActionGate:
                    "decision": a.nigamana.decision, "case_digest": digest(case.model_dump(mode="json")),
                    "argument_digest": digest(a.model_dump(mode="json")), "exp": self._clock() + self.ttl_s,
                    "jti": secrets.token_hex(8)}
+        if case.meta.get("subject_ref"):       # so that an approval is filed under the subject even if it is recorded first
+            payload["subject_ref"] = str(case.meta["subject_ref"])
         if params is not None:
             payload["params_digest"] = digest(params)
+        if self.policy.requires(payload["domain"], payload["decision"], self.region):
+            payload["approval"] = True
+            payload["exp"] = self._clock() + max(self.ttl_s, self.approval_ttl_s)    # a person has to get to it
+        if requested_by:
+            payload["requested_by"] = str(requested_by)
         aud = audience if audience is not None else self.audience
         if aud:
             payload["aud"] = aud
         body = base64.urlsafe_b64encode(json.dumps(payload, sort_keys=True).encode()).decode()
         return f"{body}.{self._sign(body)}"
 
+    # ----- human approval (reviewer's host) ---------------------------------------------------
+    def _read(self, token: str, domain_sep: str = "") -> dict:
+        body, sig = token.rsplit(".", 1)
+        if not hmac.compare_digest(sig, self._sign(domain_sep + body)):
+            raise ValueError("bad signature")
+        return json.loads(base64.urlsafe_b64decode(body.encode()))
+
+    def _ticket(self, ticket: str) -> dict:
+        try:
+            p = self._read(ticket)
+        except Exception as e:
+            raise ActionRefused(f"invalid verification ticket: {e}") from e
+        if p["exp"] < self._clock():
+            raise ActionRefused("verification ticket expired; verify again")
+        return p
+
+    def requires_approval(self, ticket: str) -> bool:
+        p = self._ticket(ticket)
+        return bool(p.get("approval")) or self.policy.requires(p["domain"], p["decision"], self.region)
+
+    def _who(self, ticket: str, approver: str | None, token: str | None) -> tuple[Approver, bool]:
+        if self.authenticator is not None:
+            if approver:
+                raise ActionRefused("the approver's identity comes from their token; do not pass a name")
+            if not token:
+                raise ActionRefused("this decision needs the approver's own token")
+            try:
+                return self.authenticator.authenticate(token, hashlib.sha256(ticket.encode()).hexdigest()), True
+            except AuthenticationFailed as e:
+                raise ActionRefused(str(e)) from e
+        if not self.unverified_approvers:
+            raise ActionRefused("approvals need authenticated approvers: configure NYAYA_APPROVERS (or "
+                                "authenticator=). To record unverified names instead, set "
+                                "NYAYA_UNVERIFIED_APPROVERS=1")
+        name = str(approver or "").strip()
+        if not name:
+            raise ValueError("a human review needs the reviewer's identity and a reason")
+        return Approver(name.casefold(), "unverified", frozenset(), name, ""), False
+
+    def _review(self, ticket: str, approver: str | None, token: str | None, reason: str,
+                outcome: str) -> tuple[dict, Approver, bool]:
+        p = self._ticket(ticket)
+        if not str(reason or "").strip():
+            raise ValueError("a human review needs the reviewer's identity and a reason")
+        if self.audit_log is None:
+            raise ActionRefused("human approval needs an audit log: pass audit_log= to ActionGate")
+        if self._store.seen(p["jti"]):
+            raise ActionRefused("verification ticket already used")
+        try:
+            who, authenticated = self._who(ticket, approver, token)
+        except ActionRefused as e:
+            self._record(p, "human_approval_refused", reason, None, False, str(e))
+            raise
+        if authenticated:
+            needed = self.policy.approver_roles(p["decision"])
+            if not who.roles & needed:
+                self._refuse(p, reason, who, authenticated,
+                             f"{who.name} has none of the roles that may decide {p['decision']}: {sorted(needed)}")
+        return p, who, authenticated
+
+    def _record(self, p: dict, kind: str, reason: str, who: Approver | None, authenticated: bool,
+                refusal: str | None = None) -> str:
+        rec = {"kind": kind, "recorded_at": _utcnow(), "case_id": p["case_id"], "domain": p["domain"],
+               "decision": p["decision"], "reviewer": who.name if who else "(not authenticated)",
+               "reason": str(reason).strip()[:4000], "authenticated": authenticated, "ticket": p["jti"],
+               "case_digest": p["case_digest"], "argument_digest": p["argument_digest"],
+               "requested_by": p.get("requested_by")}
+        if who and authenticated:
+            rec |= {"reviewer_subject": who.subject, "reviewer_issuer": who.issuer,
+                    "reviewer_roles": sorted(who.roles), "token_id": who.token_id}
+        if p.get("subject_ref"):
+            rec["subject_ref"] = p["subject_ref"]
+        if refusal:
+            rec["refusal"] = refusal[:500]
+        return self.audit_log.append(rec)["hash"]
+
+    def _refuse(self, p: dict, reason: str, who: Approver, authenticated: bool, why: str):
+        self._record(p, "human_approval_refused", reason, who, authenticated, why)
+        raise ActionRefused(why)
+
+    def approvals(self, ticket: str, approval: str | None) -> tuple[int, int]:
+        """(approvals held, approvals needed) for this ticket."""
+        p = self._ticket(ticket)
+        return (len(self._approval(ticket, approval)["approvers"]) if approval else 0,
+                self.policy.approvals_needed(p["decision"]))
+
+    def _approval(self, ticket: str, approval: str) -> dict:
+        try:
+            a = self._read(approval, "approval:")
+            if a["ticket"] != digest(ticket) or a["exp"] < self._clock():
+                raise ValueError("it is for another ticket or has expired")
+        except Exception as e:
+            raise ApprovalRequired(f"invalid human approval: {e}") from e
+        return a
+
+    def approve(self, ticket: str, approver: str | None = None, reason: str = "", *, token: str | None = None,
+                previous: str | None = None) -> str:
+        """Record an approval in the audit log and return a signed approval for this ticket only.
+
+        `token` is the approver's own signed token (`approver` is only used when unverified approvers are allowed).
+        Where four eyes are required, pass the first approval as `previous` to add the second. Never expose this to
+        the agent."""
+        p, who, authenticated = self._review(ticket, approver, token, reason, "human_approval")
+        held = self._approval(ticket, previous)["approvers"] if previous else []
+        requester = str(p.get("requested_by") or "").strip().casefold()
+        # "agent:r.haddad" or "user: r.haddad" still names r.haddad
+        requesters = {requester, *(part.strip() for part in requester.split(":"))} - {""}
+        if requesters & (who.aliases | {who.subject.strip().casefold(), who.name.strip().casefold()}):
+            self._refuse(p, reason, who, authenticated, "self-approval: the requester cannot approve their own action")
+        if any((h["issuer"], h["subject"]) == who.key for h in held):
+            self._refuse(p, reason, who, authenticated, "four eyes: this person has already approved")
+        if any(h["issuer"] != who.issuer for h in held):
+            self._refuse(p, reason, who, authenticated,
+                         "four eyes: both approvers must come from the same identity provider, so that one person "
+                         "with two accounts cannot count twice")
+        audit_hash = self._record(p, "human_approval", reason, who, authenticated)
+        held = [*held, {"issuer": who.issuer, "subject": who.subject, "name": who.name, "token_id": who.token_id,
+                        "authenticated": authenticated, "audit_hash": audit_hash}]
+        body = base64.urlsafe_b64encode(json.dumps(
+            {"ticket": digest(ticket), "approvers": held, "exp": p["exp"]}, sort_keys=True).encode()).decode()
+        return f"{body}.{self._sign('approval:' + body)}"
+
+    def reject(self, ticket: str, approver: str | None = None, reason: str = "", *, token: str | None = None) -> None:
+        """The reviewer says no: recorded, and the ticket can no longer be used."""
+        p, who, authenticated = self._review(ticket, approver, token, reason, "human_rejection")
+        self._record(p, "human_rejection", reason, who, authenticated)
+        self._store.claim(p["jti"], p["exp"], self._clock())
+
     # ----- checking (action host) ------------------------------------------------------------
     def authorize(self, ticket: str | None, case_id: str, decision: str, consume: bool = True,
-                  params: dict | None = None, require_params: bool = False) -> dict:
+                  params: dict | None = None, require_params: bool = False, approval: str | None = None) -> dict:
         """`params`: the parameters the action is about to run with. If the ticket carries a parameter digest they
         must match; with `require_params` a ticket without a digest is refused too."""
         if not ticket:
@@ -157,6 +389,21 @@ class ActionGate:
                 raise ActionRefused("ticket binds different action parameters (payee, amount, content) than the call")
         elif require_params:
             raise ActionRefused("ticket does not bind the action's parameters; re-issue it with params")
+        if p.get("approval") or self.policy.requires(p["domain"], p["decision"], self.region):
+            if not approval:
+                raise ApprovalRequired(f"{decision} on case {case_id} is verified and ready for human approval; "
+                                       "it needs a reviewer's approval before it can run")
+            held = self._approval(ticket, approval)["approvers"]
+            needed = self.policy.approvals_needed(p["decision"])
+            if len({(h["issuer"], h["subject"]) for h in held}) < needed:
+                raise ApprovalRequired(f"{decision} on case {case_id} has {len(held)} of {needed} approvals")
+            if not self.unverified_approvers and not all(h["authenticated"] for h in held):
+                raise ApprovalRequired("invalid human approval: the approver was not authenticated")
+            if self.authenticator is not None and any(
+                    self.authenticator.revoked(h["subject"], h.get("token_id", "")) for h in held):
+                raise ApprovalRequired("invalid human approval: it was given with a revoked identity or token")
+            p = {**p, "approver": ", ".join(h["name"] for h in held), "approvers": held,
+                 "approval_audit_hash": held[-1]["audit_hash"]}
         if consume:
             if not self._store.claim(p["jti"], p["exp"], now):
                 raise ActionRefused("verification ticket already used")
@@ -165,11 +412,12 @@ class ActionGate:
         return p
 
     def guard(self, fn):
-        """Wrap `fn(case_id, decision, *args, ticket=..., **kw)`. Refuses without a matching ticket, and the ticket
-        must bind exactly the arguments the call passes (when it passes any)."""
+        """Wrap `fn(case_id, decision, *args, ticket=..., approval=..., **kw)`. Refuses without a matching ticket, and
+        the ticket must bind exactly the arguments the call passes (when it passes any)."""
         @functools.wraps(fn)
-        def wrapped(case_id: str, decision: str, *args, ticket: str | None = None, **kw):
+        def wrapped(case_id: str, decision: str, *args, ticket: str | None = None, approval: str | None = None, **kw):
             params = {"args": list(args), "kwargs": kw}
-            self.authorize(ticket, case_id, decision, params=params, require_params=bool(args or kw))
+            self.authorize(ticket, case_id, decision, params=params, require_params=bool(args or kw),
+                           approval=approval)
             return fn(case_id, decision, *args, **kw)
         return wrapped

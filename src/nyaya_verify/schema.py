@@ -30,8 +30,9 @@ TRACE_SCHEMA = {
 
 
 def schemas() -> dict[str, dict]:
-    return {"case": Case.model_json_schema(), "argument": Argument.model_json_schema(),
-            "pack": DomainPack.model_json_schema(), "trace": TRACE_SCHEMA}
+    out = {"case": Case.model_json_schema(), "argument": Argument.model_json_schema(),
+           "pack": DomainPack.model_json_schema(), "trace": TRACE_SCHEMA}
+    return out
 
 
 def major(version: str) -> int:

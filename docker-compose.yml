@@ -1,0 +1,20 @@
+# Role tokens and TLS (docs/SERVER_ACCESS.md). Put api-auth.json and the public key(s) in ./deploy/config first.
+# Only the proxy publishes a port: nyaya is reachable only through it.
+services:
+  nyaya:
+    build: .
+    expose: ["8787"]
+    environment:
+      NYAYA_API_AUTH: /config/api-auth.json
+      NYAYA_BEHIND_TLS_PROXY: "1"
+      NYAYA_AUDIT_KEY: ${NYAYA_AUDIT_KEY:-}
+    volumes: ["nyaya-data:/data", "${NYAYA_CONFIG_DIR:-./deploy/config}:/config:ro", "./packs:/packs:ro"]
+    # extra domain: command: ["--pack", "kyb=/packs/kyb.yaml"]
+  tls:
+    image: ${CADDY_IMAGE:-caddy:2}
+    ports: ["${NYAYA_TLS_PORT:-443}:443"]
+    environment:
+      NYAYA_HOST: ${NYAYA_HOST:-localhost}
+    volumes: ["./deploy/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy-data:/data"]
+    depends_on: [nyaya]
+volumes: {nyaya-data: {}, caddy-data: {}}

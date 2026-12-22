@@ -15,7 +15,8 @@ ROOT = Path(__file__).parents[1]
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
-    for k in ("NYAYA_API_KEY", "NYAYA_INSECURE_NO_AUTH"):
+    for k in ("NYAYA_API_KEY", "NYAYA_INSECURE_NO_AUTH", "NYAYA_API_AUTH", "NYAYA_BEHIND_TLS_PROXY",
+              "NYAYA_INSECURE_PUBLIC", "NYAYA_APPROVERS"):
         monkeypatch.delenv(k, raising=False)
 
 
@@ -35,7 +36,8 @@ def test_loopback_needs_no_key(host):
 def test_make_app_refuses_then_starts_with_key_or_explicit_override(monkeypatch):
     with pytest.raises(InsecureBind):
         make_app(Nyaya(), host="0.0.0.0", port=0)
-    make_app(Nyaya(), host="0.0.0.0", port=0, api_key="k").server_close()
+    with pytest.raises(InsecureBind, match="NYAYA_API_AUTH"):     # one shared key and no TLS is not enough
+        make_app(Nyaya(), host="0.0.0.0", port=0, api_key="k")
     make_app(Nyaya(), host="0.0.0.0", port=0, insecure_no_auth=True).server_close()
     monkeypatch.setenv("NYAYA_INSECURE_NO_AUTH", "1")
     make_app(Nyaya(), host="0.0.0.0", port=0).server_close()
@@ -59,7 +61,9 @@ def test_docker_files_do_not_switch_the_check_off():
     compose, docker = ROOT / "docker-compose.yml", ROOT / "Dockerfile"
     if not compose.exists() or not docker.exists():
         pytest.skip("no container files in this tree")
-    assert "NYAYA_API_KEY: ${NYAYA_API_KEY:?" in compose.read_text()     # compose will not start without a key
+    text = compose.read_text()
+    assert "NYAYA_API_AUTH:" in text and "NYAYA_BEHIND_TLS_PROXY:" in text
+    assert "8787:8787" not in text                      # only the TLS proxy publishes a port
     for f in (compose, docker):
         code = "\n".join(ln for ln in f.read_text().splitlines() if not ln.lstrip().startswith("#"))
         assert "INSECURE" not in code and "--insecure-no-auth" not in code

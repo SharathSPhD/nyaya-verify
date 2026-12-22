@@ -26,6 +26,11 @@ _FENCE = re.compile(r"```(?:json)?\s*(\{.*\})\s*```", re.DOTALL)
 def tool_schema() -> dict:
     s = Argument.model_json_schema()
     s.pop("title", None)
+    # what a model cannot guess from the types alone: the two places a first integration went wrong (docs/INTEGRATE.md)
+    s["$defs"]["Hetu"]["properties"]["value"]["description"] = (
+        "The value exactly as the evidence records it, with its JSON type: true, not \"true\"; 3, not \"3\".")
+    s["$defs"]["Rebuttal"]["properties"]["ground"]["description"] = (
+        "Why the opposing rule loses. One of: lower_priority, conditions_unmet, not_in_force. Not an evidence id.")
     return s
 
 

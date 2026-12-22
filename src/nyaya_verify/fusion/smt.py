@@ -15,6 +15,8 @@ from itertools import pairwise
 
 import z3
 
+from ..core.ledger import is_inflow, is_outflow
+
 HOURS = 3600
 DAYS = 86400
 
@@ -80,8 +82,8 @@ def discharge(claims: TemporalClaims, txns: list[dict], subject: str | None = No
         if bad:
             out.append(Violation("gap", f"every {a}-{b} days", tuple(bad)))
     if claims.forward_after_receive and subject:
-        ins = [t for t in tx if t["dst_account"] == subject]
-        outs = [t for t in tx if t["src_account"] == subject]
+        ins = [t for t in tx if _inflow(t, subject)]
+        outs = [t for t in tx if _outflow(t, subject)]
         bad = []
         for i, o in zip(ins, outs):    # pairwise in time order: k-th forward follows k-th receipt
             if not _holds(s, z3.IntVal(_sec(o["ts"])) >= z3.IntVal(_sec(i["ts"]))):
@@ -96,11 +98,19 @@ def discharge(claims: TemporalClaims, txns: list[dict], subject: str | None = No
     return out
 
 
+def _inflow(t: dict, subject: str) -> bool:
+    return is_inflow(t.get("payment_format", ""), t["dst_account"], subject)
+
+
+def _outflow(t: dict, subject: str) -> bool:
+    return is_outflow(t.get("payment_format", ""), t["src_account"], subject)
+
+
 def _lag_violations(tx: list[dict], subject: str, h: float, slack: float, ok) -> list[str]:
     """Outbound wires of the subject whose latest earlier inbound is more than h hours before them (outbounds with no earlier inbound are left to forward_after_receive)."""
     bad = []
-    for o in (t for t in tx if t["src_account"] == subject):
-        prior = [i for i in tx if i["dst_account"] == subject and _sec(i["ts"]) <= _sec(o["ts"])]
+    for o in (t for t in tx if _outflow(t, subject)):
+        prior = [i for i in tx if _inflow(i, subject) and _sec(i["ts"]) <= _sec(o["ts"])]
         if prior and not ok(_sec(o["ts"]) - _sec(prior[-1]["ts"]), int(h * HOURS * (1 + slack))):
             bad.append(o["txn_id"])
     return bad
@@ -124,8 +134,8 @@ def discharge_python(claims: TemporalClaims, txns: list[dict], subject: str | No
         if bad:
             out.append(Violation("gap", f"every {a}-{b} days", tuple(bad)))
     if claims.forward_after_receive and subject:
-        ins = [t for t in tx if t["dst_account"] == subject]
-        outs = [t for t in tx if t["src_account"] == subject]
+        ins = [t for t in tx if _inflow(t, subject)]
+        outs = [t for t in tx if _outflow(t, subject)]
         bad = [o["txn_id"] for i, o in zip(ins, outs) if _sec(o["ts"]) < _sec(i["ts"])]
         if bad:
             out.append(Violation("order", "each forward after its receipt", tuple(bad)))

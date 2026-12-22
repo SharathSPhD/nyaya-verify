@@ -88,6 +88,20 @@ class NyayaClient:
         return self._req("POST", f"/v1/verify/{domain}/batch",
                          {"items": items, **({"adapter": adapter} if adapter else {})})["results"]
 
+    # <private>
+    def claims_check(self, contract: dict, ledger: dict, case_id: str | None = None, window=None,
+                     subject_ref: str | None = None) -> dict:
+        """EXPERIMENTAL: typed claims against your system of record. Empty findings are not a clearance."""
+        body = {"contract": contract, "ledger": ledger}
+        if case_id:
+            body["case_id"] = case_id
+        if window:
+            body["window"] = window
+        if subject_ref:
+            body["subject_ref"] = subject_ref
+        return self._req("POST", "/v1/claims/check", body)
+    # </private>
+
     def audit_chain(self) -> dict:
         return self._req("GET", "/v1/audit/verify")
 

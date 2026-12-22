@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import os
 import threading
 import time
 from collections.abc import Callable
@@ -136,6 +137,20 @@ class Nyaya:
         self._verifiers[domain] = Verifier(pack, cfg)
 
 
+    @staticmethod
+    def _block_unless_clear(domain, case, output, final, policy, region):
+        from .gate import ActionRefused, ApprovalPolicy, ApprovalRequired
+        if not final.accepted:
+            err = ActionRefused(f"case {case.id}: verdict {final.verdict}; do not act")
+        else:
+            decision = final.argument.nigamana.decision
+            policy = policy if policy is not None else ApprovalPolicy.load()
+            if not policy.requires(domain, decision, region or os.environ.get("NYAYA_REGION")):
+                return
+            err = ApprovalRequired(f"case {case.id}: {decision} is verified and ready for human approval")
+        err.verification, err.output = final, output
+        raise err
+
     def on_verification(self, hook: Callable[[Verification], None]) -> None:
         """Observability / routing hook called after every verification (e.g. push to a queue)."""
         self._hooks.append(hook)
@@ -148,6 +163,7 @@ class Nyaya:
             return self._packs[domain]
         except KeyError:
             raise KeyError(f"unknown domain {domain!r}; registered: {self.domains()}") from None
+
 
     # ----- verification -------------------------------------------------------------------
     def verify_argument(self, domain: str, case: Case, argument: Argument,
@@ -172,23 +188,31 @@ class Nyaya:
             rec = self.audit_log.append(build_record(case, argument, trace, pack,
                                                      store_payload=self.store_payload))
         v = Verification(trace, argument, rec)
-        log_event(event="verify", domain=domain, case=case.id, verdict=trace.verdict,
+        vault = getattr(self.audit_log, "vault", None)          # with retention on, logs carry no case id either
+        log_event(event="verify", domain=domain, case=vault.case_ref(case.id) if vault else case.id, verdict=trace.verdict,
                   faults=sorted(trace.fault_classes), ms=round(ms, 3))
         for h in self._hooks:
             h(v)
         return v
 
     def verify(self, domain: str, case: Case | dict, output: AgentOutput | dict | Any,
-               adapter: str | None = None, history=None) -> Verification:
+               adapter: str | None = None, history=None, unreadable_escalates: bool = False) -> Verification:
+        """Raises ValueError when the adapter cannot read the output, unless `unreadable_escalates`, which records an
+        `escalate` verdict instead (what the agent loop does: a reply that cannot be read goes to a person)."""
         case = case if isinstance(case, Case) else Case.model_validate(case)
         if isinstance(output, dict) and "kind" in output and "payload" in output:
             output = AgentOutput.model_validate(output)
         elif not isinstance(output, AgentOutput):
             output = AgentOutput(kind="raw", payload=output)
+        reader = get_adapter(adapter or self.default_adapter)       # an unknown adapter name is a setup error: raise
         try:
-            arg = get_adapter(adapter or self.default_adapter).to_argument(output, case)
+            arg = reader.to_argument(output, case)
         except UnextractableClaim as e:
             return self._unverifiable(domain, case, output, str(e))
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError) as e:
+            if not unreadable_escalates:
+                raise
+            return self._unverifiable(domain, case, output, f"the reply could not be read ({type(e).__name__})")
         return self.verify_argument(domain, case, arg, history)
 
     def _unverifiable(self, domain: str, case: Case, output: AgentOutput, why: str) -> Verification:
@@ -231,11 +255,12 @@ class Nyaya:
     def run(self, domain: str, case: Case, decide: Callable[[Case], Any],
             revise: Callable[[Case, Any, Verification], Any] | None = None,
             adapter: str | None = None, max_repairs: int = 2) -> list[Verification]:
-        """decide -> verify -> (repairable? revise with typed feedback) -> up to max_repairs."""
+        """decide -> verify -> (repairable? revise with typed feedback) -> up to max_repairs. A reply with no readable
+        argument ends the loop with `escalate`; it does not raise."""
         out = decide(case)
         attempts: list[Verification] = []
         for i in range(max_repairs + 1):
-            v = self.verify(domain, case, out, adapter)
+            v = self.verify(domain, case, out, adapter, unreadable_escalates=True)
             attempts.append(v)
             if not v.repairable or revise is None or i == max_repairs:
                 break
@@ -243,10 +268,15 @@ class Nyaya:
         return attempts
 
     def guard(self, domain: str, adapter: str | None = None, max_repairs: int = 2,
-              on_escalate: Callable[[Case, list[Verification]], Any] | None = None):
+              on_escalate: Callable[[Case, list[Verification]], Any] | None = None, block: bool = False,
+              approval_policy=None, region: str | None = None):
         """Decorator for `decide(case) -> agent output`. Returns (final output, final Verification);
         calls `on_escalate` (a human queue, ticket, ...) when the verdict is escalate/reject or a
-        repairable fault survives the repair budget. Optionally supply `.revise` on the function."""
+        repairable fault survives the repair budget. Optionally supply `.revise` on the function.
+
+        `block=True`: the output is only returned when nothing stands between it and the action. A decision that
+        was not accepted raises `ActionRefused`; an accepted one that the approval policy says needs a person raises
+        `ApprovalRequired` (both carry `.verification` and `.output`). Use `ActionGate` to record the approval."""
         def deco(fn):
             def wrapped(case: Case, *a, **kw):
                 outs: list[Any] = []
@@ -264,6 +294,8 @@ class Nyaya:
                 final = attempts[-1]
                 if not final.accepted and on_escalate:
                     on_escalate(case, attempts)
+                if block:
+                    self._block_unless_clear(domain, case, outs[-1], final, approval_policy, region)
                 return outs[-1], final
             wrapped.__name__ = fn.__name__
             return wrapped

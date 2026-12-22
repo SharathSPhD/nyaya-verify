@@ -14,10 +14,15 @@ from ..core.identity import (  # noqa: F401  (re-exported)
     alias_evidence,
     attr_equal,
     comparable_name,
+    dob_exact,
     dob_gap_years,
+    dob_unconfirmed_same_year,
     jaro_winkler,
+    name_chain_conflict,
+    name_chain_match,
     name_similarity,
     normalise_name,
+    org_brand_conflict,
 )
 
 Transform = Callable[[dict, dict | None, dict, datetime], Any]
@@ -50,6 +55,11 @@ def _window(txs, t, days, types=None):
 # the comparisons live in core/identity.py, so that the verifier can recompute them
 transform("name_similarity")(name_similarity)
 transform("dob_gap_years")(dob_gap_years)
+transform("dob_exact")(dob_exact)
+transform("dob_unconfirmed_same_year")(dob_unconfirmed_same_year)
+transform("name_chain_conflict")(name_chain_conflict)
+transform("name_chain_match")(name_chain_match)
+transform("org_brand_conflict")(org_brand_conflict)
 transform("attr_equal")(attr_equal)
 transform("alias_evidence")(alias_evidence)
 

@@ -8,6 +8,14 @@ from tests.helpers import make, wrong_decision
 N = Nyaya()
 
 
+@pytest.fixture(autouse=True)
+def no_human_step(tmp_path, monkeypatch):
+    """These tests are about ticket mechanics; the human approval step has its own (test_human_approval.py)."""
+    policy = tmp_path / "approval-none.json"
+    policy.write_text('{"decisions": [], "per_domain": [], "regional": {}}')
+    monkeypatch.setenv("NYAYA_APPROVAL_POLICY", str(policy))
+
+
 def setup():
     case, gold = make("aml")
     return case, gold, ActionGate(secret="s3cret")

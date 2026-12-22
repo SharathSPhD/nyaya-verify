@@ -28,3 +28,8 @@ arguments; every policy change then runs against them.
 
 `Nyaya().register("kyb", "packs/kyb.yaml")`, or `nyaya serve --pack kyb=packs/kyb.yaml`.
 
+## Screening: the default pack or `screening_strict`
+
+**Know this before you choose.** Since 2026-12-22 the default `screening` pack confirms a match only on an exactly equal date of birth. Under the earlier default, 230 of 8,009 synthetic alerts were decided wrongly (167 with noisy customer dates), almost all of them namesakes born within a year of a listed person and called a match. `screening_strict` brought that to 1 (13 noisy), but sent 4,856 (3,895 noisy) more alerts to a person: 70% of all alerts, because it will not clear an identical name on a different date of birth. Synthetic data, one generator: (private research report, not part of this repository).
+
+Switch with `--pack screening=screening_strict` (serve, mcp), or `Nyaya().register("screening", "screening_strict")`.

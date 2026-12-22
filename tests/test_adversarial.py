@@ -21,9 +21,9 @@ from nyaya_verify.core.model import (
 from nyaya_verify.core.pack import DomainPack
 from nyaya_verify.core.verifier import Verifier, VerifierConfig
 
-# These fixtures were written against the earlier rules: the screening pack plus its old weak-name rule, without the
+# These fixtures were written against the earlier rules: the any-date screening pack plus its old weak-name rule, without the
 # record recompute (their cases carry no records).
-_BASE = DomainPack.from_yaml(Path(__file__).parents[1] / "configs/packs/screening.yaml").model_dump()
+_BASE = DomainPack.from_yaml(Path(__file__).parent / "fixtures/screening_any_date.yaml").model_dump()
 _WEAK = {"id": "SCR-NAME-WEAK", "version": 1, "kind": "vyapti", "priority": 2, "effective_from": "2020-01-01",
          "conclusion": {"predicate": "identity", "value": "non_match"},
          "when": {"all": [{"attr": "name_similarity", "op": "lt", "value": 0.80}]}}

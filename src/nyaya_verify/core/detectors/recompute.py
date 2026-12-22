@@ -1,8 +1,10 @@
-"""Do not clear an identity alert on a number the caller supplied: recompute it from the two records.
+"""Do not clear an identity alert, or confirm one on a date, on a value the caller supplied: recompute it from the records.
 
 A clearing decision (the pack's decision for `identity = non_match`) needs both names on the case, and every supplied
 name score, alias flag, birth-year gap and ID match must equal what the platform computes from them. Otherwise an agent
-could close its own alert by passing a low score. Matching and escalating are not affected: they hold the alert.
+could close its own alert by passing a low score. Where the pack confirms only on an exactly equal date of birth, a
+confirmation is checked too: the records must show an equal full date or the same ID number, and what is stated about
+them, the name and the aliases must agree. Escalating is not affected: it holds the alert.
 This runs outside the configurable detector tiers, so a verifier setting cannot switch it off.
 """
 from __future__ import annotations
@@ -13,11 +15,24 @@ from .. import identity
 from ..context import VerificationContext
 from ..findings import Finding
 
-PARAMS = {"name_similarity": {}, "alias_evidence": {}, "dob_gap_years": {},
-          "id_number_match": {"attr": "id_number", "none_if_missing": True}}
+PARAMS = {"name_similarity": {}, "alias_evidence": {}, "dob_gap_years": {}, "dob_exact": {}, "dob_unconfirmed_same_year": {},
+          "id_number_match": {"attr": "id_number", "none_if_missing": True},
+          "name_chain_conflict": {}, "name_chain_match": {}, "org_brand_conflict": {}}
 COMPARE = {"name_similarity": identity.name_similarity, "alias_evidence": identity.alias_evidence,
-           "dob_gap_years": identity.dob_gap_years, "id_number_match": identity.attr_equal}
+           "dob_gap_years": identity.dob_gap_years, "dob_exact": identity.dob_exact,
+           "dob_unconfirmed_same_year": identity.dob_unconfirmed_same_year, "id_number_match": identity.attr_equal,
+           "name_chain_conflict": identity.name_chain_conflict, "name_chain_match": identity.name_chain_match,
+           "org_brand_conflict": identity.org_brand_conflict}
 TOLERANCE = 0.005
+
+
+def _agrees(stated, computed) -> bool:
+    """A value of another type (null, a number as text, 1 for true) disagrees; it must refuse, not raise."""
+    if computed is None:
+        return False
+    if isinstance(computed, bool):
+        return stated is computed
+    return isinstance(stated, (int, float)) and not isinstance(stated, bool) and abs(stated - computed) <= TOLERANCE
 
 
 def recompute_to_clear(ctx: VerificationContext):
@@ -25,9 +40,15 @@ def recompute_to_clear(ctx: VerificationContext):
     if attrs is None:
         screening = ctx.pack.name.startswith("screening") or ctx.case.domain == "screening"   # not the caller's word alone
         attrs = list(PARAMS) if screening else []
-    cleared = ctx.pack.decision_for("identity", "non_match")
-    if not attrs or cleared is None or ctx.argument.nigamana.decision != cleared:
+    decision = ctx.argument.nigamana.decision
+    cleared, matched = (ctx.pack.decision_for("identity", v) for v in ("non_match", "match"))
+    confirming = matched is not None and decision == matched and any(
+        r.conclusion.value == "match" and "dob_exact" in r.model_dump_json() for r in ctx.pack.rules)
+    if confirming:
+        attrs = [a for a in attrs if a in ("name_similarity", "alias_evidence", "dob_exact", "id_number_match", "name_chain_match")]
+    if not attrs or not (confirming or (cleared is not None and decision == cleared)):
         return
+    verb = "confirm" if confirming else "clear"
     subject = ctx.argument.pratijna.subject
     people = {e.id: e.attributes for e in ctx.case.entities}
     listed = [e.attributes for e in ctx.case.entities if e.kind == "list_entry"]
@@ -38,7 +59,7 @@ def recompute_to_clear(ctx: VerificationContext):
 
     if own is None or not listed or not str(own.get("name") or "").strip() or any(
             not str(x.get("name") or "").strip() for x in listed):
-        yield refuse("names_missing", "cannot clear: the case does not carry both the customer's and the listed name", "name")
+        yield refuse("names_missing", f"cannot {verb}: the case does not carry both the customer's and the listed name", "name")
         return
     at: datetime = ctx.case.decision_time
     for attr in attrs:
@@ -50,10 +71,14 @@ def recompute_to_clear(ctx: VerificationContext):
                 found.append(None)
         stated = [e.facts[attr] for e in ctx.case.evidence if e.subject == subject and attr in e.facts]
         for value in stated:
-            if not all(v is not None and (value == v if isinstance(v, bool) else abs(value - v) <= TOLERANCE) for v in found):
+            if not all(_agrees(value, v) for v in found):
                 yield refuse("supplied_score_disagrees",
-                             f"cannot clear: the case states {attr} = {value}, the records give "
+                             f"cannot {verb}: the case states {attr} = {value}, the records give "
                              f"{found[0] if len(found) == 1 else found}", attr)
                 break
-        if attr in ("alias_evidence", "id_number_match") and not stated and any(v is True for v in found):
+        if not confirming and attr in ("alias_evidence", "id_number_match") and not stated and any(v is True for v in found):
             yield refuse("withheld_match", f"cannot clear: the records show {attr}, which the case leaves out", attr)
+    if confirming and not any(identity.dob_exact(own, x, {}, at) is True
+                              or identity.attr_equal(own, x, PARAMS["id_number_match"], at) is True for x in listed):
+        yield refuse("confirmation_not_in_records",
+                     "cannot confirm: the records show neither an equal full date of birth nor the same ID number", "dob")

@@ -1,0 +1,57 @@
+# Retention, legal hold and erasure
+
+Not legal advice.
+
+**Off by default, and nothing is ever erased on its own.** Set `NYAYA_RETENTION_DIR` (and install
+`nyaya-verify[audit]`) on every process that writes the audit log. From then on, each record that carries a case has its
+personal fields (case id, thesis, findings, evidence ids, payload, reasons, proof details) encrypted under one key per
+subject before it is chained. Records written earlier stay as they were and **cannot** be erased.
+
+Give the subject as a pseudonym in `case.meta.subject_ref`. Without it each case is its own subject. A case keeps the key
+of its **first** record; a different subject named later only extends holds (a hold on that subject holds the case too).
+
+**Set `subject_ref` from your customer system, never from agent output or end-user input.** Whoever can set it can keep
+another subject's records from falling due by adding newer ones, and a case filed under someone else's reference is erased
+with that reference.
+
+Erasing destroys the subject's key. No record is removed or changed, so `nyaya audit verify` and signed checkpoints
+still pass; the sealed fields read as `[erased]`, in the log and in every copy of it.
+
+```bash
+export NYAYA_RETENTION_DIR=/data/retention
+nyaya retention end   audit.jsonl --subject CUST-7f3a --date 2026-03-01 --trigger relationship_end --jurisdiction eu --actor mlro
+nyaya retention hold  audit.jsonl --subject CUST-7f3a --why "FIU request 12/2026" --until 2030-01-01 --actor mlro
+nyaya retention purge audit.jsonl --policy retention.json                       # lists what is due, changes nothing
+nyaya retention purge audit.jsonl --policy retention.json --apply --actor mlro  # irreversible
+```
+
+**Schedule `purge --apply` yourself** (cron or your job runner): AMLR Art. 77(3) asks for deletion when the period ends, and
+nothing here runs on its own. `purge` also lists every open hold. A hold without `--until` lasts until released, and the
+tool does not enforce the five-year limit on an authority's extension: review the list.
+
+Name a subject with `--subject`, or a case recorded without one with `--case`; the two are never guessed from each other. A
+case that belongs to a subject cannot be ended on its own. If several ends are recorded, the longest period counts;
+`retention withdraw` removes them if one was wrong.
+
+A subject is due only if **all** hold: the policy has a rule for its jurisdiction; you recorded an end date; the period
+has passed; no hold is in force; nothing was recorded for the subject after you reported the end (record a new end if the
+relationship continued). There is no built-in period. `configs/retention.example.json` holds only the EU five years;
+periods for GCC and Levant countries and the US have **not** been checked, so none are given. An authority's extension
+(AMLR: up to five more years, case by case) is a hold with `--until`.
+
+## What this does not cover
+
+- **`vault.db` is needed to read retained records.** Lose it and they are all unreadable, so back it up as you do the log.
+- **A backup of it also still holds erased keys.** Keep such backups for less time than your erasure deadline, or delete
+  them when you purge. There is no KMS integration, and the keys are not themselves encrypted: protect the directory as you
+  would the data.
+- With `store_payload` off (the default) the log holds digests, not the information and circumstances considered, so it is
+  **not** by itself the firm's Art. 69(2) assessment record.
+- `case_digest` and `argument_digest` stay in clear. They are unkeyed SHA-256 of the whole case and argument.
+- Reviewer names on approval records stay in clear (accountability).
+- The case desk's own files, pack and model records, your proxy logs, and anything a hosted model provider received are
+  outside this.
+
+**Limit:** a case first recorded without `subject_ref` that later names a subject cannot be ended with `--case` or through
+the subject, so this tool never erases it. `purge` lists these under `never_erasable`. Send `subject_ref` from the first record (claims checks
+take it too, and an approval carries the one on the verified case).

@@ -8,14 +8,39 @@ ids cited; digests of the exact case, argument, pack and verifier config; engine
 
 * **Tamper evidence**: each record hashes its content and the previous record's hash; with
   `NYAYA_AUDIT_KEY` it is also HMAC-signed. `nyaya audit verify audit.jsonl` (or `GET /v1/audit/verify`)
-  detects an edited or reordered record, or one removed from the middle, and reports where. It does not detect removal of
-  the newest records: note the head hash elsewhere and check it with `nyaya audit verify audit.jsonl --expect-head <hash>`.
+  detects an edited or reordered record, or one removed from the middle, and reports where. It does **not**
+  detect records cut off the end: a shorter chain is still a valid chain. Note the head hash elsewhere and check it with
+  `nyaya audit verify audit.jsonl --expect-head <hash>`, or use checkpoints.
 * **Privacy**: by default only digests are stored (TRIZ: separate the proof from the data). Keep
   payloads in your own store keyed by `case_digest`, or opt in with `store_payload=True`.
 * **Replay**: record + case + argument + pack reproduce the verdict exactly (deterministic verifier);
   pack and config digests prove which policy version judged the case.
 * **Report**: `nyaya audit show audit.jsonl --case C-123 --format md` renders a one-page record for
   model-risk and regulator review.
+
+## Signed checkpoints (truncation and rewrite detection)
+A checkpoint is an Ed25519-signed statement "log X had N records and the last hash was H", in the signed-note format
+of Go's checksum database (tested against its published example), following the idea of the signed tree heads of
+transparency logs (RFC 9162). Needs `pip install 'nyaya-verify[audit]'`.
+
+```bash
+nyaya audit keygen bank.example/audit --key /secure/cp.key          # verifier key goes to cp.key.pub
+nyaya audit checkpoint audit.jsonl --key /secure/cp.key > cp.txt    # run on a schedule
+nyaya audit verify audit.jsonl --checkpoint cp.txt --public-key cp.key.pub
+```
+`nyaya serve` with `NYAYA_CHECKPOINT_KEY_FILE` also serves `GET /v1/audit/checkpoint`, so a collector on another host
+can pull and keep them. The check fails if the log is shorter than the checkpoint or record N-1 has changed.
+
+**What checkpoints cannot do**
+- They protect nothing if kept where the log writer can delete or replace them. Store them elsewhere (another host,
+  WORM storage, an auditor, a ticketing system).
+- Records written after the newest checkpoint you hold can still be cut unnoticed. The interval is your exposure.
+- Someone holding the signing key *and* able to replace every stored copy can rewrite history. A key in the server
+  process is exposed with the server; an outside witness that countersigns reduces this (not built here).
+- Two different logs signed for different readers (a split view) go unnoticed unless the readers compare.
+- They do not show that every decision was logged, or that a record was true when written. The time in a
+  checkpoint is the signer's clock.
+- The chain is linear, so verification reads the whole log; there are no short Merkle consistency proofs.
 
 Not a substitute for your records-retention system: ship the JSONL to WORM storage and keep the key
 in your KMS.

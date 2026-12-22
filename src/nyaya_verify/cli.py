@@ -101,16 +101,18 @@ def _nyaya(a):
 
 
 def cmd_serve(a):
-    from .server import InsecureBind, make_app
+    from .server import InsecureBind, make_app, serve
     n = _nyaya(a)
     try:
-        srv = make_app(n, a.host, a.port, insecure_no_auth=a.insecure_no_auth or None)
-    except InsecureBind as e:
+        srv = make_app(n, a.host, a.port, insecure_no_auth=a.insecure_no_auth or None,
+                       behind_tls_proxy=a.behind_tls_proxy or None, insecure_public=a.insecure_public or None,
+                       allow_activation=a.workers <= 1)
+    except (InsecureBind, ValueError) as e:
         raise SystemExit(f"nyaya serve: {e}") from None
     print(f"nyaya-verify on http://{a.host}:{a.port} domains={n.domains()} "
-          f"auth={'on' if os.environ.get('NYAYA_API_KEY') else 'off'} "
+          f"auth={'roles' if os.environ.get('NYAYA_API_AUTH') else 'key' if os.environ.get('NYAYA_API_KEY') else 'off'} "
           f"audit={'on' if n.audit_log else 'off'}", flush=True)
-    srv.serve_forever()
+    serve(srv, a.workers)
 
 
 def cmd_mcp(a):
@@ -135,6 +137,48 @@ def cmd_openapi(a):
     from .sdk import Nyaya
     text = json.dumps(openapi_spec(Nyaya()), indent=2)
     Path(a.out).write_text(text) if a.out else print(text)
+
+
+def cmd_demo(a):
+    from .demo import run_demo
+    sys.exit(run_demo(Path(a.out)))
+
+
+def cmd_case(a):
+    """Record in, case out (docs/INTEGRATE.md)."""
+    from .builtin import builtin_features
+    from .intake import build_cases
+    try:
+        built = build_cases(json.loads(Path(a.record).read_text()), builtin_features())
+    except (OSError, ValueError, KeyError) as e:
+        sys.exit(f"nyaya case: {e}")
+    for case, skipped in built:
+        for why in skipped:
+            print(f"{case.id}: left out: {why}", file=sys.stderr)
+        text = case.model_dump_json(indent=1)
+        if not a.out:
+            print(text)
+            continue
+        out = Path(a.out)
+        if len(built) > 1:          # one file per listed entry
+            out = out.with_name(f"{out.stem}-{case.id.rsplit(':', 1)[-1]}{out.suffix}")
+        out.write_text(text + "\n")
+        print(out, file=sys.stderr)
+
+
+def cmd_contract(a):
+    """What to give the agent: decisions, rules with their conditions, absence requirements."""
+    from datetime import datetime
+
+    from .intake import contract
+    from .sdk import Nyaya
+    nyaya = Nyaya()
+    if a.pack:
+        nyaya.register(a.domain, a.pack)
+    try:
+        print(json.dumps(contract(nyaya.pack(a.domain), datetime.fromisoformat(a.at) if a.at else datetime.now()), indent=1))
+    except (KeyError, ValueError, OSError) as e:
+        sys.exit(f"nyaya contract: {e}")
 
 
 def cmd_check(a):
@@ -214,9 +258,161 @@ def cmd_pack(a):
         sys.exit(1 if fails else 0)
 
 
+def cmd_approver(a):
+    from .approvers import decision_digest, generate_keypair, local_token
+
+    if a.approver_cmd == "keygen":
+        private, public = generate_keypair()
+        fd = os.open(a.key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(private)
+        with open(a.key + ".pub", "xb") as f:
+            f.write(public)
+        print(f"private key: {a.key} (keep it with the reviewer, never on the agent's host)\npublic key:  {a.key}.pub")
+        return
+    if not a.subject:
+        raise SystemExit("approver token needs --subject")
+    with open(a.key, "rb") as f:
+        private = f.read()
+    ticket = None
+    if a.ticket:
+        with open(a.ticket, encoding="utf-8") as f:
+            ticket = f.read().strip()
+    print(local_token(private, a.subject, a.role or ["approver"], a.ttl, a.name, ticket,
+                      ticket_sha256=decision_digest(a.decision) if a.decision else a.ticket_sha256))
+
+
+def cmd_api_token(a):
+    from .api_auth import api_token
+
+    with open(a.key, "rb") as f:
+        print(api_token(f.read(), a.subject, a.role, a.ttl))
+
+
+def cmd_retention(a):
+    """Holds, end-of-relationship dates and erasure (docs/RETENTION.md). Every change is itself recorded in the chain."""
+    from datetime import date
+
+    from .audit import AuditLog
+    from .retention import Vault, event, load_policy
+
+    directory = a.dir or os.environ.get("NYAYA_RETENTION_DIR")
+    if not directory or not Path(directory, "vault.db").exists():
+        sys.exit("no retention store: pass --dir (or NYAYA_RETENTION_DIR) as the server was given it")
+    vault = Vault(directory)
+    log = AuditLog(a.audit_log, os.environ.get("NYAYA_AUDIT_KEY"), vault=vault)
+
+    def need(*names):
+        missing = [n for n in names if not getattr(a, n)]
+        if missing:
+            sys.exit(f"retention {a.retention_cmd} needs " + ", ".join("--" + n.replace("_", "-") for n in missing))
+
+    try:
+        if a.retention_cmd == "purge":
+            need("actor") if a.apply else None
+            policy = load_policy(a.policy)
+            due = vault.purge(policy, apply=a.apply)
+            if a.apply:
+                for d in due:
+                    log.append(event("erasure", a.actor, **d))
+            stuck = vault.never_erasable()
+            names = ({raw["case_id"]: rec["case_id"] for raw, rec in zip(log.read_raw(), log.read()) if "sealed" in raw}
+                     if stuck else {})
+            print(json.dumps({"applied": a.apply, "rules": sorted(policy), "due": due, "open_holds": vault.open_holds(),
+                              "never_erasable": [{"case_ref": r, "case_id": names.get(r)} for r in stuck]}, indent=2))
+            return
+        need("actor")
+        if a.retention_cmd != "release" and bool(a.subject) == bool(a.case):
+            sys.exit(f"retention {a.retention_cmd} needs exactly one of --subject or --case")
+        target = {"subject": a.subject, "case_id": a.case}
+        if a.retention_cmd == "end":
+            need("date", "trigger", "jurisdiction")
+            kid = vault.end(date.fromisoformat(a.date), a.trigger, a.jurisdiction, **target)
+            log.append(event("end", a.actor, subject=kid, trigger=a.trigger, ended_on=a.date, jurisdiction=a.jurisdiction))
+        elif a.retention_cmd == "withdraw":
+            log.append(event("withdraw", a.actor, subject=vault.withdraw(**target)))
+        elif a.retention_cmd == "hold":
+            need("why")
+            kid, hold_id = vault.hold(a.why, date.fromisoformat(a.until) if a.until else None, **target)
+            log.append(event("hold", a.actor, subject=kid, hold=hold_id, until=a.until))
+            print(json.dumps({"hold": hold_id}))
+        else:
+            need("hold")
+            log.append(event("release", a.actor, subject=vault.release(a.hold), hold=a.hold))
+    except (KeyError, ValueError, OSError) as e:
+        sys.exit(f"nyaya retention: {e}")
+
+
+def cmd_explain(a):
+    """A plain-language account of one decision (docs/EXPLANATION.md)."""
+    from .audit import AuditLog
+    from .explain import NoCustomerExplanation, customer, load_notices, of_same_subject, staff, unreadable
+
+    log = AuditLog(a.audit_log, os.environ.get("NYAYA_AUDIT_KEY"))
+    if not log.path.exists():
+        sys.exit(f"nyaya explain: no such log: {a.audit_log}")
+    chain = log.verify_chain()
+    if not chain.ok:
+        sys.exit(f"nyaya explain: the audit chain is broken at record {chain.broken_at}: {chain.error}")
+    if why := unreadable(log):
+        sys.exit(f"nyaya explain: {why}")
+    records = log.find(a.case)
+    try:
+        notices = load_notices(a.notices) if a.notices else {}
+        if a.for_customer:
+            text, why = customer(records, notices, a.case, of_same_subject(log, a.case),
+                                 region=os.environ.get("NYAYA_REGION"))
+            if why:
+                print(f"standard notice only: {why} (this reason is for staff, not for the customer)", file=sys.stderr)
+        else:
+            case = None
+            if a.case_file:
+                with open(a.case_file, encoding="utf-8") as f:
+                    case = json.load(f)
+                case = case.get("case", case)
+            text = staff(records, case, notices.get("challenge"))
+    except NoCustomerExplanation as e:
+        print(f"no customer explanation: {e} (this reason is for staff, not for the customer)", file=sys.stderr)
+        sys.exit(2)
+    except (KeyError, ValueError, OSError) as e:
+        sys.exit(f"nyaya explain: {e}")
+    Path(a.out).write_text(text, encoding="utf-8") if a.out else print(text, end="")
+
+
 def cmd_audit(a):
     from .audit import AuditLog, render_markdown
+    if a.audit_cmd == "keygen":                 # `log` is the log's name here, e.g. bank.example/audit
+        from .checkpoint import generate_key
+        if not a.key:
+            sys.exit("nyaya audit keygen NAME --key FILE  (the verifier key is written to FILE.pub)")
+        private, public = generate_key(a.log)
+        fd = os.open(a.key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)      # never overwrite a key
+        with os.fdopen(fd, "w") as f:
+            f.write(private + "\n")
+        Path(a.key + ".pub").write_text(public + "\n")
+        print(public)
+        return
     log = AuditLog(a.log, os.environ.get("NYAYA_AUDIT_KEY"))
+    if a.audit_cmd == "checkpoint":
+        from .checkpoint import CheckpointError, make_checkpoint
+        if not a.key or not log.path.exists():
+            sys.exit("nyaya audit checkpoint LOG --key FILE (the log must exist)")
+        try:
+            print(make_checkpoint(log, Path(a.key).read_text()), end="")
+        except CheckpointError as e:
+            sys.exit(f"nyaya audit: {e}")
+        return
+    if a.audit_cmd == "verify" and a.checkpoint:
+        from .checkpoint import CheckpointError, verify_checkpoint
+        if not a.public_key or not log.path.exists():
+            sys.exit("verifying a checkpoint needs --public-key and an existing log")
+        try:
+            cp = verify_checkpoint(log, Path(a.checkpoint).read_text(), Path(a.public_key).read_text())
+        except CheckpointError as e:
+            print(json.dumps({"ok": False, "error": str(e)}))
+            sys.exit(1)
+        print(json.dumps({"ok": True, "covered_records": cp.size, "signed_at": cp.time, "origin": cp.origin}))
+        return
     if a.audit_cmd == "verify":
         if not log.path.exists():
             print(json.dumps({"ok": False, "error": f"no such log: {a.log}"}))
@@ -225,8 +421,7 @@ def cmd_audit(a):
         print(json.dumps({"ok": r.ok, "records": r.records, "error": r.error,
                           "broken_at": r.broken_at, "head": r.head}))
         sys.exit(0 if r.ok else 1)
-    recs = log.read()
-    sel = [r for r in recs if not a.case or r["case_id"] == a.case]
+    sel = log.find(a.case) if a.case else log.read()
     if a.format == "md":
         print("\n---\n".join(render_markdown(r) for r in sel))
     else:
@@ -304,8 +499,19 @@ def main(argv=None):
     s.add_argument("--pack", action="append", help="extra domain as name=path/to/pack.yaml")
     s.add_argument("--audit-log"); s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8787)
+    s.add_argument("--workers", type=int, default=1,
+                   help="worker processes (POSIX); more than 1 disables pack activation and metrics are per process")
     s.add_argument("--insecure-no-auth", action="store_true",
-                   help="allow a non-loopback address without NYAYA_API_KEY (anyone who reaches the port can use it)")
+                   help="older name of --insecure-public")
+    s.add_argument("--behind-tls-proxy", action="store_true",
+                   help="a proxy terminates TLS and nothing else reaches this port (needed, with NYAYA_API_AUTH, off loopback)")
+    s.add_argument("--insecure-public", action="store_true",
+                   help="listen off loopback without role tokens or TLS, accepting that whoever reaches the port can use it")
+    tk = sub.add_parser("api-token", help="a local API token with roles (docs/SERVER_ACCESS.md)")
+    tk.set_defaults(fn=cmd_api_token); tk.add_argument("key", help="private key file (nyaya approver keygen)")
+    tk.add_argument("--subject", required=True)
+    tk.add_argument("--role", action="append", required=True, help="repeatable: read, submit, approve, administer")
+    tk.add_argument("--ttl", type=float, default=3600.0, help="seconds (the server's max_age_s also applies)")
     m = sub.add_parser("mcp", help="MCP server over stdio"); m.set_defaults(fn=cmd_mcp)
     m.add_argument("--audit-log"); m.add_argument("--pack", action="append")
     m.add_argument("--no-plugins", action="store_true")
@@ -332,8 +538,42 @@ def main(argv=None):
     x = ps.add_parser("compile"); x.add_argument("policy"); x.add_argument("--name", required=True)
     x.add_argument("--out", required=True); x.add_argument("--llm-cmd", default="claude -p")
     x.add_argument("--dry-run", action="store_true")
+    cs = sub.add_parser("case", help="build a case from a record: the facts are computed (docs/INTEGRATE.md)")
+    cs.set_defaults(fn=cmd_case); cs.add_argument("record"); cs.add_argument("--out")
+    ct = sub.add_parser("contract", help="the rules and decisions to give your agent (docs/INTEGRATE.md)")
+    ct.set_defaults(fn=cmd_contract); ct.add_argument("domain"); ct.add_argument("--pack", help="a pack file or built-in name")
+    ct.add_argument("--at", help="rules in force at this time (default now)")
+    dm = sub.add_parser("demo", help="verify one case per domain and show the audit trail"); dm.set_defaults(fn=cmd_demo)
+    dm.add_argument("--out", default="nyaya-demo")
+    ap = sub.add_parser("approver", help="keys and tokens for the local approval option (docs/HUMAN_APPROVAL.md)")
+    ap.set_defaults(fn=cmd_approver); ap.add_argument("approver_cmd", choices=["keygen", "token"])
+    ap.add_argument("key", help="private key file (keygen writes it, and the public key beside it as .pub)")
+    ap.add_argument("--subject", help="who the token is for"); ap.add_argument("--name")
+    ap.add_argument("--role", action="append", help="repeatable; default: approver")
+    ap.add_argument("--ticket", help="file holding the verification ticket being decided; the token is good for it only")
+    ap.add_argument("--ticket-sha256", help="the same, by the ticket's SHA-256 (the case desk shows it)")
+    ap.add_argument("--decision", help="a desk decision that releases no action (confirm, override, ...), as the desk shows it")
+    ap.add_argument("--ttl", type=float, default=900.0, help="seconds the token lasts (default 900)")
+    rt = sub.add_parser("retention", help="holds, end dates and erasure for the audit log (docs/RETENTION.md)")
+    rt.set_defaults(fn=cmd_retention); rt.add_argument("retention_cmd", choices=["end", "withdraw", "hold", "release", "purge"])
+    rt.add_argument("audit_log"); rt.add_argument("--dir", help="retention store; default NYAYA_RETENTION_DIR")
+    rt.add_argument("--actor", help="who is doing this"); rt.add_argument("--subject", help="the subject_ref"); rt.add_argument("--case", help="a case id (for cases without a subject)")
+    rt.add_argument("--date", help="YYYY-MM-DD the relationship, occasional transaction or refusal ended")
+    rt.add_argument("--trigger", choices=["relationship_end", "occasional_transaction", "refusal"])
+    rt.add_argument("--jurisdiction"); rt.add_argument("--why", help="reason for a hold (kept in the store, not the log)")
+    rt.add_argument("--until", help="YYYY-MM-DD; a hold without it lasts until released"); rt.add_argument("--hold", type=int)
+    rt.add_argument("--policy", help="retention policy JSON; default NYAYA_RETENTION_POLICY")
+    rt.add_argument("--apply", action="store_true", help="destroy the keys of what is due (without it, only list)")
+    ex = sub.add_parser("explain", help="plain-language account of one decision (docs/EXPLANATION.md)")
+    ex.set_defaults(fn=cmd_explain); ex.add_argument("audit_log"); ex.add_argument("--case", required=True)
+    ex.add_argument("--for-customer", action="store_true", help="only released wording; refuses when there is none")
+    ex.add_argument("--notices", help="released wording and the challenge route (JSON)")
+    ex.add_argument("--case-file", help="the case as submitted, to show the values of the facts"); ex.add_argument("--out")
     au = sub.add_parser("audit"); au.set_defaults(fn=cmd_audit)
-    au.add_argument("audit_cmd", choices=["verify", "show"]); au.add_argument("log")
+    au.add_argument("audit_cmd", choices=["verify", "show", "checkpoint", "keygen"]); au.add_argument("log")
+    au.add_argument("--key", help="private signing key file (checkpoint, keygen)")
+    au.add_argument("--checkpoint", help="signed checkpoint file to check the log against (verify)")
+    au.add_argument("--public-key", help="verifier key file for --checkpoint")
     au.add_argument("--expect-head", help="a record hash noted earlier; fail if it is gone (truncation)")
     au.add_argument("--case"); au.add_argument("--format", choices=["json", "md"], default="md")
     r = sub.add_parser("run-agent"); r.set_defaults(fn=cmd_run_agent)

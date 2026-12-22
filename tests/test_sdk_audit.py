@@ -35,7 +35,7 @@ def test_schema_version_gate():
     check_compatible("1.7")
     with pytest.raises(ValueError):
         check_compatible("2.0")
-    assert set(schemas()) == {"case", "argument", "pack", "trace"}
+    assert set(schemas()) - {"claims"} == {"case", "argument", "pack", "trace"}       # claims: private tree only
     case, gold = make("aml")
     assert gold.schema_version == "1.0" and case.schema_version == "1.0"
     bad = gold.model_copy(update={"schema_version": "2.0"})

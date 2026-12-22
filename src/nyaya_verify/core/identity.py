@@ -75,10 +75,35 @@ def name_similarity(s, c, p, t):
     return round(jaro_winkler(normalise_name(s["name"]), normalise_name(c["name"])), 4)
 
 
+def _full_dates(v) -> list[str]:
+    """The complete YYYY-MM-DD dates in a date of birth, which may be one value or a list; year-only or partial ones are left out."""
+    out = []
+    for x in v if isinstance(v, (list, tuple)) else [v]:
+        if isinstance(x, datetime):
+            out.append(x.date().isoformat())
+        elif re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(x or "").strip()[:10]):
+            out.append(str(x).strip()[:10])
+    return out
+
+
 def dob_gap_years(s, c, p, t):
-    if len(str(s.get("dob") or "")) < 10 or len(str(c.get("dob") or "")) < 10:
-        return None                  # missing or year only: no gap, so no rule rests on it (it used to raise)
-    return abs(_date(s["dob"]).year - _date(c["dob"]).year)
+    """Smallest year gap over the listed full dates; missing or partial dates give no gap, so no rule rests on them."""
+    a, b = _full_dates(s.get("dob")), _full_dates((c or {}).get("dob"))
+    if not a or not b:
+        return None
+    return min(abs(int(x[:4]) - int(y[:4])) for x in a for y in b)
+
+
+def dob_exact(s, c, p, t):
+    """True when a full date of birth equals one of the listed full dates; None when either side has no full date."""
+    a, b = _full_dates(s.get("dob")), _full_dates((c or {}).get("dob"))
+    return bool(set(a) & set(b)) if a and b else None
+
+
+def dob_unconfirmed_same_year(s, c, p, t):
+    """True when the birth years agree on a full date but no full date is equal. Always answers, so a clearing rule can
+    require False and a caller that does not send the fact clears nothing."""
+    return dob_gap_years(s, c, p, t) == 0 and dob_exact(s, c, p, t) is False
 
 
 def alias_evidence(s, c, p, t):
@@ -87,6 +112,94 @@ def alias_evidence(s, c, p, t):
     n = normalise_name(s["name"])
     return any(jaro_winkler(n, normalise_name(a)) >= p.get("threshold", 0.95)
                for a in (c or {}).get("aliases", []))
+
+
+_LINEAGE_AR = {"بن", "ابن", "بنت", "ولد"}
+_PART = 0.85                         # Jaro-Winkler at or above this: the same name part (absorbs a one-letter slip)
+
+
+def arabic_name_parts(name: str) -> list[str]:
+    """The name chain of an Arabic-script name (given, father, ..., family): vowel marks and lineage words dropped,
+    hamza, alef-maqsura and ta-marbuta spellings folded, `عبد X` and `ابو X` kept as one part."""
+    n = re.sub("[\u064B-\u065F\u0640\u0670]", "", name or "")
+    n = re.sub("[أإآٱ]", "ا", n).replace("ى", "ي").replace("ة", "ه")
+    words, out, i = [w for w in re.findall("[\u0621-\u064A]+", n)], [], 0
+    while i < len(words):
+        w = words[i]
+        if w not in _LINEAGE_AR:
+            if w in ("عبد", "ابو") and i + 1 < len(words):
+                w, i = w + words[i + 1], i + 1
+            out.append(w)
+        i += 1
+    return out
+
+
+def _same(a: str, b: str) -> bool:
+    """Same name part: close by Jaro-Winkler, or, for parts of four letters or more, one swap or one wrong letter apart."""
+    if jaro_winkler(a, b) >= _PART:
+        return True
+    if len(a) != len(b) or len(a) < 4:
+        return False
+    d = [i for i in range(len(a)) if a[i] != b[i]]
+    return len(d) == 1 or (len(d) == 2 and d[1] == d[0] + 1 and a[d[0]] == b[d[1]] and a[d[1]] == b[d[0]])
+
+
+def _kind(x) -> str:
+    return str((x or {}).get("entity_type") or "").lower()
+
+
+def name_chain_conflict(s, c, p, t):
+    """True when the two Arabic-script names state a different given name, or a different father's name that appears
+    nowhere else in the other chain. None unless both sides say they are a person and carry an Arabic-script name of at
+    least two parts."""
+    if _kind(s) != "person" or _kind(c) != "person":
+        return None
+    a, b = arabic_name_parts(s.get("name_ar")), arabic_name_parts((c or {}).get("name_ar"))
+    if len(a) < 2 or len(b) < 2:
+        return None
+    if not _same(a[0], b[0]):
+        return True
+    return len(a) >= 3 and len(b) >= 3 and not any(_same(a[1], x) for x in b[1:]) and not any(_same(b[1], x) for x in a[1:])
+
+
+def name_chain_match(s, c, p, t):
+    """True when given name, father's name and family name agree in Arabic script. None unless both sides are a person with a chain that long."""
+    if _kind(s) != "person" or _kind(c) != "person":
+        return None
+    a, b = arabic_name_parts(s.get("name_ar")), arabic_name_parts((c or {}).get("name_ar"))
+    if len(a) < 3 or len(b) < 3:
+        return None
+    return _same(a[0], b[0]) and _same(a[1], b[1]) and _same(a[-1], b[-1])
+
+
+_LEGAL = frozenset("llc sal sarl wll pjsc psc fze fzc fzco co company ltd limited est inc plc saoc saog bsc kscc jsc "
+                   "the and al el group".split())
+# Words that say what a firm does or where it is, not which firm it is. They never make a conflict on their own.
+_TRADE_WORDS = frozenset("trading traders contracting construction logistics shipping transport exchange foodstuff foods "
+                         "real estate general investment holding bank jewellery jewelry gold technology services "
+                         "industrial industries marine maritime travel tourism petroleum energy national gulf "
+                         "international middle east medical pharma textiles motors auto".split())
+_ORGS = frozenset({"company", "bank", "organisation", "organization"})
+
+
+def org_brand_conflict(s, c, p, t):
+    """True when two organisations' names each carry a distinguishing word the other lacks. Legal forms and trade words
+    are ignored, and a word of three letters or fewer (likely an abbreviation) stops the answer being True. None unless
+    both sides say they are organisations and both names are Latin with a distinguishing word."""
+    if not all(_kind(x) in _ORGS for x in (s, c)):
+        return None
+    words = []
+    for x in (s, c):
+        name = x.get("name") or ""
+        if not comparable_name(name):
+            return None
+        words.append([w for w in normalise_name(name).split() if w not in _LEGAL and w not in _TRADE_WORDS])
+    a, b = words
+    if not a or not b:
+        return None
+    ua = [w for w in a if not any(jaro_winkler(w, x) >= 0.84 for x in b)]
+    ub = [w for w in b if not any(jaro_winkler(w, x) >= 0.84 for x in a)]
+    return bool(ua and ub) and all(len(w) > 3 for w in ua + ub)
 
 
 def attr_equal(s, c, p, t):

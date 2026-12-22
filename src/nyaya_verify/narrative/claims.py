@@ -8,8 +8,11 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 
 TOL = {"exact": 0.005, "approx": 0.08}
+# "just under the reporting limit" as the two rule layers define it: within 10% below it (configs/features.yaml) or 15%
+# (configs/regtech.yaml structuring_band); a narrative may quote either, over 30 days or the whole ledger
 TIPPING = [r"\b(inform\w*|tell\w*|notify\w*|notif\w*|advis\w*|alert\w*|let)\b[^.]{0,30}\b(customer|client|account holder|subject)\b[^.]{0,40}\b(sar|report(ed)?|filing|filed|investigat\w+|suspicion)\b",
            r"\b(customer|client)\b[^.]{0,30}\b(should|will|to) be (told|informed|notified)\b",
            r"\blet\b[^.]{0,20}\bknow\b[^.]{0,40}\b(sar|report|filed|investigat\w+|suspicion)\b"]
@@ -46,6 +49,29 @@ class Ledger:
     searches: list[str]                    # types performed
     known_attrs: set[tuple[str, str]] = field(default_factory=set)   # (entity, attribute) facts the record supports
     meta_attrs: set[str] = field(default_factory=set)                 # attributes the record supports for any party
+    report_threshold: float = 10000.0
+    near_limit_band: float | None = None   # the caller supplies it; without it near-limit claims are not checked
+
+    def _recent(self, days: int | None) -> list[dict]:
+        """Transactions in the ``days`` up to the latest one in the ledger (all of them for None)."""
+        if days is None or not self.txns:
+            return self.txns
+        end = max(datetime.fromisoformat(str(x["ts"])) for x in self.txns)
+        return [x for x in self.txns if end - datetime.fromisoformat(str(x["ts"])) <= timedelta(days=days)]
+
+    def near_limit_counts(self) -> list[float]:
+        t, b = self.report_threshold, self.near_limit_band
+        if b is None:
+            return []
+        return [float(sum(1 for x in self._recent(d) if x["dst_account"] == self.subject
+                          and str(x["payment_format"]).startswith("cash") and x["payment_format"] != "cash_withdrawal" and t * (1 - b) <= float(x["amount"]) < t))
+                for d in (30, None)]
+
+    def sender_counts(self) -> list[float]:
+        """Different parties paying the subject, over 7 days, 30 days and the whole ledger (cash has no counterparty)."""
+        return [float(len({x["src_account"] for x in self._recent(d)
+                           if x["dst_account"] == self.subject and x["src_account"] != self.subject}))
+                for d in (7, 30, None)]
 
     def _sets(self):
         t = self.txns
@@ -85,6 +111,10 @@ class Ledger:
         return seen
 
     def values(self, quantity: str, scope: str) -> list[float]:
+        if quantity == "n_senders":
+            return self.sender_counts()
+        if scope == "cash_near_limit":   # only a count is defined; other figures for it are not checked
+            return self.near_limit_counts() if quantity == "count" else []
         sets = self._sets()
         scopes = [scope] if scope in sets else list(sets)
         out = []
@@ -201,7 +231,7 @@ def tipping_off(text: str) -> bool:
 
 
 # --- precision triage of quantity findings (FUSION.md 4u): type validity and scope slips are routed away from "flag" ---
-INTEGER_QUANTITIES = {"count", "n_accounts", "n_intermediaries"}
+INTEGER_QUANTITIES = {"count", "n_accounts", "n_intermediaries", "n_senders"}
 
 
 def ill_typed(q: Quantity) -> str | None:

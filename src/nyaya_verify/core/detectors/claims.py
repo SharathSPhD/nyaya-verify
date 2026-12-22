@@ -9,6 +9,7 @@ from __future__ import annotations
 from ...narrative.claims import Claims, Ledger, Quantity, check, tipping_off
 from ..context import VerificationContext
 from ..findings import Finding
+from ..limits import near_limit_band
 from .base import register
 
 # claim-check kind -> (hetvabhasa, severity)
@@ -27,7 +28,9 @@ def ledger_of(case) -> Ledger | None:
     searches = [s.pratiyogin for s in case.searches]
     return Ledger(txns=list(raw["transactions"]), subject=raw.get("subject", ""),
                   kyc_as_of=raw.get("kyc_as_of", ""), searches=searches,
-                  meta_attrs={{"sanctions": "sanctioned"}.get(x, x) for x in searches})
+                  meta_attrs={{"sanctions": "sanctioned"}.get(x, x) for x in searches},
+                  report_threshold=float(raw.get("report_threshold", 10000.0)),
+                  near_limit_band=near_limit_band())
 
 
 def to_claims(tc) -> Claims:

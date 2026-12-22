@@ -30,6 +30,7 @@ class FeatureDefinition(BaseModel):
 
 class FeatureStore(BaseModel):
     features: list[FeatureDefinition]
+    near_limit_band: float = Field(0.1, gt=0, lt=1)     # "just under" a reporting limit; see configs/features.yaml
 
     @classmethod
     def from_yaml(cls, path: str | Path) -> FeatureStore:
@@ -47,7 +48,8 @@ class FeatureStore(BaseModel):
     def compute(self, name: str, subject: Entity, counterpart: Entity | None, t: datetime):
         f = self.get(name)
         fn = get_transform(f.transform)
-        return fn(subject.attributes, counterpart.attributes if counterpart else None, f.params, t)
+        params = {"band": self.near_limit_band, **f.params} if f.transform == "near_threshold_count" else f.params
+        return fn(subject.attributes, counterpart.attributes if counterpart else None, params, t)
 
     def materialise(self, names: list[str], subject: Entity, t: datetime,
                     counterpart: Entity | None = None, observed_at: datetime | None = None

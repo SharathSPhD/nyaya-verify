@@ -34,4 +34,4 @@ def test_the_record_recompute_is_on_for_every_shipped_identity_pack():
     identity = [n for n in builtin_names() if "identity" in load_builtin(n).predicates]
     assert identity and all(n.startswith("screening") for n in identity)
     for name in identity:
-        assert load_builtin(name).recompute_to_clear is None or name == "screening_legacy", name
+        assert load_builtin(name).recompute_to_clear is None, name

@@ -6,6 +6,9 @@ Not legal advice. Licences were read from package metadata on 2026-12-20, not fr
 |---|---|---|
 | pydantic, pyyaml | required | MIT |
 | anthropic | extra `llm` | Apache-2.0 |
+| cryptography | extra `audit` | Apache-2.0 OR BSD-3-Clause |
+| pyjwt[crypto] | extra `approvals` | MIT |
+| Caddy | container image pulled by `docker compose` | Apache-2.0 |
 | langgraph, openai-agents, claude-agent-sdk | extra `agents` | MIT |
 | numpy, scikit-learn, mapie | extra `fusion` | BSD-3-Clause |
 | z3-solver | extra `fusion` | MIT |

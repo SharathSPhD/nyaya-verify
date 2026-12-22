@@ -86,9 +86,11 @@ class SvarupaAsiddha:
                                   f"{ev.scope or '{}'} differs from the {_scope_gap(ctx, h.attr, ev)} "
                                   f"the rule requires", (h.id, ref))
                 elif not same(ev.facts[h.attr], h.value, rt, ctx.pack.attr_tolerances.get(h.attr, at)):
+                    typed = (" (send it with its JSON type, not as text)"
+                             if isinstance(h.value, str) and not isinstance(ev.facts[h.attr], str) else "")
                     yield Finding(self.name, "fabricated_value", "upanaya",
                                   f"hetu {h.id} states {h.attr}={h.value!r} but evidence {ref} "
-                                  f"records {ev.facts[h.attr]!r}", (h.id, ref))
+                                  f"records {ev.facts[h.attr]!r}{typed}", (h.id, ref))
         yield from self.rebuttal_findings(ctx, self.name)
 
 
@@ -116,9 +118,11 @@ class SvarupaAsiddha:
             else:
                 ok = False
             if not ok:
+                known = ("" if rb.ground in ("lower_priority", "conditions_unmet", "not_in_force")
+                         else " (a ground is one of lower_priority, conditions_unmet, not_in_force)")
                 yield Finding(name, "rebuttal_ground_false", "rebuttal",
                               f"rebuttal of {rb.rule_id} claims {rb.ground!r}, which the record and "
-                              f"policy do not support", (rb.rule_id,))
+                              f"policy do not support{known}", (rb.rule_id,))
 
 
 @register

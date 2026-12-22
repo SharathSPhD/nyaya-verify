@@ -6,7 +6,9 @@
   GET  /v1/audit/verify           chain integrity of the audit log (and its head hash)
   GET  /v1/audit/{case_id}?format=md|json   decision record for one case
 
-Auth: set NYAYA_API_KEY (or api_key=) and send `Authorization: Bearer <key>` / `X-API-Key`.
+Auth: either NYAYA_API_AUTH (roles from signed tokens: read, submit, administer; docs/SERVER_ACCESS.md) sent as
+`Authorization: Bearer <token>`, or one shared NYAYA_API_KEY (`Authorization: Bearer <key>` / `X-API-Key`), which may
+read and submit. A non-loopback address needs role tokens AND a TLS proxy in front, or an explicit override.
 Limits: body capped (default 2 MB) with a strict Content-Length; at most `max_inflight` requests are
 processed at once (503 above that); a slow body is cut off after `socket_timeout` seconds. Errors are JSON
 {error, request_id}. TLS and rate limiting belong in a reverse proxy in front of this process.
@@ -19,6 +21,7 @@ import json
 import logging
 import os
 import re
+import signal
 import socket
 import threading
 import time
@@ -29,7 +32,10 @@ from urllib.parse import parse_qs, urlparse
 from pydantic import ValidationError
 
 from .adapters.base import caller_adapter_name
+from .api_auth import ApiAuthenticator, Caller
+from .approvers import AuthenticationFailed
 from .audit import AuditCorrupt, render_markdown
+from .gate import ApprovalPolicy
 from .schema import schemas
 from .sdk import Nyaya
 
@@ -76,8 +82,94 @@ class _Server(ThreadingHTTPServer):
         log.debug("connection error from %s", client_address, exc_info=True)
 
 
+def serve(srv: ThreadingHTTPServer, workers: int = 1) -> None:
+    """Serve until SIGTERM or Ctrl-C, letting requests in progress finish (bounded by the socket timeout).
+
+    One Python process runs one request's verification at a time (the GIL). `workers > 1` forks that many processes
+    on the same listening socket (POSIX only); a worker that dies is replaced. The audit log is locked across
+    processes. Metrics are per process, so build the app with `allow_activation=False`: a pack activated in one
+    worker would not reach the others."""
+    srv.daemon_threads = False                  # server_close() then waits for request threads
+
+    def stop(*_):
+        threading.Thread(target=srv.shutdown, daemon=True).start()
+
+    if workers <= 1:
+        signal.signal(signal.SIGTERM, stop)
+        try:
+            srv.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            srv.server_close()
+        return
+    if not hasattr(os, "fork"):
+        raise SystemExit("--workers needs a POSIX system")
+    srv.socket.setblocking(False)               # all workers wake for one connection; the losers must not block
+    pids: set[int] = set()
+    stopping = False
+
+    def spawn():
+        pid = os.fork()
+        if pid == 0:
+            signal.signal(signal.SIGTERM, stop)
+            signal.signal(signal.SIGINT, signal.SIG_IGN)
+            try:
+                srv.serve_forever()
+                srv.server_close()
+            finally:
+                os._exit(0)
+        pids.add(pid)
+
+    def stop_all(*_):
+        nonlocal stopping
+        stopping = True
+        for pid in pids:
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+
+    signal.signal(signal.SIGTERM, stop_all)
+    signal.signal(signal.SIGINT, stop_all)
+    for _ in range(workers):
+        spawn()
+    while pids:
+        pid, status = os.wait()
+        pids.discard(pid)
+        if not stopping:
+            log.error("worker %d exited with status %d; replacing it", pid, status)
+            time.sleep(0.5)                     # do not spin if workers die at once
+            spawn()
+    srv.server_close()
+
+
 class InsecureBind(ValueError):
     """Refusal to serve an unauthenticated API to the network."""
+
+
+def is_loopback(host: str) -> bool:
+    try:
+        return host == "localhost" or ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def check_public(host: str, roles: bool, behind_tls: bool | None = None, insecure: bool | None = None) -> None:
+    """The REST API on a non-loopback address needs role-based access and TLS in front of it. `behind_tls`
+    (`--behind-tls-proxy`, NYAYA_BEHIND_TLS_PROXY=1) is the operator's statement that a proxy terminates TLS and that
+    this port is not reachable around it; the server cannot check that. `insecure` (`--insecure-public`,
+    NYAYA_INSECURE_PUBLIC=1) is the override."""
+    if behind_tls is None:
+        behind_tls = os.environ.get("NYAYA_BEHIND_TLS_PROXY") == "1"
+    if insecure is None:
+        insecure = os.environ.get("NYAYA_INSECURE_PUBLIC") == "1"
+    if is_loopback(host) or insecure or (roles and behind_tls):
+        return
+    missing = [what for ok, what in ((roles, "role-based access (NYAYA_API_AUTH)"),
+                                     (behind_tls, "a TLS proxy (NYAYA_BEHIND_TLS_PROXY=1)")) if not ok]
+    raise InsecureBind(f"refusing to listen on {host!r} without {' and '.join(missing)}: see docs/SERVER_ACCESS.md, bind "
+                       "127.0.0.1, or pass --insecure-public (NYAYA_INSECURE_PUBLIC=1) to accept the risk")
 
 
 def check_bind(host: str, api_key: str | None, insecure_no_auth: bool | None = None) -> None:
@@ -85,11 +177,7 @@ def check_bind(host: str, api_key: str | None, insecure_no_auth: bool | None = N
     (`--insecure-no-auth` or NYAYA_INSECURE_NO_AUTH=1). Hostnames other than localhost count as network."""
     if insecure_no_auth is None:
         insecure_no_auth = os.environ.get("NYAYA_INSECURE_NO_AUTH") == "1"
-    try:
-        loopback = host == "localhost" or ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        loopback = False
-    if not (api_key or loopback or insecure_no_auth):
+    if not (api_key or is_loopback(host) or insecure_no_auth):
         raise InsecureBind(f"refusing to listen on {host!r} without authentication: set NYAYA_API_KEY, bind 127.0.0.1, "
                            "or pass --insecure-no-auth (NYAYA_INSECURE_NO_AUTH=1) if something else protects the port")
 
@@ -98,15 +186,30 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
              max_body: int = 2_000_000, admin_keys: dict[str, str] | None = None,
              approved_packs: dict | None = None, pack_constraints: dict | None = None,
              max_inflight: int | None = None, socket_timeout: float | None = None,
-             allow_activation: bool = True, insecure_no_auth: bool | None = None) -> ThreadingHTTPServer:
+             allow_activation: bool = True, insecure_no_auth: bool | None = None,
+             api_auth: ApiAuthenticator | None = None, behind_tls_proxy: bool | None = None,
+             insecure_public: bool | None = None) -> ThreadingHTTPServer:
     api_key = api_key if api_key is not None else os.environ.get("NYAYA_API_KEY")
-    check_bind(host, api_key, insecure_no_auth)
+    api_auth = api_auth or ApiAuthenticator.load()
+    if api_auth and api_key:
+        raise ValueError("set NYAYA_API_AUTH or NYAYA_API_KEY, not both: a shared key would get round the roles")
+    if insecure_no_auth or os.environ.get("NYAYA_INSECURE_NO_AUTH") == "1":
+        insecure_public = True                     # the older name of the override
+    check_public(host, api_auth is not None, behind_tls_proxy, insecure_public)
+    if not is_loopback(host) and (insecure_public or os.environ.get("NYAYA_INSECURE_PUBLIC") == "1"):
+        log.warning("INSECURE: listening on %r with the role and TLS requirements waived (NYAYA_INSECURE_PUBLIC or "
+                    "NYAYA_INSECURE_NO_AUTH)", host)
     admins = admin_keys_from_env() if admin_keys is None else dict(admin_keys)
     if api_key and any(hmac.compare_digest(k.encode(), api_key.encode()) for k in admins.values()):
         raise ValueError("an admin key must differ from the API key that verification clients hold")
     if any(not k for k in admins.values()):
         raise ValueError("admin keys must not be empty")
     approved = dict(approved_packs or {})
+    approvals, region = ApprovalPolicy.load(), os.environ.get("NYAYA_REGION")
+    checkpoint_key = None
+    if os.environ.get("NYAYA_CHECKPOINT_KEY_FILE"):
+        with open(os.environ["NYAYA_CHECKPOINT_KEY_FILE"], encoding="utf-8") as f:
+            checkpoint_key = f.read()
     inflight = threading.BoundedSemaphore(max_inflight or int(os.environ.get("NYAYA_MAX_INFLIGHT", "64")))
     wait = socket_timeout or float(os.environ.get("NYAYA_SOCKET_TIMEOUT", "30"))
     audit_fault = None
@@ -119,6 +222,7 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
     class H(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
         timeout = wait
+        disable_nagle_algorithm = True      # headers and body are two writes; Nagle + delayed ACK stalls 40 ms
 
         def log_message(self, *a):
             pass
@@ -161,19 +265,41 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
             given = self.headers.get("X-Request-Id", "")
             return given if re.fullmatch(r"[A-Za-z0-9._\-]{1,64}", given) else uuid.uuid4().hex[:12]
 
-        def _authed(self) -> bool:
+        def _caller(self) -> Caller | None:
+            """The subject and roles of the bearer token, when role tokens are configured and it is good."""
+            auth = self.headers.get("Authorization") or ""
+            if not api_auth or not auth.startswith("Bearer "):
+                return None
+            try:
+                return api_auth.caller(auth[7:])
+            except AuthenticationFailed as e:
+                log.info("%s", e)
+                return None
+            except Exception:                   # a token the checks did not foresee is refused, not a dropped request
+                log.warning("token check failed", exc_info=True)
+                return None
+
+        def _denied(self, role: str) -> tuple[int, str] | None:
+            """None if the caller may do this; else the status and message. A shared key may read and submit."""
+            if api_auth:
+                who = self._caller()
+                if who is None:
+                    return 401, "unauthorized"
+                return None if role in who.roles else (403, f"this needs the {role} role")
             if not api_key:
-                return True
+                return None
             tok = self.headers.get("X-API-Key") or (self.headers.get("Authorization") or "")[7:]
-            return hmac.compare_digest(tok.encode(), api_key.encode())
+            return None if hmac.compare_digest(tok.encode(), api_key.encode()) else (401, "unauthorized")
 
         def _admin(self) -> str | None:
-            """Name of the administrator whose key was sent in X-Admin-Key, else None."""
+            """Name of the administrator: by X-Admin-Key, or a bearer token with the administer role."""
             tok = (self.headers.get("X-Admin-Key") or "").encode()
             who = None
             for name, key in admins.items():
                 if hmac.compare_digest(tok, key.encode()):
                     who = name
+            if who is None and (caller := self._caller()) and "administer" in caller.roles:
+                who = caller.subject
             return who
 
         def _read_body(self, rid: str) -> dict | None:
@@ -214,11 +340,11 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
                 return None
             return doc
 
-        def _guard(self):
+        def _guard(self, role: str):
             rid = self._rid()
-            if not self._authed():
+            if denied := self._denied(role):
                 nyaya.metrics.error("auth")
-                self._refuse(401, "unauthorized", rid)
+                self._refuse(denied[0], denied[1], rid)
                 return None
             return rid
 
@@ -245,7 +371,7 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
             if u.path == "/readyz":
                 ready = bool(nyaya.domains()) and audit_fault is None
                 return self._send(200 if ready else 503, {"domains": nyaya.domains(), **({"error": audit_fault} if audit_fault else {})})
-            rid = self._guard()
+            rid = self._guard("read")
             if rid is None:
                 return
             parts = u.path.strip("/").split("/")
@@ -269,10 +395,24 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
                     r = nyaya.audit_log.verify_chain()
                     return self._send(200, {"ok": r.ok, "records": r.records, "error": r.error,
                                             "broken_at": r.broken_at, "head": r.head}, rid=rid)
+                if parts[2:] == ["checkpoint"]:        # collectors elsewhere pull and keep these
+                    if not checkpoint_key:
+                        return self._send(404, {"error": "set NYAYA_CHECKPOINT_KEY_FILE to serve signed checkpoints",
+                                                "request_id": rid}, rid=rid)
+                    from .checkpoint import make_checkpoint
+                    return self._send(200, make_checkpoint(nyaya.audit_log, checkpoint_key), "text/plain", rid)
                 if len(parts) == 3:
-                    recs = [r for r in nyaya.audit_log.read() if r.get("case_id") == parts[2]]
+                    recs = nyaya.audit_log.find(parts[2])
                     if not recs:
                         return self._send(404, {"error": "no record", "request_id": rid}, rid=rid)
+                    if parse_qs(u.query).get("format", ["json"])[0] == "explain":     # staff only; no customer route
+                        from .explain import staff, unreadable
+                        if why := unreadable(nyaya.audit_log):
+                            return self._send(409, {"error": why, "request_id": rid}, rid=rid)
+                        try:
+                            return self._send(200, staff(recs), "text/markdown", rid)
+                        except KeyError as e:
+                            return self._send(404, {"error": str(e.args[0]), "request_id": rid}, rid=rid)
                     if parse_qs(u.query).get("format", ["json"])[0] == "md":
                         return self._send(200, "\n---\n".join(render_markdown(r) for r in recs),
                                           "text/markdown", rid)
@@ -284,9 +424,9 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
             parts = urlparse(self.path).path.strip("/").split("/")
             handler, admin = None, None
             if admin is None:
-                if not self._authed():
+                if denied := self._denied("submit"):
                     nyaya.metrics.error("auth")
-                    return self._refuse(401, "unauthorized", rid)
+                    return self._refuse(denied[0], denied[1], rid)
                 handler = self._route(parts)
             if handler is None:
                 return self._refuse(404, "use POST /v1/verify/{domain}", rid)
@@ -330,6 +470,8 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
             v = nyaya.verify(dom, body["case"], body["output"], caller_adapter_name(body.get("adapter")))
             d = v.to_dict()
             d["feedback"] = v.feedback() if v.repairable else ""
+            if v.accepted:      # "accept" is the verifier's verdict, not permission: some decisions still need a person
+                d["human_approval_required"] = approvals.requires(dom, v.argument.nigamana.decision, region)
             return 200, d
 
         def _batch(self, dom, body):
@@ -341,8 +483,12 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
                 try:
                     if not isinstance(it, dict):
                         raise BadRequest("each item must be an object")
-                    res.append(nyaya.verify(dom, it["case"], it["output"],
-                                            caller_adapter_name(it.get("adapter") or body.get("adapter"))).to_dict())
+                    v = nyaya.verify(dom, it["case"], it["output"],
+                                     caller_adapter_name(it.get("adapter") or body.get("adapter")))
+                    d = v.to_dict()
+                    if v.accepted:
+                        d["human_approval_required"] = approvals.requires(dom, v.argument.nigamana.decision, region)
+                    res.append(d)
                 except (AuditCorrupt, OSError):
                     raise
                 except Exception as e:  # noqa: BLE001 - per-item isolation
