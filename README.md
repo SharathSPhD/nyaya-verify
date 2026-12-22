@@ -1,12 +1,11 @@
-# nyaya-verify (verifier core)
+# nyaya-verify
 
-A deterministic check on what a financial-crime AI agent says before anyone acts on it: sanctions screening, AML
-alert investigation and fraud decisions.
+A deterministic check on what an AI agent says before anyone acts on it.
 
 The agent submits its decision as an argument with five parts, after the Navya-Nyaya form: thesis, reason, rule,
-application and conclusion. The verifier checks each part against the case record and a versioned rule pack, and
-returns one of four verdicts: **accept**, **repair** (with typed feedback the agent can act on), **escalate** (send to a
-person) or **reject**. No model sits inside the verifier, so the same input gives the same verdict.
+application and conclusion. The verifier checks each part against the record of the case and a versioned set of rules,
+and returns one of four verdicts: **accept**, **repair** (with typed feedback the agent can act on), **escalate** (send to
+a person) or **reject**. No model sits inside the verifier, so the same input gives the same verdict.
 
 ## Try it (Python 3.11 or later)
 
@@ -15,50 +14,80 @@ git clone https://github.com/SharathSPhD/nyaya-verify.git
 cd nyaya-verify
 python -m venv .venv && . .venv/bin/activate
 pip install .
-python examples/run.py aml          # or: screening, fraud
 ```
 
-The AML example submits a sound argument, the same argument as an OpenAI-style tool call, and one that relies on a
-rule without giving a reason the rule requires:
+An agent has to decide whether to approve a refund. Save this as `refund.py` and run `python refund.py`:
 
+```python
+from datetime import datetime
+
+from nyaya_verify.core.model import Argument, Case, Entity, Evidence
+from nyaya_verify.core.pack import DomainPack
+from nyaya_verify.sdk import Nyaya
+
+
+def rule(rule_id, request, op, days):
+    return {"id": rule_id, "version": 1, "kind": "vyapti", "priority": 1, "effective_from": "2020-01-01",
+            "conclusion": {"predicate": "request", "value": request},
+            "when": {"all": [{"attr": "days_since_purchase", "op": op, "value": days}]}}
+
+
+rules = DomainPack.model_validate({
+    "name": "refunds",
+    "predicates": {"request": ["valid", "invalid"]},
+    "decisions": {"request": {"valid": "approve", "invalid": "decline"}},
+    "pramana_precedence": ["pratyaksha", "shabda", "anumana", "upamana"],
+    "rules": [rule("IN-WINDOW", "valid", "le", 30), rule("TOO-LATE", "invalid", "gt", 30)],
+})
+verifier = Nyaya(packs={"refunds": rules})
+
+now = datetime(2026, 6, 1)
+case = Case(id="R-1", domain="refunds", decision_time=now, entities=[Entity(id="order")],
+            evidence=[Evidence(id="E1", subject="order", pramana="pratyaksha", source="order system",
+                               facts={"days_since_purchase": 45}, observed_at=now)])
+
+
+def argument(days, rule_id, request, decision):
+    return Argument(case_id="R-1",
+                    pratijna={"subject": "order", "predicate": "request", "value": request},
+                    hetu=[{"id": "h1", "subject": "order", "attr": "days_since_purchase", "value": days,
+                           "evidence_refs": ["E1"]}],
+                    udaharana=[{"rule_id": rule_id, "version": 1}],
+                    nigamana={"decision": decision})
+
+
+print(verifier.verify_argument("refunds", case, argument(45, "TOO-LATE", "invalid", "decline")).verdict)
+
+wrong = verifier.verify_argument("refunds", case, argument(10, "IN-WINDOW", "valid", "approve"))
+print(wrong.verdict)
+print(wrong.feedback())
 ```
-[aml] good argument      -> accept
-[aml] OpenAI tool call   -> accept
-[aml] argument missing a reason -> repair
-Your argument failed verification. Fix these and resubmit the full argument:
-- savyabhichara/incomplete_hetu in hetu: reason omits conditions of the cited vyapti: ['cash_near_threshold_30d']
-audit chain ok: True (3 records)
-```
 
-It then prints the audit record for the last check. The inputs are small JSON files in `examples/aml/`.
+The first argument states what the record says, and is accepted. The second claims the purchase was 10 days old, which
+the record does not support: it is sent to a person, with each problem named.
 
-The words in the findings come from Nyaya logic: *vyapti* is the rule, *hetu* is the reason given for it, and
-*hetvabhasa* is a faulty reason.
+The words in the code and the findings come from Nyaya logic: *vyapti* is a rule, *hetu* is the reason given under it,
+*pramana* is the kind of source behind a fact, and *hetvabhasa* is a faulty reason.
 
 ## Use it
 
-```python
-from nyaya_verify.sdk import Nyaya
-v = Nyaya().verify("aml", case, agent_output, adapter="openai-tools")   # accept | repair | escalate | reject
-```
-
-It also runs as a REST server (`nyaya serve`) and as an MCP server over stdio (`nyaya mcp`). Start at
-[docs/QUICKSTART.md](docs/QUICKSTART.md).
+It runs as a Python library, a REST server (`nyaya serve`) or an MCP server over stdio (`nyaya mcp`), with adapters for
+common agent output formats. Start at [docs/QUICKSTART.md](docs/QUICKSTART.md).
 
 ## Read before relying on it
 
-An **accept** means the argument is consistent with the case record and the rule pack you gave it. It does not mean the
-decision is right. The bundled packs are illustrations, not regulatory rules, and nothing here has been validated on a
-financial institution's data. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+An **accept** means the argument is consistent with the case record and the rules you gave it. It does not mean the
+decision is right. The bundled rule sets are examples, not validated for real use, and nothing here has been validated on
+any organisation's own data. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 **Upgrading from 0.3.0:** it had a security flaw. See [CHANGELOG.md](CHANGELOG.md).
 
-## What is in this repository
+## More
 
-The verifier library only: core, SDK, schemas, REST and MCP servers, adapters, three base rule packs (screening, AML,
-fraud), tests, and a small generator that builds test fixtures from code. It contains no data releases, no trained
-models and no third-party datasets.
+This repository is the open library: core, SDK, schemas, REST and MCP servers, adapters, example rule sets, tests and a
+small generator that builds test fixtures from code. It contains no data releases, no trained models and no third-party
+datasets.
 
-Design: [docs/SPEC.md](docs/SPEC.md) and [docs/TRIZ.md](docs/TRIZ.md). Rule packs: [docs/PACKS.md](docs/PACKS.md).
+Design: [docs/SPEC.md](docs/SPEC.md) and [docs/TRIZ.md](docs/TRIZ.md). Writing rules: [docs/PACKS.md](docs/PACKS.md).
 Governance and licences: [docs/GOVERNANCE.md](docs/GOVERNANCE.md) and [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
 Security reports: [SECURITY.md](SECURITY.md). MIT licensed.
