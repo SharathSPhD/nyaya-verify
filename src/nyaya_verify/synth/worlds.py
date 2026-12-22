@@ -87,7 +87,7 @@ def screening_world(rng: random.Random, cid: str, fs: FeatureStore, t: datetime,
     C, L = Entity(id="C", kind="customer", attributes=cust), Entity(id="L", kind="list_entry",
                                                                      attributes=listed)
     obs = t - timedelta(days=rng.randint(1, 20))
-    ev = fs.materialise(["name_similarity", "dob_gap_years", "dob_exact", "dob_unconfirmed_same_year", "id_number_match", "nationality_match",
+    ev = fs.materialise(["name_similarity", "dob_gap_years", "dob_exact", "dob_unconfirmed_same_year", "dob_conflict", "id_number_match", "nationality_match",
                          "alias_evidence"], subject=C, counterpart=L, t=t, observed_at=obs)
     ev += fs.materialise(["adverse_media", "other_list_hits"], subject=C, t=t, observed_at=obs)
     searches = [

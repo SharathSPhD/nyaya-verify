@@ -41,8 +41,9 @@ nyaya serve --pack screening_exact_date=screening_exact_date   # adds one: calle
 In Python: `Nyaya().register("screening", "my_screening.yaml")`. Prefer replacing: with both offered, the caller picks,
 and `per_domain` approval pairs apply only to the domain name you list.
 
-## Screening: the default pack or `screening_strict`
+## Screening: what the default pack confirms and clears
 
-**Know this before you choose.** Since 2026-12-22 the default `screening` pack confirms a match only on an exactly equal date of birth. Under the earlier default, 230 of 8,009 synthetic alerts were decided wrongly (167 with noisy customer dates), almost all of them namesakes born within a year of a listed person and called a match. `screening_strict` brought that to 1 (13 noisy), but sent 4,856 (3,895 noisy) more alerts to a person: 70% of all alerts, because it will not clear an identical name on a different date of birth. Synthetic data, one generator: (private research report, not part of this repository).
-
-Switch with `--pack screening=screening_strict` (serve, mcp), or `Nyaya().register("screening", "screening_strict")`.
+**Know this before you rely on it.** The default `screening` pack confirms a match on an exactly equal date of birth or a
+matching ID number, and clears on a date of birth only when no single recording error explains the difference. A recorded
+date that is wrong in two or more parts still clears. If you cannot accept that, use a copy of `screening` without the
+`SCR-DOB-NONMATCH` rule; it then clears nothing, and every case that is not a match goes to a person.

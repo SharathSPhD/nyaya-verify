@@ -16,10 +16,12 @@ from ..context import VerificationContext
 from ..findings import Finding
 
 PARAMS = {"name_similarity": {}, "alias_evidence": {}, "dob_gap_years": {}, "dob_exact": {}, "dob_unconfirmed_same_year": {},
+          "dob_conflict": {},
           "id_number_match": {"attr": "id_number", "same_kind": "id_type"}}
 COMPARE = {"name_similarity": identity.name_similarity, "alias_evidence": identity.alias_evidence,
            "dob_gap_years": identity.dob_gap_years, "dob_exact": identity.dob_exact,
-           "dob_unconfirmed_same_year": identity.dob_unconfirmed_same_year, "id_number_match": identity.attr_equal}
+           "dob_unconfirmed_same_year": identity.dob_unconfirmed_same_year, "id_number_match": identity.attr_equal,
+           "dob_conflict": identity.dob_conflict}
 TOLERANCE = 0.005
 
 

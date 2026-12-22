@@ -3,7 +3,7 @@ from datetime import datetime
 
 import pytest
 
-from nyaya_verify.builtin import builtin_features
+from nyaya_verify.builtin import builtin_features, builtin_names
 from nyaya_verify.core import identity
 from nyaya_verify.core.model import Entity
 
@@ -27,6 +27,10 @@ NOW = datetime(2026, 6, 1)
     (("passport", "A1"), ("passport", "N/A"), None),                   # placeholders are not numbers
     (("passport", "A1"), ("passport", "-"), None),
     (("passport", "unknown"), ("passport", "B2"), None),
+    (("passport", "000000"), ("passport", "000000"), None),
+    (("passport", "Not provided"), ("passport", "Not Provided"), None),
+    (("passport", "XXXX"), ("passport", "B2"), None),
+    (("passport", "000123"), ("passport", "000123"), True),
 ])
 def test_id_numbers_differ_only_within_one_stated_document_type(mine, theirs, expected):
     rec = lambda kind, number: {"id_type": kind, "id_number": number}
@@ -106,3 +110,53 @@ def test_no_history_and_no_earlier_login_are_not_small_numbers():
     got = _facts(["amount_vs_avg_ratio", "geo_velocity_kmh"],
                  event={"amount": 5000, "ts": "2026-06-01T00:00:00", "geo": [51.5, 0.0]})
     assert got.get("amount_vs_avg_ratio") is None and got.get("geo_velocity_kmh") is None
+
+
+@pytest.mark.parametrize("name", [n for n in builtin_names() if n.startswith("screening")])
+def test_every_screening_pack_holds_an_id_mismatch_for_a_person(name):
+    from nyaya_verify.builtin import load_builtin
+    pack = load_builtin(name)
+    mismatch = {r.id for r in pack.rules if r.id.startswith("SCR-ID-MISMATCH")}
+    assert mismatch and mismatch <= set(pack.hold_only)
+
+
+@pytest.mark.parametrize("customer, listed", [
+    ("1946-03-12", "1964-03-12"),                       # decade digits swapped
+    ("1967-03-12", "1964-03-12"),                       # one wrong year digit
+    ("1964-03-12", "1960-01-01"),                       # 1 January placeholder
+    ("1964-12-03", "1964-03-12"),                       # day and month swapped
+    ("1964-03-12", ["1990-07-05", "1964"]),             # a partial listed date could be the right one
+])
+def test_a_date_conflict_a_recording_error_explains_does_not_clear(customer, listed):
+    from nyaya_verify.synth.gold import build_gold
+    pack, case = _hit({"dob": customer}, {"dob": listed, "aliases": []})
+    assert build_gold(case, pack) is None
+
+
+# The reviewer's cases on PR 741: none is a date that can rule anyone out of being born on 1968-05-17.
+@pytest.mark.parametrize("listed", ["1900-00-00", "1899-12-30", "1990-13-45", "1990-11-02 or 1968-05-17", "1975-12-31",
+                                    "1990-02-30", "1410-07-09", "1990-11-02 approx"])
+def test_a_list_date_that_is_not_one_real_date_never_clears(listed):
+    mine, theirs = {"dob": "1968-05-17"}, {"dob": listed}
+    for s, c in ((mine, theirs), (theirs, mine)):
+        assert identity.dob_conflict(s, c, {}, NOW) is not True
+
+
+@pytest.mark.parametrize("value", ["1968-05-17", "1968-05-17T00:00:00Z", "1968-05-17 00:00", datetime(1968, 5, 17)])
+def test_a_time_suffix_does_not_make_a_date_partial(value):
+    assert identity.dob_exact({"dob": value}, {"dob": "1968-05-17"}, {}, NOW) is True
+
+
+def test_an_unexplained_date_conflict_still_clears():
+    from nyaya_verify.synth.gold import build_gold
+    pack, case = _hit({"dob": "1991-07-25"}, {"dob": "1964-03-12", "aliases": []})
+    assert build_gold(case, pack).nigamana.decision == "clear"
+
+
+@pytest.mark.parametrize("name", [n for n in builtin_names() if n.startswith("screening")])
+def test_no_screening_pack_clears_on_a_date_without_the_conflict_fact_even_backdated(name):
+    from nyaya_verify.builtin import load_builtin
+    for rule in load_builtin(name).rules:
+        attrs = {c.attr for c in rule.when.all}
+        if rule.conclusion.value == "non_match" and "dob_gap_years" in attrs:
+            assert "dob_conflict" in attrs and rule.effective_from.year == 2020 and rule.effective_to is None

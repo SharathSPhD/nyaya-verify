@@ -17,6 +17,7 @@ from ..core.identity import (  # noqa: F401  (re-exported)
     comparable_name,
     dob_exact,
     dob_gap_years,
+    dob_conflict,
     dob_unconfirmed_same_year,
     jaro_winkler,
     name_similarity,
@@ -65,6 +66,7 @@ transform("name_similarity")(name_similarity)
 transform("dob_gap_years")(dob_gap_years)
 transform("dob_exact")(dob_exact)
 transform("dob_unconfirmed_same_year")(dob_unconfirmed_same_year)
+transform("dob_conflict")(dob_conflict)
 transform("attr_equal")(attr_equal)
 transform("alias_evidence")(alias_evidence)
 

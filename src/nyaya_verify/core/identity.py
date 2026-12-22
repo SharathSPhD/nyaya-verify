@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from datetime import datetime
+from datetime import date, datetime
 
 def jaro_winkler(a: str, b: str, p: float = 0.1) -> float:
     if not a or not b:
@@ -104,15 +104,26 @@ def name_similarity(s, c, p, t):
     return arabic or round(jaro_winkler(normalise_name(s["name"]), normalise_name(c["name"])), 4)
 
 
+_TIME = r"(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?"
+
+
+def full_date(x) -> str | None:
+    """YYYY-MM-DD when the whole value is one real calendar date after 1900, optionally with an ISO time; else None.
+    A year of 1900 or earlier is a filler (1900-00-00, the spreadsheet epoch) or a calendar not converted (Hijri)."""
+    if isinstance(x, datetime):
+        x = x.date()
+    m = re.fullmatch(r"(\d{4}-\d{2}-\d{2})" + _TIME, str(x or "").strip())
+    if not m:
+        return None
+    try:
+        return m.group(1) if date.fromisoformat(m.group(1)).year > 1900 else None
+    except ValueError:
+        return None
+
+
 def _full_dates(v) -> list[str]:
-    """The complete YYYY-MM-DD dates in a date of birth, which may be one value or a list; year-only or partial ones are left out."""
-    out = []
-    for x in v if isinstance(v, (list, tuple)) else [v]:
-        if isinstance(x, datetime):
-            out.append(x.date().isoformat())
-        elif re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(x or "").strip()[:10]):
-            out.append(str(x).strip()[:10])
-    return out
+    """The complete dates in a date of birth, which may be one value or a list; anything `full_date` refuses is left out."""
+    return [d for x in (v if isinstance(v, (list, tuple)) else [v]) if (d := full_date(x))]
 
 
 def dob_gap_years(s, c, p, t):
@@ -129,10 +140,37 @@ def dob_exact(s, c, p, t):
     return bool(set(a) & set(b)) if a and b else None
 
 
+def _written_years(v) -> set[str]:
+    """Years of everything written like a date, real or not: enough to hold a hit, never to confirm or clear one."""
+    return {y for x in (v if isinstance(v, (list, tuple)) else [v]) for y in re.findall(r"(\d{4})-\d{2}-\d{2}", str(x or ""))}
+
+
 def dob_unconfirmed_same_year(s, c, p, t):
-    """True when the birth years agree on a full date but no full date is equal. Always answers, so a clearing rule can
-    require False and a caller that does not send the fact clears nothing."""
-    return dob_gap_years(s, c, p, t) == 0 and dob_exact(s, c, p, t) is False
+    """True when a birth year written on one side is written on the other but no full date is equal, also where one is not
+    a real date (month 19). Always answers, so a clearing rule can require False and a caller that does not send the fact
+    clears nothing."""
+    return bool(_written_years(s.get("dob")) & _written_years((c or {}).get("dob"))) and dob_exact(s, c, p, t) is not True
+
+
+def date_explained(a: str, b: str) -> bool:
+    """Two full dates (`full_date`) that one ordinary recording error would reconcile: a 1 January or 31 December
+    placeholder, day and month swapped, or a single wrong or mistyped component."""
+    x, y = (tuple(int(n) for n in v.split("-")) for v in (a, b))
+    if {(1, 1), (12, 31)} & {x[1:], y[1:]} or x == (y[0], y[2], y[1]):
+        return True
+    return sum(i == j for i, j in zip(x, y)) >= 2
+
+
+def dob_conflict(s, c, p, t):
+    """True only when both sides hold full dates of birth and no pair of them can be put down to a recording error. A
+    partial date beside the full ones could be the right one, so it gives False; no full date gives no fact."""
+    a, b = _full_dates(s.get("dob")), _full_dates((c or {}).get("dob"))
+    if not a or not b:
+        return None
+    given = [v for side in (s, c) for v in (side["dob"] if isinstance(side["dob"], (list, tuple)) else [side["dob"]])]
+    if len(a) + len(b) < len(given):
+        return False
+    return not any(x == y or date_explained(x, y) for x in a for y in b)
 
 
 def alias_evidence(s, c, p, t):
@@ -172,7 +210,8 @@ def arabic_name_parts(name: str) -> list[str]:
     return out
 
 
-_NO_NUMBER = {"", "NA", "NONE", "NULL", "UNKNOWN", "NOTAVAILABLE", "NOTKNOWN", "TBC"}
+_NO_NUMBER = {"", "NA", "NONE", "NULL", "UNKNOWN", "NOTAVAILABLE", "NOTKNOWN", "NOTPROVIDED", "NOTSTATED",
+              "NOTAPPLICABLE", "TBC"}
 
 
 def _document_type(v) -> str:
@@ -187,7 +226,7 @@ def _document_type(v) -> str:
 
 def _number(v) -> str | None:
     n = "".join(ch for ch in str(v if v is not None else "").upper() if ch.isalnum())
-    return None if n in _NO_NUMBER else n
+    return None if n in _NO_NUMBER or set(n) <= {"0"} or set(n) <= {"X"} else n     # 000000 and XXXX fill a field, no more
 
 
 def attr_equal(s, c, p, t):

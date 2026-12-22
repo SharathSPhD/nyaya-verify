@@ -39,6 +39,13 @@ you looked and found nothing; a missing or `null` field says nobody looked, and 
 A screening record with several list entries gives one case per entry (`case-<entry>.json`). Each hit is decided on its
 own: facts are about the customer, so two entries in one case mix their names and dates and neither can be decided.
 
+**Dates of birth.** Give each as `YYYY-MM-DD` (an ISO time may follow), or a list of them. A value that is not one real
+calendar date after 1900 is treated as partial: it neither confirms nor clears. A date clears a hit only when no single
+recording error explains the difference (1 January or 31 December placeholder, day and month swapped, one wrong
+component). **Limit: a recorded date that is wrong in two or more parts still clears the hit.** If you cannot accept
+that, use a copy of `screening` without the `SCR-DOB-NONMATCH` rule; it then clears nothing, and every case that is not a
+match goes to a person.
+
 ### Optional context for AML
 
 The account may also carry what the bank holds beyond the ledger. Each block states its `source` and `as_of`; a block

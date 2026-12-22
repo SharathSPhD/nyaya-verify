@@ -11,6 +11,8 @@ What this software does not do. Read it before putting a verdict in front of a d
 - With the `json` and tool-call adapters only the structured claims are checked. Free text sent alongside them is only
   checked for certainty wording the pack lists: an argument can be accepted while its narrative says the subject was convicted or took money from a sanctioned
   person.
+- Figures in that free text are not compared with the record: a changed amount, currency, date or account number in the
+  write-up is not detected.
 - It does not require the agent to look. The bundled AML pack accepts a clearance when adverse media, a prior SAR and a
   high-risk jurisdiction are all true on the record, or when no search was ever run, if the argument mentions none of
   them. If a check must happen before a case is cleared, write a rule that requires it or enforce it outside.
@@ -34,6 +36,8 @@ What this software does not do. Read it before putting a verdict in front of a d
   plan for the delay to those customers.
 - In the bundled `screening` pack a clearance is refused unless both records are on the case and the comparison facts follow from them. Your own packs with
   another name get this check only if they set `recompute_to_clear`. The check trusts those records; it cannot tell whether they are correct.
+- A date of birth clears a hit only when no single recording error explains the difference. A recorded date that is wrong
+  in two or more parts still clears it.
 - The name score is crude. No shipped pack clears on it alone, so many alerts need a person.
 
 ## Free text
@@ -55,5 +59,7 @@ What this software does not do. Read it before putting a verdict in front of a d
 - The audit log is a hash chain in a file. It shows edits and reordering. It cannot show that the newest records were
   removed unless you keep signed checkpoints or the head hash somewhere else, and without `NYAYA_AUDIT_KEY` someone who
   can write the file can rebuild the chain. See [AUDIT.md](AUDIT.md).
+- Erasure is incomplete: the audit log still shows the agent's decision and the rule ids it cited, analyst notes are not
+  sealed, and a subject reference of `0` is not recorded.
 - Retention and erasure are off unless you configure them, and nothing is erased on its own
   ([RETENTION.md](RETENTION.md)).

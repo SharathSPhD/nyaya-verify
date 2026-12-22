@@ -71,6 +71,8 @@ class DomainPack(BaseModel):
     # None = on for screening packs (by pack name or case domain), so a pack compiled without the setting still has it; [] = off.
     # Rules that hold back an equal-priority conclusion but never carry a decision alone: a person decides.
     hold_only: list[str] = Field(default_factory=list)
+    # Rules that may decide, but where they are the only ground a person may take the case instead.
+    may_escalate: list[str] = Field(default_factory=list)
     recompute_to_clear: list[str] | None = None
 
     def freshness_limit(self, attr: str) -> int | None:

@@ -41,6 +41,8 @@ rule; no other jurisdiction's periods have been checked, so none are given. An a
 
 ## What this does not cover
 
+- Erasure is incomplete: the audit log still shows the agent's decision and the rule ids it cited, analyst notes are not
+  sealed, and a subject reference of `0` is not recorded.
 - Screening audit records keep the script of the recorded name (`query_script`) and whether it could be compared in
   clear; a script can hint at origin.
 - **`vault.db` is needed to read retained records.** Lose it and they are all unreadable, so back it up as you do the log.

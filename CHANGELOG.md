@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.6.3 (2026-12-22)
+
+**Security-relevant fix. Every release from 0.3.0 to 0.6.2 is affected. Please upgrade, and check decisions already taken
+with the `screening` pack.**
+
+**What could be cleared wrongly.** A hit on the same name could be cleared because two dates of birth differed for an
+ordinary recording reason: digits swapped in the year (1964 against 1946), or a 1 January placeholder on one side. For
+cases dated before July 2025, an exact alias match with dates two years apart was also cleared.
+
+- A date of birth now clears a hit only when no single recording error explains the difference: not a 1 January or 31
+  December placeholder, not day and month swapped, not one wrong or mistyped component. The same rule applies whatever
+  the date of the case. A filler or unreadable value (such as 1900-00-00 or 1899-12-30) is not a date.
+- **Callers that send their own facts must now send `dob_conflict`**, or nothing clears on a date.
+- **Limit: a recorded date of birth that is wrong in two or more parts still clears the hit.**
+
+**Your own packs.** Packs of your own copied from `screening` keep the old date rule until you change it: replace every
+`SCR-DOB-NONMATCH` version with version 3 (it also requires `dob_conflict` to be true) and add `dob_conflict` to a custom
+feature catalogue. A pack that `extends` it without its own `rules` gets the change.
+
+Also:
+
+- `000000`, `XXXX`, `Not provided` and similar fillers are no longer read as ID numbers.
+- Handing a structuring or pass-through case to a person is now accepted where that is the only ground (`may_escalate`).
+
+**Known limits, unchanged in this release.**
+
+- A changed amount, currency, date or account number in the free text sent with an argument is not detected.
+- After an erasure the audit log still shows the agent's decision and the rule ids it cited, analyst notes are not
+  sealed, and a subject reference of `0` is not recorded. Do not rely on erasure for these.
+
 ## 0.6.2 (2026-12-22)
 
 **Security-relevant fix. Every release from 0.3.0 to 0.6.1 is affected. Please upgrade, and check decisions already taken
