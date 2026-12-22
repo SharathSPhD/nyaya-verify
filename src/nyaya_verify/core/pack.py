@@ -67,6 +67,10 @@ class DomainPack(BaseModel):
     require_claims: bool = False
     claim_severity: Literal["warning", "fault"] = "warning"
 
+    # Before a clearing decision, these facts are recomputed from the two records and must agree (detectors/recompute.py).
+    # None = on for screening packs (by pack name or case domain), so a pack compiled without the setting still has it; [] = off.
+    recompute_to_clear: list[str] | None = None
+
     def freshness_limit(self, attr: str) -> int | None:
         if attr in self.max_age_days:
             return self.max_age_days[attr]

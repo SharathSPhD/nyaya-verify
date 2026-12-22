@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.5.0 (2026-12-22)
+
+**Screening fix with breaking changes. Please upgrade.**
+
+**Known issue in 0.4.0 and earlier.** The name score dropped every non-Latin letter before comparing, so a true Arabic or
+Cyrillic match could be cleared as a weak name. If you used any version up to 0.4.0 on such names, **screen those names
+again.** Some Latin letters (such as ł, ħ, ɓ) and names with nothing left to compare (empty, digits, only a title) were
+affected in the same way.
+
+What changed:
+
+- Names that cannot be compared get no name fact and go to a person.
+- No weak name score clears a list hit on its own (rule `SCR-NAME-WEAK` is removed).
+- Before a clearing decision the verifier recomputes the name score, alias flag, birth-year gap and ID match from the two
+  records on the case, and refuses the clearance if they disagree.
+- A year-only date of birth no longer raises an error; it gives no date-of-birth gap.
+
+**Upgrading.** A screening clearance is now refused if the case does not carry both records, or if a supplied score
+differs from what the records give. Send the customer as an entity and the listed person as an entity of kind
+`list_entry`, each with `name` (and `dob`, `aliases`, `id_number` where you have them), and either leave the four
+comparison facts out or send the values the feature transforms compute from those records. Matching and escalating are
+not affected.
+
+**Cost.** More alerts go to a person. On synthetic data only (one generator, Latin names), alerts sent to a person rose
+from 25% to 45%, true matches cleared fell from 20% to 0, and false positives called a match rose from 18 to 23 of 713
+alerts. These are not figures for real data.
+
+The recompute applies to screening packs (a pack or case domain named `screening...`) unless the pack sets
+`recompute_to_clear: []`. If your own identity pack has another name, list the facts in its `recompute_to_clear`.
+
+The recompute check trusts the records on the case. It does not check that they are correct.
+
 ## 0.4.0 (2026-12-22)
 
 **Rules changed, so some verdicts change.**
