@@ -17,6 +17,10 @@ with that reference.
 Erasing destroys the subject's key. No record is removed or changed, so `nyaya audit verify` and signed checkpoints
 still pass; the sealed fields read as `[erased]`, in the log and in every copy of it.
 
+What stays in clear is chosen from fixed lists: the agent's decision and cited rule ids are written only when they are
+the pack's own (else `other` / `unknown`), and analyst notes are sealed. `subject_ref` must be a single value; use a
+pseudonym. Records written before this were not changed.
+
 ```bash
 export NYAYA_RETENTION_DIR=/data/retention
 nyaya retention end   audit.jsonl --subject CUST-7f3a --date 2026-03-01 --trigger relationship_end --jurisdiction eu --actor officer
@@ -41,8 +45,11 @@ rule; no other jurisdiction's periods have been checked, so none are given. An a
 
 ## What this does not cover
 
-- Erasure is incomplete: the audit log still shows the agent's decision and the rule ids it cited, analyst notes are not
-  sealed, and a subject reference of `0` is not recorded.
+- **Records written by 0.6.0 to 0.6.3.** The agent's decision and cited rule ids were written in clear exactly as the
+  agent sent them, analyst notes were not sealed, and a `subject_ref` of 0 was not recorded. Erasing does not remove
+  those words, and upgrading does not rewrite old records: the chain is signed over them. Nothing short of replacing the
+  log removes them. If the law requires it, start a new log and destroy the old one with every copy, which also gives up
+  its history and proof; decide that with your data protection officer.
 - Screening audit records keep the script of the recorded name (`query_script`) and whether it could be compared in
   clear; a script can hint at origin.
 - **`vault.db` is needed to read retained records.** Lose it and they are all unreadable, so back it up as you do the log.

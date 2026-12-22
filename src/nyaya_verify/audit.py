@@ -54,6 +54,15 @@ def _utcnow() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def subject_reference(meta: dict) -> str | None:
+    """`meta.subject_ref` as the string an erasure will name. A number counts, 0 included; anything that is not one
+    value (a list, a mapping) is not a reference and is not written."""
+    ref = meta.get("subject_ref")
+    if isinstance(ref, bool) or not isinstance(ref, str | int | float):
+        return None
+    return str(ref).strip() or None
+
+
 def _name_fields(case: Case, subject: str) -> dict:
     """For screening cases: the script of the customer's recorded name, and whether it could be compared with every listed
     name, so review rates can be monitored by script. Recorded only; never an input to the verdict."""
@@ -78,7 +87,8 @@ def build_record(case: Case, argument: Argument, trace: Trace, pack: DomainPack,
     cited = []
     for ref in argument.udaharana:
         r = pack.rule_store().get(ref.rule_id, ref.version)
-        cited.append({"rule_id": ref.rule_id, "version": ref.version, "found": r is not None,
+        # only the pack's own words stay in clear: an erasure seals case fields, not what an agent put in these two
+        cited.append({"rule_id": ref.rule_id if r else "unknown", "version": ref.version, "found": r is not None,
                       "in_force_at_decision": bool(r and r.in_force(t)),
                       "kind": r.kind if r else None, "priority": r.priority if r else None,
                       "effective_from": r.effective_from.isoformat() if r else None,
@@ -92,7 +102,8 @@ def build_record(case: Case, argument: Argument, trace: Trace, pack: DomainPack,
         "argument_digest": digest(argument.model_dump(mode="json")),
         "pack": {"name": pack.name, "digest": digest(pack.model_dump(mode="json"))},
         "config_hash": trace.config_hash,
-        "agent_decision": argument.nigamana.decision,
+        "agent_decision": argument.nigamana.decision if argument.nigamana.decision in
+                          {pack.escalate_decision, *(d for by in pack.decisions.values() for d in by.values())} else "other",
         "thesis": argument.pratijna.model_dump(),
         "verdict": trace.verdict,
         "findings": [f.to_dict() for f in trace.findings],
@@ -103,8 +114,8 @@ def build_record(case: Case, argument: Argument, trace: Trace, pack: DomainPack,
         "sublations": trace.sublations, "mistimed": trace.mistimed, "contested": trace.contested,
     }
     body |= _name_fields(case, argument.pratijna.subject)
-    if case.meta.get("subject_ref"):            # pseudonymous; groups records for retention (retention.py)
-        body["subject_ref"] = str(case.meta["subject_ref"])
+    if (ref := subject_reference(case.meta)) is not None:   # pseudonymous; groups records for retention (retention.py)
+        body["subject_ref"] = ref
     if store_payload:
         body["payload"] = {"case": case.model_dump(mode="json"),
                            "argument": argument.model_dump(mode="json")}

@@ -23,12 +23,12 @@ from pathlib import Path
 
 # caller-supplied identifiers and free text: everything that can name a person
 PERSONAL = ("case_id", "thesis", "findings", "evidence_cited", "payload", "sublations", "mistimed", "contested", "proofs",
-            "reason", "refusal")
+            "reason", "refusal", "note")
 TRIGGERS = ("relationship_end", "occasional_transaction", "refusal")
 ERASED = "[erased]"
 _PLACEHOLDER = {"thesis": {"subject": ERASED, "predicate": ERASED, "value": ERASED}, "findings": [], "evidence_cited": [],
                 "sublations": [], "mistimed": [], "contested": [], "proofs": [], "payload": None, "reason": ERASED,
-                "refusal": ERASED}
+                "refusal": ERASED, "note": ERASED}
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v BLOB);
 CREATE TABLE IF NOT EXISTS subjects (kid TEXT PRIMARY KEY, key BLOB, last_recorded TEXT, erased_at TEXT);
@@ -122,7 +122,7 @@ class Vault:
                 if "sealed" not in r:
                     case = self._mac(db, "case", case)
                 ref = r.get("subject_ref")
-                kids = {r.get("subject_key"), self._mac(db, "subject", str(ref)) if ref else None} - {None}
+                kids = {r.get("subject_key"), self._mac(db, "subject", str(ref)) if ref not in (None, "") else None} - {None}
                 tags.append((case, kids))
         return tags, noted, all(r.get("subject_key") in known for r in records if "sealed" in r)
 

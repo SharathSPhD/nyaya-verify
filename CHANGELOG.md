@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.4 (2026-12-22)
+
+**Privacy fix for the audit log. Releases 0.6.0 to 0.6.3 are affected. Please upgrade if you use retention or erasure.**
+
+- Some of an agent's words stayed readable after an erasure. Audit records now keep the agent's decision and cited rule
+  ids only when they are the pack's own (else `other` / `unknown`).
+- Analyst notes are now sealed with the other personal fields.
+- A `subject_ref` of 0 is kept; one that is a list or mapping is not written.
+- **Records written before the upgrade are not fixed**, and erasing does not remove those words. See
+  `docs/RETENTION.md`.
+
 ## 0.6.3 (2026-12-22)
 
 **Security-relevant fix. Every release from 0.3.0 to 0.6.2 is affected. Please upgrade, and check decisions already taken

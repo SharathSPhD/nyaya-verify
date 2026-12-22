@@ -59,7 +59,7 @@ What this software does not do. Read it before putting a verdict in front of a d
 - The audit log is a hash chain in a file. It shows edits and reordering. It cannot show that the newest records were
   removed unless you keep signed checkpoints or the head hash somewhere else, and without `NYAYA_AUDIT_KEY` someone who
   can write the file can rebuild the chain. See [AUDIT.md](AUDIT.md).
-- Erasure is incomplete: the audit log still shows the agent's decision and the rule ids it cited, analyst notes are not
-  sealed, and a subject reference of `0` is not recorded.
+- Audit records written by 0.6.0 to 0.6.3 keep some of the agent's words and analyst notes readable after an erasure,
+  and upgrading does not fix them ([RETENTION.md](RETENTION.md)).
 - Retention and erasure are off unless you configure them, and nothing is erased on its own
   ([RETENTION.md](RETENTION.md)).

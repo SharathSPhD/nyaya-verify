@@ -40,7 +40,7 @@ import warnings
 from dataclasses import dataclass
 
 from .approvers import Approver, ApproverAuthenticator, AuthenticationFailed
-from .audit import _utcnow, digest
+from .audit import _utcnow, digest, subject_reference
 
 
 class ActionRefused(PermissionError):
@@ -220,8 +220,8 @@ class ActionGate:
                    "decision": a.nigamana.decision, "case_digest": digest(case.model_dump(mode="json")),
                    "argument_digest": digest(a.model_dump(mode="json")), "exp": self._clock() + self.ttl_s,
                    "jti": secrets.token_hex(8)}
-        if case.meta.get("subject_ref"):       # so that an approval is filed under the subject even if it is recorded first
-            payload["subject_ref"] = str(case.meta["subject_ref"])
+        if (ref := subject_reference(case.meta)) is not None:    # so an approval is filed under the subject even if first
+            payload["subject_ref"] = ref
         if params is not None:
             payload["params_digest"] = digest(params)
         if self.policy.requires(payload["domain"], payload["decision"], self.region):
