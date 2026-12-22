@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.5 (2026-12-22)
+
+**Install from this repository. The package is not published on PyPI.**
+
+- Some error messages and docs said to install the extras by package name. A package of that name on PyPI
+  would not be this project. They now say to install from a checkout of this repository, for example
+  `pip install '.[audit]'`. If you installed anything by that name from PyPI, remove it.
+- `docs/LIMITATIONS.md`: corrected the share of name-screening queries that go to a person in tests on synthetic data
+  (about 7 in 10 for Latin-script names, more for other scripts).
+
 ## 0.6.4 (2026-12-22)
 
 **Privacy fix for the audit log. Releases 0.6.0 to 0.6.3 are affected. Please upgrade if you use retention or erasure.**

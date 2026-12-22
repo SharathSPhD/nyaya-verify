@@ -21,7 +21,7 @@ ids cited; digests of the exact case, argument, pack and verifier config; engine
 ## Signed checkpoints (truncation and rewrite detection)
 A checkpoint is an Ed25519-signed statement "log X had N records and the last hash was H", in the signed-note format
 of Go's checksum database (tested against its published example), following the idea of the signed tree heads of
-transparency logs (RFC 9162). Needs `pip install 'nyaya-verify[audit]'`.
+transparency logs (RFC 9162). Needs `pip install '.[audit]'` from a checkout of this repository (the package is not on PyPI).
 
 ```bash
 nyaya audit keygen bank.example/audit --key /secure/cp.key          # verifier key goes to cp.key.pub

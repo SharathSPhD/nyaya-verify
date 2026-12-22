@@ -15,7 +15,7 @@ A token can be withdrawn before it expires: a local deny list (`revoked_file`), 
 token introspection (RFC 7662). Both refuse when they cannot be read. A local token is by default good for one
 decision only (ticket binding).
 
-Needs PyJWT (`pip install 'nyaya-verify[approvals]'`). Token checks follow RFC 8725: a fixed list of asymmetric
+Needs PyJWT (`pip install '.[approvals]' in a checkout of the source repository`). Token checks follow RFC 8725: a fixed list of asymmetric
 algorithms, explicit issuer and audience, and no key taken from the token itself.
 """
 from __future__ import annotations
@@ -59,7 +59,7 @@ def _jwt():
     try:
         import jwt
     except ImportError as e:  # pragma: no cover - exercised only without the extra
-        raise RuntimeError("authenticated approvals need PyJWT: pip install 'nyaya-verify[approvals]'") from e
+        raise RuntimeError("authenticated approvals need PyJWT: pip install '.[approvals]' in a checkout of the source repository") from e
     return jwt
 
 

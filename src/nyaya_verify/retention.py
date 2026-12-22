@@ -46,7 +46,7 @@ def _fernet():
     try:
         from cryptography.fernet import Fernet, InvalidToken
     except ImportError as e:  # pragma: no cover - optional dependency
-        raise RuntimeError("retention needs the `cryptography` package: pip install 'nyaya-verify[audit]'") from e
+        raise RuntimeError("retention needs the `cryptography` package: pip install '.[audit]' in a checkout of the source repository") from e
     return Fernet, InvalidToken
 
 

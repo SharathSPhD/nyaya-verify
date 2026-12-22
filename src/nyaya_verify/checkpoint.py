@@ -27,7 +27,7 @@ def _ed25519():
     try:
         from cryptography.hazmat.primitives.asymmetric import ed25519
     except ImportError as e:  # pragma: no cover - optional dependency
-        raise RuntimeError("signed checkpoints need the `cryptography` package: pip install 'nyaya-verify[audit]'") from e
+        raise RuntimeError("signed checkpoints need the `cryptography` package: pip install '.[audit]' in a checkout of the source repository") from e
     return ed25519
 
 

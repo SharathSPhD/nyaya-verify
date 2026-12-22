@@ -31,9 +31,10 @@ What this software does not do. Read it before putting a verdict in front of a d
 - Names in non-Latin scripts, names with letters the score cannot map to a-z, and names with nothing left after titles are
   removed are not compared: they get no name fact and need a person. The one exception: two Arabic-script names whose parts
   all match exactly count as a full name match (a date is still needed to confirm; it never clears).
-  In a test on synthetic data, run before that exception, about 9 in 10 Arabic-script and Cyrillic queries went to a
-  person, against about half of all Latin-script queries. If you use this, measure the rate by script on your own data and
-  plan for the delay to those customers.
+  In tests on synthetic data from one generator, about 7 in 10 Latin-script queries went to a person; about 8 in 10
+  Arabic-script queries did where the list also holds Arabic-script names, and more than 9 in 10 where it holds Latin names
+  only; more than 9 in 10 Cyrillic queries did. The shares depend on the data. If you use this, measure the rate by script
+  on your own data and plan for the delay to those customers.
 - In the bundled `screening` pack a clearance is refused unless both records are on the case and the comparison facts follow from them. Your own packs with
   another name get this check only if they set `recompute_to_clear`. The check trusts those records; it cannot tell whether they are correct.
 - A date of birth clears a hit only when no single recording error explains the difference. A recorded date that is wrong

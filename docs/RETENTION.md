@@ -3,7 +3,7 @@
 Not legal advice.
 
 **Off by default, and nothing is ever erased on its own.** Set `NYAYA_RETENTION_DIR` (and install
-`nyaya-verify[audit]`) on every process that writes the audit log. From then on, each record that carries a case has its
+the `audit` extra from a checkout of this repository: `pip install '.[audit]'`) on every process that writes the audit log. From then on, each record that carries a case has its
 personal fields (case id, thesis, findings, evidence ids, payload, reasons, proof details) encrypted under one key per
 subject before it is chained. Records written earlier stay as they were and **cannot** be erased.
 

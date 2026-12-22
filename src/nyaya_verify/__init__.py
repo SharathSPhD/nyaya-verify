@@ -1,2 +1,2 @@
 """nyaya-verify: Navya-Nyaya argument verification for agentic fincrime AI."""
-__version__ = "0.6.4"
+__version__ = "0.6.5"

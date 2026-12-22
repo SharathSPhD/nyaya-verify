@@ -23,7 +23,7 @@ not make intervention meaningful: the reviewer needs the evidence, the time and 
 A custom pack with other decision names is not covered until you list them.
 
 ## Who may approve
-The approver proves who they are with a signed token. There is no user store in Nyaya: identity and roles come from the token. Configure with `NYAYA_APPROVERS=approvers.json` (or `ActionGate(authenticator=...)`). Install with `pip install 'nyaya-verify[approvals]'`.
+The approver proves who they are with a signed token. There is no user store in Nyaya: identity and roles come from the token. Configure with `NYAYA_APPROVERS=approvers.json` (or `ActionGate(authenticator=...)`). Install with `pip install '.[approvals]'` from a checkout of this repository.
 
 ```json
 {"oidc": {"issuer": "https://idp.example/realms/review", "audience": "nyaya-approval",
