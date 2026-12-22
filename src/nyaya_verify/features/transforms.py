@@ -9,6 +9,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
+from ..core import context_facts
 from ..core.identity import (  # noqa: F401  (re-exported)
     _date,
     alias_evidence,
@@ -18,11 +19,8 @@ from ..core.identity import (  # noqa: F401  (re-exported)
     dob_gap_years,
     dob_unconfirmed_same_year,
     jaro_winkler,
-    name_chain_conflict,
-    name_chain_match,
     name_similarity,
     normalise_name,
-    org_brand_conflict,
 )
 
 Transform = Callable[[dict, dict | None, dict, datetime], Any]
@@ -57,9 +55,6 @@ transform("name_similarity")(name_similarity)
 transform("dob_gap_years")(dob_gap_years)
 transform("dob_exact")(dob_exact)
 transform("dob_unconfirmed_same_year")(dob_unconfirmed_same_year)
-transform("name_chain_conflict")(name_chain_conflict)
-transform("name_chain_match")(name_chain_match)
-transform("org_brand_conflict")(org_brand_conflict)
 transform("attr_equal")(attr_equal)
 transform("alias_evidence")(alias_evidence)
 
@@ -98,7 +93,9 @@ def pass_through_ratio(s, c, p, t):
     txs = _window(s.get("transactions", []), t, p["days"])
     inflow = sum(x["amount"] for x in txs if x["type"] in p["in_types"])
     outflow = sum(x["amount"] for x in txs if x["type"] in p["out_types"])
-    return round(outflow / inflow, 4) if inflow else 0.0
+    if not inflow:
+        return None if outflow else 0.0       # money left and none came in: there is no ratio, not a low one
+    return round(outflow / inflow, 4)
 
 
 @transform("distinct_counterparties")
@@ -109,9 +106,16 @@ def distinct_counterparties(s, c, p, t):
 
 @transform("activity_matches_profile")
 def activity_matches_profile(s, c, p, t):
-    txs = _window(s.get("transactions", []), t, p["days"], set(p["in_types"]))
-    inflow = sum(x["amount"] for x in txs)
-    return inflow <= s.get("declared_monthly_income", 0) * p.get("factor", 1.5)
+    txs = _window(s.get("transactions", []), t, p["days"])
+    moved = max(sum(x["amount"] for x in txs if x["type"] in p[k]) for k in ("in_types", "out_types"))
+    return moved <= s.get("declared_monthly_income", 0) * p.get("factor", 1.5)
+
+
+# ---------- optional AML context blocks ----------
+# the definitions live in core/context_facts.py, so that the verifier can recompute them
+@transform("context_fact")
+def context_fact(s, c, p, t):
+    return context_facts.compute(p["fact"], s, t, p["subject"])
 
 
 # ---------- payment / session events (fraud) ----------

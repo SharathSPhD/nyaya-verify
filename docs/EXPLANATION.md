@@ -3,7 +3,7 @@
 ```bash
 nyaya explain audit.jsonl --case C-123 --case-file case.json --notices notices.json     # staff
 nyaya explain audit.jsonl --case C-123 --notices notices.json --for-customer           # customer
-curl -H "Authorization: Bearer $T" 'https://nyaya.bank.example/v1/audit/C-123?format=explain'   # staff, read role
+curl -H "Authorization: Bearer $T" 'https://nyaya.example/v1/audit/C-123?format=explain'   # staff, read role
 ```
 
 **Staff version (confidential):** what was proposed, what the check found, the facts and rules relied on, who approved or
@@ -32,9 +32,9 @@ show whether a report exists. Staff see the reason on the error stream. `release
 `standard` are all required, and `standard` and `challenge` are checked on every run, so a missing document is never the
 signal (exit code 2 means the files or the case are wrong). A log holding records sealed by another store, or with no store set, is refused.
 
-**The customer's right remains.** EU AMLR Art. 76(5) excludes only the Art. 69 report from explanation and challenge. An
-exit or refusal on a case that also has a report still carries that right: this tool's standard notice does not discharge
-it, and compliance must handle it by hand.
+**The customer's right remains.** Where the law gives a customer a right to explanation and challenge, having filed a
+report does not remove it for other decisions. An exit or refusal on a case that also has a report still carries that
+right: this tool's standard notice does not discharge it, and compliance must handle it by hand.
 
 ## Limits
 
@@ -45,5 +45,5 @@ it, and compliance must handle it by hand.
   else is not seen.
 - The tool cannot know of reports filed outside it. If a report exists or is being considered for this customer and the
   log does not show it, do not send anything.
-- Basis: EU AMLR (Regulation 2024/1624) Art. 73(1) and 76(5) as read by this project's governance review; other
-  countries' tipping-off rules have not been checked. Not legal advice.
+- The rules on not tipping off a customer were read for the EU only, by this project's own review; other countries' rules
+  have not been checked. Not legal advice.

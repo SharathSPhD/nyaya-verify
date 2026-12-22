@@ -7,6 +7,7 @@ agent argues from.
 """
 from __future__ import annotations
 
+from .core.context_facts import BLOCKS, CONTEXT_FACTS
 from .core.model import Case, Entity
 from .core.pack import DomainPack
 from .features.store import FeatureStore
@@ -67,11 +68,18 @@ def build_case(record: dict, store: FeatureStore) -> tuple[Case, list[str]]:
     if not own:
         raise ValueError("the record needs the entity being decided about (and meta.subject must name it)")
     subject: Entity = own[0]
+    # a context fact is only ever computed here from its records: one supplied with the case is dropped
+    held = [e for e in case.evidence if not set(e.facts) & set(CONTEXT_FACTS)]
+    dropped = [f"supplied evidence {e.id}: context facts are computed from the records, not taken from the caller"
+               for e in case.evidence if e not in held]
+    case = case.model_copy(update={"evidence": held})
     have = {e.id for e in case.evidence}
-    facts, skipped = [], []
+    facts, skipped = [], dropped
     for f in store.features:
         if case.domain not in f.domains:
             continue
+        if f.transform == "context_fact" and not any(subject.attributes.get(b) is not None for b in BLOCKS):
+            continue                # an optional part of the record: nothing to report when none of it is there
         if f.pairwise and not others:
             if case.domain == "screening":
                 skipped.append(f"{f.name}: no list_entry entity to compare with")

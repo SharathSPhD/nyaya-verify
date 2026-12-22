@@ -24,7 +24,10 @@ def build_gold(case: Case, pack: DomainPack) -> Argument | None:
     tops = [r for r in rules if r.priority == top]
     if len({r.conclusion.value for r in tops}) > 1:
         return None
-    rule = sorted(tops, key=lambda r: (r.id, r.version))[0]
+    deciding = [r for r in tops if r.id not in pack.hold_only]
+    if not deciding:
+        return None
+    rule = sorted(deciding, key=lambda r: (r.id, r.version))[0]
     thesis = rule.conclusion.value
     hetu = []
     for i, c in enumerate(rule.when.all, 1):

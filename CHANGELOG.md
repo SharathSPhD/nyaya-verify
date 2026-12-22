@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.6.1 (2026-12-22)
+
+**Please upgrade if you use the bundled `aml` rules.** One rule could close an alert that should have gone to a person.
+**One breaking change:** `screening_exact_date` is no longer registered by default.
+
+- `AML-PROFILE-OK` closed an alert when activity fitted the customer profile. On unused synthetic data it closed 19 of 576
+  laundering alerts. It read only money received, so an account that received nothing and paid out any amount counted as in
+  profile. The profile facts now include money paid out, and the rule no longer closes any alert: the case goes to a
+  person. A documented source of funds can still close one.
+- `activity_matches_profile` now compares both money in and money out with declared income, and `pass_through_ratio` is
+  absent, not 0, when money left and none came in. Custom feature catalogues need `out_types` on the former.
+- Packs have a new option, `hold_only`, for a rule that holds a case but never decides it. **Limit:** the proof arms and
+  pack-equivalence tools do not know it, and treat such a rule as deciding.
+- A pack of your own that was copied from `aml` must add `hold_only` itself; a pack that `extends` it gets it.
+- **Opt-in packs are now enabled by the operator.** Only `aml`, `fraud` and `screening` are registered by default, so a
+  caller can no longer choose another pack. `screening_exact_date` has the same rules as `screening`; to keep the name,
+  start with `--pack screening_exact_date=screening_exact_date`.
+- Screening: two Arabic-script names whose parts all match exactly now count as a full name match (a date is still needed
+  to confirm). One letter's difference goes to a person. The feature entries `name_chain_conflict`, `name_chain_match`
+  and `org_brand_conflict` are gone.
+- Audit records for screening cases now carry the script of the recorded name and whether it could be compared, for
+  monitoring review rates. No rule reads them.
+- Optional context blocks on an `aml` record add facts that no default rule reads. These facts are computed from the
+  record; one supplied by the caller is dropped, and a stated one that disagrees with the record is refused.
+- Plainer wording on the pages added in 0.6.0.
+
 ## 0.6.0 (2026-12-22)
 
 **Three breaking changes: the default screening rules, server start-up and approvals. Read them before upgrading.**

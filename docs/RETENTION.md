@@ -19,15 +19,15 @@ still pass; the sealed fields read as `[erased]`, in the log and in every copy o
 
 ```bash
 export NYAYA_RETENTION_DIR=/data/retention
-nyaya retention end   audit.jsonl --subject CUST-7f3a --date 2026-03-01 --trigger relationship_end --jurisdiction eu --actor mlro
-nyaya retention hold  audit.jsonl --subject CUST-7f3a --why "FIU request 12/2026" --until 2030-01-01 --actor mlro
+nyaya retention end   audit.jsonl --subject CUST-7f3a --date 2026-03-01 --trigger relationship_end --jurisdiction eu --actor officer
+nyaya retention hold  audit.jsonl --subject CUST-7f3a --why "authority request 12/2026" --until 2030-01-01 --actor officer
 nyaya retention purge audit.jsonl --policy retention.json                       # lists what is due, changes nothing
-nyaya retention purge audit.jsonl --policy retention.json --apply --actor mlro  # irreversible
+nyaya retention purge audit.jsonl --policy retention.json --apply --actor officer  # irreversible
 ```
 
-**Schedule `purge --apply` yourself** (cron or your job runner): AMLR Art. 77(3) asks for deletion when the period ends, and
+**Schedule `purge --apply` yourself** (cron or your job runner): the law may require deletion when the period ends, and
 nothing here runs on its own. `purge` also lists every open hold. A hold without `--until` lasts until released, and the
-tool does not enforce the five-year limit on an authority's extension: review the list.
+tool does not enforce any legal limit on how long a hold may be extended: review the list.
 
 Name a subject with `--subject`, or a case recorded without one with `--case`; the two are never guessed from each other. A
 case that belongs to a subject cannot be ended on its own. If several ends are recorded, the longest period counts;
@@ -35,20 +35,24 @@ case that belongs to a subject cannot be ended on its own. If several ends are r
 
 A subject is due only if **all** hold: the policy has a rule for its jurisdiction; you recorded an end date; the period
 has passed; no hold is in force; nothing was recorded for the subject after you reported the end (record a new end if the
-relationship continued). There is no built-in period. `configs/retention.example.json` holds only the EU five years;
-periods for GCC and Levant countries and the US have **not** been checked, so none are given. An authority's extension
-(AMLR: up to five more years, case by case) is a hold with `--until`.
+relationship continued). There is no built-in period. `configs/retention.example.json` holds only one EU five-year
+rule; no other jurisdiction's periods have been checked, so none are given. An authority's extension is a hold with
+`--until`.
 
 ## What this does not cover
 
+- Screening audit records keep the script of the recorded name (`query_script`) and whether it could be compared in
+  clear; a script can hint at origin.
 - **`vault.db` is needed to read retained records.** Lose it and they are all unreadable, so back it up as you do the log.
 - **A backup of it also still holds erased keys.** Keep such backups for less time than your erasure deadline, or delete
   them when you purge. There is no KMS integration, and the keys are not themselves encrypted: protect the directory as you
   would the data.
 - With `store_payload` off (the default) the log holds digests, not the information and circumstances considered, so it is
-  **not** by itself the firm's Art. 69(2) assessment record.
+  **not** by itself a record of the assessment a law may require you to keep.
 - `case_digest` and `argument_digest` stay in clear. They are unkeyed SHA-256 of the whole case and argument.
 - Reviewer names on approval records stay in clear (accountability).
+- Other parties' data inside a case (such as `counterparty_inflows`) is sealed under the case subject's key, so an
+  erasure request from one of those parties does not find it.
 - The case desk's own files, pack and model records, your proxy logs, and anything a hosted model provider received are
   outside this.
 

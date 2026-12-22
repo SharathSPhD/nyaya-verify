@@ -9,6 +9,11 @@ _CANDIDATES = [Path(__file__).parent / "domains" / "packs",
                Path(__file__).parents[2] / "configs" / "packs"]
 
 
+# What a caller can select without the operator doing anything. Every other built-in pack is opt-in: the domain is named
+# in each request (by the agent itself over MCP), so registering a looser pack would let the caller choose it (issue 655).
+DEFAULT_PACKS = ("aml", "fraud", "screening")
+
+
 def builtin_names() -> list[str]:
     for d in _CANDIDATES:
         if d.is_dir() and any(d.glob("*.yaml")):

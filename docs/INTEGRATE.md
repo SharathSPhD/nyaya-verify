@@ -39,6 +39,32 @@ you looked and found nothing; a missing or `null` field says nobody looked, and 
 A screening record with several list entries gives one case per entry (`case-<entry>.json`). Each hit is decided on its
 own: facts are about the customer, so two entries in one case mix their names and dates and neither can be decided.
 
+### Optional context for AML
+
+The account may also carry what the bank holds beyond the ledger. Each block states its `source` and `as_of`; a block
+without them, or dated after the decision, is not used. Amounts are EUR.
+
+| Attribute | Contents |
+|---|---|
+| `kyc_profile` | `customer_type`, `declared_activity`, `days_since_onboarding`, `expected_monthly_turnover_eur`, `expected_busiest_month_eur`, `kyc_review_date` |
+| `relationships` | `records`: `{counterparty, relation}` |
+| `counterparty_inflows` | `parties_covered`: the ids whose money in you looked up (your own customers); `records`: `{party, from_party, amount_eur, date}` |
+| `adverse_media` | `records`: `{date, identity_match}` |
+
+| Fact computed | Definition (money in = the account's `cash_in` and `wire_in` over 30 days) |
+|---|---|
+| `turnover_over_expected_ratio` | money in ÷ `expected_monthly_turnover_eur` |
+| `month_over_expected_ratio` | money in ÷ `expected_busiest_month_eur` |
+| `related_counterparty_share` | share of 30-day transaction value whose counterparty has any record in `relationships`, whatever its `relation` |
+| `payer_concentration` | the largest payer's share of incoming wires |
+| `shared_payer_share` | share of incoming wires from payers who also paid a covered party other than this account in the 45 days before (the entity `id` is the account's id) |
+| `media_identity_matched` | whether any adverse-media hit was matched to this customer |
+
+No block or no field means no fact, never "nothing found". The verifier recomputes these facts from the case's records
+and refuses a stated value that differs, or that has no records behind it (also in cases you built by hand, under any pack). No rule of the default `aml` pack reads them, so they do not change its
+decisions; they are there for your own rules and for review. Counterparty records are other people's data: they end up
+in the case, so your retention rules apply to them too.
+
 ## 2. Give your agent the rules
 
 ```bash

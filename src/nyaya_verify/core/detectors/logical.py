@@ -40,7 +40,13 @@ class Savyabhichara:
                 yield Finding(self.name, "no_supporting_rule", "udaharana",
                               "no cited rule concludes the thesis", ())
             return
-        vyaptis = [r for r in sup if r.kind == "vyapti"]
+        vyaptis = [r for r in sup if r.kind == "vyapti" and r.id not in ctx.pack.hold_only]
+        if not vyaptis and any(r.kind == "vyapti" for r in sup):
+            if not ctx.escalates:
+                yield Finding(self.name, "hold_only", "udaharana",
+                              "thesis rests only on rules that hold a case for a person and never decide it: "
+                              + ", ".join(r.id for r in sup), tuple(r.id for r in sup))
+            return
         if not vyaptis:
             yield Finding(self.name, "indicator_only", "udaharana",
                           "thesis rests only on indicator rules, which are not invariable: "

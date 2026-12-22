@@ -21,9 +21,9 @@ the two different audiences in your identity provider. With a `role_map`, provid
 `NYAYA_API_AUTH` names a JSON file:
 
 ```json
-{"oidc": {"issuer": "https://idp.bank.example/realms/aml", "audience": "nyaya-api", "roles_claim": "realm_access.roles"},
- "role_map": {"aml-auditor": "read", "screening-agent": "submit"},
- "local": {"public_keys": [{"key": "/config/api.key.pub", "subject": "screening-agent", "roles": ["submit"]}]},
+{"oidc": {"issuer": "https://idp.example/realms/review", "audience": "nyaya-api", "roles_claim": "realm_access.roles"},
+ "role_map": {"auditor": "read", "review-agent": "submit"},
+ "local": {"public_keys": [{"key": "/config/api.key.pub", "subject": "review-agent", "roles": ["submit"]}]},
  "max_age_s": 3600}
 ```
 
@@ -31,7 +31,7 @@ Use one or both of `oidc` and `local`. Local tokens:
 
 ```bash
 nyaya approver keygen api.key                      # writes api.key and api.key.pub
-nyaya api-token api.key --subject screening-agent --role submit --ttl 3600
+nyaya api-token api.key --subject review-agent --role submit --ttl 3600
 ```
 
 One shared `NYAYA_API_KEY` still works on `127.0.0.1` (it may read and submit). It cannot be combined with `NYAYA_API_AUTH`.
@@ -43,11 +43,11 @@ in front, and only Caddy publishes a port:
 
 ```bash
 mkdir -p deploy/config && cp api-auth.json api.key.pub deploy/config/
-NYAYA_HOST=nyaya.bank.example docker compose up -d     # a public name gets its certificate automatically
+NYAYA_HOST=nyaya.example docker compose up -d     # a public name gets its certificate automatically
 ```
 
 For `localhost` or an internal name Caddy signs with its own authority; give clients its root certificate
-(`docker compose cp tls:/data/caddy/pki/authorities/local/root.crt .`) or mount your bank's certificate with a `tls`
+(`docker compose cp tls:/data/caddy/pki/authorities/local/root.crt .`) or mount your organisation's certificate with a `tls`
 line in `deploy/Caddyfile`.
 
 `NYAYA_BEHIND_TLS_PROXY=1` (`--behind-tls-proxy`) is your statement that a proxy does this **and that the server's own

@@ -3,11 +3,17 @@
 The verifier checks an agent's argument against the record and the rules. It does not decide that no person is needed. For high-impact decisions the action gate therefore refuses to run until a named reviewer has approved.
 
 ## Which decisions
-By default, in every domain: `clear` (dismissing a sanctions or watchlist hit), `block_and_report`, `file_sar`, `close_alert`, `refuse_customer`, `exit_customer`, `decline_onboarding`, `offboard_customer`. In region `EU` (or a member-state code) and `UK` (or `GB`) also `block` (refusing a transaction). A region that is blank or not recognised gets all regional additions; `US CA AE SA QA BH KW OM JO` are recognised as having none.
+By default, in every domain: `clear` (dismissing a watchlist hit), `block_and_report`, `file_sar`, `close_alert`, `refuse_customer`, `exit_customer`, `decline_onboarding`, `offboard_customer`. In region `EU` (or a member-state code) and `UK` (or `GB`) also `block` (refusing a transaction). A region that is blank or not recognised gets all regional additions; `US CA AE SA QA BH KW OM JO` are recognised as having none.
 
 This list is the project's engineering reading of which decisions are high impact. It is not legal advice; the deployer sets its own.
 
-**EU AMLR** (Regulation (EU) 2024/1624) Art. 76(5), applying from 10 July 2027, is a condition on relying on automated or AI decisions, in three parts: the data is limited to information gathered under the customer due diligence chapter; there is meaningful human intervention on decisions to enter into, refuse or maintain a business relationship, to carry out or refuse to carry out an occasional transaction, or to increase or decrease due diligence; and the customer can get an explanation and challenge the outcome (not for suspicious transaction reporting under Art. 69). This gate helps with the second part only. Approval of `file_sar` is a sound control but Art. 76(5) does not list reporting. The EU/UK default on fraud `block` is a conservative choice whose basis is more likely the GDPR and UK rules on automated decisions than Art. 76(5). A button does not make intervention meaningful: the reviewer needs the evidence, the time and the authority to disagree.
+**What the law may ask for.** Some EU rules make reliance on automated or AI decisions conditional on three things: only
+permitted data is used; a person intervenes meaningfully on decisions about entering, refusing or keeping a business
+relationship, carrying out or refusing an occasional transaction, or changing the level of checks; and the customer can
+get an explanation and challenge the outcome (this does not extend to reports to authorities). This gate helps with the
+second part only. Approving `file_sar` is a sound control, but those rules do not list reporting. The EU/UK default on
+`block` is a conservative choice; its basis is more likely data protection rules on automated decisions. A button does
+not make intervention meaningful: the reviewer needs the evidence, the time and the authority to disagree.
 
 ## Configure
 - `NYAYA_REGION` or `ActionGate(region=...)`. Set by the operator; never read from the case.
@@ -20,13 +26,13 @@ A custom pack with other decision names is not covered until you list them.
 The approver proves who they are with a signed token. There is no user store in Nyaya: identity and roles come from the token. Configure with `NYAYA_APPROVERS=approvers.json` (or `ActionGate(authenticator=...)`). Install with `pip install 'nyaya-verify[approvals]'`.
 
 ```json
-{"oidc": {"issuer": "https://idp.bank.example/realms/fincrime", "audience": "nyaya-approval",
+{"oidc": {"issuer": "https://idp.example/realms/review", "audience": "nyaya-approval",
           "roles_claim": "realm_access.roles"},
- "role_map": {"bank-mlro": "mlro", "fincrime-reviewer": "approver"},
+ "role_map": {"senior-reviewer": "mlro", "case-reviewer": "approver"},
  "agents": ["triage-agent"], "max_age_s": 900}
 ```
 
-- **OIDC** (the bank's identity provider): the signature is checked against the provider's published keys; issuer, audience, `exp`, `iat` and `sub` are required; only asymmetric algorithms are accepted; a token older than `max_age_s` (default one hour) is refused.
+- **OIDC** (your identity provider): the signature is checked against the provider's published keys; issuer, audience, `exp`, `iat` and `sub` are required; only asymmetric algorithms are accepted; a token older than `max_age_s` (default one hour) is refused.
 - **Local** (a laptop or a small install): `nyaya approver keygen r.haddad.key` makes an Ed25519 key pair; the reviewer keeps the private key and runs `nyaya approver token r.haddad.key --subject r.haddad --role approver [--ticket ticket.txt]`. The verifying host holds only public keys, and its config says whose each one is: `{"local": {"public_keys": [{"key": "r.haddad.key.pub", "subject": "r.haddad", "roles": ["approver"], "name": "R. Haddad"}]}}`. A token signed with that key for anyone else is refused, and it cannot add roles. Four eyes then means two keys; whether two people hold them is up to whoever hands them out. Keep private keys off the agent's host.
 
 An agent is refused if its token has no approver role, looks machine-to-machine (client credentials, an application or service-account token, including the Okta and Entra forms), or its subject or client is listed under `agents`. Give the approver role to people only: a token format not listed here could pass those checks. The requester named in the ticket (`issue(..., requested_by=...)`, set by the host; over MCP, `NYAYA_AGENT_ID`) cannot approve their own action: it is compared with the token's subject, name, username, email and UPN. Set `NYAYA_AGENT_ID` to the login the agent, or the person running it, uses. API keys and admin keys are not approver tokens.

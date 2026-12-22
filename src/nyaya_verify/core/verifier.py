@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from .context import VerificationContext
 from .detectors import get_detector
-from .detectors.recompute import recompute_to_clear
+from .detectors.recompute import recompute_context_facts, recompute_to_clear
 from .findings import HETVABHASA, Finding
 from .model import Argument, Case, HistoryCase
 from .pack import DomainPack
@@ -121,6 +121,7 @@ class Verifier:
         timings: dict[str, float] = {}
         self._run(self.config.tier1, ctx, findings, ran, timings)
         findings.extend(recompute_to_clear(ctx))
+        findings.extend(recompute_context_facts(ctx))
         ran.append("recompute_to_clear")
         tier1_clean = not any(f.severity == "fault" for f in findings)
         unknown_tier = case.risk_tier not in self.pack.risk_tiers

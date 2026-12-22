@@ -69,6 +69,8 @@ class DomainPack(BaseModel):
 
     # Before a clearing decision, these facts are recomputed from the two records and must agree (detectors/recompute.py).
     # None = on for screening packs (by pack name or case domain), so a pack compiled without the setting still has it; [] = off.
+    # Rules that hold back an equal-priority conclusion but never carry a decision alone: a person decides.
+    hold_only: list[str] = Field(default_factory=list)
     recompute_to_clear: list[str] | None = None
 
     def freshness_limit(self, attr: str) -> int | None:

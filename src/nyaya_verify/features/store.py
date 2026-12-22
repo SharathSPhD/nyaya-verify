@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from ..core.model import Entity, Evidence, Pramana
 from ..core.pack import DomainPack
+from ..core import context_facts
 from .transforms import get_transform
 
 
@@ -49,6 +50,8 @@ class FeatureStore(BaseModel):
         f = self.get(name)
         fn = get_transform(f.transform)
         params = {"band": self.near_limit_band, **f.params} if f.transform == "near_threshold_count" else f.params
+        if f.transform == "context_fact":
+            params = {**params, "subject": subject.id}
         return fn(subject.attributes, counterpart.attributes if counterpart else None, params, t)
 
     def materialise(self, names: list[str], subject: Entity, t: datetime,
@@ -64,9 +67,14 @@ class FeatureStore(BaseModel):
             if val is None:
                 continue
             suffix = f":{counterpart.id}" if f.pairwise and counterpart else ""
+            scope, seen = {}, observed_at or t
+            if f.transform == "context_fact":       # where it came from, and no fresher than its oldest record
+                sources, oldest = context_facts.origin(f.params["fact"], subject.attributes, t)
+                scope = {"record_sources": sources} if sources else {}
+                seen = min(seen, oldest) if oldest else seen
             out.append(Evidence(id=f"fs:{n}:{subject.id}{suffix}", subject=subject.id,
                                 pramana=f.pramana, source=f"fs:{n}@{f.version}",
-                                facts={n: val}, observed_at=observed_at or t))
+                                facts={n: val}, observed_at=seen, scope=scope))
         return out
 
     def unknown_features(self, pack: DomainPack) -> list[str]:

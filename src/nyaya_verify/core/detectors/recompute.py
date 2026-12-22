@@ -11,18 +11,15 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from .. import identity
+from .. import context_facts, identity
 from ..context import VerificationContext
 from ..findings import Finding
 
 PARAMS = {"name_similarity": {}, "alias_evidence": {}, "dob_gap_years": {}, "dob_exact": {}, "dob_unconfirmed_same_year": {},
-          "id_number_match": {"attr": "id_number", "none_if_missing": True},
-          "name_chain_conflict": {}, "name_chain_match": {}, "org_brand_conflict": {}}
+          "id_number_match": {"attr": "id_number", "none_if_missing": True}}
 COMPARE = {"name_similarity": identity.name_similarity, "alias_evidence": identity.alias_evidence,
            "dob_gap_years": identity.dob_gap_years, "dob_exact": identity.dob_exact,
-           "dob_unconfirmed_same_year": identity.dob_unconfirmed_same_year, "id_number_match": identity.attr_equal,
-           "name_chain_conflict": identity.name_chain_conflict, "name_chain_match": identity.name_chain_match,
-           "org_brand_conflict": identity.org_brand_conflict}
+           "dob_unconfirmed_same_year": identity.dob_unconfirmed_same_year, "id_number_match": identity.attr_equal}
 TOLERANCE = 0.005
 
 
@@ -35,6 +32,21 @@ def _agrees(stated, computed) -> bool:
     return isinstance(stated, (int, float)) and not isinstance(stated, bool) and abs(stated - computed) <= TOLERANCE
 
 
+def recompute_context_facts(ctx: VerificationContext):
+    """A context fact stated on the case must be what the case's own records give; with no records it is unsupported.
+    Escalating is not affected. Like the screening check below, no verifier setting switches this off."""
+    if ctx.argument.nigamana.decision == ctx.pack.escalate_decision:
+        return
+    records = {e.id: e.attributes for e in ctx.case.entities}
+    for e in ctx.case.evidence:
+        for attr in e.facts.keys() & context_facts.CONTEXT_FACTS.keys():
+            computed = context_facts.compute(attr, records.get(e.subject, {}), ctx.case.decision_time, e.subject)
+            if not _agrees(e.facts[attr], computed):
+                yield Finding("svarupa_asiddha", "supplied_fact_disagrees", "nigamana",
+                              f"the case states {attr} = {e.facts[attr]}, the records give "
+                              f"{'nothing' if computed is None else computed}", (attr, e.id))
+
+
 def recompute_to_clear(ctx: VerificationContext):
     attrs = ctx.pack.recompute_to_clear
     if attrs is None:
@@ -45,7 +57,7 @@ def recompute_to_clear(ctx: VerificationContext):
     confirming = matched is not None and decision == matched and any(
         r.conclusion.value == "match" and "dob_exact" in r.model_dump_json() for r in ctx.pack.rules)
     if confirming:
-        attrs = [a for a in attrs if a in ("name_similarity", "alias_evidence", "dob_exact", "id_number_match", "name_chain_match")]
+        attrs = [a for a in attrs if a in ("name_similarity", "alias_evidence", "dob_exact", "id_number_match")]
     if not attrs or not (confirming or (cleared is not None and decision == cleared)):
         return
     verb = "confirm" if confirming else "clear"

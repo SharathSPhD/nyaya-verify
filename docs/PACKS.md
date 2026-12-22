@@ -28,6 +28,19 @@ arguments; every policy change then runs against them.
 
 `Nyaya().register("kyb", "packs/kyb.yaml")`, or `nyaya serve --pack kyb=packs/kyb.yaml`.
 
+## Opt-in packs
+
+A server offers three packs: `aml`, `fraud` and `screening`. The caller names the pack in each request, so every other
+built-in pack is off until the operator enables it, either as its own domain or in place of a default:
+
+```bash
+nyaya serve --pack screening=my_screening.yaml              # your pack (or a built-in name) replaces the default
+nyaya serve --pack screening_exact_date=screening_exact_date   # adds one: callers may then choose either
+```
+
+In Python: `Nyaya().register("screening", "my_screening.yaml")`. Prefer replacing: with both offered, the caller picks,
+and `per_domain` approval pairs apply only to the domain name you list.
+
 ## Screening: the default pack or `screening_strict`
 
 **Know this before you choose.** Since 2026-12-22 the default `screening` pack confirms a match only on an exactly equal date of birth. Under the earlier default, 230 of 8,009 synthetic alerts were decided wrongly (167 with noisy customer dates), almost all of them namesakes born within a year of a listed person and called a match. `screening_strict` brought that to 1 (13 noisy), but sent 4,856 (3,895 noisy) more alerts to a person: 70% of all alerts, because it will not clear an identical name on a different date of birth. Synthetic data, one generator: (private research report, not part of this repository).

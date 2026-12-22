@@ -24,6 +24,8 @@ class Paksabhasa:
         top = max(r.priority for r in live)
         if len({r.conclusion.value for r in live if r.priority == top}) > 1:
             return                                   # equal-priority conflict: genuine doubt
+        if all(r.id in ctx.pack.hold_only for r in live if r.priority == top):
+            return                                   # only rules that hold a case for a person: hand-off is the answer
         used = {a for r in live for a in r.condition_attrs()}
         subj = ctx.argument.pratijna.subject
         if any(ctx.record.is_contested(subj, a) for a in used):

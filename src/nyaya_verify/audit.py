@@ -22,6 +22,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from . import __version__
+from .core.identity import name_script, name_similarity
 from .core.model import SCHEMA_VERSION, Argument, Case
 from .core.pack import DomainPack
 from .core.verifier import Trace
@@ -51,6 +52,23 @@ def digest(obj) -> str:
 
 def _utcnow() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _name_fields(case: Case, subject: str) -> dict:
+    """For screening cases: the script of the customer's recorded name, and whether it could be compared with every listed
+    name, so review rates can be monitored by script. Recorded only; never an input to the verdict."""
+    own = next((e.attributes for e in case.entities if e.id == subject), None) if case.domain == "screening" else None
+    name = str((own or {}).get("name") or (own or {}).get("name_ar") or "").strip()
+    if not name:
+        return {}
+    listed = [e.attributes for e in case.entities if e.kind == "list_entry"]
+    out = {"query_script": name_script(name)}
+    if listed:
+        try:
+            out["name_compared"] = all(name_similarity(own, x, {}, case.decision_time) is not None for x in listed)
+        except (KeyError, TypeError, AttributeError):      # a malformed record was not compared
+            out["name_compared"] = False
+    return out
 
 
 def build_record(case: Case, argument: Argument, trace: Trace, pack: DomainPack,
@@ -84,6 +102,7 @@ def build_record(case: Case, argument: Argument, trace: Trace, pack: DomainPack,
         "proofs": [{k: v for k, v in p.items() if k != "certificate"} for p in trace.proofs],
         "sublations": trace.sublations, "mistimed": trace.mistimed, "contested": trace.contested,
     }
+    body |= _name_fields(case, argument.pratijna.subject)
     if case.meta.get("subject_ref"):            # pseudonymous; groups records for retention (retention.py)
         body["subject_ref"] = str(case.meta["subject_ref"])
     if store_payload:

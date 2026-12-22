@@ -20,7 +20,7 @@ from typing import Any
 from .adapters.base import AgentOutput, get_adapter
 from .adapters.narrative import UnextractableClaim
 from .audit import AuditLog, build_record
-from .builtin import builtin_names, load_builtin
+from .builtin import DEFAULT_PACKS, builtin_names, load_builtin
 from .core.findings import Finding
 from .core.model import Argument, Case, Nigamana, Pratijna
 from .core.pack import DomainPack
@@ -80,7 +80,7 @@ class Nyaya:
                  default_adapter: str = "native", store_payload: bool = False,
                  metrics: Metrics | None = None, plugins: bool = False):
         if packs is None:
-            packs = {n: load_builtin(n) for n in builtin_names()}
+            packs = {n: load_builtin(n) for n in DEFAULT_PACKS}
         self.default_adapter = default_adapter
         self.audit_log = audit
         self._activation_lock = threading.Lock()
@@ -162,7 +162,9 @@ class Nyaya:
         try:
             return self._packs[domain]
         except KeyError:
-            raise KeyError(f"unknown domain {domain!r}; registered: {self.domains()}") from None
+            hint = (f"; {domain!r} is an opt-in pack, which the operator enables with --pack {domain}={domain}"
+                    if domain in builtin_names() else "")
+            raise KeyError(f"unknown domain {domain!r}; registered: {self.domains()}{hint}") from None
 
 
     # ----- verification -------------------------------------------------------------------
