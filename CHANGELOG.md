@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.6.2 (2026-12-22)
+
+**Security-relevant fix. Every release from 0.3.0 to 0.6.1 is affected. Please upgrade, and check decisions already taken
+with the `screening` pack.**
+
+**What could be cleared wrongly.**
+
+- **A different ID number could clear a hit on the same name by itself.** That included a renewed or second passport,
+  a number written loosely on a list, and a passport number compared with a national ID number. In 0.3.x this happened
+  whatever the dates of birth said; from 0.4.0, when the dates of birth differed or one was missing. Now a different
+  number never clears on its own: the two ID mismatch rules hold the case and a person decides. Numbers of different or
+  unrecorded document types are never called different, and placeholders such as `N/A` are not numbers. Send `id_type`
+  with `id_number`.
+- **A list entry with no `aliases` field read as "no alias matches".** It now gives no fact. Send `[]` when the entry is
+  known to have none.
+- **A transaction of an unknown type read as no money**, so activity could look in line with the customer profile. Any
+  such record in the period now means no fact. The known types are `cash_in`, `cash_out`, `wire_in` and `wire_out`.
+- **A missing earlier login read as no travel at all**, and a missing average payment as an average of 1. Both now give
+  no fact.
+
+Also: cash withdrawals were not counted towards `cash_near_threshold_30d`, so repeated withdrawals just under the limit
+were missed. They are counted now.
+
+**After upgrading,** more cases go to a person. Packs of your own copied from `screening` must add
+`hold_only: [SCR-ID-MISMATCH, SCR-ID-MISMATCH-EXACT]` themselves; a pack that `extends` it gets it. Custom feature
+catalogues should use `same_kind: id_type` for the ID comparison and add `cash_out` to the near-threshold count. **Limit:**
+the proof arms and pack-equivalence tools do not know `hold_only`, and treat such a rule as deciding.
+
 ## 0.6.1 (2026-12-22)
 
 **Please upgrade if you use the bundled `aml` rules.** One rule could close an alert that should have gone to a person.

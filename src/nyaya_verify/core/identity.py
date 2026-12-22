@@ -138,9 +138,11 @@ def dob_unconfirmed_same_year(s, c, p, t):
 def alias_evidence(s, c, p, t):
     if not (comparable_name(s.get("name") or "") and normalise_name(s.get("name") or "")):
         return None                  # unknown, not "no alias": rules that need "no alias" must not fire either
+    if (c or {}).get("aliases") is None:
+        return None                  # the entry's aliases were not supplied: unknown, not "none match"
     n = normalise_name(s["name"])
     return any(jaro_winkler(n, normalise_name(a)) >= p.get("threshold", 0.95)
-               for a in (c or {}).get("aliases", []))
+               for a in c["aliases"])
 
 
 _LINEAGE_AR = {"بن", "ابن", "بنت", "ولد"}
@@ -170,8 +172,35 @@ def arabic_name_parts(name: str) -> list[str]:
     return out
 
 
+_NO_NUMBER = {"", "NA", "NONE", "NULL", "UNKNOWN", "NOTAVAILABLE", "NOTKNOWN", "TBC"}
+
+
+def _document_type(v) -> str:
+    """'passport' and 'Passport No.' are one type; anything unrecognised is kept as written."""
+    t = "".join(ch for ch in str(v or "").lower() if ch.isalnum())
+    if "passport" in t:
+        return "passport"
+    if "national" in t or "identitycard" in t:
+        return "national_id"
+    return t
+
+
+def _number(v) -> str | None:
+    n = "".join(ch for ch in str(v if v is not None else "").upper() if ch.isalnum())
+    return None if n in _NO_NUMBER else n
+
+
 def attr_equal(s, c, p, t):
-    a, b = s.get(p["attr"]), (c or {}).get(p["attr"])
+    """True: the same number (spaces, hyphens and case aside) unless both sides say it is a different kind of
+    document. False: different numbers of one stated kind. Anything else is unknown, never "they differ"."""
+    a, b = _number(s.get(p["attr"])), _number((c or {}).get(p["attr"]))
     if a is None or b is None:
-        return None if p.get("none_if_missing") else False
-    return str(a).strip().upper() == str(b).strip().upper()
+        return None
+    kind = p.get("same_kind")             # e.g. a passport number says nothing about a national ID number
+    if not kind:
+        return a == b
+    mine, theirs = _document_type(s.get(kind)), _document_type((c or {}).get(kind))
+    if a == b:
+        known = {"passport", "national_id"}
+        return None if mine != theirs and {mine, theirs} <= known else True
+    return False if mine and mine == theirs else None

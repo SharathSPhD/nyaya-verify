@@ -49,6 +49,16 @@ def _window(txs, t, days, types=None):
     return [x for x in txs if lo <= _date(x["ts"]) <= t and (types is None or x["type"] in types)]
 
 
+LEDGER_TYPES = {"cash_in", "cash_out", "wire_in", "wire_out"}   # the documented record types (docs/INTEGRATE.md)
+
+
+def _ledger(s, t, days):
+    """The account's records in the period, or None if one has a type we do not know: its money would be read as
+    absent, so there is no fact."""
+    txs = _window(s.get("transactions", []), t, days)
+    return None if any(x.get("type") not in LEDGER_TYPES for x in txs) else txs
+
+
 # ---------- identity / screening ----------
 # the comparisons live in core/identity.py, so that the verifier can recompute them
 transform("name_similarity")(name_similarity)
@@ -84,13 +94,17 @@ def days_since(s, c, p, t):
 @transform("near_threshold_count")
 def near_threshold_count(s, c, p, t):
     th, band = p["threshold"], p.get("band", 0.1)
-    txs = _window(s.get("transactions", []), t, p["days"], set(p["types"]))
-    return sum(1 for x in txs if th * (1 - band) <= x["amount"] < th)
+    txs = _ledger(s, t, p["days"])
+    if txs is None:
+        return None
+    return sum(1 for x in txs if x["type"] in p["types"] and th * (1 - band) <= x["amount"] < th)
 
 
 @transform("pass_through_ratio")
 def pass_through_ratio(s, c, p, t):
-    txs = _window(s.get("transactions", []), t, p["days"])
+    txs = _ledger(s, t, p["days"])
+    if txs is None:
+        return None
     inflow = sum(x["amount"] for x in txs if x["type"] in p["in_types"])
     outflow = sum(x["amount"] for x in txs if x["type"] in p["out_types"])
     if not inflow:
@@ -100,13 +114,17 @@ def pass_through_ratio(s, c, p, t):
 
 @transform("distinct_counterparties")
 def distinct_counterparties(s, c, p, t):
-    txs = _window(s.get("transactions", []), t, p["days"], set(p["types"]))
-    return len({x["counterparty"] for x in txs})
+    txs = _ledger(s, t, p["days"])
+    if txs is None:
+        return None
+    return len({x["counterparty"] for x in txs if x["type"] in p["types"]})
 
 
 @transform("activity_matches_profile")
 def activity_matches_profile(s, c, p, t):
-    txs = _window(s.get("transactions", []), t, p["days"])
+    txs = _ledger(s, t, p["days"])
+    if txs is None:
+        return None
     moved = max(sum(x["amount"] for x in txs if x["type"] in p[k]) for k in ("in_types", "out_types"))
     return moved <= s.get("declared_monthly_income", 0) * p.get("factor", 1.5)
 
@@ -141,7 +159,9 @@ def payee_new(s, c, p, t):
 
 @transform("amount_vs_avg_ratio")
 def amount_vs_avg_ratio(s, c, p, t):
-    avg = s.get("avg_payment", 0) or 1
+    avg = s.get("avg_payment")
+    if not avg:
+        return None                           # no history of payments: there is nothing to compare with
     return round(s["event"]["amount"] / avg, 3)
 
 
@@ -156,7 +176,7 @@ def _haversine(a, b):
 def geo_velocity_kmh(s, c, p, t):
     last, ev = s.get("last_login"), s["event"]
     if not last:
-        return 0.0
+        return None                           # no earlier login on record: no speed, not a slow one
     hours = max((_date(ev["ts"]) - _date(last["ts"])).total_seconds() / 3600, 1e-3)
     return round(_haversine(last["geo"], ev["geo"]) / hours, 1)
 

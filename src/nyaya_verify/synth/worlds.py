@@ -58,6 +58,7 @@ def screening_world(rng: random.Random, cid: str, fs: FeatureStore, t: datetime,
     gap = rng.randint(0, 1)
     if scen == "id_match":
         listed["id_number"] = cust["id_number"] = f"P{rng.randint(10**6, 10**7)}"
+        listed["id_type"] = cust["id_type"] = "passport"
         gap = rng.randint(0, 6)
     elif scen == "name_dob_match":
         if rng.random() < 0.3:
@@ -74,6 +75,7 @@ def screening_world(rng: random.Random, cid: str, fs: FeatureStore, t: datetime,
     elif scen == "id_mismatch":
         listed["id_number"] = f"P{rng.randint(10**6, 10**7)}"
         cust["id_number"] = f"P{rng.randint(10**6, 10**7)}"
+        listed["id_type"] = cust["id_type"] = "passport"
         gap = rng.randint(0, 20)
     cust["dob"] = f"{ly + gap * rng.choice([-1, 1])}-0{rng.randint(1, 9)}-0{rng.randint(1, 9)}"
     # A genuine match records the listed date of birth, as the default pack requires; `exact_dates: false` gives one merely

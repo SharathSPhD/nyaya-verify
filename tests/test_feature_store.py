@@ -35,9 +35,9 @@ def test_catalogue_loads_and_types(fs):
 
 def test_materialise_screening_features(fs):
     cust = Entity(id="C1", kind="customer", attributes={
-        "name": "Mehmet Yilmaz", "dob": "1970-03-02", "nationality": "TR", "id_number": "X1"})
+        "name": "Mehmet Yilmaz", "dob": "1970-03-02", "nationality": "TR", "id_type": "passport", "id_number": "X1"})
     listed = Entity(id="L1", kind="list_entry", attributes={
-        "name": "YILMAZ, Mehmet", "dob": "1975-03-02", "nationality": "SY", "id_number": "Z9",
+        "name": "YILMAZ, Mehmet", "dob": "1975-03-02", "nationality": "SY", "id_type": "passport", "id_number": "Z9",
         "aliases": ["Mohammed Yilmaz"]})
     ev = fs.materialise(["name_similarity", "dob_gap_years", "nationality_match",
                          "id_number_match", "alias_evidence"],

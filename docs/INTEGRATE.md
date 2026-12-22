@@ -24,8 +24,8 @@ Attributes each domain reads:
 
 | Domain | Entity attributes |
 |---|---|
-| screening, customer | `name`, `dob`, `nationality`, `id_number`, `media_hits`, `other_list_hits` |
-| screening, list entry | `name`, `dob`, `nationality`, `id_number`, `aliases` |
+| screening, customer | `name`, `dob`, `nationality`, `id_number`, `id_type`, `media_hits`, `other_list_hits` |
+| screening, list entry | `name`, `dob`, `nationality`, `id_number`, `id_type`, `aliases` |
 | AML, account | `opened`, `country`, `declared_monthly_income`, `transactions` (`ts`, `amount`, `type` = `cash_in`, `cash_out`, `wire_in` or `wire_out`, `counterparty`), `sof_documented`, `media_hits`, `prior_sars` |
 | fraud, account | `opened`, `country`, `known_devices`, `known_payees`, `avg_payment`, `event` (`ts`, `device_id`, `payee`, `amount`, `geo` = [lat, lon], `customer_confirmed`, `three_ds_passed`), `last_login` (`ts`, `geo`), `last_password_reset`, `media_hits` |
 
