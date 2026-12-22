@@ -18,7 +18,6 @@ from typing import Any
 
 from .adapters.base import AgentOutput, get_adapter
 from .adapters.narrative import UnextractableClaim
-from . import __version__
 from .audit import AuditLog, build_record
 from .builtin import builtin_names, load_builtin
 from .core.findings import Finding
