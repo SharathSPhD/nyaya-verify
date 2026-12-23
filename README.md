@@ -7,6 +7,13 @@ application and conclusion. The verifier checks each part against the record of 
 and returns one of four verdicts: **accept**, **repair** (with typed feedback the agent can act on), **escalate** (send to
 a person) or **reject**. No model sits inside the verifier, so the same input gives the same verdict.
 
+## What it is for
+
+**A model or a person judges; the code checks and records.** The verifier does not claim to make a decision more accurate
+than a strong model judge would. It gives a repeatable record of the reasons the agent gave: the rules it cited, its
+evidence, and what its own checks found wrong or missing. It does not read free text. A decision whose written reasons nobody has read is
+never `accept`: it is held as `checked_text_unread` until a model judge's or a person's reading is recorded.
+
 ## Try it (Python 3.11 or later)
 
 ```bash
@@ -76,7 +83,8 @@ common agent output formats. Start at [docs/QUICKSTART.md](docs/QUICKSTART.md).
 
 ## Read before relying on it
 
-An **accept** means the argument is consistent with the case record and the rules you gave it. It does not mean the
+An **accept** means the argument is consistent with the case record and the rules you gave it, and that any free text
+in it was read by someone. It does not mean the
 decision is right. The bundled rule sets are examples, not validated for real use, and nothing here has been validated on
 any organisation's own data. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 

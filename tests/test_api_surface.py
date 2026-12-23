@@ -49,7 +49,7 @@ def test_client_round_trip_and_feedback(srv):
     c = NyayaClient(u, api_key="k")
     assert "aml" in c.domains()
     ok = c.verify("aml", read("case.json"), read("argument_good.json"), adapter="json")
-    assert ok.accepted and not ok.repairable
+    assert ok.data["outcome"] == "checked_text_unread" and not ok.accepted and not ok.repairable
     bad = c.verify("aml", read("case.json"), read("argument_bad.json"), adapter="json")
     assert bad.repairable and "failed verification" in bad.feedback
     assert c.audit_chain()["ok"] is True

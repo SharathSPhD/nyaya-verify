@@ -13,8 +13,18 @@ absence_requirements:
   adverse_media: {sources: [news_api, gov_db], min_variants: 2, window_days: 365}
 # A different ID number never clears on its own: passports are renewed, people hold two, and lists write numbers loosely.
 # The two mismatch rules still hold back a match, and a person decides.
-hold_only: [SCR-ID-MISMATCH, SCR-ID-MISMATCH-EXACT]
+hold_only: [SCR-ID-MISMATCH, SCR-ID-MISMATCH-EXACT, SCR-ID-CONFLICT, SCR-ID-DOB-CONFLICT]
 rules:
+  # Two different numbers on the same kind of identity document hold a confirmation back whatever else agrees (the
+  # mismatch rules above stand down on alias evidence; this one does not). It never clears: it is in hold_only.
+  - {id: SCR-ID-CONFLICT, version: 1, kind: vyapti, priority: 3, effective_from: 2020-01-01,
+     conclusion: {predicate: identity, value: non_match},
+     when: {all: [{attr: id_number_conflict, op: eq, value: true}]}}
+  # An equal ID number does not confirm over dates of birth that no recording error reconciles (identity.dob_conflict:
+  # placeholders, a swapped day and month, one wrong part and year-only entries do not count). It never clears.
+  - {id: SCR-ID-DOB-CONFLICT, version: 1, kind: vyapti, priority: 3, effective_from: 2020-01-01,
+     conclusion: {predicate: identity, value: non_match},
+     when: {all: [{attr: id_number_match, op: eq, value: true}, {attr: dob_conflict, op: eq, value: true}]}}
   - {id: SCR-ID-MATCH, version: 1, kind: vyapti, priority: 3, effective_from: 2020-01-01,
      conclusion: {predicate: identity, value: match},
      when: {all: [{attr: id_number_match, op: eq, value: true}]}}
@@ -39,12 +49,20 @@ rules:
   - {id: SCR-ALIAS-MATCH, version: 2, kind: vyapti, priority: 2, effective_from: 2020-01-01,
      conclusion: {predicate: identity, value: match},
      when: {all: [{attr: alias_evidence, op: eq, value: true}, {attr: dob_exact, op: eq, value: true}]}}
-  # A date clears only where no ordinary recording error explains it (identity.dob_conflict). One version for every case
-  # date, so a caller cannot reach an older rule by backdating.
-  - {id: SCR-DOB-NONMATCH, version: 3, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+  # A date clears only with a second, separate disagreement, because a date can be simply wrong on either record: a
+  # national ID number (not a passport, which changes on renewal; more than two characters apart; same nationality, so the
+  # same issuing country as far as the records say), or a different nationality where the two dates also differ in day, month and year
+  # by 20 years or more. Every other differing date goes to a person with both dates and the likely slip
+  # (identity.dob_check). One version for every case date.
+  - {id: SCR-DOB-ID-NONMATCH, version: 2, kind: vyapti, priority: 3, effective_from: 2020-01-01,
      conclusion: {predicate: identity, value: non_match},
-     when: {all: [{attr: dob_gap_years, op: gt, value: 2}, {attr: alias_evidence, op: eq, value: false},
-                  {attr: dob_conflict, op: eq, value: true}]}}
+     when: {all: [{attr: dob_conflict, op: eq, value: true}, {attr: alias_evidence, op: eq, value: false},
+                  {attr: id_number_other, op: eq, value: true}, {attr: nationality_match, op: eq, value: true},
+                  {attr: dob_unconfirmed_same_year, op: eq, value: false}]}}
+  - {id: SCR-DOB-NONMATCH, version: 5, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     conclusion: {predicate: identity, value: non_match},
+     when: {all: [{attr: dob_far_apart, op: eq, value: true}, {attr: alias_evidence, op: eq, value: false},
+                  {attr: nationality_match, op: eq, value: false}]}}
   # No rule clears on a weak name score alone: every screening case is a hit the list returned, and this score is too crude
   # to dismiss one (it cleared 22% of true matches).
   - {id: SCR-NAT-MISMATCH, version: 1, kind: indicator, priority: 1, effective_from: 2020-01-01,

@@ -8,6 +8,23 @@ from ..findings import Finding
 from .base import register
 
 
+def shortfalls(search, need, t) -> list[str]:
+    """Why this search cannot establish an absence at time ``t``; empty if it can. ``need`` may be None (no standard
+    for this item), and then only recency is asked."""
+    problems = []
+    if need is not None:
+        missing = sorted(set(need.sources) - set(search.sources))
+        if missing:
+            problems.append(f"sources not searched: {missing}")
+        if search.variants_checked < need.min_variants:
+            problems.append(f"{search.variants_checked} name variants < {need.min_variants}")
+        if need.window_days and (t - search.window_from) < timedelta(days=need.window_days):
+            problems.append(f"window shorter than {need.window_days} days")
+    if search.window_to < t - timedelta(days=1):
+        problems.append("search ended before decision time")
+    return problems
+
+
 @register
 class Anupalabdhi:
     """D9."""
@@ -37,15 +54,7 @@ class Anupalabdhi:
             problems = []
             if s.pratiyogin != a.pratiyogin or s.subject != a.subject:
                 problems.append("search is for a different target")
-            missing = sorted(set(req.sources) - set(s.sources))
-            if missing:
-                problems.append(f"sources not searched: {missing}")
-            if s.variants_checked < req.min_variants:
-                problems.append(f"{s.variants_checked} name variants < {req.min_variants}")
-            if req.window_days and (ctx.t - s.window_from) < timedelta(days=req.window_days):
-                problems.append(f"window shorter than {req.window_days} days")
-            if s.window_to < ctx.t - timedelta(days=1):
-                problems.append("search ended before decision time")
+            problems += shortfalls(s, req, ctx.t)
             if problems:
                 yield Finding(self.name, "inadequate_search", "absence",
                               f"search {s.id} cannot establish absence: " + "; ".join(problems),

@@ -188,7 +188,7 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
              max_inflight: int | None = None, socket_timeout: float | None = None,
              allow_activation: bool = True, insecure_no_auth: bool | None = None,
              api_auth: ApiAuthenticator | None = None, behind_tls_proxy: bool | None = None,
-             insecure_public: bool | None = None) -> ThreadingHTTPServer:
+             insecure_public: bool | None = None, shadow=None) -> ThreadingHTTPServer:
     api_key = api_key if api_key is not None else os.environ.get("NYAYA_API_KEY")
     api_auth = api_auth or ApiAuthenticator.load()
     if api_auth and api_key:
@@ -430,11 +430,16 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
                 handler = self._route(parts)
             if handler is None:
                 return self._refuse(404, "use POST /v1/verify/{domain}", rid)
+            fed = shadow is not None and handler in (self._observe, self._finished)      # a case turned away is still a case
             body = self._read_body(rid)
             if body is None:
+                if fed:
+                    shadow.refused("refused_body")
                 return
             if not inflight.acquire(blocking=False):
                 nyaya.metrics.error("busy")
+                if fed:
+                    shadow.refused("busy")
                 return self._send(503, {"error": "server busy, retry", "request_id": rid}, rid=rid,
                                   headers={"Retry-After": "1"})
             try:
@@ -455,10 +460,14 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
                 code, out = 500, {"error": "internal error"}
             finally:
                 inflight.release()
+            if fed and code != 202:
+                shadow.refused(f"refused_{code}")
             out.setdefault("request_id", rid)
             self._send(code, out, rid=rid)
 
         def _route(self, parts):
+            if shadow is not None and parts[:2] == ["v1", "shadow"] and parts[2:] in (["observe"], ["decided"], ["finished"]):
+                return {"observe": self._observe, "decided": self._decided, "finished": self._finished}[parts[2]]
             if parts[:2] == ["v1", "verify"] and len(parts) >= 3 and parts[2] in nyaya.domains():
                 if len(parts) == 3:
                     return lambda body: self._verify(parts[2], body)
@@ -466,11 +475,28 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
                     return lambda body: self._batch(parts[2], body)
             return None
 
+        # Shadow pilot feed (docs/SHADOW_PILOT.md): 202 and nothing about the verdict, so no flow can branch on it.
+        def _observe(self, body):
+            adapter = body.get("adapter")
+            shadow.observe(body["case"], body.get("output"),
+                           None if adapter is None else caller_adapter_name(adapter), body.get("decision"), body.get("score"))
+            return 202, {}
+
+        def _finished(self, body):
+            shadow.finished(body["case"])
+            return 202, {}
+
+        def _decided(self, body):
+            shadow.decided(body["id"], body["decision"], body.get("domain"))
+            return 202, {}
+
         def _verify(self, dom, body):
             v = nyaya.verify(dom, body["case"], body["output"], caller_adapter_name(body.get("adapter")))
             d = v.to_dict()
             d["feedback"] = v.feedback() if v.repairable else ""
-            if v.accepted:      # "accept" is the verifier's verdict, not permission: some decisions still need a person
+            if v.written_unread:
+                d["human_approval_required"] = True
+            elif v.accepted:      # "accept" is the verifier's verdict, not permission: some decisions still need a person
                 d["human_approval_required"] = approvals.requires(dom, v.argument.nigamana.decision, region)
             return 200, d
 
@@ -486,7 +512,9 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
                     v = nyaya.verify(dom, it["case"], it["output"],
                                      caller_adapter_name(it.get("adapter") or body.get("adapter")))
                     d = v.to_dict()
-                    if v.accepted:
+                    if v.written_unread:
+                        d["human_approval_required"] = True
+                    elif v.accepted:
                         d["human_approval_required"] = approvals.requires(dom, v.argument.nigamana.decision, region)
                     res.append(d)
                 except (AuditCorrupt, OSError):

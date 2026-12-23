@@ -18,6 +18,7 @@ from typing import Any
 
 from ..core.model import Argument, Case
 from .base import AgentOutput, register_adapter
+from .claude import with_surrounding
 
 TOOL_NAME = "submit_argument"
 _FENCE = re.compile(r"```(?:json)?\s*(\{.*\})\s*```", re.DOTALL)
@@ -53,7 +54,9 @@ def _loads(x: Any) -> dict:
         s = x.strip()
         m = _FENCE.search(s)
         try:
-            return json.loads(m.group(1) if m else s)
+            if not m:
+                return json.loads(s)
+            return with_surrounding(json.loads(m.group(1)), s[:m.start()], s[m.end():])
         except json.JSONDecodeError as e:
             raise ValueError(f"argument is not valid JSON: {e}") from e
     raise ValueError(f"cannot read an argument from {type(x).__name__}")

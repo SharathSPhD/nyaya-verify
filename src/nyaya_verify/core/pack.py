@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_serializer, model_validator
 
 from .rules import Rule, RuleStore
 
@@ -34,6 +34,23 @@ class RegtechPolicy(BaseModel):
     required: dict[str, list[str]] = Field(default_factory=dict)
     max_age_days: int | None = 30
     conflicts: list[RegtechConflict] = Field(default_factory=list)
+
+
+class ModelUse(BaseModel):
+    """What one model's score may ground in this pack. A case cannot grant itself a use."""
+    versions: list[str]                                  # first 12 hex digits of the model file's sha256
+    subject_kind: str                                    # the kind of record a score is made for
+    decisions: list[str]                                 # the decisions it may ground
+    max_age_days: int | None = None
+    inputs_must_include: list[str] = Field(default_factory=list)      # named sets of records that had to be scored
+    values_required: list[str] = Field(default_factory=list)          # each must be under its line
+    features_fixed_at: dict[str, float] = Field(default_factory=dict)
+    # The model's approved lines. A checker takes the line from here, never from the case; the payment release line is
+    # `release_below` / (1 + money already sent to the payee in 30 days / monthly income), recomputed from the ledger.
+    lines: dict[str, float] = Field(default_factory=dict)
+    # The names a score record must give its values, and the line each is held to (docs/SCORE_INPUT_SPEC.md):
+    # `release` is release_below, `release_moved` is that line moved by what was sent to the payee, `block` is block_above.
+    value_lines: dict[str, Literal["release", "release_moved", "block"]] = Field(default_factory=dict)
 
 
 class DomainPack(BaseModel):
@@ -74,6 +91,29 @@ class DomainPack(BaseModel):
     # Rules that may decide, but where they are the only ground a person may take the case instead.
     may_escalate: list[str] = Field(default_factory=list)
     recompute_to_clear: list[str] | None = None
+    # model name -> approved use. A rule that reads a score names its model (Rule.model).
+    models: dict[str, ModelUse] = Field(default_factory=dict)
+    # decision -> checks that must be on record for it, whatever the argument cites (detectors/required_checks.py).
+    # "warning" leaves the verdict as it is; "fault" holds the case for a person.
+    required_checks: dict[str, list[str]] = Field(default_factory=dict)
+    required_checks_severity: Literal["warning", "fault"] = "warning"
+    # Off by default: the wording patterns caught 0 of 21 unseen tipping-off sentences, and a warning
+    # that rarely fires reads as if messages were being checked.
+    tipping_off_warning: bool = False
+
+    @model_serializer(mode="wrap")
+    def _without_unset_switch(self, handler):       # packs that do not use it keep their digest
+        out = handler(self)
+        if not out.get("tipping_off_warning"):
+            out.pop("tipping_off_warning", None)
+        return out
+
+    @model_validator(mode="after")
+    def _named_models_are_declared(self):
+        missing = sorted({r.model for r in self.rules if r.model and r.model not in self.models})
+        if missing:
+            raise ValueError(f"pack {self.name}: rules name undeclared models {missing}")
+        return self
 
     def freshness_limit(self, attr: str) -> int | None:
         if attr in self.max_age_days:
@@ -97,7 +137,10 @@ class DomainPack(BaseModel):
     def from_yaml(cls, path: str | Path) -> DomainPack:
         path = Path(path)
         raw = yaml.safe_load(path.read_text())
-        base = raw.pop("extends", None)         # overlay: top-level keys here replace the base pack's
-        if base:
+        seen = {path.stem}
+        while base := raw.pop("extends", None):     # overlay: top-level keys here replace the base pack's
+            if base in seen:
+                raise ValueError(f"pack {path.stem}: extends goes round in a circle at {base}")
+            seen.add(base)
             raw = {**yaml.safe_load((path.parent / f"{base}.yaml").read_text()), **raw}
         return cls.model_validate(raw)

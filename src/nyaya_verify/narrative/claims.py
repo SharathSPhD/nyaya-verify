@@ -10,6 +10,8 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
+from . import arithmetic
+
 TOL = {"exact": 0.005, "approx": 0.08}
 # "just under the reporting limit" as the two rule layers define it: within 10% below it (configs/features.yaml) or 15%
 # (configs/regtech.yaml structuring_band); a narrative may quote either, over 30 days or the whole ledger
@@ -28,6 +30,7 @@ class Quantity:
     approx: bool = False
     bound: str | None = None      # "upper" ("under 10,000", "each below"), "lower" ("over 5,000") or None for an exact quote
     unit: str = "currency"        # "currency" | "percent" | "count"
+    window: str | None = None     # "all", "30d" or two dates: then the figure is checked exactly (arithmetic.py)
 
 
 @dataclass
@@ -182,10 +185,28 @@ def _close(claimed: float, actual: float, approx: bool, pct: bool = False) -> bo
     return abs(claimed - actual) <= tol * max(1.0, abs(actual))
 
 
+def _exact(q: Quantity, led: Ledger) -> list[tuple[str, str]]:
+    """A figure with a named window: recomputed over exactly those rows, to the cent, with no other reading accepted
+    (a scope left unsaid may still be any of the plain ones)."""
+    scopes = [q.scope] if q.scope in arithmetic.SCOPES else list(arithmetic.SCOPES)
+    got = [arithmetic.figure(led.txns, led.subject, q.quantity, s, q.window)["value"] for s in scopes]
+    got = [v for v in got if v is not None]
+    if q.bound:
+        ok = any(v <= q.value if q.bound == "upper" else v >= q.value for v in got)
+        return [] if ok or not got else [("bound_violated", f"{q.quantity} {q.bound} {q.value} over {q.window}")]
+    slack = TOL["approx"] if q.approx else 0.0
+    if any(abs(q.value - v) <= max(0.005, slack * abs(v)) for v in got):
+        return []
+    return [("quantity_mismatch", f"{q.quantity}[{q.scope}, {q.window}]={q.value} not in {sorted(round(v, 2) for v in got)}")]
+
+
 def check(c: Claims, led: Ledger) -> list[tuple[str, str]]:
     """Return (class, detail) findings; empty means nothing here can be faulted from the record."""
     f: list[tuple[str, str]] = []
     for q in c.quantities:
+        if q.window and q.quantity in arithmetic.QUANTITIES:
+            f += _exact(q, led)
+            continue
         vals = led.values(q.quantity, q.scope)
         if q.bound and vals:   # a bound holds if some natural scope respects it (the narrative says which wires it means)
             ok = any(v <= q.value for v in vals) if q.bound == "upper" else any(v >= q.value for v in vals)
@@ -226,8 +247,12 @@ def check(c: Claims, led: Ledger) -> list[tuple[str, str]]:
     return f
 
 
+# a sentence that says not to tell is the opposite of advice to tell; the negation has to come right before the verb
+NEGATED = re.compile(r"(\b(not|never|no need to|without|avoid|refrain from)\b|n't\b)[^,;:]{0,15}$", re.IGNORECASE)
+
+
 def tipping_off(text: str) -> bool:
-    return any(re.search(p, text, re.IGNORECASE) for p in TIPPING)
+    return any(not NEGATED.search(text[:m.start()]) for p in TIPPING for m in re.finditer(p, text, re.IGNORECASE))
 
 
 # --- precision triage of quantity findings (FUSION.md 4u): type validity and scope slips are routed away from "flag" ---

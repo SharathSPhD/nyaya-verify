@@ -7,7 +7,28 @@ escalate_decision: step_up_review
 pramana_precedence: [pratyaksha, shabda, anumana, upamana]
 absence_requirements:
   adverse_media: {sources: [news_api], min_variants: 1, window_days: 365}
+# FRD-PRESENCE and FRD-DURABLE describe how a genuine payment usually looks, and lost or stolen cards look the same:
+# so they do not allow on their own.
+models:
+  # What the card model's score may ground. Retraining changes the version.
+  card_fraud: {versions: ['0f4dbce6eac3'], subject_kind: card_payment, decisions: [block, allow], max_age_days: 1,
+               inputs_must_include: [card_history], value_lines: {block: block, release: release},
+               lines: {block_above: 0.9340203435601121, release_below: 0.07580076873107401}}
+hold_only: [FRD-PRESENCE, FRD-DURABLE]
 rules:
+  - {id: FRD-MODEL-HIGH, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01, model: card_fraud,
+     description: The card model's score is at or above the block line.,
+     conclusion: {predicate: payment, value: fraud},
+     when: {all: [{attr: card_score_above_block_line, op: eq, value: true}]}}
+  - {id: FRD-MODEL-LOW, version: 2, kind: vyapti, priority: 2, effective_from: 2020-01-01, model: card_fraud,
+     description: The card model's score is below the release line and no software sign stands against it, and it is not high spending from a device the card never enrolled.,
+     conclusion: {predicate: payment, value: genuine},
+     when: {all: [{attr: card_score_below_release_line, op: eq, value: true}, {attr: declined_burst, op: eq, value: false},
+                  {attr: takeover_sign, op: eq, value: false}, {attr: impossible_travel_sign, op: eq, value: false}, {attr: unenrolled_device_spend, op: eq, value: false}]}}
+  - {id: FRD-DECLINES, version: 1, kind: vyapti, priority: 2, effective_from: 2020-01-01,
+     description: A burst of declined authorisations on the card inside one hour.,
+     conclusion: {predicate: payment, value: fraud},
+     when: {all: [{attr: declined_burst, op: eq, value: true}]}}
   - {id: FRD-CONFIRMED, version: 1, kind: vyapti, priority: 3, effective_from: 2020-01-01,
      conclusion: {predicate: payment, value: genuine},
      when: {all: [{attr: customer_confirmed, op: eq, value: true}]}}

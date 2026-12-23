@@ -16,6 +16,10 @@ from ..core.identity import (  # noqa: F401  (re-exported)
     attr_equal,
     comparable_name,
     dob_exact,
+    dob_far_apart,
+    id_number_conflict,
+    id_number_other,
+    nationality_equal,
     dob_gap_years,
     dob_conflict,
     dob_unconfirmed_same_year,
@@ -67,6 +71,10 @@ transform("dob_gap_years")(dob_gap_years)
 transform("dob_exact")(dob_exact)
 transform("dob_unconfirmed_same_year")(dob_unconfirmed_same_year)
 transform("dob_conflict")(dob_conflict)
+transform("dob_far_apart")(dob_far_apart)
+transform("id_number_other")(id_number_other)
+transform("id_number_conflict")(id_number_conflict)
+transform("nationality_equal")(nationality_equal)
 transform("attr_equal")(attr_equal)
 transform("alias_evidence")(alias_evidence)
 
@@ -77,14 +85,26 @@ def in_list(s, c, p, t):
     return s.get(p["attr"]) in set(p["values"])
 
 
+def _yes(value) -> bool:
+    """A yes/no field: true, false, 1 or 0. Anything else is not read, because `bool("false")` is True."""
+    if value is None:
+        return False
+    if isinstance(value, (bool, int, float)) and value in (0, 1):
+        return bool(value)
+    raise ValueError(f"expected true or false, got {value!r}"[:80])
+
+
 @transform("count_positive")
 def count_positive(s, c, p, t):
-    return len(s.get(p["attr"], []) or []) > 0
+    listed = s.get(p["attr"]) or []
+    if not isinstance(listed, (list, tuple)):
+        raise ValueError("expected a list")
+    return len(listed) > 0
 
 
 @transform("flag")
 def flag(s, c, p, t):
-    return bool(s.get(p["attr"], False))
+    return _yes(s.get(p["attr"]))
 
 
 # ---------- account / transactions ----------
@@ -141,7 +161,7 @@ def context_fact(s, c, p, t):
 # ---------- payment / session events (fraud) ----------
 @transform("event_flag")
 def event_flag(s, c, p, t):
-    return bool(s.get("event", {}).get(p["attr"], False))
+    return _yes(s.get("event", {}).get(p["attr"]))
 
 
 @transform("event_value")

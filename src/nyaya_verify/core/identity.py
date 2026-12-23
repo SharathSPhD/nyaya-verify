@@ -173,6 +173,108 @@ def dob_conflict(s, c, p, t):
     return not any(x == y or date_explained(x, y) for x in a for y in b)
 
 
+def dob_far_apart(s, c, p, t):
+    """True when the dates conflict and every listed pair also differs in day, month and year and by 20 years or more: no
+    one slip of a single field, and no two, gives that. No full date gives no fact."""
+    a, b = _full_dates(s.get("dob")), _full_dates((c or {}).get("dob"))
+    if not a or not b:
+        return None
+    if not dob_conflict(s, c, p, t):
+        return False
+    return all(abs(int(x[:4]) - int(y[:4])) >= 20 and x[5:7] != y[5:7] and x[8:10] != y[8:10] for x in a for y in b)
+
+
+# Document kinds whose number stays with the holder. A passport or residence permit gets a new number when renewed, and
+# the records carry no issue date or issuing country to rule that out, so their numbers never count.
+LIFELONG_ID = {"national_id"}
+IDENTITY_DOCUMENTS = LIFELONG_ID | {"passport"}
+
+
+def _slip_apart(a: str, b: str) -> bool:
+    """True when two numbers are within two single-character errors (wrong, missing, extra, or two neighbours swapped)."""
+    two, one = None, list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        row = [i]
+        for j, y in enumerate(b, 1):
+            best = min(one[j] + 1, row[j - 1] + 1, one[j - 1] + (x != y))
+            if two and j > 1 and x == b[j - 2] and a[i - 2] == y:
+                best = min(best, two[j - 2] + 1)
+            row.append(best)
+        two, one = one, row
+    return one[-1] <= 2
+
+
+def id_number_other(s, c, p, t):
+    """True when both sides hold a lifelong ID number of the same kind and the two differ by more than a typing slip; None
+    for any other kind of document or a missing number."""
+    c = c or {}
+    kind = str(s.get("id_type") or "").strip().lower()
+    a, b = (re.sub(r"[^0-9A-Za-z]", "", str(x.get("id_number") or "")).upper() for x in (s, c))
+    if kind not in LIFELONG_ID or str(c.get("id_type") or "").strip().lower() != kind or not a or not b:
+        return None
+    if len(a) != len(b):
+        return None                  # one may be a part of the other, or written in another format
+    return not _slip_apart(a, b)
+
+
+def id_number_conflict(s, c, p, t):
+    """True when both sides hold a number of the same identity document (national ID or passport), of the same length and
+    more than a typing slip apart. A renewed passport reads as a conflict, so it may only hold a match back for a person,
+    never clear one. None for other or differing kinds of document, or a missing number."""
+    c = c or {}
+    kind = str(s.get("id_type") or "").strip().lower()
+    a, b = (re.sub(r"[^0-9A-Za-z]", "", str(x.get("id_number") or "")).upper() for x in (s, c))
+    if kind not in IDENTITY_DOCUMENTS or str(c.get("id_type") or "").strip().lower() != kind or not a or len(a) != len(b):
+        return None
+    return not _slip_apart(a, b)
+
+
+def _country(v) -> str | None:
+    """One two-letter country code, or None: a country name, a list or an empty value says nothing."""
+    code = str(v or "").strip().upper()
+    return {"UK": "GB"}.get(code, code) if re.fullmatch(r"[A-Z]{2}", code) else None
+
+
+def nationality_equal(s, c, p, t):
+    """True or False only when both records hold one country code; None otherwise, so nothing rests on it."""
+    a, b = _country(s.get("nationality")), _country((c or {}).get("nationality"))
+    return None if a is None or b is None else a == b
+
+
+def dob_slips(a: str, b: str) -> list[str]:
+    """The ordinary recording errors that could turn one of two different full dates into the other, in words, for the
+    person who checks them. Empty when none does. A year not converted from another calendar is not a full date here."""
+    x, y = (tuple(int(n) for n in v.split("-")) for v in (a, b))
+    out = []
+    if {(1, 1), (12, 31)} & {x[1:], y[1:]}:
+        out.append("one date may be a placeholder (1 January or 31 December)")
+    if x == (y[0], y[2], y[1]):
+        out.append("day and month swapped")
+    u, v = a.replace("-", ""), b.replace("-", "")
+    at = [i for i in range(8) if u[i] != v[i]]
+    if len(at) == 1:
+        out.append("one digit differs")
+    if len(at) == 2 and at[1] == at[0] + 1 and u[at[0]] == v[at[1]] and u[at[1]] == v[at[0]]:
+        out.append("two neighbouring digits swapped")
+    if x[1:] == y[1:] and abs(x[0] - y[0]) == 1:
+        out.append("year off by one")
+    if not out and sum(i == j for i, j in zip(x, y)) == 2:
+        out.append("only the " + ("year" if x[0] != y[0] else "month" if x[1] != y[1] else "day") + " differs")
+    return out
+
+
+def dob_check(own: dict, listed: dict) -> dict | None:
+    """What a person is shown when two full dates of birth differ: both dates, the slips that could explain it, and which
+    way it leans. It is a note, not a decision, and clears nothing."""
+    a, b = _full_dates(own.get("dob")), _full_dates(listed.get("dob"))
+    if not a or not b or set(a) & set(b):
+        return None
+    conflict = dob_conflict(own, listed, {}, None)
+    return {"customer": a[0], "listed": b[0], "slips": dob_slips(a[0], b[0]),
+            "reading": "probably someone else, check the date of birth" if conflict
+            else "may be the same person, one date looks mistyped"}
+
+
 def alias_evidence(s, c, p, t):
     if not (comparable_name(s.get("name") or "") and normalise_name(s.get("name") or "")):
         return None                  # unknown, not "no alias": rules that need "no alias" must not fire either

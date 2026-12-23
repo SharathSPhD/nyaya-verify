@@ -22,7 +22,7 @@ def test_check_exit_codes_and_audit_cli(tmp_path, capsys):
     g.write_text(gold.model_dump_json())
     log = tmp_path / "a.jsonl"
     assert run_cli("check", "--domain", "aml", "--case", str(c), "--output", str(g),
-                   "--audit-log", str(log)) == 0
+                   "--audit-log", str(log)) == 2      # its narrative is unread
     bad = json.loads(g.read_text())
     bad["hetu"] = bad["hetu"][1:]
     g.write_text(json.dumps(bad))
@@ -30,7 +30,7 @@ def test_check_exit_codes_and_audit_cli(tmp_path, capsys):
                    "--audit-log", str(log), "--explain") == 1
     capsys.readouterr()
     assert run_cli("audit", "verify", str(log)) == 0
-    log.write_text(log.read_text().replace('"verdict": "accept"', '"verdict": "reject"'))
+    log.write_text(log.read_text().replace('"verdict": "escalate"', '"verdict": "reject"'))
     assert run_cli("audit", "verify", str(log)) == 1
 
 
@@ -53,4 +53,4 @@ def test_examples_run(domain):
     r = subprocess.run([sys.executable, str(ROOT / "examples" / "run.py"), domain],
                        capture_output=True, text=True, cwd=Path(ROOT))
     assert r.returncode == 0, r.stderr
-    assert "good argument      -> accept" in r.stdout and "audit chain ok: True" in r.stdout
+    assert "good argument      -> checked_text_unread" in r.stdout and "audit chain ok: True" in r.stdout

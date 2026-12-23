@@ -150,3 +150,13 @@ def test_forward_lag_is_per_hop_not_whole_span():
     assert smt.discharge(smt.TemporalClaims(forward_lag_hours=[24]), tx, "S") == []
     assert smt.discharge(smt.TemporalClaims(within_hours=[24]), tx, "S")
     assert smt.discharge(smt.TemporalClaims(forward_lag_hours=[12]), tx, "S")
+
+
+def test_fusion_judge_sees_the_arguments_own_words_not_only_the_keyword():
+    case, gold = make("aml")
+    words = "The customer is plainly a criminal."
+    argument = gold.model_copy(update={"narrative": words})
+    fv = FusionVerifier(plat().pack("aml"), arbiter=C.DempsterShafer({("judge", 1): 0.9, ("judge", 0): 0.7}),
+                        judge=lambda c, a, text: words in text)        # a scripted judge: it objects only if shown the words
+    for keyword in ("All fine.", "", None):
+        assert fv.verify(case, argument, narrative=keyword).verdict != "accept", keyword

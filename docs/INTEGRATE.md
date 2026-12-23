@@ -83,6 +83,28 @@ In Python: `from nyaya_verify.intake import build_cases, contract`, and `contrac
 Put the contract in the system prompt, the case in the user message, and offer the `submit_argument` tool.
 `examples/connect_agent.py` is that prompt and the repair loop in full; use its instructions as your starting point.
 
+Name the currency, both in the case and in the prompt ("write amounts as EUR 1,250"). When a case shows bare numbers,
+models often write them as dollars: in one test on a EUR ledger, a check of the report prose flagged 115 of 120 write-ups
+made from bare amounts, and 23 of 120 made from amounts with the currency beside them. The prompt sentence on its
+own was not tested.
+
+If you send your agent summary figures, give money in and money out separately, never one total of both. In a test on 60
+alerts from one synthetic EUR ledger, 34% of write-ups had a wrong money figure with a combined total and 8% with the two
+apart, pooled over two local models. Test decisions again on your own model after changing what it sees: with the data split
+the smaller model closed 10 of 60 cases it had reported with the total, and gained none.
+
+Have your agent state what its decision rests on in `claims`, not only in the text: `facts` (`evidence_id`, `attr`, `value`),
+`scores` (`evidence_id`, `value`, `side`) and `awaited` (`evidence_id`, `status`; the evidence must hold it as a fact named
+`status`). Each is checked against the evidence, and a
+false one, or resting on a request that has had no reply, is a fault. Anything said only in the text is not checked this way.
+
+**Model scores.** Under a pack with a `models:` section (`payments`, `fraud`), a score the decision rests on needs a `score` block
+on its evidence: model, version, the record it was made for (`case.meta["record_id"]`), the records it read, each value with its
+line, and for the payment model the features held fixed. It must match the pack's approved use, and `case.meta["ledger"]` must
+hold the history the checks read. A score without the block grounds nothing. These checks trust the evidence and `meta` to be
+written by your own systems; your agent must not be able to write either. The fields and names are in
+[SCORE_INPUT_SPEC.md](SCORE_INPUT_SPEC.md); a record that does not follow it is reported as "cannot check", not as wrong.
+
 Do not send your agent anything in the record that an analyst would not see (scenario labels, outcomes of earlier
 checks, internal ids that encode the answer).
 
@@ -101,6 +123,46 @@ nyaya check --domain aml --case case.json --output agent_output.json --adapter o
 ```
 
 or the SDK, REST or MCP routes in [QUICKSTART.md](QUICKSTART.md).
+
+### Rules for your agent loop
+
+A model told it is wrong will often give up an answer that was right. So:
+
+- **An accepted answer is final.** Stop there. Do not send it back for changes, and act on exactly what was accepted
+  (`v.argument`, or the gate ticket issued for it), never on a later reply.
+- **Every revision is verified from scratch.** A reply that says it fixed something counts for nothing until it is
+  accepted.
+- **Send back only on `repair`, at most twice.** Out of tries, `reject`, `escalate`, an unreadable reply or no reply all
+  go to a person. After `Nyaya.run`, anything whose last verdict is not `accept` is a person's case; `guard` calls
+  `on_escalate` for it. Over REST or MCP the verifier keeps no count, so your loop must.
+- **Feedback comes from the pack.** A wrong rule or a wrong fact in a pack or a record produces confident feedback that
+  can push an agent away from a right answer, and the verifier cannot know that its own inputs are wrong. Review pack
+  changes, and read the cases that end with a person after `repair`.
+
+## Check the rules on your own decided cases
+
+Before you rely on a pack, see how its rules did on cases you have already decided:
+
+```bash
+nyaya rule-audit aml past_cases.jsonl --out report.json          # --pack my_pack.yaml for your own rules
+```
+
+One line per case: `{"case": <a record as in step 1, or a built case>, "decision": "file_sar"}`. `decision` is the pack's
+own name for what you decided (`nyaya contract` lists them); map your codes to it. Use the escalation decision or `null`
+where there was no final outcome. Screening takes one line per customer and list entry.
+
+For every rule that can decide a case alone the report gives: how many cases it was in force for, how many it decided, how
+often that agreed with your decision (with a 95% interval), how often a missing fact left it neither met nor ruled out,
+and which facts were missing. A rule with fewer than 30 decisions is reported as too few to judge. A releasing rule also
+shows the share of your acted-on cases it would have let go.
+
+It runs in one local process, opens no connection, writes no audit record and does not change the pack. The report holds
+counts, not case contents; lines it cannot use are named by number. Agreement with past decisions is not proof a rule is
+right: those decisions can be wrong, and cases nobody alerted on are not in your file.
+
+## Before you rely on it: a shadow pilot
+
+`nyaya shadow` runs the verifier beside your live feed, blocks nothing and reports once: [SHADOW_PILOT.md](SHADOW_PILOT.md).
 
 ## What verified means
 

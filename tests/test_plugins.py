@@ -48,7 +48,7 @@ def test_adapter_plugin_registered_and_usable(case_aml_good):
     rep = load_plugins(n, entry_points=[ep("nyaya_verify.adapters", "my-fw", MyAdapter)])
     assert rep.loaded == ["nyaya_verify.adapters:my-fw"]
     v = n.verify("aml", case, {"kind": "x", "payload": arg.model_dump(mode="json")}, adapter="my-fw")
-    assert v.verdict == "accept"
+    assert v.outcome == "checked_text_unread"
 
 
 def test_broken_and_incompatible_plugins_are_isolated():
@@ -73,7 +73,7 @@ def test_sink_plugin_receives_every_verification(case_aml_good):
     n = Nyaya()
     load_plugins(n, entry_points=[ep("nyaya_verify.sinks", "mem", lambda: seen.append)])
     n.verify_argument("aml", case, arg)
-    assert len(seen) == 1 and seen[0].verdict == "accept"
+    assert len(seen) == 1 and seen[0].outcome == "checked_text_unread"
 
 
 def test_detector_plugin_registers():

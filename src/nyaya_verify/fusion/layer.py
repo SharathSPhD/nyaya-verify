@@ -18,7 +18,7 @@ from pathlib import Path
 
 from ..core.model import Argument, Case
 from ..core.pack import DomainPack
-from ..core.verifier import Verifier, VerifierConfig
+from ..core.verifier import Verifier, VerifierConfig, free_text, stray_text
 from ..narrative.claims import Claims, Ledger, check, tipping_off
 from . import smt
 from .baselines import reconcile
@@ -47,7 +47,7 @@ class FusionVerdict:
 class FusionVerifier:
     def __init__(self, pack: DomainPack, arbiter: DempsterShafer | None = None, judge: Callable[..., bool | None] | None = None,
                  proof_arm=None, reject_at: float = 0.5):
-        self.verifier = Verifier(pack, VerifierConfig.model_validate({"tier2_always": False}))
+        self.verifier = Verifier(pack, VerifierConfig.model_validate({"tier2_always": False, "unread_text": "pass"}))   # text: see verify()
         self.pack = pack
         self.arbiter = arbiter or self._load_default()
         self.judge = judge
@@ -88,6 +88,8 @@ class FusionVerifier:
                 votes["typed"] = Vote(True, claims_source)
                 grounds.append("antt kernel refused: " + pr.detail)
             cert = pr.certificate if pr.valid else None
+        # the tip and judge arms see every written word, the argument's own as well as the keyword's
+        narrative = "\n".join(dict.fromkeys(t for t in (narrative, *free_text(argument), *stray_text(case, self.pack, argument)) if t and t.strip())) or None
         if narrative is not None:
             tip = tipping_off(narrative)
             votes["tip"] = Vote(tip)
@@ -101,6 +103,9 @@ class FusionVerifier:
             verdict = "reject"
         elif flags and not any(flags) and k == 0:
             verdict = "accept"       # every arm that ran found nothing, and none disagrees
+            if narrative and votes.get("judge", Vote(None)).flag is None:
+                verdict = "escalate"     # the typed arms passed, but no judge read the text
+                grounds.append("free_text_unread: no judge read the written reasons")
         else:
             verdict = "escalate"     # a flag the arbiter does not trust alone (e.g. a judge flag nothing confirms), conflict, or no evidence
         return FusionVerdict(verdict, bel, pl, k, {a: v.flag for a, v in votes.items()}, grounds, counter, cert)

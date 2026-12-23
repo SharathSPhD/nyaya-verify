@@ -19,16 +19,16 @@ from typing import Any
 
 from .adapters.base import AgentOutput, get_adapter
 from .adapters.narrative import UnextractableClaim
-from .audit import AuditLog, build_record
+from .audit import AuditLog, build_record, digest
 from .builtin import DEFAULT_PACKS, builtin_names, load_builtin
 from .core.findings import Finding
 from .core.model import Argument, Case, Nigamana, Pratijna
 from .core.pack import DomainPack
-from .core.verifier import Trace, Verifier, VerifierConfig
+from .core.verifier import TextReading, Trace, Verifier, VerifierConfig, reading_digest
 from .observability import Metrics, log_event
 from .schema import check_compatible
 
-__all__ = ["AgentOutput", "Argument", "Case", "DomainPack", "Nyaya", "Verification"]
+__all__ = ["AgentOutput", "Argument", "Case", "DomainPack", "Nyaya", "TextReading", "Verification", "reading_digest"]
 
 
 @dataclass
@@ -36,10 +36,15 @@ class Verification:
     trace: Trace
     argument: Argument
     audit: dict | None = None
+    case_digest: str | None = None      # the hash of the whole case record this verdict judged
 
     @property
     def verdict(self) -> str:
         return self.trace.verdict
+
+    @property
+    def outcome(self) -> str:
+        return self.trace.outcome
 
     @property
     def proofs(self) -> list[dict]:
@@ -49,6 +54,11 @@ class Verification:
     @property
     def accepted(self) -> bool:
         return self.verdict == "accept"
+
+    @property
+    def written_unread(self) -> bool:
+        """Every typed check passed and only the written reasons were not read: a person may approve it."""
+        return self.trace.outcome == "checked_text_unread"
 
     @property
     def repairable(self) -> bool:
@@ -61,11 +71,14 @@ class Verification:
     def feedback(self) -> str:
         """Typed, actionable repair message to hand back to the agent (never contains the answer)."""
         faults = [f for f in self.trace.findings if f.severity == "fault"]
-        if not faults:
-            return "No faults."
-        lines = ["Your argument failed verification. Fix these and resubmit the full argument:"]
-        lines += [f"- {f.hetvabhasa}/{f.subtype} in {f.member}: {f.message}" for f in faults]
-        return "\n".join(lines)
+        lines = []
+        if faults:
+            lines = ["Your argument failed verification. Fix these and resubmit the full argument:"]
+            lines += [f"- {f.hetvabhasa}/{f.subtype} in {f.member}: {f.message}" for f in faults]
+        if self.trace.unchecked:              # not the agent's to fix: the record was made without what a check needs
+            lines += ["Could not be checked, so a person has to look:"]
+            lines += [f"- {m}" for m in self.trace.unchecked]
+        return "\n".join(lines) or "No faults."
 
     def to_dict(self) -> dict:
         d = self.trace.to_dict()
@@ -77,7 +90,7 @@ class Verification:
 class Nyaya:
     def __init__(self, packs: dict[str, DomainPack | str | Path] | None = None,
                  config: VerifierConfig | dict | None = None, audit: AuditLog | None = None,
-                 default_adapter: str = "native", store_payload: bool = False,
+                 default_adapter: str = "native", store_payload: bool = False, record_inputs: bool = False,
                  metrics: Metrics | None = None, plugins: bool = False):
         if packs is None:
             packs = {n: load_builtin(n) for n in DEFAULT_PACKS}
@@ -85,6 +98,7 @@ class Nyaya:
         self.audit_log = audit
         self._activation_lock = threading.Lock()
         self.store_payload = store_payload
+        self.record_inputs = record_inputs
         self.metrics = metrics or Metrics()
         self._cfg = (config if isinstance(config, VerifierConfig)
                      else VerifierConfig.model_validate(config or {}))
@@ -140,7 +154,10 @@ class Nyaya:
     @staticmethod
     def _block_unless_clear(domain, case, output, final, policy, region):
         from .gate import ActionRefused, ApprovalPolicy, ApprovalRequired
-        if not final.accepted:
+        if final.written_unread:
+            err = ApprovalRequired(f"case {case.id}: the facts passed but the written reasons were not checked; "
+                                   "a person has to approve")
+        elif not final.accepted:
             err = ActionRefused(f"case {case.id}: verdict {final.verdict}; do not act")
         else:
             decision = final.argument.nigamana.decision
@@ -169,7 +186,7 @@ class Nyaya:
 
     # ----- verification -------------------------------------------------------------------
     def verify_argument(self, domain: str, case: Case, argument: Argument,
-                        history=None) -> Verification:
+                        history=None, reading: TextReading | None = None) -> Verification:
         check_compatible(case.schema_version)
         check_compatible(argument.schema_version)
         pack = self.pack(domain)
@@ -177,9 +194,10 @@ class Nyaya:
             raise ValueError(f"argument is for case {argument.case_id!r}, not {case.id!r}")
         if case.domain not in (domain, pack.name):      # a variant pack (screening_live) serves cases of its base domain
             raise ValueError(f"case.domain {case.domain!r} does not match domain {domain!r}")
+        judged = digest(case.model_dump(mode="json"))         # before verifying: what was given to be judged
         t0 = time.perf_counter()
         try:
-            trace = self._verifiers[domain].verify(case, argument, history)
+            trace = self._verifiers[domain].verify(case, argument, history, reading)
         except Exception:
             self.metrics.error("verifier")
             raise
@@ -188,8 +206,9 @@ class Nyaya:
         rec = None
         if self.audit_log is not None:
             rec = self.audit_log.append(build_record(case, argument, trace, pack,
-                                                     store_payload=self.store_payload))
-        v = Verification(trace, argument, rec)
+                                                     store_payload=self.store_payload,
+                                                     record_inputs=self._inputs_wanted()))
+        v = Verification(trace, argument, rec, judged)
         vault = getattr(self.audit_log, "vault", None)          # with retention on, logs carry no case id either
         log_event(event="verify", domain=domain, case=vault.case_ref(case.id) if vault else case.id, verdict=trace.verdict,
                   faults=sorted(trace.fault_classes), ms=round(ms, 3))
@@ -198,7 +217,8 @@ class Nyaya:
         return v
 
     def verify(self, domain: str, case: Case | dict, output: AgentOutput | dict | Any,
-               adapter: str | None = None, history=None, unreadable_escalates: bool = False) -> Verification:
+               adapter: str | None = None, history=None, unreadable_escalates: bool = False,
+               reading: TextReading | None = None) -> Verification:
         """Raises ValueError when the adapter cannot read the output, unless `unreadable_escalates`, which records an
         `escalate` verdict instead (what the agent loop does: a reply that cannot be read goes to a person)."""
         case = case if isinstance(case, Case) else Case.model_validate(case)
@@ -215,7 +235,11 @@ class Nyaya:
             if not unreadable_escalates:
                 raise
             return self._unverifiable(domain, case, output, f"the reply could not be read ({type(e).__name__})")
-        return self.verify_argument(domain, case, arg, history)
+        return self.verify_argument(domain, case, arg, history, reading)
+
+    def _inputs_wanted(self) -> bool:
+        """Fact values go in the log when asked for, or when a vault seals them so that they can be erased."""
+        return self.record_inputs or getattr(self.audit_log, "vault", None) is not None
 
     def _unverifiable(self, domain: str, case: Case, output: AgentOutput, why: str) -> Verification:
         """Proof-carrying rule: a claim that cannot be extracted has no certificate, so it escalates."""
@@ -229,7 +253,8 @@ class Nyaya:
         rec = None
         if self.audit_log is not None:
             rec = self.audit_log.append(build_record(case, arg, trace, self.pack(domain),
-                                                     store_payload=self.store_payload))
+                                                     store_payload=self.store_payload,
+                                                     record_inputs=self._inputs_wanted()))
         v = Verification(trace, arg, rec)
         for h in self._hooks:
             h(v)

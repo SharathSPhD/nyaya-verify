@@ -10,7 +10,7 @@ def test_rule_trace_arm_certifies_gold_and_audit_carries_digest():
     n = Nyaya(config={"proof_arms": ["rule-trace"]}, audit=log)
     case, gold = make("aml")
     v = n.verify_argument("aml", case, gold)
-    assert v.accepted and v.proofs[0]["valid"] is True
+    assert v.outcome == "checked_text_unread" and v.proofs[0]["valid"] is True
     assert v.proofs[0]["certificate"]["steps"]
     rec = log.read()[0]
     assert rec["proofs"][0]["certificate_digest"] and "certificate" not in rec["proofs"][0]
@@ -46,7 +46,7 @@ def test_refuting_arm_rejects_and_third_party_arm_registers():
 def test_no_arms_means_no_change():
     case, gold = make("screening")
     v = Nyaya().verify_argument("screening", case, gold)
-    assert v.accepted and v.proofs == []
+    assert v.outcome == "checked_text_unread" and v.proofs == []
 
 
 def test_verify_many_prefetches_batchable_arms_once():
@@ -75,5 +75,5 @@ def test_verify_many_prefetches_batchable_arms_once():
         case, gold = make("aml", s)
         items.append((case, gold.model_dump(mode="json")))
     out = n.verify_many("aml", items, adapter="json")
-    assert [v.accepted for v in out] == [True] * 3
+    assert [v.outcome for v in out] == ["checked_text_unread"] * 3
     assert calls == {"prefetch": 1, "check": 3}

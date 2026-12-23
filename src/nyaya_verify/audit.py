@@ -22,6 +22,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from . import __version__
+from .codestamp import stamp
+from .core.facts import resolve_record
 from .core.identity import name_script, name_similarity
 from .core.model import SCHEMA_VERSION, Argument, Case
 from .core.pack import DomainPack
@@ -80,9 +82,25 @@ def _name_fields(case: Case, subject: str) -> dict:
     return out
 
 
+def _rules_read(case: Case, subject: str, pack: DomainPack) -> tuple[list[dict], dict]:
+    """Every rule in force whose conditions the resolved record meets, and the values those in force rules read."""
+    facts = resolve_record(case, pack).values_for(subject)
+    in_force = pack.rule_store().in_force(case.decision_time)
+    fired = [{"rule_id": r.id, "version": r.version, "kind": r.kind, "priority": r.priority,
+              "conditions": [c.model_dump() for c in r.when.all]}
+             for r in sorted(in_force, key=lambda r: (-r.priority, r.id, r.version)) if r.satisfied_by(facts)]
+    read = sorted({c.attr for r in in_force for c in r.when.all})
+    return fired, {a: facts[a] for a in read if a in facts}
+
+
 def build_record(case: Case, argument: Argument, trace: Trace, pack: DomainPack,
-                 clock: Callable[[], str] = _utcnow, store_payload: bool = False) -> dict:
-    """Unchained record body (chain fields are added by `AuditLog.append`)."""
+                 clock: Callable[[], str] = _utcnow, store_payload: bool = False,
+                 record_inputs: bool = False) -> dict:
+    """Unchained record body (chain fields are added by `AuditLog.append`).
+
+    `inputs` are fact values, and `rules_fired` gives them away (a rule's conditions say what the record held), so both
+    are written only on request (`record_inputs`, or a vault to seal them). No plain digest of them is written: values
+    like these can be guessed from a digest after the values are erased."""
     t = case.decision_time
     cited = []
     for ref in argument.udaharana:
@@ -105,7 +123,7 @@ def build_record(case: Case, argument: Argument, trace: Trace, pack: DomainPack,
         "agent_decision": argument.nigamana.decision if argument.nigamana.decision in
                           {pack.escalate_decision, *(d for by in pack.decisions.values() for d in by.values())} else "other",
         "thesis": argument.pratijna.model_dump(),
-        "verdict": trace.verdict,
+        "verdict": trace.verdict, "outcome": trace.outcome,
         "findings": [f.to_dict() for f in trace.findings],
         "rules_cited": cited,
         "evidence_cited": sorted({r for h in argument.hetu for r in h.evidence_refs}),
@@ -113,6 +131,11 @@ def build_record(case: Case, argument: Argument, trace: Trace, pack: DomainPack,
         "proofs": [{k: v for k, v in p.items() if k != "certificate"} for p in trace.proofs],
         "sublations": trace.sublations, "mistimed": trace.mistimed, "contested": trace.contested,
     }
+    if trace.reading is not None:
+        body["text_reading"] = trace.reading
+    body["code"] = stamp()
+    if record_inputs:
+        body["rules_fired"], body["inputs"] = _rules_read(case, argument.pratijna.subject, pack)
     body |= _name_fields(case, argument.pratijna.subject)
     if (ref := subject_reference(case.meta)) is not None:   # pseudonymous; groups records for retention (retention.py)
         body["subject_ref"] = ref
@@ -283,6 +306,10 @@ def render_markdown(rec: dict) -> str:
     """One-page, human-readable decision record for model-risk / compliance review."""
     heads = {"human_approval": "APPROVED by a reviewer", "human_rejection": "REJECTED by a reviewer",
              "human_approval_refused": "an approval attempt was REFUSED"}
+    if rec.get("kind") == "message_requested":
+        return "\n".join([f"# Case {rec['case_id']}: a message to the customer was asked for", "",
+                          f"- Asked by: {rec.get('requested_by') or 'not stated'}   at {rec['recorded_at']}",
+                          f"- Text {str(rec['argument_digest'])[:12]}, record {str(rec.get('hash'))[:16]}"]) + "\n"
     if rec.get("kind") in heads:
         who = (f"subject {rec.get('reviewer_subject')} at {rec.get('reviewer_issuer')}, roles "
                f"{', '.join(rec.get('reviewer_roles') or []) or 'none'}" if rec.get("authenticated")
@@ -322,6 +349,13 @@ def render_markdown(rec: dict) -> str:
         state = ("in force" if r["in_force_at_decision"] else "NOT in force at decision time"
                  ) if r["found"] else "NOT FOUND in pack"
         L.append(f"- {r['rule_id']} v{r['version']} ({r['kind']}, priority {r['priority']}): {state}")
+    if "rules_fired" in rec:
+        L += ["", "## Rules that fired", ""]
+        L += [f"- {r['rule_id']} v{r['version']} (priority {r['priority']})" for r in rec["rules_fired"]] or ["- none"]
+    if rec.get("inputs"):
+        L += ["", "Values read: " + ", ".join(f"{a}={v}" for a, v in rec["inputs"].items())]
+    if rec.get("code"):
+        L += ["", f"Code {rec['code']['digest'][:12]}" + (f", commit {rec['code']['commit'][:12]}" if rec["code"].get("commit") else "")]
     if rec.get("proofs"):
         L += ["", "## Proof arms", ""]
         L += [f"- {p['checker']} v{p['version']}: "

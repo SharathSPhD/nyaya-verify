@@ -22,7 +22,7 @@ def test_the_example_record_gives_the_example_case(domain):
     case, _ = build_case(load(domain, "record"), STORE)
     assert {e.id: e.facts for e in case.evidence} == {e["id"]: e["facts"] for e in load(domain, "case")["evidence"]}
     v = Nyaya().verify(domain, case.model_dump(mode="json"), load(domain, "argument_good"))
-    assert v.accepted, v.feedback()
+    assert v.outcome == "checked_text_unread", v.feedback()
 
 
 def test_missing_inputs_are_left_out_and_said():
@@ -45,7 +45,7 @@ def test_one_case_per_list_entry():
     assert [c.id for c, _ in built] == ["screening-h3:L", "screening-h3:L2"]
     argument = {**load("screening", "argument_good"), "case_id": "screening-h3:L"}
     v = Nyaya().verify("screening", built[0][0].model_dump(mode="json"), argument)
-    assert v.accepted, v.feedback()      # the unrelated second entry no longer blocks the true one
+    assert v.outcome == "checked_text_unread", v.feedback()      # the unrelated second entry no longer blocks the true one
     assert not Nyaya().verify("screening", built[1][0].model_dump(mode="json"),
                               {**argument, "case_id": "screening-h3:L2"}).accepted
 

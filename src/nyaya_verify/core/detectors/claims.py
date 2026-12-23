@@ -11,6 +11,7 @@ from ..context import VerificationContext
 from ..findings import Finding
 from ..limits import near_limit_band
 from .base import register
+from .reliance import reliance_findings
 
 # claim-check kind -> (hetvabhasa, severity)
 _MAP = {
@@ -36,7 +37,7 @@ def ledger_of(case) -> Ledger | None:
 def to_claims(tc) -> Claims:
     """core.model.TypedClaims (agent-emitted) -> narrative.claims.Claims (checker input). One conversion, used by the detector and tests."""
     return Claims(
-        quantities=[Quantity(q.quantity, q.value, q.scope, q.approx, q.bound, q.unit) for q in tc.quantities],
+        quantities=[Quantity(q.quantity, q.value, q.scope, q.approx, q.bound, q.unit, q.window) for q in tc.quantities],
         accounts_cited=list(tc.accounts_cited), direction=[tuple(d) for d in tc.direction],
         entity_assertions=[tuple(e) for e in tc.entity_assertions], screenings_clear=list(tc.screenings_clear),
         kyc_refreshed=tc.kyc_refreshed, says_certain=tc.says_certain)
@@ -46,7 +47,7 @@ def from_claims(c: Claims):
     """narrative.claims.Claims (extractor output) -> core.model.TypedClaims (the argument field)."""
     from ..model import TypedClaims
     return TypedClaims.model_validate({
-        "quantities": [{"quantity": q.quantity, "value": q.value, "scope": q.scope, "approx": q.approx, "bound": q.bound, "unit": q.unit} for q in c.quantities],
+        "quantities": [{"quantity": q.quantity, "value": q.value, "scope": q.scope, "approx": q.approx, "bound": q.bound, "unit": q.unit, "window": q.window} for q in c.quantities],
         "accounts_cited": list(c.accounts_cited), "direction": [list(d) for d in c.direction],
         "entity_assertions": [list(e) for e in c.entity_assertions], "screenings_clear": list(c.screenings_clear),
         "kyc_refreshed": c.kyc_refreshed, "says_certain": c.says_certain})
@@ -65,15 +66,18 @@ class TypedClaimsDetector:   # renamed from TypedClaims: core.model.TypedClaims 
             yield Finding("unproven", "claims_required", "hetu",
                           "this pack requires typed claims alongside the argument; none were submitted", ())
         if tc is None:
-            if text and tipping_off(text):
+            if text and pack.tipping_off_warning and tipping_off(text):
                 yield Finding("viruddha", "tipping_off", "nigamana",
                               "the narrative advises informing the subject of a report or investigation", (),
                               severity=sev_override)
             return
-        if tipping_off(text):
+        if pack.tipping_off_warning and tipping_off(text):
             yield Finding("viruddha", "tipping_off", "nigamana",
                           "the narrative advises informing the subject of a report or investigation", (),
                           severity=sev_override)
+        yield from reliance_findings(ctx)
+        if (tc.facts or tc.scores or tc.awaited) and not tc.model_dump(exclude={"facts", "scores", "awaited"}, exclude_defaults=True):
+            return                                   # nothing here needs the ledger
         led = ledger_of(ctx.case)
         if led is None:
             yield Finding("unproven", "claims_without_ledger", "hetu",

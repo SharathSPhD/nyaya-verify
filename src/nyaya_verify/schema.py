@@ -15,6 +15,7 @@ TRACE_SCHEMA = {
     "properties": {
         "case_id": {"type": "string"}, "domain": {"type": "string"},
         "verdict": {"enum": ["accept", "repair", "escalate", "reject"]},
+        "outcome": {"enum": ["accepted", "checked_text_unread", "repair", "escalate", "reject"]},
         "findings": {"type": "array", "items": {
             "type": "object",
             "required": ["hetvabhasa", "subtype", "member", "message", "severity"],

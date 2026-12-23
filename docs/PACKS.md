@@ -28,6 +28,21 @@ arguments; every policy change then runs against them.
 
 `Nyaya().register("kyb", "packs/kyb.yaml")`, or `nyaya serve --pack kyb=packs/kyb.yaml`.
 
+## Checks that must be on record
+
+`absence_requirements` applies when an argument relies on finding nothing. A close that rests on other grounds could be
+accepted for a subject nobody ever screened. `required_checks` lists, per decision, what must have been searched
+whatever the argument cites:
+
+```yaml
+required_checks: {close_alert: [adverse_media, prior_sar]}   # the aml pack's setting
+required_checks_severity: warning                             # "fault" holds the case for a person
+```
+
+A search counts if it meets the item's `absence_requirements` (where there is one); a recorded hit counts too. With
+`warning` the verdict does not change and the finding says which search is not on record. A search counts only if it
+also reaches the decision time, the same standard the absence check uses.
+
 ## Opt-in packs
 
 A server offers three packs: `aml`, `fraud` and `screening`. The caller names the pack in each request, so every other

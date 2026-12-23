@@ -61,7 +61,8 @@ class Badhita:
         cited_max = max((r.priority for r in ctx.effective_supporting), default=0)
         if True:
             for r in ctx.opposing_rules_on_record():
-                if r.priority > cited_max:
+                # a rule that may never decide a release cannot overrule handing the case to a person either
+                if r.priority > cited_max and not (ctx.escalates and r.id in ctx.pack.hold_only):
                     yield Finding(self.name, "defeated_by_stronger_rule", "pratijna",
                                   f"rule {r.id} (priority {r.priority}) holds on the record and "
                                   f"concludes {r.conclusion.value!r}", (r.id,))

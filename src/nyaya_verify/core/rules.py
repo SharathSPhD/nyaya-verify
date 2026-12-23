@@ -47,6 +47,7 @@ class Rule(BaseModel):
     conclusion: Conclusion
     when: When
     description: str = ""
+    model: str | None = None          # the model whose score the rule reads (DomainPack.models)
 
     @field_validator("effective_from", "effective_to")
     @classmethod

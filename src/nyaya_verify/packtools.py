@@ -100,7 +100,7 @@ def has_errors(issues: list[Issue]) -> bool:
 
 def run_examples(pack: DomainPack, examples: list[dict], config: dict | None = None) -> list[str]:
     """Each example: {name, case, argument, expect: {verdict, faults?: [..]}}. Returns failures."""
-    v = Verifier(pack, VerifierConfig.model_validate(config or {}))
+    v = Verifier(pack, VerifierConfig.model_validate({"unread_text": "pass", **(config or {})}))   # tests rules, acts on no text
     fails = []
     for ex in examples:
         tr = v.verify(Case.model_validate(ex["case"]), Argument.model_validate(ex["argument"]))

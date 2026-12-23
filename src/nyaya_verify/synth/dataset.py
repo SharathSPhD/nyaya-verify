@@ -16,7 +16,7 @@ from ..core.pack import DomainPack
 from ..features.store import FeatureStore
 from .decoys import DECOYS
 from .faults import OPERATORS
-from .gold import build_gold
+from .gold import build_gold, require_decider, undecided
 from .worlds import get_world
 
 
@@ -57,7 +57,8 @@ class GenerationReport:
 
 
 def _worlds(domain, pack, fs, t, wcfg, rng, report, world_fn=None) -> Iterator[tuple[Case, Argument]]:
-    i = 0
+    require_decider(pack)
+    i = misses = 0
     world_fn = world_fn or get_world(domain)
     while True:
         i += 1
@@ -65,7 +66,9 @@ def _worlds(domain, pack, fs, t, wcfg, rng, report, world_fn=None) -> Iterator[t
         gold = build_gold(case, pack)
         if gold is None:
             report.worlds_rejected += 1
+            misses = undecided(pack, misses)
             continue
+        misses = 0
         yield case, gold
 
 

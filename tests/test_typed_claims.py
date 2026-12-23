@@ -68,7 +68,13 @@ def test_claims_without_a_ledger_cannot_pass_silently():
     assert t.verdict in ("escalate", "reject")
 
 
-def test_tipping_off_in_the_narrative():
+def test_tipping_off_is_not_checked_by_default():
+    t = run(None, narrative="We should inform the customer that a SAR has been filed.")
+    assert not any(f.subtype == "tipping_off" for f in t.findings)
+
+
+def test_tipping_off_in_the_narrative_when_a_pack_asks(monkeypatch):
+    monkeypatch.setattr(N.pack("aml"), "tipping_off_warning", True)
     t = run(None, narrative="We should inform the customer that a SAR has been filed.")
     assert any(f.subtype == "tipping_off" for f in t.findings)
 

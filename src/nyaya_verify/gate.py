@@ -4,7 +4,14 @@ The verifier cannot stop an agent that never calls it (live runs: bypass on 1/3 
 CrewAI). So the *action* is gated, not the agent: on `accept` the gate issues a signed, single-use ticket that
 binds the case, the decision and the digests of the exact case and argument that were verified. The action tool
 (file the SAR, release the payment, close the alert) calls `authorize` / is wrapped with `guard`, which refuses
-without a valid ticket for that exact case and decision. The ticket is an HMAC over its payload with a secret held
+without a valid ticket for that exact case and decision.
+
+The verdict is about one record. At action time the gate hashes the case as it stands now (`case=`, or the
+`current_case` loader the action host configures to read its own system of record) and refuses with `CaseChanged`
+if any part of it differs: an amount, a date, a document, an added row. The ticket is not used up: verify the case
+again and the new verdict gives a new ticket. Without a current record to compare, the action is refused.
+
+The ticket is an HMAC over its payload with a secret held
 by the verifier host and the action host, never by the agent.
 
 Hardening (review of the public repo, issue 24):
@@ -30,6 +37,7 @@ import base64
 import functools
 import hashlib
 import hmac
+import importlib
 import json
 import os
 import secrets
@@ -39,8 +47,10 @@ import time
 import warnings
 from dataclasses import dataclass
 
+from .core.verifier import reading_digest
 from .approvers import Approver, ApproverAuthenticator, AuthenticationFailed
 from .audit import _utcnow, digest, subject_reference
+from .core.model import Case
 
 
 class ActionRefused(PermissionError):
@@ -51,12 +61,30 @@ class ApprovalRequired(ActionRefused):
     """The verification was accepted, but a person has to approve this decision first."""
 
 
+class CaseChanged(ActionRefused):
+    """The case is not the record the verdict judged: verify it again."""
+
+
+def case_record_digest(case) -> str:
+    """The hash of the whole case record, the same for a `Case` and for the dict it was read from."""
+    if not isinstance(case, Case):
+        case = Case.model_validate(case)
+    return digest(case.model_dump(mode="json"))
+
+
 # Decision values that need a person whatever the verifier says. These are this project's reading of which actions
 # are high impact, not legal advice: a deployer sets its own.
 HIGH_IMPACT = frozenset({"clear",                 # dismisses a sanctions or watchlist hit
                          "block_and_report",      # refuses the customer and reports
                          "file_sar", "close_alert",   # reports on, or dismisses suspicion about, a customer
-                         "refuse_customer", "exit_customer", "decline_onboarding", "offboard_customer"})
+                         "refuse_customer", "exit_customer", "decline_onboarding", "offboard_customer",
+                         "release_payment", "release_invoice"})   # lets money go on an agent's proposal
+# A message to a customer, which is not a verdict: the gate cannot know from the case whether a report was made or an
+# investigation is open, and no text check has passed for tipping-off, so every one goes to a person.
+CUSTOMER_MESSAGE = "send_customer_message"
+# Always a person, whatever the policy file or `ApprovalPolicy.none()` says: a red-team search released most of a
+# scam's money past the release rule (docs/HUMAN_APPROVAL.md, "Release").
+ALWAYS_HUMAN = frozenset({"release_payment", "release_invoice", CUSTOMER_MESSAGE})
 REGIONAL = {"EU": frozenset({"block"}),           # refusing a transaction
             "UK": frozenset({"block"})}
 _EU_MEMBERS = "AT BE BG HR CY CZ DE DK EE FI FR GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split()
@@ -111,7 +139,7 @@ class ApprovalPolicy:
                    frozenset(d.get("four_eyes", [])))
 
     def requires(self, domain: str, decision: str, region: str | None = None) -> bool:
-        if decision in self.decisions or (domain, decision) in self.per_domain or decision in self.four_eyes:
+        if decision in ALWAYS_HUMAN or decision in self.decisions or (domain, decision) in self.per_domain or decision in self.four_eyes:
             return True
         code = (region or "").strip().upper()
         code = REGION_ALIASES.get(code, code)
@@ -179,11 +207,35 @@ class SqliteUsedStore:
             return c.execute("SELECT COUNT(*) FROM used").fetchone()[0]
 
 
+def _claude_check(text: str) -> dict:
+    # by name: a tree without the module (the public export) gets "not_checked" from `_checked`, not an import error
+    return importlib.import_module(".narrative.tipping_judge", __package__).check_message(text)
+
+
+def _checked(check, text: str) -> dict:
+    """What the tipping-off check said, for the approver to read. Anything but a clear answer is "not_checked"."""
+    try:
+        got = check(text) if check else None
+        status, reason, model = got["status"], str(got["reason"]), str(got["model"])
+        if status in ("flagged", "not_flagged"):
+            return {"status": status, "reason": reason, "model": model}
+        return {"status": "not_checked", "reason": reason, "model": model}
+    except Exception:
+        return {"status": "not_checked", "reason": "no tipping-off check ran", "model": ""}
+
+
 class ActionGate:
     def __init__(self, secret: bytes | str | None = None, ttl_s: float = 900.0, clock=time.time,
                  store=None, audience: str | None = None, approval_policy: ApprovalPolicy | None = None,
                  region: str | None = None, audit_log=None, approval_ttl_s: float = 86400.0,
-                 authenticator: ApproverAuthenticator | None = None, unverified_approvers: bool | None = None):
+                 authenticator: ApproverAuthenticator | None = None, unverified_approvers: bool | None = None,
+                 current_case=None, message_check=_claude_check):
+        """`current_case(case_id)` returns the case as the action host's system of record has it now.
+        `message_check(text)` is the tipping-off check for whoever approves a customer message; the default sends
+        the text to Claude through `claude -p`. None turns it off (the warning is then "not_checked")."""
+        self.message_check = message_check
+        self._warnings: dict[str, dict] = {}      # by ticket id: what this host's approver was shown, never in a ticket
+        self.current_case = current_case
         s = secret if secret is not None else os.environ.get("NYAYA_GATE_SECRET")
         if not s:
             warnings.warn("ActionGate has no secret (set NYAYA_GATE_SECRET or pass secret=): a random per-process "
@@ -210,21 +262,28 @@ class ActionGate:
 
     def issue(self, verification, case, params: dict | None = None, audience: str | None = None,
               requested_by: str | None = None) -> str | None:
-        """A ticket for an accepted verification, else None. `params` binds the action's parameters;
+        """A ticket for an accepted verification, else None. One whose only shortfall is that the written reasons were
+        not read also gets a ticket, which no policy lets run without a person's approval. `params` binds the action's parameters;
         `audience` binds the ticket to one action host (defaults to this gate's audience). `requested_by` is the
         identity of the agent or person asking for the action, set by the host: they cannot approve it."""
-        if not verification.accepted:
+        unread = verification.written_unread
+        if not (verification.accepted or unread):
             return None
+        judged = verification.case_digest
+        if judged is None or case_record_digest(case) != judged:
+            raise CaseChanged(f"case {case.id} is not the record this verdict judged; verify it again")
         a = verification.argument
         payload = {"case_id": case.id, "domain": verification.trace.domain,
-                   "decision": a.nigamana.decision, "case_digest": digest(case.model_dump(mode="json")),
+                   "decision": a.nigamana.decision, "case_digest": judged,
                    "argument_digest": digest(a.model_dump(mode="json")), "exp": self._clock() + self.ttl_s,
                    "jti": secrets.token_hex(8)}
         if (ref := subject_reference(case.meta)) is not None:    # so an approval is filed under the subject even if first
             payload["subject_ref"] = ref
+        if unread:
+            payload["judged_sha256"] = reading_digest(case if isinstance(case, Case) else Case.model_validate(case), a)
         if params is not None:
             payload["params_digest"] = digest(params)
-        if self.policy.requires(payload["domain"], payload["decision"], self.region):
+        if unread or self.policy.requires(payload["domain"], payload["decision"], self.region):
             payload["approval"] = True
             payload["exp"] = self._clock() + max(self.ttl_s, self.approval_ttl_s)    # a person has to get to it
         if requested_by:
@@ -234,6 +293,47 @@ class ActionGate:
             payload["aud"] = aud
         body = base64.urlsafe_b64encode(json.dumps(payload, sort_keys=True).encode()).decode()
         return f"{body}.{self._sign(body)}"
+
+    def issue_message(self, case, text: str, requested_by: str | None = None) -> str:
+        """A ticket for sending exactly `text` to the customer of this case. It always needs a person's approval;
+        no policy can remove that. Every request is written to the audit log, so rewording shows. The ticket carries
+        nothing about the tipping-off check: whoever asks for a message must not learn how it reads."""
+        if self.audit_log is None:
+            raise ActionRefused("a customer message needs an audit log: pass audit_log= to ActionGate")
+        if not isinstance(case, Case):
+            case = Case.model_validate(case)
+        payload = {"case_id": case.id, "domain": case.domain, "decision": CUSTOMER_MESSAGE,
+                   "case_digest": case_record_digest(case), "argument_digest": digest({"text": text}),
+                   "params_digest": digest({"text": text}), "approval": True,
+                   "exp": self._clock() + max(self.ttl_s, self.approval_ttl_s), "jti": secrets.token_hex(8)}
+        if (ref := subject_reference(case.meta)) is not None:
+            payload["subject_ref"] = ref
+        if requested_by:
+            payload["requested_by"] = str(requested_by)
+        if self.audience:
+            payload["aud"] = self.audience
+        body = base64.urlsafe_b64encode(json.dumps(payload, sort_keys=True).encode()).decode()
+        self._record(payload, "message_requested", "", None, False)
+        return f"{body}.{self._sign(body)}"
+
+    def message_warning(self, ticket: str, text: str) -> dict:
+        """What to show the approver beside `text`: {"status": "flagged" | "not_flagged" | "not_checked", "reason",
+        "model"}. A warning only: no status releases a message or takes the place of the approval. For the reviewer's
+        host; like `approve`, never expose it to the agent."""
+        p = self._ticket(ticket)
+        if p["decision"] != CUSTOMER_MESSAGE:
+            raise ActionRefused("this ticket is not for a customer message")
+        if digest({"text": text}) != p["params_digest"]:
+            raise ActionRefused("this is not the text the ticket was issued for")
+        if p["jti"] not in self._warnings:
+            self._warnings[p["jti"]] = _checked(self.message_check, text)
+        return dict(self._warnings[p["jti"]])
+
+    def authorize_message(self, ticket: str | None, case_id: str, text: str, approval: str | None = None,
+                          case=None) -> dict:
+        """For the action host, before it sends: the approved text, on the unchanged case, once."""
+        return self.authorize(ticket, case_id, CUSTOMER_MESSAGE, params={"text": text}, require_params=True,
+                              approval=approval, case=case)
 
     # ----- human approval (reviewer's host) ---------------------------------------------------
     def _read(self, token: str, domain_sep: str = "") -> dict:
@@ -307,6 +407,12 @@ class ActionGate:
                     "reviewer_roles": sorted(who.roles), "token_id": who.token_id}
         if p.get("subject_ref"):
             rec["subject_ref"] = p["subject_ref"]
+        if who and kind == "human_approval" and p.get("judged_sha256"):
+            # what was approved, not a claim that the approver's screen showed them the text
+            rec["approved_unread_text"] = {"judged_sha256": p["judged_sha256"]}
+        if p["decision"] == CUSTOMER_MESSAGE and kind != "message_requested":     # what the approver was shown
+            seen = self._warnings.get(p["jti"], {"status": "not_asked", "model": ""})
+            rec["message_check"] = {k: seen[k] for k in ("status", "model")}
         if refusal:
             rec["refusal"] = refusal[:500]
         return self.audit_log.append(rec)["hash"]
@@ -365,9 +471,12 @@ class ActionGate:
 
     # ----- checking (action host) ------------------------------------------------------------
     def authorize(self, ticket: str | None, case_id: str, decision: str, consume: bool = True,
-                  params: dict | None = None, require_params: bool = False, approval: str | None = None) -> dict:
+                  params: dict | None = None, require_params: bool = False, approval: str | None = None,
+                  case=None) -> dict:
         """`params`: the parameters the action is about to run with. If the ticket carries a parameter digest they
-        must match; with `require_params` a ticket without a digest is refused too."""
+        must match; with `require_params` a ticket without a digest is refused too. `case`: the case as it stands
+        now, from the system of record (not from the agent). Where `current_case` is configured it is always asked,
+        and a `case=` passed too must agree with it."""
         if not ticket:
             raise ActionRefused(f"no verification ticket: case {case_id} must be accepted by verify_decision first")
         try:
@@ -389,6 +498,7 @@ class ActionGate:
                 raise ActionRefused("ticket binds different action parameters (payee, amount, content) than the call")
         elif require_params:
             raise ActionRefused("ticket does not bind the action's parameters; re-issue it with params")
+        self._check_unchanged(p, case)
         if p.get("approval") or self.policy.requires(p["domain"], p["decision"], self.region):
             if not approval:
                 raise ApprovalRequired(f"{decision} on case {case_id} is verified and ready for human approval; "
@@ -411,13 +521,33 @@ class ActionGate:
             raise ActionRefused("verification ticket already used")
         return p
 
+    def _check_unchanged(self, p: dict, case) -> None:
+        """The host's own record decides where `current_case` is configured; a `case=` passed as well has to agree with
+        it, so a wrapper that forwards a caller's copy cannot stand in for the record."""
+        case_id = p["case_id"]
+        try:
+            records = [] if case is None else [case]
+            if self.current_case is not None:
+                records.append(self.current_case(case_id))
+            now = [None if r is None else case_record_digest(r) for r in records]
+        except Exception as e:
+            raise ActionRefused(f"cannot read case {case_id} to check it is unchanged ({type(e).__name__}); "
+                                "nothing ran") from e
+        if not now or None in now:
+            raise ActionRefused(f"cannot check that case {case_id} is unchanged since the verdict: pass case= or "
+                                "configure ActionGate(current_case=...)")
+        if any(d != p["case_digest"] for d in now):
+            raise CaseChanged(f"case {case_id} changed after the verdict; verify it again")
+
     def guard(self, fn):
         """Wrap `fn(case_id, decision, *args, ticket=..., approval=..., **kw)`. Refuses without a matching ticket, and
-        the ticket must bind exactly the arguments the call passes (when it passes any)."""
+        the ticket must bind exactly the arguments the call passes (when it passes any). The current case comes from
+        `case=` or `current_case`; `case` is not passed on to `fn`."""
         @functools.wraps(fn)
-        def wrapped(case_id: str, decision: str, *args, ticket: str | None = None, approval: str | None = None, **kw):
+        def wrapped(case_id: str, decision: str, *args, ticket: str | None = None, approval: str | None = None,
+                    case=None, **kw):
             params = {"args": list(args), "kwargs": kw}
             self.authorize(ticket, case_id, decision, params=params, require_params=bool(args or kw),
-                           approval=approval)
+                           approval=approval, case=case)
             return fn(case_id, decision, *args, **kw)
         return wrapped

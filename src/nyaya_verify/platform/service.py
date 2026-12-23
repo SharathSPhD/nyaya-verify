@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -128,6 +129,9 @@ class Platform:
         return domain, _load_dotted(kind)(self.pack(domain), **spec), adapter
 
 
+MAX_BODY = 2_000_000
+
+
 def make_server(platform: Platform, host: str = "127.0.0.1", port: int = 8787,
                 insecure_no_auth: bool | None = None) -> ThreadingHTTPServer:
     """POST /verify/{domain} with {"case":…, "output":{kind,payload}, "adapter":…} -> trace JSON."""
@@ -135,6 +139,8 @@ def make_server(platform: Platform, host: str = "127.0.0.1", port: int = 8787,
     check_bind(host, None, insecure_no_auth)        # this server has no authentication at all
 
     class H(BaseHTTPRequestHandler):
+        timeout = 10                                    # a body that stops arriving is cut off
+
         def log_message(self, *a):  # quiet
             pass
 
@@ -156,8 +162,15 @@ def make_server(platform: Platform, host: str = "127.0.0.1", port: int = 8787,
             parts = self.path.strip("/").split("/")
             if len(parts) != 2 or parts[0] != "verify" or parts[1] not in platform.domains():
                 return self._send(404, {"error": "use POST /verify/{domain}"})
+            lengths = self.headers.get_all("Content-Length") or []
+            if self.headers.get("Transfer-Encoding") or not lengths:
+                return self._send(411, {"error": "send a Content-Length; chunked bodies are not accepted"})
+            if len(set(lengths)) != 1 or not re.fullmatch(r"[0-9]{1,12}", lengths[0]):
+                return self._send(400, {"error": "invalid Content-Length"})
+            if int(lengths[0]) > MAX_BODY:
+                return self._send(413, {"error": f"body too large (limit {MAX_BODY} bytes)"})
             try:
-                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                body = json.loads(self.rfile.read(int(lengths[0])))
                 case = Case.model_validate(body["case"])
                 out = AgentOutput.model_validate(body["output"])
                 tr = platform.verify(parts[1], case, out, caller_adapter_name(body.get("adapter")))

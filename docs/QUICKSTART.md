@@ -82,7 +82,7 @@ ticket = gate.issue(v, case)                            # v: the accepted verifi
 open("ticket.txt", "w").write(ticket)
 token = input("run: nyaya approver token reviewer.key --subject r.haddad --ticket ticket.txt\ntoken: ")
 approval = gate.approve(ticket, reason="checked the ledger", token=token)
-gate.authorize(ticket, case.id, "file_sar", approval=approval)
+gate.authorize(ticket, case.id, "file_sar", approval=approval, case=case)   # case: as your records hold it now
 ```
 
 In production, point `NYAYA_APPROVERS` at the bank's identity provider instead.

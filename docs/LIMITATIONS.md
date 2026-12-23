@@ -4,15 +4,17 @@ What this software does not do. Read it before putting a verdict in front of a d
 
 ## What a verdict means
 
+- It is not claimed to make decisions more accurate than a strong model judge. It checks and records the agent's reasons.
 - The verifier checks that an agent's argument agrees with the case record and the rule pack. It does not check that the
   record is true. A wrong or incomplete record can give an accepted argument for a wrong decision.
 - It checks the rules in the pack and nothing else. A typology, exemption or obligation that no rule expresses is not
   looked for.
 - With the `json` and tool-call adapters only the structured claims are checked. Free text sent alongside them is only
-  checked for certainty wording the pack lists: an argument can be accepted while its narrative says the subject was convicted or took money from a sanctioned
-  person.
-- Figures in that free text are not compared with the record: a changed amount, currency, date or account number in the
-  write-up is not detected.
+  checked for certainty wording the pack lists. Figures in it are not compared with the record. So it is not accepted
+  until a reading is recorded; the verifier cannot tell how good that reading was. `unread_text="pass"` turns this off,
+  and an argument can then be accepted while its text says something false.
+- Text copied word for word from the case record or the rules still passes, wherever the argument puts it. It is
+  treated as your text, not the agent's.
 - It does not require the agent to look. The bundled AML pack accepts a clearance when adverse media, a prior SAR and a
   high-risk jurisdiction are all true on the record, or when no search was ever run, if the argument mentions none of
   them. If a check must happen before a case is cleared, write a rule that requires it or enforce it outside.
@@ -25,6 +27,8 @@ What this software does not do. Read it before putting a verdict in front of a d
   their thresholds are not calibrated to any institution.
 - A pack compiled from policy prose with a language model can change meaning. Review it line by line and test it with
   your own examples before use.
+- A release that rests on a model's score (`FRD-MODEL-LOW`) judges the payment, not who holds the device or the
+  credentials. It needs your own device and account safeguards beside it.
 
 ## Name screening
 

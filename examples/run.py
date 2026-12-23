@@ -19,10 +19,10 @@ nyaya = Nyaya(audit=log)
 case = read("case.json")
 
 good = nyaya.verify(domain, case, read("argument_good.json"), adapter="json")
-print(f"[{domain}] good argument      -> {good.verdict}")
+print(f"[{domain}] good argument      -> {good.outcome}")
 
 tool_call = nyaya.verify(domain, case, read("openai_message.json"), adapter="openai-tools")
-print(f"[{domain}] OpenAI tool call   -> {tool_call.verdict}")
+print(f"[{domain}] OpenAI tool call   -> {tool_call.outcome}")
 
 bad = nyaya.verify(domain, case, read("argument_bad.json"), adapter="json")
 print(f"[{domain}] argument missing a reason -> {bad.verdict}")

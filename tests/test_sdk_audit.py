@@ -15,7 +15,7 @@ def test_builtin_domains_and_accept():
     assert {"screening", "aml", "fraud"} <= set(n.domains())
     case, gold = make("aml")
     v = n.verify("aml", case, AgentOutput(kind="c", payload=gold.model_dump(mode="json")))
-    assert v.accepted and not v.needs_human and v.feedback() == "No faults."
+    assert v.outcome == "checked_text_unread" and not v.accepted and v.needs_human      # the gold argument has a narrative
 
 
 def test_bad_decision_not_accepted_and_feedback_is_typed():
@@ -95,7 +95,7 @@ def test_hook_and_metrics():
     case, gold = make("aml")
     n.verify_argument("aml", case, gold)
     assert len(seen) == 1
-    assert 'nyaya_verifications_total{domain="aml",verdict="accept"} 1' in n.metrics.render()
+    assert 'nyaya_verifications_total{domain="aml",verdict="escalate"} 1' in n.metrics.render()
 
 
 def test_guard_repairs_then_escalates():
@@ -116,4 +116,4 @@ def test_guard_repairs_then_escalates():
     @n2.guard("aml", adapter="json")
     def agent2(c):
         return good
-    assert agent2(case)[1].accepted
+    assert agent2(case)[1].outcome == "checked_text_unread"

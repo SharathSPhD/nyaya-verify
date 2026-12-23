@@ -28,7 +28,8 @@ _FORBIDDEN = re.compile(r"report|suspicio|suspect|launder|terroris|\bfiu\b|\bsar
 _OPS = {"eq": "is", "ne": "is not", "lt": "is below", "lte": "is at most", "le": "is at most", "gt": "is above",
         "gte": "is at least", "ge": "is at least", "in": "is one of", "not_in": "is not one of"}
 _VERDICTS = {"accept": "the verifier accepted the reasoning", "reject": "the verifier REJECTED the reasoning",
-             "escalate": "the verifier passed it to a person"}
+             "escalate": "the verifier passed it to a person",
+             "checked_text_unread": "the facts checked out; the written reasons were not read, so they still need a reader"}
 _APPROVALS = {"human_approval": "Approved", "human_rejection": "Rejected", "human_approval_refused": "An approval was refused"}
 NOT_CONFIGURED = "No way to challenge this decision has been configured."
 
@@ -64,7 +65,9 @@ def staff(records: list[dict], case: dict | None = None, challenge: str | None =
             f"- Case {_line(rec['case_id'])}, {rec['domain']}, decided as of {rec['decision_time']}; checked {rec['recorded_at']}.",
             f"- Proposed by the agent: **{_line(rec['agent_decision'])}**, on the claim that {_line(rec['thesis']['subject'])}: "
             f"{_line(rec['thesis']['predicate'])} = {_line(rec['thesis']['value'])}.",
-            f"- Check: {_VERDICTS.get(rec['verdict'], rec['verdict'])}."]
+            f"- Check: {_VERDICTS.get(rec.get('outcome'), _VERDICTS.get(rec['verdict'], rec['verdict']))}."]
+    if read := rec.get("text_reading"):
+        out.append(f"- The written reasons were read by a {_line(read['kind'])}: {_line(read['reader'])}.")
     if len([r for r in records if "kind" not in r and "verdict" in r]) > 1:
         out.append("- The case was checked more than once; this is the latest check.")
     out += ["", "## Facts relied on", ""]

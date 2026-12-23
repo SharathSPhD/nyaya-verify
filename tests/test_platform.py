@@ -44,7 +44,7 @@ def test_verify_with_native_adapter(platform):
     case, gold = world(platform, "aml")
     out = AgentOutput(kind="contract", payload=gold.model_dump(mode="json"))
     tr = platform.verify("aml", case, out, adapter="native")
-    assert tr.verdict == "accept"
+    assert tr.outcome == "checked_text_unread"
 
 
 def test_narrative_adapter_roundtrip(platform):
@@ -59,8 +59,8 @@ def test_repair_loop_fixes_repairable_fault(platform):
     agent = SimulatedAgent(platform.pack("fraud"), error_rates={"svarupa_asiddha": 1.0},
                            repair_success=1.0, seed=1)
     res = platform.run("fraud", agent, case, adapter="native")
-    assert [a.verdict for a in res.attempts] == ["repair", "accept"]
-    assert res.final.verdict == "accept" and res.human_escalation is False
+    assert [a.verdict for a in res.attempts] == ["repair", "escalate"]
+    assert res.final.outcome == "checked_text_unread" and res.human_escalation is True
 
 
 def test_repair_loop_does_not_repair_reject(platform):
@@ -88,6 +88,6 @@ def test_http_endpoint(platform):
         url = f"http://127.0.0.1:{srv.server_address[1]}/verify/screening"
         req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
         resp = json.loads(urllib.request.urlopen(req, timeout=5).read())
-        assert resp["verdict"] == "accept"
+        assert resp["outcome"] == "checked_text_unread"
     finally:
         srv.shutdown()

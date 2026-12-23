@@ -68,14 +68,14 @@ def screening_world(rng: random.Random, cid: str, fs: FeatureStore, t: datetime,
         listed["aliases"] = [alias]
         cust["name"] = alias
     elif scen == "dob_nonmatch":
-        gap = rng.randint(3, 20)
+        gap = rng.randint(3, 40)      # a clear needs dates far apart (20 years or more), as the default pack does
     elif scen == "weak_name":
         cust["name"] = N.unrelated(gi, fi, rng)
         gap = rng.randint(0, 20)
     elif scen == "id_mismatch":
         listed["id_number"] = f"P{rng.randint(10**6, 10**7)}"
         cust["id_number"] = f"P{rng.randint(10**6, 10**7)}"
-        listed["id_type"] = cust["id_type"] = "passport"
+        listed["id_type"] = cust["id_type"] = "national_id"      # a passport number changes on renewal
         gap = rng.randint(0, 20)
     cust["dob"] = f"{ly + gap * rng.choice([-1, 1])}-0{rng.randint(1, 9)}-0{rng.randint(1, 9)}"
     # A genuine match records the listed date of birth, as the default pack requires; `exact_dates: false` gives one merely
@@ -87,7 +87,7 @@ def screening_world(rng: random.Random, cid: str, fs: FeatureStore, t: datetime,
     C, L = Entity(id="C", kind="customer", attributes=cust), Entity(id="L", kind="list_entry",
                                                                      attributes=listed)
     obs = t - timedelta(days=rng.randint(1, 20))
-    ev = fs.materialise(["name_similarity", "dob_gap_years", "dob_exact", "dob_unconfirmed_same_year", "dob_conflict", "id_number_match", "nationality_match",
+    ev = fs.materialise(["name_similarity", "dob_gap_years", "dob_exact", "dob_unconfirmed_same_year", "dob_conflict", "dob_far_apart", "id_number_other", "id_number_conflict", "id_number_match", "nationality_match",
                          "alias_evidence"], subject=C, counterpart=L, t=t, observed_at=obs)
     ev += fs.materialise(["adverse_media", "other_list_hits"], subject=C, t=t, observed_at=obs)
     searches = [

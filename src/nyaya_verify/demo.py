@@ -53,6 +53,8 @@ def run_demo(out: Path) -> int:
     for domain in ("screening", "aml", "fraud"):
         case, gold = synthetic_case(domain)
         bad = wrong(gold, load_builtin(domain))
+        gold = gold.model_copy(update={"narrative": ""})     # no free text: nothing would be left unread
+        bad = bad.model_copy(update={"narrative": ""})
         (out / f"{domain}.request.json").write_text(json.dumps(
             {"case": case.model_dump(mode="json"), "adapter": "json",
              "output": {"kind": "json", "payload": gold.model_dump(mode="json")}}, indent=2))

@@ -3,7 +3,8 @@
     python examples/connect_agent.py aml --url http://localhost:8000/v1 --model MODEL [--record my_record.json]
 
 Any server with the OpenAI chat-completions API and tool calling will do (vLLM, Ollama, LiteLLM, a hosted model: put its
-key in OPENAI_API_KEY). The record is sent to that server, so for real customer data use one you are allowed to use.
+key in OPENAI_API_KEY). No model at hand? examples/agents/replay_server.py replays a recorded decision to test the wiring.
+With --shadow PILOT the model's first answer is only recorded (docs/SHADOW_PILOT.md), and no verdict is used. The record is sent to that server, so for real customer data use one you are allowed to use.
 """
 import argparse
 import json
@@ -27,7 +28,9 @@ INSTRUCTIONS = """You are a financial-crime analyst. Decide the case and call su
 - absence_claims: one for each absence requirement of the contract, with the search_ref of the search that covers it.
 - If a rule pointing the other way also holds, list it in rebuttals; its ground is lower_priority,
   conditions_unmet or not_in_force.
-- If no rule holds, do not invent one: use the escalate decision."""
+- If no rule holds, do not invent one: use the escalate decision.
+- Money in the case is in EUR: in any text write amounts as EUR 1,250, never with another currency sign.
+  (If your records use another currency, name that one here.)"""
 
 
 def ask(url: str, model: str, messages: list) -> dict:
@@ -55,6 +58,7 @@ def main(argv=None) -> int:
     p.add_argument("--model", required=True)
     p.add_argument("--record", help="default: the example record of the domain")
     p.add_argument("--audit", help="write the audit log here")
+    p.add_argument("--shadow", help="a started pilot directory: record the model's first answer, act on nothing")
     a = p.parse_args(argv)
     record = json.loads(Path(a.record or Path(__file__).parent / a.domain / "record.json").read_text())
     nyaya = Nyaya(audit=AuditLog(a.audit))
@@ -87,6 +91,11 @@ def run_case(nyaya: Nyaya, a, case) -> bool:
             messages.append({"role": "user", "content": verification.feedback()})
         return ask(a.url, a.model, messages)
 
+    if a.shadow:
+        from nyaya_verify.shadow import ShadowPilot
+        ShadowPilot(a.shadow).observe(case, decide(case), "openai-tools")
+        print("recorded in the shadow pilot")
+        return True
     attempts = nyaya.run(a.domain, case, decide, revise, adapter="openai-tools")
     for i, v in enumerate(attempts, 1):
         print(f"attempt {i}: {v.verdict}  decision={v.argument.nigamana.decision or '(none read)'}")

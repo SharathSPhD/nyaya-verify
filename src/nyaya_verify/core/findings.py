@@ -18,7 +18,7 @@ class Finding:
     member: str
     message: str
     refs: tuple[str, ...] = field(default_factory=tuple)
-    severity: Literal["fault", "warning"] = "fault"
+    severity: Literal["fault", "warning", "uncheckable"] = "fault"
 
     def to_dict(self) -> dict:
         return asdict(self)

@@ -103,10 +103,17 @@ def _nyaya(a):
 def cmd_serve(a):
     from .server import InsecureBind, make_app, serve
     n = _nyaya(a)
+    pilot = None
+    if a.shadow:
+        from .shadow import ShadowPilot
+        try:
+            pilot = ShadowPilot(a.shadow)
+        except (OSError, ValueError, KeyError) as e:
+            raise SystemExit(f"nyaya serve: no shadow pilot in {a.shadow} (run nyaya shadow start): {e}") from None
     try:
         srv = make_app(n, a.host, a.port, insecure_no_auth=a.insecure_no_auth or None,
                        behind_tls_proxy=a.behind_tls_proxy or None, insecure_public=a.insecure_public or None,
-                       allow_activation=a.workers <= 1)
+                       allow_activation=a.workers <= 1, shadow=pilot)
     except (InsecureBind, ValueError) as e:
         raise SystemExit(f"nyaya serve: {e}") from None
     print(f"nyaya-verify on http://{a.host}:{a.port} domains={n.domains()} "
@@ -117,7 +124,7 @@ def cmd_serve(a):
 
 def cmd_mcp(a):
     from .mcp_server import build
-    build(a.audit_log, a.pack, not a.no_plugins, gate=a.gate).serve()
+    build(a.audit_log, a.pack, not a.no_plugins, gate=a.gate, shadow=a.shadow, cases=a.cases).serve()
 
 
 def cmd_plugins(a):
@@ -179,6 +186,85 @@ def cmd_contract(a):
         print(json.dumps(contract(nyaya.pack(a.domain), datetime.fromisoformat(a.at) if a.at else datetime.now()), indent=1))
     except (KeyError, ValueError, OSError) as e:
         sys.exit(f"nyaya contract: {e}")
+
+
+def cmd_rule_audit(a):
+    """Past decided cases in, a per-rule report out (docs/INTEGRATE.md). Nothing leaves this machine."""
+    from .builtin import builtin_features
+    from .rule_audit import audit, read_cases, table
+    from .sdk import Nyaya
+    nyaya = Nyaya()
+    try:
+        if a.pack:
+            nyaya.register(a.domain, a.pack)
+        pack = nyaya.pack(a.domain)
+        inputs = [Path(p).resolve() for p in (a.cases, a.pack) if p and Path(p).exists()]
+        if a.out and Path(a.out).resolve() in inputs:
+            sys.exit("nyaya rule-audit: --out would overwrite an input file")
+        rows, skipped = read_cases(a.cases, pack, builtin_features())
+    except (OSError, ValueError, KeyError) as e:
+        sys.exit(f"nyaya rule-audit: {e}")
+    for s in skipped[:20]:
+        print(f"line {s['line']} left out: {s['why']}", file=sys.stderr)
+    if len(skipped) > 20:
+        print(f"... and {len(skipped) - 20} more lines left out", file=sys.stderr)
+    if not rows:
+        sys.exit("nyaya rule-audit: no usable case in the file")
+    report = {**audit(pack, rows), "lines_left_out": len(skipped)}
+    print(table(report))
+    if a.out:
+        Path(a.out).write_text(json.dumps(report, indent=1) + "\n")
+        print(f"report written to {a.out}", file=sys.stderr)
+
+
+def cmd_shadow(a):
+    """Watch a feed and report, blocking nothing (docs/SHADOW_PILOT.md)."""
+    from .shadow import ShadowPilot, text
+    try:
+        if a.shadow_cmd == "start":
+            packs = dict(p.split("=", 1) for p in a.pack or [])
+            pilot = ShadowPilot.start(a.dir, days=a.days, keep_days=a.keep_days, packs=packs)
+            print(f"pilot started: {a.days} days, ends {pilot.ends:%Y-%m-%d}")
+            return
+        pilot = ShadowPilot(a.dir)
+        if a.shadow_cmd == "feed":
+            if a.file in (None, "-"):
+                n = pilot.feed(sys.stdin)
+            else:
+                with open(a.file, encoding="utf-8") as f:
+                    n = pilot.feed(f)
+            print(f"read {n} lines", file=sys.stderr)
+        elif a.shadow_cmd == "finished":
+            pilot.finished(json.loads(Path(a.case).read_text()))
+        elif a.shadow_cmd == "erase":
+            gone = pilot.erase(a.case, a.subject)
+            print(f"removed {gone} lines")
+            if a.subject and (lost := len(pilot.without_subject())):
+                print(f"{lost} cases name no subject and cannot be found this way; remove them with --case")
+            if not gone:
+                sys.exit("nyaya shadow: nothing erased: no line names this " + ("case" if a.case else "subject"))
+        elif a.shadow_cmd == "purge":
+            print("observations deleted" if pilot.purge() else "not yet due: nothing deleted")
+        else:
+            from .gate import ApprovalPolicy
+            volume = {k: int(v) for k, v in (x.split("=", 1) for x in a.monthly_volume or [])}
+            for target in (a.out, a.differences, a.held):
+                if target and Path(target).resolve().parent == pilot.dir.resolve():
+                    sys.exit("nyaya shadow: write outside the pilot directory")
+            report = pilot.report(ApprovalPolicy.load(a.approvals), a.region, volume)
+            if not report["domains"]:
+                sys.exit("nyaya shadow: no case observed yet")
+            print(text(report))
+            if a.out:
+                Path(a.out).write_text(json.dumps(report, indent=1) + "\n")
+            for target, rows in ((a.differences, pilot.differences), (a.held, pilot.held)):
+                if not target:
+                    continue
+                fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)      # it names cases
+                with os.fdopen(fd, "w") as f:
+                    f.write("".join(json.dumps(r) + "\n" for r in rows()))
+    except (OSError, ValueError, KeyError) as e:
+        sys.exit(f"nyaya shadow: {type(e).__name__}: {e}")
 
 
 def cmd_check(a):
@@ -430,7 +516,7 @@ def cmd_audit(a):
 
 def cmd_run_agent(a):
     """Run a configured agent (simulated or Claude copilot) on fresh worlds through the platform."""
-    from .synth.gold import build_gold
+    from .synth.gold import build_gold, require_decider, undecided
     from .synth.worlds import get_world
     cfg, plat = _load(a.config)
     domain, agent, adapter = plat.build_agent(a.agent)
@@ -439,13 +525,16 @@ def cmd_run_agent(a):
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     log = []
-    done = 0
+    done = misses = 0
+    require_decider(plat.pack(domain))
     while done < a.n:
         case = get_world(domain)(rng, f"{a.agent}-{done}", plat.features, t,
                                  cfg["domains"][domain]["world"])
         gold = build_gold(case, plat.pack(domain))
         if gold is None:
+            misses = undecided(plat.pack(domain), misses)
             continue
+        misses = 0
         u0 = len(getattr(getattr(agent, "llm", None), "usage", []))
         try:
             res = plat.run(domain, agent, case, adapter)
@@ -498,6 +587,7 @@ def main(argv=None):
     s.add_argument("--platform", help="platform.yaml; default = built-in packs")
     s.add_argument("--pack", action="append", help="extra domain as name=path/to/pack.yaml")
     s.add_argument("--audit-log"); s.add_argument("--host", default="127.0.0.1")
+    s.add_argument("--shadow", help="a started pilot directory: also take its feed on /v1/shadow/ (docs/SHADOW_PILOT.md)")
     s.add_argument("--port", type=int, default=8787)
     s.add_argument("--workers", type=int, default=1,
                    help="worker processes (POSIX); more than 1 disables pack activation and metrics are per process")
@@ -515,6 +605,9 @@ def main(argv=None):
     m = sub.add_parser("mcp", help="MCP server over stdio"); m.set_defaults(fn=cmd_mcp)
     m.add_argument("--audit-log"); m.add_argument("--pack", action="append")
     m.add_argument("--no-plugins", action="store_true")
+    m.add_argument("--shadow", help="a started pilot directory: only record what the agent proposes, say nothing back "
+                                    "(or set NYAYA_SHADOW)")
+    m.add_argument("--cases", help="with --shadow: your case file (.json, .jsonl) or folder (or set NYAYA_SHADOW_CASES)")
     m.add_argument("--gate", action="store_true", help="issue signed single-use action tickets on accept (NYAYA_GATE_SECRET)")
     sub.add_parser("plugins", help="list discovered plugins").set_defaults(fn=cmd_plugins)
     o = sub.add_parser("openapi"); o.set_defaults(fn=cmd_openapi); o.add_argument("--out")
@@ -543,6 +636,26 @@ def main(argv=None):
     ct = sub.add_parser("contract", help="the rules and decisions to give your agent (docs/INTEGRATE.md)")
     ct.set_defaults(fn=cmd_contract); ct.add_argument("domain"); ct.add_argument("--pack", help="a pack file or built-in name")
     ct.add_argument("--at", help="rules in force at this time (default now)")
+    ra = sub.add_parser("rule-audit", help="how each rule did on your past decided cases, run locally (docs/INTEGRATE.md)")
+    ra.set_defaults(fn=cmd_rule_audit); ra.add_argument("domain"); ra.add_argument("cases", help="JSON lines of {case, decision}")
+    ra.add_argument("--pack", help="a pack file or built-in name"); ra.add_argument("--out", help="also write the report as JSON")
+    sh = sub.add_parser("shadow", help="a pilot that watches your feed, blocks nothing and reports (docs/SHADOW_PILOT.md)")
+    sh.set_defaults(fn=cmd_shadow)
+    shs = sh.add_subparsers(dest="shadow_cmd", required=True)
+    x = shs.add_parser("start"); x.add_argument("dir"); x.add_argument("--days", type=int, default=30)
+    x.add_argument("--keep-days", type=int, default=90, help="days after the end before purge deletes the observations")
+    x.add_argument("--pack", action="append", help="your own pack as domain=path.yaml")
+    x = shs.add_parser("feed"); x.add_argument("dir"); x.add_argument("file", nargs="?", help="JSON lines; default stdin")
+    x = shs.add_parser("report"); x.add_argument("dir"); x.add_argument("--out", help="also write the report as JSON")
+    x.add_argument("--region"); x.add_argument("--approvals", help="your approval policy (docs/HUMAN_APPROVAL.md)")
+    x.add_argument("--monthly-volume", action="append", help="domain=cases a month; default: the rate observed")
+    x.add_argument("--differences", help="write the ids of cases to look at (names cases; keep it on your machine)")
+    x_held = "write the ids of the cases a person would have to take up (names cases; keep it on your machine)"
+    shs.choices["report"].add_argument("--held", help=x_held)
+    x = shs.add_parser("finished", help="your agent's run on this case has ended: catch one that recorded nothing")
+    x.add_argument("dir"); x.add_argument("case", help="your own case or record file")
+    x = shs.add_parser("erase"); x.add_argument("dir"); x.add_argument("--case"); x.add_argument("--subject")
+    x = shs.add_parser("purge"); x.add_argument("dir")
     dm = sub.add_parser("demo", help="verify one case per domain and show the audit trail"); dm.set_defaults(fn=cmd_demo)
     dm.add_argument("--out", default="nyaya-demo")
     ap = sub.add_parser("approver", help="keys and tokens for the local approval option (docs/HUMAN_APPROVAL.md)")

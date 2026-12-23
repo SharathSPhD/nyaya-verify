@@ -3,7 +3,7 @@ from datetime import datetime
 
 import pytest
 
-from nyaya_verify.builtin import builtin_features, builtin_names
+from nyaya_verify.builtin import builtin_features, builtin_names, load_builtin
 from nyaya_verify.core import identity
 from nyaya_verify.core.model import Entity
 
@@ -112,9 +112,9 @@ def test_no_history_and_no_earlier_login_are_not_small_numbers():
     assert got.get("amount_vs_avg_ratio") is None and got.get("geo_velocity_kmh") is None
 
 
+# Every screening pack in this tree: the public export ships fewer of them than the private one.
 @pytest.mark.parametrize("name", [n for n in builtin_names() if n.startswith("screening")])
 def test_every_screening_pack_holds_an_id_mismatch_for_a_person(name):
-    from nyaya_verify.builtin import load_builtin
     pack = load_builtin(name)
     mismatch = {r.id for r in pack.rules if r.id.startswith("SCR-ID-MISMATCH")}
     assert mismatch and mismatch <= set(pack.hold_only)
@@ -147,10 +147,13 @@ def test_a_time_suffix_does_not_make_a_date_partial(value):
     assert identity.dob_exact({"dob": value}, {"dob": "1968-05-17"}, {}, NOW) is True
 
 
-def test_an_unexplained_date_conflict_still_clears():
+def test_an_unexplained_date_conflict_clears_only_when_the_nationality_differs_too():
     from nyaya_verify.synth.gold import build_gold
-    pack, case = _hit({"dob": "1991-07-25"}, {"dob": "1964-03-12", "aliases": []})
-    assert build_gold(case, pack).nigamana.decision == "clear"
+    for nationality, expected in (("FR", "clear"), ("IN", None)):       # the entry's country is what `_hit` lists
+        pack, case = _hit({"dob": "1991-07-25", "nationality": nationality},
+                          {"dob": "1964-03-12", "aliases": [], "nationality": "IN"})
+        g = build_gold(case, pack)
+        assert (g.nigamana.decision if g else None) == expected
 
 
 @pytest.mark.parametrize("name", [n for n in builtin_names() if n.startswith("screening")])

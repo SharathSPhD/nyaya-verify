@@ -54,6 +54,19 @@ def openapi_spec(nyaya) -> dict:
         "/v1/openapi.json": {"get": {"summary": "This document", "security": [],
                                      "responses": ok({"type": "object"})}},
         "/v1/domains": {"get": {"summary": "Registered domains", "responses": ok({"type": "object"})}},
+        "/v1/shadow/observe": {"post": {
+            "summary": "Shadow pilot feed (only with serve --shadow): a case and what was proposed; answers 202, no verdict",
+            "requestBody": {"required": True, "content": {"application/json": {"schema": {
+                "type": "object", "required": ["case"],
+                "properties": {"case": {"type": "object"}, "output": {}, "adapter": {"type": "string"},
+                               "decision": {"type": "string"}, "score": {"type": "number"}}}}}},
+            "responses": {"202": {"description": "Taken"}, "400": _ERR, "401": _ERR, "413": _ERR}}},
+        "/v1/shadow/decided": {"post": {
+            "summary": "Shadow pilot feed: the decision your institution made on a case; answers 202",
+            "requestBody": {"required": True, "content": {"application/json": {"schema": {
+                "type": "object", "required": ["id", "decision"],
+                "properties": {"id": {"type": "string"}, "decision": {"type": "string"}, "domain": {"type": "string"}}}}}},
+            "responses": {"202": {"description": "Taken"}, "400": _ERR, "401": _ERR, "413": _ERR}}},
         "/v1/plugins": {"get": {"summary": "Loaded plugins and plugin API version",
                                 "responses": ok({"type": "object"})}},
         "/v1/schema/{name}": {"get": {"summary": "JSON Schema for case|argument|pack|trace|claims",

@@ -3,6 +3,8 @@ import json
 import os
 import subprocess
 import sys
+from nyaya_verify.mcp_server import McpServer
+from nyaya_verify.sdk import Nyaya
 from pathlib import Path
 
 SRC = Path(__file__).parents[1] / "src"
@@ -58,7 +60,7 @@ def test_verify_decision_accept_and_repair_with_feedback():
         s.call("initialize", {"protocolVersion": "2025-06-18"})
         ok = s.tool("verify_decision", domain="aml", case=read("case.json"),
                     argument=read("argument_good.json"))
-        assert not ok.get("isError") and ok["structuredContent"]["verdict"] == "accept"
+        assert not ok.get("isError") and ok["structuredContent"]["outcome"] == "checked_text_unread"
         bad = s.tool("verify_decision", domain="aml", case=read("case.json"),
                      argument=read("argument_bad.json"))
         sc = bad["structuredContent"]
@@ -101,6 +103,16 @@ def test_audit_tool_when_log_configured(tmp_path):
         s.tool("verify_decision", domain="aml", case=read("case.json"),
                argument=read("argument_good.json"))
         rec = s.tool("audit_record", case_id="aml-h3")["structuredContent"]
-        assert rec["chain_ok"] and rec["records"][0]["verdict"] == "accept"
+        assert rec["chain_ok"] and rec["records"][0]["outcome"] == "checked_text_unread"
     finally:
         s.close()
+
+
+def test_startup_text_names_only_offered_tools():
+    class NoVerify(McpServer):
+        def _offered(self):
+            return [t for t in super()._offered() if t["name"] != "verify_decision"]
+
+    hello = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}
+    assert "verify_decision" in McpServer(Nyaya()).handle(hello)["result"]["instructions"]
+    assert "instructions" not in NoVerify(Nyaya()).handle(hello)["result"]

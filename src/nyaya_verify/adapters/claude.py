@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass, field
@@ -56,11 +57,29 @@ def _key() -> str | None:
 
 
 def extract_json(text: str) -> dict:
-    """First JSON object in the text; tolerates prose or a second object after it."""
+    """First JSON object in the text; tolerates prose or a second object after it. For a submitted argument use
+    `extract_argument`, which keeps that prose."""
     a = text.find("{")
     if a < 0:
         raise ValueError("no JSON object in model output")
-    obj, _ = json.JSONDecoder().raw_decode(text[a:])
+    obj, end = json.JSONDecoder().raw_decode(text[a:])
+    return obj
+
+
+def extract_argument(text: str) -> dict:
+    """The argument a model replied with, together with any words it wrote around the JSON."""
+    obj = extract_json(text)
+    a = text.find("{")
+    _, end = json.JSONDecoder().raw_decode(text[a:])
+    return with_surrounding(obj, text[:a], text[a + end:])
+
+
+def with_surrounding(obj, *around: str):
+    """Words a model wrote beside its JSON go with it, under a key outside the schema, so that they are not dropped
+    unread. Code fences alone are not words."""
+    said = " ".join(t for t in (re.sub(r"```[a-zA-Z]*", " ", part).strip() for part in around) if t)
+    if said and isinstance(obj, dict):
+        return {**obj, "surrounding_text": said}
     return obj
 
 
@@ -154,7 +173,7 @@ class ClaudeCopilot:
         msgs = [{"role": "user", "content": "CASE:\n" + _case_text(case)}]
         text = self.llm.complete(self._system, msgs)
         self._history[case.id] = msgs + [{"role": "assistant", "content": text}]
-        return AgentOutput(kind="contract", payload=extract_json(text), meta={"raw": text})
+        return AgentOutput(kind="contract", payload=extract_argument(text), meta={"raw": text})
 
     def revise(self, case: Case, previous: AgentOutput, findings: list[Finding]) -> AgentOutput:
         fb = "\n".join(f"- [{f.hetvabhasa}/{f.subtype}] {f.message}" for f in findings
@@ -165,7 +184,7 @@ class ClaudeCopilot:
         msgs = self._history.get(case.id, []) + [{"role": "user", "content": body}]
         text = self.llm.complete(self._system, msgs)
         self._history[case.id] = msgs + [{"role": "assistant", "content": text}]
-        return AgentOutput(kind="contract", payload=extract_json(text), meta={"raw": text})
+        return AgentOutput(kind="contract", payload=extract_argument(text), meta={"raw": text})
 
 
 @register_adapter

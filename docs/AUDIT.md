@@ -11,7 +11,12 @@ ids cited; digests of the exact case, argument, pack and verifier config; engine
   detects an edited or reordered record, or one removed from the middle, and reports where. It does **not**
   detect records cut off the end: a shorter chain is still a valid chain. Note the head hash elsewhere and check it with
   `nyaya audit verify audit.jsonl --expect-head <hash>`, or use checkpoints.
-* **Privacy**: by default only digests are stored (TRIZ: separate the proof from the data). Keep
+* **What applied**: `rules_fired` (under the same switch as `inputs`, below) lists every rule in force whose conditions the record meets (whether or not the agent cited it), and
+  `code` carries a digest of the installed engine sources, plus the checked-out git commit where there is one (uncommitted edits show only in the digest). `engine_version` alone does not identify the code.
+* **Fact values**: `inputs` (the values the rules in force read) and `rules_fired` (whose conditions would give those values away) are written
+  only with `Nyaya(record_inputs=True)` or when retention is on, where both are sealed with the other personal fields and erased with them.
+  Without either, neither is written and no digest of them is. Older records have none of these fields.
+* **Privacy**: by default the case and argument are stored as digests, not whole (the record still holds the thesis, findings and ids) (TRIZ: separate the proof from the data). Keep
   payloads in your own store keyed by `case_digest`, or opt in with `store_payload=True`.
 * **Replay**: record + case + argument + pack reproduce the verdict exactly (deterministic verifier);
   pack and config digests prove which policy version judged the case.

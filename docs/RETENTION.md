@@ -45,11 +45,13 @@ rule; no other jurisdiction's periods have been checked, so none are given. An a
 
 ## What this does not cover
 
-- **Records written by 0.6.0 to 0.6.3.** The agent's decision and cited rule ids were written in clear exactly as the
-  agent sent them, analyst notes were not sealed, and a `subject_ref` of 0 was not recorded. Erasing does not remove
-  those words, and upgrading does not rewrite old records: the chain is signed over them. Nothing short of replacing the
-  log removes them. If the law requires it, start a new log and destroy the old one with every copy, which also gives up
-  its history and proof; decide that with your data protection officer.
+- **Records written by 0.6.0 to 0.6.3.** The agent's decision and cited
+  rule ids were written in clear exactly as the agent sent them, analyst notes were not sealed, the case desk's action records also
+  kept the proposed decision as sent, and a `subject_ref` of 0
+  was not recorded. Erasing does not remove those words, and upgrading does not rewrite old records: the chain is
+  signed over them. Nothing short of replacing the log removes them. If the law requires it, start a new log and destroy
+  the old one with every copy, which also gives up its history and proof; decide that with your data protection officer.
+
 - Screening audit records keep the script of the recorded name (`query_script`) and whether it could be compared in
   clear; a script can hint at origin.
 - **`vault.db` is needed to read retained records.** Lose it and they are all unreadable, so back it up as you do the log.

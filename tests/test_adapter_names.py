@@ -91,7 +91,7 @@ def test_platform_server_does_not_import_a_named_module(sentinel):
 
 def test_registered_names_still_work_over_rest(rest):
     code, text = post(rest + "/v1/verify/aml", body("json"))
-    assert code == 200 and json.loads(text)["verdict"] == "accept"
+    assert code == 200 and json.loads(text)["outcome"] == "checked_text_unread"
 
 
 def test_sdk_still_accepts_a_module_path_from_the_operator(sentinel):

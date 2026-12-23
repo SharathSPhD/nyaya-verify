@@ -44,7 +44,7 @@ def test_copilot_runs_through_platform_with_repair(monkeypatch):
         return next(replies)
     monkeypatch.setattr(ClaudeBackend, "complete", fake)
     res = p.run("aml", ClaudeCopilot(p.pack("aml")), case)
-    assert [a.verdict for a in res.attempts] == ["repair", "accept"]
+    assert [a.verdict for a in res.attempts] == ["repair", "escalate"]
     assert "svarupa_asiddha" in seen[1]          # typed feedback reached the copilot
 
 
@@ -55,4 +55,4 @@ def test_extractor_adapter(monkeypatch):
                         lambda self, s, m: json.dumps(gold.model_dump(mode="json")))
     tr = p.verify("fraud", case, AgentOutput(kind="narrative", payload="free text"),
                   adapter="claude-extractor")
-    assert tr.verdict == "accept"
+    assert tr.outcome == "checked_text_unread"

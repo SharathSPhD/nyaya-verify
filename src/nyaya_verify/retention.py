@@ -23,11 +23,12 @@ from pathlib import Path
 
 # caller-supplied identifiers and free text: everything that can name a person
 PERSONAL = ("case_id", "thesis", "findings", "evidence_cited", "payload", "sublations", "mistimed", "contested", "proofs",
-            "reason", "refusal", "note")
+            "reason", "refusal", "note", "rules_fired", "inputs")
 TRIGGERS = ("relationship_end", "occasional_transaction", "refusal")
 ERASED = "[erased]"
 _PLACEHOLDER = {"thesis": {"subject": ERASED, "predicate": ERASED, "value": ERASED}, "findings": [], "evidence_cited": [],
-                "sublations": [], "mistimed": [], "contested": [], "proofs": [], "payload": None, "reason": ERASED,
+                "sublations": [], "mistimed": [], "contested": [], "proofs": [], "payload": None, "rules_fired": [],
+                "inputs": {}, "reason": ERASED,
                 "refusal": ERASED, "note": ERASED}
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v BLOB);

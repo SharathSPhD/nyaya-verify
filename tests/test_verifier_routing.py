@@ -18,7 +18,7 @@ def test_routing_is_config(pack, case, gold):
 
 def test_detectors_selectable(pack, case, gold):
     gold.udaharana = [RuleRef(rule_id="MADE-UP", version=1)]
-    cfg = VerifierConfig(tier1=["ashraya_asiddha"], tier2=[])
+    cfg = VerifierConfig(tier1=["ashraya_asiddha"], tier2=[], unread_text="pass")   # else the made-up id is held
     assert Verifier(pack, cfg).verify(case, gold).verdict == "accept"
 
 

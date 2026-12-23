@@ -6,6 +6,24 @@ from ..core.model import AbsenceClaim, Argument, Case, Hetu, Nigamana, Pratijna,
 from ..core.pack import DomainPack
 
 
+MAX_UNDECIDED = 10_000       # worlds in a row without a gold argument before a generator gives up
+
+
+def require_decider(pack: DomainPack) -> None:
+    """A generator that draws worlds until one has a gold argument never stops on a pack whose rules cannot decide alone."""
+    if not any(r.kind == "vyapti" and r.id not in pack.hold_only for r in pack.rules):
+        raise ValueError(f"pack {pack.name!r} has no rule that can decide a case (every rule is in hold_only), "
+                         "so no gold argument can be built from it; use a pack with a deciding rule")
+
+
+def undecided(pack: DomainPack, in_a_row: int) -> int:
+    """Count one more world without a gold argument, and stop after MAX_UNDECIDED in a row."""
+    if in_a_row + 1 >= MAX_UNDECIDED:
+        raise ValueError(f"pack {pack.name!r}: {MAX_UNDECIDED} generated worlds in a row had no gold argument; "
+                         "its rules do not fit the facts this world produces")
+    return in_a_row + 1
+
+
 def satisfied_vyaptis(case: Case, pack: DomainPack, subject: str, predicate: str):
     rec = resolve_record(case, pack)
     facts = rec.values_for(subject)

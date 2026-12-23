@@ -21,12 +21,16 @@ def builtin_names() -> list[str]:
     return []
 
 
-def load_builtin(name: str) -> DomainPack:
+def pack_path(name: str) -> Path:
     for d in _CANDIDATES:
         p = d / f"{name}.yaml"
         if p.exists():
-            return DomainPack.from_yaml(p)
+            return p
     raise KeyError(f"no built-in pack {name!r}; available: {builtin_names()}")
+
+
+def load_builtin(name: str) -> DomainPack:
+    return DomainPack.from_yaml(pack_path(name))
 
 
 _FEATURE_CANDIDATES = [Path(__file__).parent / "domains" / "features.yaml",

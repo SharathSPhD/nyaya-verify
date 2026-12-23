@@ -45,9 +45,9 @@ def test_verify_batch_audit_metrics_schema(srv):
     body = {"case": case.model_dump(mode="json"), "output": gold.model_dump(mode="json"),
             "adapter": "json"}
     code, d = call(u + "/v1/verify/aml", body)
-    assert code == 200 and d["verdict"] == "accept" and d["audit"]["hash"] and d["request_id"]
+    assert code == 200 and d["outcome"] == "checked_text_unread" and d["audit"]["hash"] and d["request_id"]
     code, d = call(u + "/v1/verify/aml/batch", {"items": [body, {"case": {}, "output": {}}]})
-    assert d["results"][0]["verdict"] == "accept" and "error" in d["results"][1]
+    assert d["results"][0]["outcome"] == "checked_text_unread" and "error" in d["results"][1]
     assert call(u + "/v1/audit/verify")[1]["ok"] is True
     code, md = call(u + f"/v1/audit/{case.id}?format=md", raw=True)
     assert code == 200 and "Verification record" in md

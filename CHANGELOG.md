@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.7.0
+
+What the library claims: a model or a person judges the decision; the verifier checks and records the agent's reasons.
+It is not claimed to make decisions more accurate than a strong model judge would.
+### Changed: breaking
+- **`accept` is stricter.** A decision with written reasons (`narrative`, rebuttal reasons) is no longer accepted until
+  someone has read them. Nothing in the verifier reads free text, so faults written only there were being accepted. Such a
+  decision is now `escalate` with `outcome: "checked_text_unread"`: nothing was found wrong, and it is not a rejection.
+  To complete it, have a model judge or a person read the text and pass
+  `reading=TextReading(kind, reader, judged_sha256=reading_digest(case, argument), sound)`; the audit record stores who read it.
+  If you act on `accept`, expect fewer of them.
+- The same applies to a sentence typed into an id or name field, however its words are joined: any such string that the
+  case, the rule pack and the schema do not already have counts as unread text. Your own step ids should be `h1`, `h2`,
+  a rule id, or `h-<fact name>`.
+- **What still passes:** text copied word for word from the case record or the rules is accepted as it is.
+- **`ActionGate.authorize` needs the case as it stands now.** Pass `case=` to `authorize` or the guarded call, or
+  configure `ActionGate(current_case=...)`. A ticket is refused (`CaseChanged`) if the case differs from the one the
+  verdict judged, and refused if there is nothing to compare with.
+
+### Fixed (records): the text "false" was read as true
+- A yes/no field in a record that was sent as text was read as true whatever it said: `"false"` and `"0"` counted as yes.
+  For example `customer_confirmed: "false"` was read as the customer having confirmed a payment, and
+  `sof_documented: "false"` as documented source of funds. 0.6.x releases have this fault. Now only true, false, 1 or 0
+  are read; anything else is listed as not read. A field that must be a list is read only if it is one. If you send
+  yes/no fields as text, send booleans and check past results.
+### Changed: decisions of the bundled packs
+- **screening:** a differing date of birth alone now clears a hit only if the dates differ in day, month and year by 20
+  years or more, the nationalities differ and there is no alias evidence (`SCR-DOB-NONMATCH` version 5). A new rule
+  clears on conflicting dates of birth together with a different national ID number and the same nationality, with no
+  alias evidence (`SCR-DOB-ID-NONMATCH`). Two new rules hold a confirmation back for a person and never clear: two
+  different numbers on the same kind of identity document (`SCR-ID-CONFLICT`), and an equal ID number over
+  irreconcilable dates of birth (`SCR-ID-DOB-CONFLICT`).
+- **fraud:** new rules on a card model's score (`FRD-MODEL-HIGH`, `FRD-MODEL-LOW`; only an approved model version counts,
+  and none is shipped) and on a burst of declines (`FRD-DECLINES`). `FRD-MODEL-LOW` does not release high spending from a
+  device the card never enrolled. `FRD-PRESENCE` and `FRD-DURABLE` no longer allow a
+  payment on their own.
+- **aml:** closing an alert now expects `adverse_media` and `prior_sar` on record; a missing one is a warning
+  (`required_checks_severity: fault` holds the case).
+- **Callers that send their own facts, and packs of your own:** the screening rules read new features (`dob_far_apart`,
+  `id_number_other`, `id_number_conflict`); the fraud rules read `declined_burst`, `takeover_sign`,
+  `impossible_travel_sign`, `unenrolled_device_spend` and the two card score flags. A pack of your own keeps its own rules until you change them.
+
+### Added
+- `nyaya shadow`: run the verifier beside a live feed, block nothing, report once.
+- `nyaya rule-audit`: how each rule did on your past decided cases, run locally.
+- Checks on model scores a decision rests on (`docs/SCORE_INPUT_SPEC.md`), and on what an argument claims to rely on.
+- The audit record names the code that judged; fired rules and fact values are recorded on request, sealed and erasable.
+
 ## 0.6.5 (2026-12-22)
 
 **Install from this repository. The package is not published on PyPI.**
