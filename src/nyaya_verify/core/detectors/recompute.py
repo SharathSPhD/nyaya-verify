@@ -99,3 +99,34 @@ def recompute_to_clear(ctx: VerificationContext):
                               or identity.attr_equal(own, x, PARAMS["id_number_match"], at) is True for x in listed):
         yield refuse("confirmation_not_in_records",
                      "cannot confirm: the records show neither an equal full date of birth nor the same ID number", "dob")
+
+
+def uncompared(case, subject: str | None = None, screening: bool = False) -> tuple[str, ...]:
+    """Facts a screening list entry gives that the customer record cannot be compared with. A clearance on other facts
+    would stand beside an identity check that was never made, whoever built the case. Every list entry counts, and the
+    record is the one the decision is about (every customer record when no subject is named), so an added entity cannot
+    hide the gap. "Comparable" is what ``identity.attr_equal`` says: a placeholder such as "N/A" is no number."""
+    if case.domain != "screening" and not screening:
+        return ()
+    if subject is None:
+        own = [e.attributes for e in case.entities if e.kind == "customer"] or [{}]
+    else:
+        own = [next((e.attributes for e in case.entities if e.id == subject), {})]
+    listed = [e.attributes for e in case.entities if e.kind == "list_entry" and e.attributes.get("id_number")]
+    how = PARAMS["id_number_match"]
+    if any(identity._number(x["id_number"]) and identity.attr_equal(o, x, how, case.decision_time) is None
+           for o in own for x in listed):
+        return ("id_number",)
+    return ()
+
+
+def id_not_compared(ctx: VerificationContext) -> list[Finding]:
+    """A screening clearance is held where the list entry gives an identity number that the customer record cannot be
+    compared with: the gap is named, never read as a difference."""
+    cleared = ctx.pack.decision_for("identity", "non_match")
+    clears = ctx.thesis_value == "non_match" or cleared is not None and ctx.argument.nigamana.decision == cleared
+    if ctx.escalates or not clears or not uncompared(ctx.case, ctx.argument.pratijna.subject,
+                                                     ctx.pack.name.startswith("screening")):
+        return []
+    return [Finding("unproven", "required_fact_missing", "nigamana",
+                    "cannot verify: the record has no id_number to compare", ("id_number",), severity="uncheckable")]

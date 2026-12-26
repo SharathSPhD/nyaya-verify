@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .context import VerificationContext
 from .detectors import get_detector
-from .detectors.recompute import recompute_context_facts, recompute_to_clear
+from .detectors.recompute import id_not_compared, recompute_context_facts, recompute_to_clear
 from .detectors.required_checks import required_checks
 from .findings import HETVABHASA, Finding
 from .model import WINDOW, Argument, Case, HistoryCase
@@ -225,6 +225,7 @@ class Verifier:
         findings.extend(recompute_context_facts(ctx))
         ran.append("recompute_to_clear")
         findings.extend(required_checks(ctx))
+        findings.extend(id_not_compared(ctx))
         tier1_clean = not any(f.severity == "fault" for f in findings)
         unknown_tier = case.risk_tier not in self.pack.risk_tiers
         if unknown_tier:                  # fail closed: a typo must not weaken checking

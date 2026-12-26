@@ -209,7 +209,7 @@ def id_number_other(s, c, p, t):
     for any other kind of document or a missing number."""
     c = c or {}
     kind = str(s.get("id_type") or "").strip().lower()
-    a, b = (re.sub(r"[^0-9A-Za-z]", "", str(x.get("id_number") or "")).upper() for x in (s, c))
+    a, b = (_number(x.get("id_number")) for x in (s, c))     # "N/A" or 000000 is no number, never a different one
     if kind not in LIFELONG_ID or str(c.get("id_type") or "").strip().lower() != kind or not a or not b:
         return None
     if len(a) != len(b):
@@ -223,8 +223,8 @@ def id_number_conflict(s, c, p, t):
     never clear one. None for other or differing kinds of document, or a missing number."""
     c = c or {}
     kind = str(s.get("id_type") or "").strip().lower()
-    a, b = (re.sub(r"[^0-9A-Za-z]", "", str(x.get("id_number") or "")).upper() for x in (s, c))
-    if kind not in IDENTITY_DOCUMENTS or str(c.get("id_type") or "").strip().lower() != kind or not a or len(a) != len(b):
+    a, b = (_number(x.get("id_number")) for x in (s, c))     # "N/A" or 000000 is no number, never a different one
+    if kind not in IDENTITY_DOCUMENTS or str(c.get("id_type") or "").strip().lower() != kind or not a or not b or len(a) != len(b):
         return None
     return not _slip_apart(a, b)
 
@@ -313,7 +313,7 @@ def arabic_name_parts(name: str) -> list[str]:
 
 
 _NO_NUMBER = {"", "NA", "NONE", "NULL", "UNKNOWN", "NOTAVAILABLE", "NOTKNOWN", "NOTPROVIDED", "NOTSTATED",
-              "NOTAPPLICABLE", "TBC"}
+              "NOTAPPLICABLE", "TBC", "TBA", "NIL", "NAN", "MISSING"}
 
 
 def _document_type(v) -> str:
@@ -327,7 +327,8 @@ def _document_type(v) -> str:
 
 
 def _number(v) -> str | None:
-    n = "".join(ch for ch in str(v if v is not None else "").upper() if ch.isalnum())
+    n = "".join(str(unicodedata.digit(ch)) if ch.isdigit() else ch        # ١٢٣ and 123 are one number
+                for ch in str(v if v is not None else "").upper() if ch.isalnum())
     return None if n in _NO_NUMBER or set(n) <= {"0"} or set(n) <= {"X"} else n     # 000000 and XXXX fill a field, no more
 
 

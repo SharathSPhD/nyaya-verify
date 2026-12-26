@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.1
+
+**Safety fix. 0.7.0 is affected, and so is 0.6.5 (both checked); older releases are likely affected too. Please upgrade,
+and check clearances already taken with the screening packs.**
+
+- **What was wrong.** When a list entry gave an identity number and the customer record had none (or one from another
+  type of document), the two numbers were never compared, and nothing said so. A decision that cleared the hit on other
+  grounds, such as a different date of birth and nationality, could be accepted even though the customer was the listed
+  person. Separately, a filler such as "000000" or "UNKNOWN" could be read as a number that differed from the list's.
+- **What happens now.** Such a clearance is not accepted: the result says the record has no number to compare, and a
+  person decides. "N/A", "-", "unknown" and similar text count as no number, on both records, and adding further records
+  to a case does not remove the check. Decisions to report a match or to escalate are unchanged, and so is a case whose
+  list entry gives no number.
+
 ## 0.7.0
 
 What the library claims: a model or a person judges the decision; the verifier checks and records the agent's reasons.
