@@ -124,6 +124,21 @@ nyaya check --domain aml --case case.json --output agent_output.json --adapter o
 
 or the SDK, REST or MCP routes in [QUICKSTART.md](QUICKSTART.md).
 
+### When a record lacks a fact
+
+A fact that is not on the record is never taken to be "no". If a rule is half met and the missing part matters (the rule
+reads a model score, or stands against a release, allow, clear or close), the case is not accepted: the finding
+`required_fact_missing` names what to add.
+
+The result also lists `not_checked`: every rule that lacked a fact, with the facts not supplied. This does not change the
+verdict. An `accept` with entries here was not a full check.
+
+**Running without an ML model.** Say so in the setup (`VerifierConfig(ml_model_installed=False)`, or
+`ml_model_installed: false` under `verifier` in the platform configuration). Score rules are then listed as not checked
+with `why: "no model installed"`, and the verdict rests on the other rules. If a model is installed and a score is
+missing, the case is "cannot verify". Nothing in a case record or an agent's answer can change this setting.
+
+
 ### Rules for your agent loop
 
 A model told it is wrong will often give up an answer that was right. So:

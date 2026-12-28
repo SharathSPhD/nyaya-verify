@@ -26,6 +26,8 @@ TRACE_SCHEMA = {
         "detectors_run": {"type": "array", "items": {"type": "string"}},
         "timings_ms": {"type": "object"}, "config_hash": {"type": "string"},
         "sublations": {"type": "array"}, "mistimed": {"type": "array"}, "contested": {"type": "array"},
+        "not_checked": {"type": "array", "description": "rules that lacked a fact, with the facts not supplied; "
+                        "changes no verdict. An accept with entries here was not a full check"},
     },
 }
 

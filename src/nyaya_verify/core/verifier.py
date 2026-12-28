@@ -12,8 +12,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .context import VerificationContext
 from .detectors import get_detector
-from .detectors.recompute import id_not_compared, recompute_context_facts, recompute_to_clear
+from .detectors.recompute import recompute_context_facts, recompute_to_clear
 from .detectors.required_checks import required_checks
+from .detectors.required_facts import NO_MODEL, needs_a_model, not_checked, required_facts
 from .findings import HETVABHASA, Finding
 from .model import WINDOW, Argument, Case, HistoryCase
 from .pack import DomainPack
@@ -138,6 +139,9 @@ class VerifierConfig(BaseModel):
     # Nothing here reads free text (narrative, rebuttal reasons). "refer": a decision that carries any is not accepted
     # until a TextReading of that text is supplied. "pass": only for a caller that does not act on the text at all.
     unread_text: Literal["refer", "pass"] = "refer"
+    # Declared by the setup, never by an agent or a case record. False: score rules are listed as not checked and the
+    # verdict rests on the other rules. True (default): a missing score is "cannot verify".
+    ml_model_installed: bool = True
     rel_tol: float = 1e-9      # numeric agreement between a stated reason and the evidence
     abs_tol: float = 1e-9
 
@@ -162,6 +166,7 @@ class Trace:
     contested: list[dict] = field(default_factory=list)
     proofs: list[dict] = field(default_factory=list)
     reading: dict | None = None       # who read the free text, when a reading was counted
+    not_checked: list[dict] = field(default_factory=list)    # rules that lacked a fact; does not change the verdict
 
     @property
     def outcome(self) -> str:
@@ -188,7 +193,8 @@ class Trace:
                 "detectors_run": self.detectors_run, "timings_ms": self.timings_ms,
                 "config_hash": self.config_hash, "sublations": self.sublations,
                 "mistimed": self.mistimed, "contested": self.contested,
-                "proofs": self.proofs, "outcome": self.outcome, "reading": self.reading}
+                "proofs": self.proofs, "outcome": self.outcome, "reading": self.reading,
+                "not_checked": self.not_checked}
 
     def to_json(self) -> str:
         return json.dumps(self.to_dict(), default=str, indent=2)
@@ -225,7 +231,6 @@ class Verifier:
         findings.extend(recompute_context_facts(ctx))
         ran.append("recompute_to_clear")
         findings.extend(required_checks(ctx))
-        findings.extend(id_not_compared(ctx))
         tier1_clean = not any(f.severity == "fault" for f in findings)
         unknown_tier = case.risk_tier not in self.pack.risk_tiers
         if unknown_tier:                  # fail closed: a typo must not weaken checking
@@ -238,6 +243,7 @@ class Verifier:
             self._run(self.config.tier2, ctx, findings, ran, timings)
         if history:
             self._run(self.config.tier3, ctx, findings, ran, timings)
+        findings = required_facts(ctx, findings)
         proofs: list[dict] = []
         for arm in self.proof_arms():
             res = arm.check(case, argument, self.pack)
@@ -279,5 +285,11 @@ class Verifier:
         mist = [{"evidence": m.evidence_id, "reason": m.reason} for m in ctx.record.mistimed]
         cont = [{"subject": k[0], "attr": k[1], "evidence": [e.evidence_id for e in v],
                  "values": [e.value for e in v]} for k, v in ctx.record.contested.items()]
+        subject = argument.pratijna.subject
+        skipped = [{"rule": r.id, "conclusion": r.conclusion.value, "facts": lacks,
+                    **({} if self.config.ml_model_installed or not needs_a_model(lacks) else {"why": NO_MODEL})}
+                   for r, lacks in not_checked(
+            self.pack, ctx.t, argument.pratijna.predicate, ctx.subject_record,
+            lambda a: ctx.record.is_contested(subject, a))]
         return Trace(case.id, case.domain, verdict, findings, ran, timings, self._hash, subl, mist,
-                     cont, proofs, counted)
+                     cont, proofs, counted, skipped)

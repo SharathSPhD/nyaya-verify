@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from .adapters.base import caller_adapter_name
-from .gate import ApprovalPolicy
+from .gate import ApprovalPolicy, written_text_needs_person
 from . import __version__
 from .schema import schemas
 from .core.model import Argument
@@ -200,7 +200,8 @@ class McpServer:
             elif v.accepted:
                 policy = self.gate.policy if self.gate is not None else ApprovalPolicy.load()
                 region = self.gate.region if self.gate is not None else os.environ.get("NYAYA_REGION")
-                d["human_approval_required"] = policy.requires(a["domain"], v.argument.nigamana.decision, region)
+                d["human_approval_required"] = (policy.requires(a["domain"], v.argument.nigamana.decision, region)
+                                                or written_text_needs_person(a["domain"], v.argument.nigamana.decision, case))
                 if d["human_approval_required"]:
                     d["next_step"] = "verified and ready for human approval: hand it to a reviewer, do not act yourself"
             return d

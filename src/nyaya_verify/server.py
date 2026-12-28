@@ -35,7 +35,7 @@ from .adapters.base import caller_adapter_name
 from .api_auth import ApiAuthenticator, Caller
 from .approvers import AuthenticationFailed
 from .audit import AuditCorrupt, render_markdown
-from .gate import ApprovalPolicy
+from .gate import ApprovalPolicy, written_text_needs_person
 from .schema import schemas
 from .sdk import Nyaya
 
@@ -497,7 +497,8 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
             if v.written_unread:
                 d["human_approval_required"] = True
             elif v.accepted:      # "accept" is the verifier's verdict, not permission: some decisions still need a person
-                d["human_approval_required"] = approvals.requires(dom, v.argument.nigamana.decision, region)
+                d["human_approval_required"] = (approvals.requires(dom, v.argument.nigamana.decision, region)
+                                                or written_text_needs_person(dom, v.argument.nigamana.decision, body["case"]))
             return 200, d
 
         def _batch(self, dom, body):
@@ -515,7 +516,9 @@ def make_app(nyaya: Nyaya, host: str = "127.0.0.1", port: int = 8787, api_key: s
                     if v.written_unread:
                         d["human_approval_required"] = True
                     elif v.accepted:
-                        d["human_approval_required"] = approvals.requires(dom, v.argument.nigamana.decision, region)
+                        d["human_approval_required"] = (
+                            approvals.requires(dom, v.argument.nigamana.decision, region)
+                            or written_text_needs_person(dom, v.argument.nigamana.decision, it["case"]))
                     res.append(d)
                 except (AuditCorrupt, OSError):
                     raise

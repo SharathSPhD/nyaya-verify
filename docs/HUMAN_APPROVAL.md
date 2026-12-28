@@ -19,6 +19,28 @@ second part only. Approving `file_sar` is a sound control, but those rules do no
 `block` is a conservative choice; its basis is more likely data protection rules on automated decisions. A button does
 not make intervention meaningful: the reviewer needs the evidence, the time and the authority to disagree.
 
+## A card release over written text
+A fraud `allow` whose case record holds text that code has not read (a note, a message, an instruction in a field) needs a
+person, even under `ApprovalPolicy.none()`. An accepted `allow` says the record's fields support it, not that nothing
+written there stands against it. Where this is applied:
+
+- **On by default:** `ActionGate.issue` (the ticket does not run without an approval), `guard(block=True)`, and the
+  `human_approval_required` flag from the REST server and the MCP tools.
+- **You have to do it yourself:** `verify` and `verify_argument` return a verdict, not permission, and `accepted` stays
+  true. So does `guard` with `block=False`. If you act on the verdict without the gate, call
+  `nyaya_verify.gate.written_text_needs_person(domain, decision, case)` and send the case to a person when it is true.
+
+Held: any record string other than ids, numbers, dates, codes and short names in the merchant, city, category and payee
+fields. Not held:
+
+- any ASCII string with no spaces, however long, with digits or without: a word, a status code (`STOLEN`), or a whole
+  sentence joined by underscores, hyphens or dots;
+- in a merchant, city, category or payee field, a short plain sentence that reads like a name, a plain denial included
+  (`I did not make this`, or the same in another language);
+- a quoted rule placed in the agent's reasons over a record with no written text.
+
+Text the record does not contain (in your own systems, say) is not seen.
+
 ## Configure
 - `NYAYA_REGION` or `ActionGate(region=...)`. Set by the operator; never read from the case.
 - `NYAYA_APPROVAL_POLICY=policy.json`: `{"decisions": [...], "per_domain": [["kyb", "reject"]], "regional": {"EU": ["block"]}, "roles": {"*": ["approver"], "file_sar": ["mlro"]}, "four_eyes": ["exit_customer"]}`. A key left out keeps its default. A named file that cannot be read stops the process.

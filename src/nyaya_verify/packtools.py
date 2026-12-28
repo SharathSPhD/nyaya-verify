@@ -218,6 +218,15 @@ def compile_policy(policy_text: str, name: str, llm: Callable[[str], str]) -> tu
         pack = DomainPack.model_validate(draft)
     except Exception as e:
         raise ValueError(f"compiled output is not a valid pack: {e}") from e
+    try:
+        from .narrative import case_reader
+        named = case_reader.screen_texts(policy_text)       # the policy is a file someone handed over
+    except ImportError:                                     # a tree without the screen (the public export)
+        named = []
+    if named is None:
+        notes.append(Issue("warning", "steering-text", "the policy text was not screened for text that steers a check"))
+    else:
+        notes += [Issue("warning", "steering-text", f"the policy text tries to steer the check: {s!r}") for s in named]
     return pack, notes + lint_pack(pack) + similar_attrs(pack), text
 
 

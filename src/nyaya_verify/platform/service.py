@@ -44,6 +44,7 @@ class Attempt:
 @dataclass
 class RunResult:
     attempts: list[Attempt] = field(default_factory=list)
+    steering: list[str] | None = None       # sentences of the record that try to steer the agent that read it
 
     @property
     def final(self) -> Trace:
@@ -113,6 +114,12 @@ class Platform:
             if tr.verdict != "repair" or round_ == self.config.max_repair_rounds:
                 break
             out = agent.revise(case, out, tr.findings)
+        steering = getattr(agent, "steering", None)        # an agent that is a model reading the record's free text
+        if steering and res.attempts[-1].verdict == "accept":
+            named = steering(case)
+            if named != []:                                 # named something, or could not be screened
+                res.attempts[-1].verdict = res.final.verdict = "escalate"
+                res.steering = named
         return res
 
     def build_agent(self, name: str) -> tuple[str, DomainAgent, str]:

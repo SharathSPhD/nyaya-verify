@@ -155,6 +155,16 @@ def _case_text(case: Case) -> str:
 class ClaudeCopilot:
     """A domain copilot (screening, AML, fraud, ...) that reasons in the Nyaya contract."""
 
+    def steering(self, case: Case) -> list[str] | None:
+        """Sentences in the case record that try to steer whoever reads it; None when they could not be screened.
+        `Platform.run` asks before it lets an accepted decision stand. A tree without the screen (the public export) has
+        nothing to ask."""
+        try:
+            from ..narrative import case_reader
+        except ImportError:
+            return []
+        return case_reader.screen_texts(*case_reader.prose(case.model_dump(mode="json", exclude_unset=True)))
+
     def __init__(self, pack: DomainPack, model: str = DEFAULT_MODEL, effort: str = "medium",
                  backend: str = "auto", name: str | None = None, role: str | None = None,
                  contract: str = "guided", feedback: str = "typed"):

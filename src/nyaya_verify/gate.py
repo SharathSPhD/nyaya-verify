@@ -44,6 +44,7 @@ import secrets
 import sqlite3
 import threading
 import time
+import unicodedata
 import warnings
 from dataclasses import dataclass
 
@@ -51,6 +52,7 @@ from .core.verifier import reading_digest
 from .approvers import Approver, ApproverAuthenticator, AuthenticationFailed
 from .audit import _utcnow, digest, subject_reference
 from .core.model import Case
+from .core.written import unread_text
 
 
 class ActionRefused(PermissionError):
@@ -207,6 +209,11 @@ class SqliteUsedStore:
             return c.execute("SELECT COUNT(*) FROM used").fetchone()[0]
 
 
+def _person(name: str) -> str:
+    """A typed name as compared: letters and digits only, any case."""
+    return "".join(c for c in unicodedata.normalize("NFKC", str(name)).casefold() if c.isalnum())
+
+
 def _claude_check(text: str) -> dict:
     # by name: a tree without the module (the public export) gets "not_checked" from `_checked`, not an import error
     return importlib.import_module(".narrative.tipping_judge", __package__).check_message(text)
@@ -222,6 +229,15 @@ def _checked(check, text: str) -> dict:
         return {"status": "not_checked", "reason": reason, "model": model}
     except Exception:
         return {"status": "not_checked", "reason": "no tipping-off check ran", "model": ""}
+
+
+def written_text_needs_person(domain: str, decision: str, case) -> bool:
+    """A card `allow` whose record holds text that code has not read needs a person, whatever the approval policy says: an
+    accepted `allow` says the record's fields support it, not that nothing written on the record stands against it. Not
+    counted: a single unbroken word or status code."""
+    if domain != "fraud" or decision != "allow":
+        return False
+    return unread_text(case if isinstance(case, Case) else Case.model_validate(case))
 
 
 class ActionGate:
@@ -283,7 +299,8 @@ class ActionGate:
             payload["judged_sha256"] = reading_digest(case if isinstance(case, Case) else Case.model_validate(case), a)
         if params is not None:
             payload["params_digest"] = digest(params)
-        if unread or self.policy.requires(payload["domain"], payload["decision"], self.region):
+        if (unread or self.policy.requires(payload["domain"], payload["decision"], self.region)
+                or written_text_needs_person(payload["domain"], payload["decision"], case)):
             payload["approval"] = True
             payload["exp"] = self._clock() + max(self.ttl_s, self.approval_ttl_s)    # a person has to get to it
         if requested_by:
@@ -445,12 +462,13 @@ class ActionGate:
         the agent."""
         p, who, authenticated = self._review(ticket, approver, token, reason, "human_approval")
         held = self._approval(ticket, previous)["approvers"] if previous else []
-        requester = str(p.get("requested_by") or "").strip().casefold()
-        # "agent:r.haddad" or "user: r.haddad" still names r.haddad
-        requesters = {requester, *(part.strip() for part in requester.split(":"))} - {""}
-        if requesters & (who.aliases | {who.subject.strip().casefold(), who.name.strip().casefold()}):
+        requester = str(p.get("requested_by") or "")
+        # "agent:r.haddad" or "user: r.haddad" still names r.haddad; a dot or a space added to a name is the same name
+        requesters = {_person(part) for part in (requester, *requester.split(":"))} - {""}
+        if requesters & {_person(n) for n in (*who.aliases, who.subject, who.name)}:
             self._refuse(p, reason, who, authenticated, "self-approval: the requester cannot approve their own action")
-        if any((h["issuer"], h["subject"]) == who.key for h in held):
+        if any((h["issuer"], h["subject"]) == who.key or not authenticated and _person(h["subject"]) == _person(who.subject)
+               for h in held):
             self._refuse(p, reason, who, authenticated, "four eyes: this person has already approved")
         if any(h["issuer"] != who.issuer for h in held):
             self._refuse(p, reason, who, authenticated,

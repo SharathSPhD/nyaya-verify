@@ -75,6 +75,9 @@ def openapi_spec(nyaya) -> dict:
                                       "responses": ok({"type": "object"})}},
         "/v1/verify/{domain}": {"post": {
             "summary": "Verify one agent decision", "parameters": [dom],
+            "description": "Changed for existing callers: a case that lacks a fact a rule needs (a condition of a model "
+                           "release rule, or of a rule that stands against a release, allow, clear or close) is not "
+                           "accepted. The verdict is escalate and the finding required_fact_missing names the facts.",
             "requestBody": {"required": True, "content": {"application/json": {
                 "schema": _ref("VerifyRequest")}}},
             "responses": {**ok(_ref("VerifyResponse")), "400": _ERR, "401": _ERR, "413": _ERR}}},

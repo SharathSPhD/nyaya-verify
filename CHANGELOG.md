@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.8.0
+
+**Safety fix. 0.7.1 is affected (checked), and earlier releases with the action gate are likely affected too. Please
+upgrade, and check card payments already released on an accepted verdict.**
+
+- **What was wrong.** A card `allow` could be accepted, and its action-gate ticket needed no person, although the case
+  record held written text that nothing had read, such as a note that the phone was stolen. An accepted `allow` says the
+  record's fields support it, not that nothing written there stands against it.
+- **What happens now, by default.** `ActionGate.issue`, `guard(block=True)` and the `human_approval_required` flag of the
+  REST server and the MCP tool require a person for such a release, even under `ApprovalPolicy.none()`. Releases of this
+  kind that ran on their own before now wait for an approval, so configure the gate with an audit log and approvers.
+- **What you must opt in to.** `verify` and `verify_argument` still return `accepted`, and so does `guard` with
+  `block=False`. If you act on the verdict without the gate, call
+  `nyaya_verify.gate.written_text_needs_person(domain, decision, case)` and send the case to a person when it is true.
+- **What is still not held:** any ASCII string with no spaces, however long (a code, or a sentence joined by underscores,
+  hyphens or dots); a short plain sentence that reads like a name in a merchant, city, category or payee field, a plain
+  denial included; a quoted rule in the agent's reasons over a record with no written text. See docs/HUMAN_APPROVAL.md.
+
+### Changed: breaking
+- **A case that lacks a fact a rule needs is not accepted.** If some conditions of a rule hold and the others are not on
+  the record, and the rule reads a model score or stands against a release, allow, clear or close, the verdict is
+  `escalate` with a `required_fact_missing` finding that names the facts. A reading of the free text does not change that.
+  Card callers: send every software sign the release rule reads, including `unenrolled_device_spend` (added in 0.7.0).
+  In 0.7.0 a card case without it could be faulted with no reason naming the gap, and a correct hold could be sent back
+  as needless.
+  Without an ML model: declare it in the setup, `VerifierConfig(ml_model_installed=False)`. Score rules are then listed
+  as not checked ("no model installed") and the verdict rests on the other rules. Left at the default, a missing score
+  is "cannot verify". An agent or a case record cannot set this.
+
+### Added
+- The result lists `not_checked`: each rule that lacked a fact, with the facts not supplied. It does not change the
+  verdict. A clean result with entries here is not a full check.
+
+### Also changed
+- **Approvals:** the self-approval check now compares names by their letters and digits only, in any case, so a dot or a
+  space added to the requester's name no longer passes. Without authenticated approvers, the same typed name cannot
+  approve twice.
+- **AML, custom packs only:** a paper a person has checked, recorded as `meta.person_checked` on the case, can remove a
+  behaviour-change or profile-mismatch conflict in a pack with `regtech_evidence` conflicts. No shipped pack has one. The
+  library does not check who set this field: whoever supplies the case, an agent over MCP or REST included, can set it.
+  Strip it, or set it yourself, at your boundary.
+- A rule pack that extends another can add rules with `add_rules`.
+
 ## 0.7.1
 
 **Safety fix. 0.7.0 is affected, and so is 0.6.5 (both checked); older releases are likely affected too. Please upgrade,
@@ -18,6 +61,11 @@ and check clearances already taken with the screening packs.**
 
 What the library claims: a model or a person judges the decision; the verifier checks and records the agent's reasons.
 It is not claimed to make decisions more accurate than a strong model judge would.
+
+### Known limit
+- A record that lacks a fact a rule needs is not reported as such: the rule is skipped without saying so. For card fraud,
+  leaving out `unenrolled_device_spend` can fault a case with no reason naming the gap, or send back a correct hold.
+  Send every software sign the release rule reads.
 ### Changed: breaking
 - **`accept` is stricter.** A decision with written reasons (`narrative`, rebuttal reasons) is no longer accepted until
   someone has read them. Nothing in the verifier reads free text, so faults written only there were being accepted. Such a

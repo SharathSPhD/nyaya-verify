@@ -153,7 +153,7 @@ class Nyaya:
 
     @staticmethod
     def _block_unless_clear(domain, case, output, final, policy, region):
-        from .gate import ActionRefused, ApprovalPolicy, ApprovalRequired
+        from .gate import ActionRefused, ApprovalPolicy, ApprovalRequired, written_text_needs_person
         if final.written_unread:
             err = ApprovalRequired(f"case {case.id}: the facts passed but the written reasons were not checked; "
                                    "a person has to approve")
@@ -162,7 +162,8 @@ class Nyaya:
         else:
             decision = final.argument.nigamana.decision
             policy = policy if policy is not None else ApprovalPolicy.load()
-            if not policy.requires(domain, decision, region or os.environ.get("NYAYA_REGION")):
+            if not (policy.requires(domain, decision, region or os.environ.get("NYAYA_REGION"))
+                    or written_text_needs_person(domain, decision, case)):
                 return
             err = ApprovalRequired(f"case {case.id}: {decision} is verified and ready for human approval")
         err.verification, err.output = final, output

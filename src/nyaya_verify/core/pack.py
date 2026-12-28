@@ -143,4 +143,6 @@ class DomainPack(BaseModel):
                 raise ValueError(f"pack {path.stem}: extends goes round in a circle at {base}")
             seen.add(base)
             raw = {**yaml.safe_load((path.parent / f"{base}.yaml").read_text()), **raw}
+        if added := raw.pop("add_rules", None):     # an overlay may add rules without repeating the base pack's
+            raw["rules"] = [*raw.get("rules", []), *added]
         return cls.model_validate(raw)
